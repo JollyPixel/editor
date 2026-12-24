@@ -15,11 +15,7 @@ function record(
   kind: string,
   path: string
 ): AssetRecord {
-  return new AssetRecord({
-    id: path,
-    kind,
-    path
-  });
+  return new AssetRecord({ id: path, kind, path });
 }
 
 describe("ScriptModules", () => {
@@ -42,12 +38,14 @@ describe("ScriptModules", () => {
     assert.deepEqual(imported, [vector, vector, vector, typed]);
   });
 
-  test("resolves a path to the script at that exact path before another script's form", () => {
-    assert.equal(scripts.resolve("util.js"), plain);
-    assert.equal(scripts.resolve("util"), typed);
-    assert.equal(scripts.resolve("util.ts"), typed);
-
+  test("names a script by its exact path before another script's form", () => {
     const twice = record("script", "util.js.ts");
+
+    assert.deepEqual(new Map(new ScriptModules([typed, plain, grass]).entries()), new Map([
+      ["util.js", plain],
+      ["util", typed],
+      ["util.ts", typed]
+    ]));
     assert.equal(new ScriptModules([typed, twice]).resolve("util.js"), twice);
   });
 

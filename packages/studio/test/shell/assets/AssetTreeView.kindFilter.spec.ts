@@ -9,133 +9,99 @@ import assert from "node:assert/strict";
 import { KindFilter } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
-import {
-  assetNodeId,
-  folderNodeId
-} from "../../../src/catalog/AssetTreeModel.ts";
 import { AssetPath } from "../../../src/catalog/AssetPath.ts";
-import type { AssetTreeView } from "../../../src/shell/assets/AssetTreeView.ts";
-import type { KindFilterSource } from "../../../src/shell/assets/AssetTreeViewOptions.ts";
 import { KIND_FILTER_CHANGE } from "../../../src/project/StudioProjectSettings.ts";
-import { FakeTreeCatalog } from "../../helpers/assetTree.ts";
+import {
+  folderId,
+  record
+} from "../../helpers/assets.ts";
 import {
   MAP_RECORD,
   MODEL_RECORD,
-  treeView
+  treeView,
+  type TreeViewOptions
 } from "../../helpers/assetTreeView.ts";
 
-class ProjectKindFilter extends EventTarget implements KindFilterSource {
-  kindFilter: KindFilter;
+function kindTree(
+  options?: TreeViewOptions
+) {
+  const tree = treeView(options);
 
-  constructor(
-    kindFilter: KindFilter
-  ) {
-    super();
-    this.kindFilter = kindFilter;
-  }
-
-  replace(
-    kindFilter: KindFilter
-  ): void {
-    this.kindFilter = kindFilter;
-    this.dispatchEvent(new Event(KIND_FILTER_CHANGE));
-  }
-}
-
-function kindFilters(
-  view: AssetTreeView
-): string[] {
-  return view.kindOptions.map((option) => option.value);
-}
-
-function folder(
-  path: string
-): string {
-  return folderNodeId(AssetPath.parse(path));
+  return {
+    ...tree,
+    offered: () => tree.view.kindOptions.map((option) => option.value)
+  };
 }
 
 describe("AssetTreeView kind filter", () => {
   test("offers a kind only while it has assets or is the active filter", () => {
-    const catalog = new FakeTreeCatalog([MAP_RECORD], ["maps"]);
-    const { view } = treeView(catalog);
-    assert.deepEqual(kindFilters(view), ["", "voxelmap"]);
+    const { catalog, applyChange, showKind, offered } = kindTree();
 
+    assert.deepEqual(offered(), ["", "voxelmap"]);
     catalog.byId.set(MODEL_RECORD.id, MODEL_RECORD);
-    catalog.change();
-    view.refresh();
-    assert.deepEqual(kindFilters(view), ["", "voxelmap", "voxelmodel"]);
+    applyChange();
+    assert.deepEqual(offered(), ["", "voxelmap", "voxelmodel"]);
 
-    view.filter("voxelmodel");
+    showKind("voxelmodel");
     catalog.byId.delete(MODEL_RECORD.id);
-    catalog.change();
-    view.refresh();
-    assert.deepEqual(kindFilters(view), ["", "voxelmap", "voxelmodel"]);
-
-    view.filter("");
-    view.refresh();
-    assert.deepEqual(kindFilters(view), ["", "voxelmap"]);
+    applyChange();
+    assert.deepEqual(offered(), ["", "voxelmap", "voxelmodel"]);
+    showKind("");
+    assert.deepEqual(offered(), ["", "voxelmap"]);
   });
 
-  test("leaves out a kind the project hides, keeping its assets in the tree", () => {
-    const catalog = new FakeTreeCatalog([MAP_RECORD, MODEL_RECORD], ["maps"]);
-    const kindFilter = new ProjectKindFilter(new KindFilter(["voxelmodel"]));
-    const { view } = treeView(catalog, { kindFilter });
-    assert.deepEqual(kindFilters(view), ["", "voxelmap"]);
-    assert.ok(view.model.has(assetNodeId(MODEL_RECORD.id)));
+  test("leaves out a kind the project hides unless it is the active filter, keeping its assets", () => {
+    const kindFilter = Object.assign(new EventTarget(), {
+      kindFilter: new KindFilter(["voxelmodel"])
+    });
+    function replace(
+      next: KindFilter
+    ): void {
+      kindFilter.kindFilter = next;
+      kindFilter.dispatchEvent(new Event(KIND_FILTER_CHANGE));
+    }
+    const { node, showKind, offered } = kindTree({
+      records: [MAP_RECORD, MODEL_RECORD],
+      kindFilter
+    });
 
-    kindFilter.replace(KindFilter.NONE);
-    assert.deepEqual(kindFilters(view), ["", "voxelmap", "voxelmodel"]);
-  });
+    assert.deepEqual(offered(), ["", "voxelmap"]);
+    assert.ok(node(`asset:${MODEL_RECORD.id}`));
+    replace(KindFilter.NONE);
+    assert.deepEqual(offered(), ["", "voxelmap", "voxelmodel"]);
 
-  test("keeps offering a hidden kind while it is the active filter", () => {
-    const catalog = new FakeTreeCatalog([MAP_RECORD, MODEL_RECORD], ["maps"]);
-    const kindFilter = new ProjectKindFilter(KindFilter.NONE);
-    const { view } = treeView(catalog, { kindFilter });
-
-    view.filter("voxelmodel");
-    kindFilter.replace(new KindFilter(["voxelmodel"]));
-    assert.deepEqual(kindFilters(view), ["", "voxelmap", "voxelmodel"]);
-
-    view.filter("");
-    view.refresh();
-    assert.deepEqual(kindFilters(view), ["", "voxelmap"]);
+    showKind("voxelmodel");
+    replace(new KindFilter(["voxelmodel"]));
+    assert.deepEqual(offered(), ["", "voxelmap", "voxelmodel"]);
+    showKind("");
+    assert.deepEqual(offered(), ["", "voxelmap"]);
   });
 
   test("hides folders without the kind but keeps one created under it", async() => {
-    const catalog = new FakeTreeCatalog([
-      MAP_RECORD,
-      {
-        id: "tex-1",
-        kind: "pixelart",
-        path: "textures/stone.pixelart"
-      }
-    ], ["maps", "textures", "empty"]);
-    const { view, created } = treeView(catalog);
+    const { view, created, applyChange, showKind } = kindTree({
+      records: [MAP_RECORD, record("tex-1", "pixelart", "textures/stone.pixelart")],
+      folders: ["maps", "textures", "empty"]
+    });
+    function shown(): string[] {
+      return ["maps", "textures", "empty", "maps/New folder", "maps/drafts"].filter(
+        (path) => view.model.has(folderId(path))
+      );
+    }
 
-    view.filter("voxelmap");
-    view.refresh();
-    assert.ok(view.model.has(folder("maps")));
-    assert.equal(view.model.has(folder("textures")), false);
-    assert.equal(view.model.has(folder("empty")), false);
+    showKind("voxelmap");
+    assert.deepEqual(shown(), ["maps"]);
 
     await view.createFolder(AssetPath.parse("maps"));
-    catalog.change();
-    view.refresh();
-    assert.deepEqual(created, [folder("maps/New folder")]);
-    assert.ok(view.model.has(folder("maps/New folder")));
+    applyChange();
+    assert.deepEqual(created, [folderId("maps/New folder")]);
+    assert.deepEqual(shown(), ["maps", "maps/New folder"]);
+    await view.rename(folderId("maps/New folder"), "drafts");
+    applyChange();
+    assert.deepEqual(shown(), ["maps", "maps/drafts"]);
 
-    await view.rename(folder("maps/New folder"), "drafts");
-    catalog.change();
-    view.refresh();
-    assert.ok(view.model.has(folder("maps/drafts")));
-
-    view.filter("voxelmap");
-    view.refresh();
-    assert.equal(view.model.has(folder("maps/drafts")), false);
-
-    view.filter("");
-    view.refresh();
-    assert.ok(view.model.has(folder("empty")));
-    assert.ok(view.model.has(folder("maps/drafts")));
+    showKind("voxelmap");
+    assert.deepEqual(shown(), ["maps"]);
+    showKind("");
+    assert.deepEqual(shown(), ["maps", "textures", "empty", "maps/drafts"]);
   });
 });

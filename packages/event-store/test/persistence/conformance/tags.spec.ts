@@ -6,184 +6,91 @@ import {
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import * as EventStore from "#src/index.ts";
 import {
-  append,
+  EventTagConflictError,
+  UnknownEventError,
+  type EventTagInput
+} from "#src/index.ts";
+import {
   backends,
+  seed,
   tag,
+  tagInput,
   USER_ACTOR
 } from "../../helpers/backends.ts";
 
 for (const backend of backends) {
   describe(`${backend.name} — tags`, () => {
-    test("create returns the tag that get and list hand back", async() => {
+    test("create returns the tag that get and list hand back as copies", async() => {
       await using store = await backend.create();
-      await append(store, "a1", {}, "asset.created");
+      await seed(store, ["a1", "asset.created"]);
+      const input = { ...tagInput("a1", "v1"), message: "First pass" };
 
-      const created = (await store.tags.create({
-        assetId: "a1",
-        name: "v1",
-        eventVersion: 1,
-        message: "First pass",
-        actor: USER_ACTOR
-      })).unwrap();
+      const created = (await store.tags.create(input)).unwrap();
+      const expected = {
+        ...input,
+        actor: { ...USER_ACTOR },
+        createdAt: new Date(created.createdAt).toISOString()
+      };
 
-      assert.deepEqual(
-        { ...created, createdAt: typeof created.createdAt },
-        {
-          assetId: "a1",
-          name: "v1",
-          eventVersion: 1,
-          message: "First pass",
-          actor: USER_ACTOR,
-          createdAt: "string"
-        }
-      );
-      assert.deepEqual(await store.tags.get("a1", "v1"), created);
-      assert.deepEqual(await store.tags.list("a1"), [created]);
+      const reads = [
+        async() => created,
+        () => store.tags.get("a1", "v1"),
+        async() => (await store.tags.list("a1"))[0]
+      ];
+      for (const read of reads) {
+        const found = await read();
+        assert.deepEqual(found, expected, String(read));
+        Object.assign(found.actor, { id: "mallory" });
+      }
+      assert.deepEqual(await store.tags.list(), [expected]);
     });
 
-    test("list returns tags in creation order, for every asset or one", async() => {
+    test("lists tags in creation order, names being unique per asset only", async() => {
       await using store = await backend.create();
-      await append(store, "a1", {}, "asset.created");
-      await append(store, "a2", {}, "asset.created");
-      await tag(store, "a1", "b");
-      await tag(store, "a2", "x");
-      await tag(store, "a1", "a");
+      await seed(store, ["a1", "asset.created"], ["a2", "asset.created"]);
 
-      assert.deepEqual(
-        (await store.tags.list()).map(({ assetId, name }) => `${assetId}:${name}`),
-        ["a1:b", "a2:x", "a1:a"]
-      );
-      assert.deepEqual(
-        (await store.tags.list("a1")).map(({ name }) => name),
-        ["b", "a"]
-      );
-    });
+      const first = await tag(store, "a1", "b");
+      const other = await tag(store, "a2", "b");
+      const second = await tag(store, "a1", "a");
 
-    test("one event may carry several names", async() => {
-      await using store = await backend.create();
-      await append(store, "a1", {}, "asset.created");
-
-      const first = await tag(store, "a1", "v1");
-      const second = await tag(store, "a1", "release");
-
+      assert.strictEqual("message" in first, false);
+      assert.deepEqual(await store.tags.list(), [first, other, second]);
       assert.deepEqual(await store.tags.list("a1"), [first, second]);
     });
 
-    test("the same name may tag events of different assets", async() => {
+    test("create refuses a taken or empty name and a version the log does not hold", async() => {
       await using store = await backend.create();
-      await append(store, "a1", {}, "asset.created");
-      await append(store, "a2", {}, "asset.created");
-      await tag(store, "a1", "v1");
-
-      const result = await store.tags.create({
-        assetId: "a2",
-        name: "v1",
-        eventVersion: 1,
-        actor: USER_ACTOR
-      });
-
-      assert.strictEqual(result.ok, true);
-    });
-
-    test("create refuses a name the asset already uses", async() => {
-      await using store = await backend.create();
-      await append(store, "a1", {}, "asset.created");
-      await append(store, "a1", {}, "asset.updated");
-      await tag(store, "a1", "v1");
-
-      const result = await store.tags.create({
-        assetId: "a1",
-        name: "v1",
-        eventVersion: 2,
-        actor: USER_ACTOR
-      });
-
-      assert.strictEqual(result.ok, false);
-      assert.ok(result.val instanceof EventStore.EventTagConflictError);
-      assert.strictEqual((await store.tags.get("a1", "v1"))?.eventVersion, 1);
-    });
-
-    test("create refuses a version the stream does not hold", async() => {
-      await using store = await backend.create();
-      await append(store, "a1", {}, "asset.created");
-
-      const results = [
-        await store.tags.create({
-          assetId: "a1",
-          name: "v2",
-          eventVersion: 2,
-          actor: USER_ACTOR
-        }),
-        await store.tags.create({
-          assetId: "missing",
-          name: "v1",
-          eventVersion: 1,
-          actor: USER_ACTOR
-        })
+      await seed(store, ["a1", "asset.created"], ["a1", "asset.updated"], ["a1", "stroke"]);
+      await store.compact({ checkpointEventTypes: ["asset.updated"] });
+      const created = await tag(store, "a1", "v1", 2);
+      const refusals: [input: EventTagInput, error: Function, fields: object][] = [
+        [tagInput("a1", "v1", 3), EventTagConflictError, { assetId: "a1", tagName: "v1" }],
+        [tagInput("a1", "", 2), TypeError, {}],
+        [tagInput("a1", "compacted", 1), UnknownEventError, { assetId: "a1", eventVersion: 1 }],
+        [tagInput("a1", "ahead", 4), UnknownEventError, { assetId: "a1", eventVersion: 4 }],
+        [tagInput("missing", "v1", 2), UnknownEventError, { assetId: "missing", eventVersion: 2 }]
       ];
 
-      for (const result of results) {
-        assert.strictEqual(result.ok, false);
-        assert.ok(result.val instanceof EventStore.UnknownEventError);
+      for (const [input, error, fields] of refusals) {
+        const { val } = await store.tags.create(input);
+        assert.ok(val instanceof error, `${input.assetId} "${input.name}"`);
+        assert.partialDeepStrictEqual({ ...val }, fields);
       }
-      assert.deepEqual(await store.tags.list(), []);
+      assert.deepEqual(await store.tags.list(), [created]);
     });
 
-    test("create refuses a version compaction removed", async() => {
+    test("delete removes the tag once, and leaves its event", async() => {
       await using store = await backend.create();
-      await append(store, "a1", {}, "asset.created");
-      await append(store, "a1", {}, "asset.updated");
-      await store.compact({ checkpointEventTypes: ["asset.updated"] });
-
-      const result = await store.tags.create({
-        assetId: "a1",
-        name: "v1",
-        eventVersion: 1,
-        actor: USER_ACTOR
-      });
-
-      assert.strictEqual(result.ok, false);
-      assert.ok(result.val instanceof EventStore.UnknownEventError);
-    });
-
-    test("create refuses an empty name", async() => {
-      await using store = await backend.create();
-      await append(store, "a1", {}, "asset.created");
-
-      const result = await store.tags.create({
-        assetId: "a1",
-        name: "",
-        eventVersion: 1,
-        actor: USER_ACTOR
-      });
-
-      assert.strictEqual(result.ok, false);
-      assert.ok(result.val instanceof TypeError);
-    });
-
-    test("delete removes the tag once", async() => {
-      await using store = await backend.create();
-      await append(store, "a1", {}, "asset.created");
+      await seed(store, ["a1", "asset.created"], ["a2", "asset.created"]);
       await tag(store, "a1", "v1");
+      const other = await tag(store, "a2", "v1");
 
       assert.strictEqual(await store.tags.delete("a1", "v1"), true);
       assert.strictEqual(await store.tags.delete("a1", "v1"), false);
       assert.strictEqual(await store.tags.get("a1", "v1"), undefined);
+      assert.deepEqual(await store.tags.list(), [other]);
       assert.strictEqual((await store.reader.list("a1")).length, 1);
-    });
-
-    test("reads hand back copies, so mutating a tag cannot reach the log", async() => {
-      await using store = await backend.create();
-      await append(store, "a1", {}, "asset.created");
-      await tag(store, "a1", "v1");
-
-      const found = await store.tags.get("a1", "v1");
-      assert.ok(found?.actor.type === "user");
-      found.actor.id = "mallory";
-
-      assert.deepEqual((await store.tags.list("a1"))[0].actor, USER_ACTOR);
     });
   });
 }

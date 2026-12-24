@@ -1,8 +1,8 @@
 // Import Node.js Dependencies
 import {
-  afterEach,
   describe,
-  test
+  test,
+  type TestContext
 } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import assert from "node:assert/strict";
@@ -12,34 +12,31 @@ import { once } from "@openally/emitt";
 import { inputLayers } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
+import type { TourStepOptions } from "#src/index.ts";
 import { StepInput } from "#src/element/StepInput.ts";
 import { TourRun } from "#src/tour/TourRun.ts";
 import {
   step,
   tour
-} from "../helpers/tours.ts";
+} from "../helpers/definitions.ts";
 
-// CONSTANTS
-const kInputs = new Set<StepInput>();
-
-function controllerHost() {
-  return Object.assign(document.createElement("div"), {
+async function follow(
+  t: TestContext,
+  steps?: TourStepOptions[],
+  at?: string
+) {
+  const run = new TourRun(tour(steps), { at });
+  await once(run, "step");
+  const input = new StepInput(Object.assign(document.createElement("div"), {
     addController: () => undefined,
     removeController: () => undefined,
     requestUpdate: () => undefined,
     updateComplete: Promise.resolve(true)
-  });
-}
-
-async function follow(
-  run: TourRun
-): Promise<StepInput> {
-  await once(run, "step");
-  const input = new StepInput(controllerHost());
-  kInputs.add(input);
+  }));
   input.follow(run);
+  t.after(() => input.release());
 
-  return input;
+  return { run, input };
 }
 
 function keydown(
@@ -58,93 +55,69 @@ function keydown(
 async function press(
   event: KeyboardEvent,
   target: EventTarget = window
-): Promise<void> {
+): Promise<boolean> {
   target.dispatchEvent(event);
   await setImmediate();
-}
 
-function position(
-  run: TourRun
-): string {
-  return run.state === "running" ? run.step.id : run.state;
+  return event.defaultPrevented;
 }
 
 describe("StepInput", () => {
-  afterEach(() => {
-    for (const input of kInputs) {
-      input.release();
-    }
-    kInputs.clear();
-  });
-
-  const keys: Array<[string, string]> = [
+  for (const [key, expected] of [
     ["ArrowRight", "three"],
     ["Enter", "three"],
     ["ArrowLeft", "one"],
     ["Escape", "skipped"]
-  ];
-  for (const [key, expected] of keys) {
-    test(`moves a passive step with ${key}`, async() => {
-      const run = new TourRun(tour(), { at: "two" });
-      await follow(run);
-      await press(keydown(key));
+  ]) {
+    test(`moves a passive step with ${key}`, async(t) => {
+      const { run } = await follow(t, undefined, "two");
 
-      assert.equal(position(run), expected);
+      assert.equal(await press(keydown(key)), true);
+      assert.equal(run.state === "running" ? run.step.id : run.state, expected);
     });
   }
 
-  test("ignores keys held with a modifier", async() => {
-    const run = new TourRun(tour(), { at: "two" });
-    await follow(run);
-    for (const modifier of ["ctrlKey", "metaKey", "altKey"]) {
-      await press(keydown("ArrowRight", { [modifier]: true }));
-    }
-
-    assert.equal(position(run), "two");
-  });
-
-  test("ignores a key pressed before the step took the keyboard", async() => {
-    const run = new TourRun(tour());
+  test("ignores a held modifier, a key pressed before the step, and Enter on a button", async(t) => {
     const opening = keydown("Enter");
-    await follow(run);
-    await press(opening);
-
-    assert.equal(position(run), "one");
-  });
-
-  test("leaves Enter to the button it was pressed on", async() => {
-    const run = new TourRun(tour());
     const button = document.createElement("button");
     document.body.append(button);
-    await follow(run);
-    await press(keydown("Enter"), button);
-    button.remove();
+    t.after(() => button.remove());
+    const { run } = await follow(t);
 
-    assert.equal(position(run), "one");
+    for (const modifier of ["ctrlKey", "metaKey", "altKey"]) {
+      assert.equal(await press(keydown("ArrowRight", { [modifier]: true })), false, modifier);
+    }
+    assert.equal(await press(opening), false, "pressed before the step");
+    assert.equal(await press(keydown("Enter"), button), false, "Enter on a button");
+    assert.equal(run.step.id, "one");
   });
 
-  test("frees the keyboard on an interactive step and takes it back on the next passive one", async() => {
+  test("frees the keyboard on an interactive step and takes it back on the next passive one", async(t) => {
     const placed = Promise.withResolvers<void>();
-    const run = new TourRun(tour([
+    const { run, input } = await follow(t, [
+      step("intro"),
       step("place", { until: () => placed.promise }),
       step("done")
-    ]));
-    const input = await follow(run);
-    await press(keydown("Escape"));
+    ]);
+    assert.equal(inputLayers.open, true);
 
+    await run.next();
+    input.follow(run);
     assert.equal(inputLayers.open, false);
-    assert.equal(position(run), "place");
+    assert.equal(await press(keydown("Escape")), false);
+    assert.equal(run.step.id, "place");
 
     placed.resolve();
     await once(run, "step");
     input.follow(run);
-
     assert.equal(inputLayers.open, true);
+
+    input.hostDisconnected();
+    assert.equal(inputLayers.open, false);
   });
 
-  test("skips the run when its input layer is dismissed", async() => {
-    const run = new TourRun(tour());
-    await follow(run);
+  test("skips the run when its input layer is dismissed", async(t) => {
+    const { run } = await follow(t);
     inputLayers.dismissAll();
 
     assert.equal(run.state, "skipped");

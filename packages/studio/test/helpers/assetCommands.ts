@@ -1,31 +1,18 @@
 // Import Third-party Dependencies
-import {
-  CATALOG_PLAN,
-  CatalogRejectedError,
-  type CatalogBatchReport,
-  type ImportConflictPolicy,
-  type ImportFailure,
-  type ImportPlan
+import type {
+  CatalogBatchReport,
+  ImportConflictPolicy,
+  ImportFailure,
+  ImportPlan
 } from "@jolly-pixel/asset-server/client";
 import { NotificationQueue } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
-import { DroppedFile } from "../../src/browser/DroppedFile.ts";
 import {
   AssetCommands,
   type AssetCommandCatalog
 } from "../../src/shell/assets/AssetCommands.ts";
 import { recordErrors } from "./notifications.ts";
-
-export interface CommandsProbe {
-  commands: AssetCommands;
-  notifications: NotificationQueue;
-  errors: string[];
-  calls: string[];
-  lists: string[];
-  created: Parameters<AssetCommandCatalog["create"]>[];
-  imports: ImportConflictPolicy[];
-}
 
 export interface ArchiveFixture {
   plan: ImportPlan | Error;
@@ -35,31 +22,33 @@ export interface ArchiveFixture {
 export function commandsFailingAt(
   failAt: number,
   archive: ArchiveFixture = {
-    plan: new CatalogRejectedError("not an asset archive", CATALOG_PLAN)
+    plan: new Error("no archive")
   }
-): CommandsProbe {
+) {
   const imports: ImportConflictPolicy[] = [];
   const calls: string[] = [];
+  const lists: string[] = [];
+  const created: Parameters<AssetCommandCatalog["create"]>[] = [];
+  const errors: string[] = [];
+  const notifications = new NotificationQueue();
+
   async function call(
     name: string,
     target: string
   ): Promise<void> {
-    calls.push(`${name} ${target}`);
-    if (calls.length - 1 === failAt) {
+    if (calls.push(`${name} ${target}`) - 1 === failAt) {
       throw new Error("disk full");
     }
   }
-  const lists: string[] = [];
+
   async function callEach(
     name: string,
     targets: string[]
   ): Promise<CatalogBatchReport> {
-    if (targets.length === 0) {
-      return { applied: 0 };
+    if (targets.length > 0) {
+      lists.push(`${name} ${targets.length}`);
     }
-    lists.push(`${name} ${targets.length}`);
-    let applied = 0;
-    for (const target of targets) {
+    for (const [applied, target] of targets.entries()) {
       try {
         await call(name, target);
       }
@@ -69,12 +58,11 @@ export function commandsFailingAt(
           failure: (error as Error).message
         };
       }
-      applied++;
     }
 
-    return { applied };
+    return { applied: targets.length };
   }
-  const created: Parameters<AssetCommandCatalog["create"]>[] = [];
+
   const catalog: AssetCommandCatalog = {
     create: async(...args) => {
       created.push(args);
@@ -98,7 +86,11 @@ export function commandsFailingAt(
       return to;
     },
     removeFolder: (path) => call("removeFolder", path),
-    exportArchive: async() => new Uint8Array(),
+    exportArchive: async(assetId) => {
+      await call("exportArchive", String(assetId));
+
+      return new TextEncoder().encode(`${assetId} archive`);
+    },
     planImport: async() => {
       if (archive.plan instanceof Error) {
         throw archive.plan;
@@ -108,6 +100,7 @@ export function commandsFailingAt(
     },
     importArchive: async(_content, options) => {
       imports.push(options.onConflict);
+      await call("importArchive", options.onConflict);
 
       return {
         created: [],
@@ -125,8 +118,6 @@ export function commandsFailingAt(
       return new TextEncoder().encode(assetId);
     }
   };
-  const errors: string[] = [];
-  const notifications = new NotificationQueue();
 
   return {
     commands: new AssetCommands({
@@ -139,29 +130,5 @@ export function commandsFailingAt(
     lists,
     created,
     imports
-  };
-}
-
-export function droppedFile(
-  name: string,
-  content = "bytes"
-): DroppedFile {
-  return new DroppedFile(new File([content], name));
-}
-
-export function importPlan(
-  live: number
-): ImportPlan {
-  return {
-    live: Array.from({ length: live }, (_, index) => {
-      return {
-        id: `live-${index}`,
-        kind: "pixelart",
-        path: `sprites/${index}.pixelart`
-      };
-    }),
-    fresh: [],
-    sharedDependents: [],
-    incompatible: []
   };
 }

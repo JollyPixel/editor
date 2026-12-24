@@ -13,23 +13,17 @@ import {
 } from "@jolly-pixel/asset-server/client";
 
 // Import Internal Dependencies
-import { AssetPath } from "../../../src/catalog/AssetPath.ts";
 import { AssetSelection } from "../../../src/catalog/AssetSelection.ts";
-import {
-  assetNodeId,
-  folderNodeId
-} from "../../../src/catalog/AssetTreeModel.ts";
 import {
   AssetActions,
   type AssetAction
 } from "../../../src/shell/assets/AssetActions.ts";
+import { folderId } from "../../helpers/assets.ts";
 import { createCompanionModel } from "../../helpers/assetTree.ts";
 
 // CONSTANTS
 const kModel = createCompanionModel();
-const kModels = folderNodeId(AssetPath.parse("models"));
-const kHero = assetNodeId("model-hero");
-const kCave = assetNodeId("map-cave");
+const kHero = "asset:model-hero";
 const kEvery: readonly AssetAction[] = [
   "open",
   "open-window",
@@ -41,14 +35,13 @@ const kEvery: readonly AssetAction[] = [
   "export",
   "share"
 ];
-const kSharing = new AssetActions({
-  sharing: true,
-  can: () => true
-});
 
 function allowed(
   nodeIds: readonly string[],
-  actions = kSharing
+  actions = new AssetActions({
+    sharing: true,
+    can: () => true
+  })
 ): AssetAction[] {
   const selection = new AssetSelection(kModel, nodeIds);
 
@@ -56,20 +49,15 @@ function allowed(
 }
 
 describe("AssetActions", () => {
-  test("an empty selection only creates a folder", () => {
-    assert.deepEqual(allowed([]), ["new-folder"]);
-  });
-
-  test("a single asset allows every action", () => {
-    assert.deepEqual(allowed([kHero]), kEvery);
-  });
-
-  test("a folder is renamed or deleted but neither opened nor exported", () => {
-    assert.deepEqual(allowed([kModels]), ["new-folder", "rename", "delete"]);
-  });
-
-  test("several rows are only deleted together", () => {
-    assert.deepEqual(allowed([kHero, kCave]), ["new-folder", "delete"]);
+  test("allows what applies to the selected rows", () => {
+    for (const [selected, nodeIds, expected] of [
+      ["nothing", [], ["new-folder"]],
+      ["an asset", [kHero], kEvery],
+      ["a folder", [folderId("models")], ["new-folder", "rename", "delete"]],
+      ["several rows", [kHero, "asset:map-cave"], ["new-folder", "delete"]]
+    ] as const) {
+      assert.deepEqual(allowed(nodeIds), expected, selected);
+    }
   });
 
   test("share is neither offered nor allowed when the studio cannot share", () => {
@@ -78,12 +66,11 @@ describe("AssetActions", () => {
       can: () => true
     });
 
-    assert.equal(actions.offers("share"), false);
-    assert.equal(actions.offers("export"), true);
-    assert.equal(actions.offers("duplicate"), false);
-    assert.deepEqual(allowed([kHero], actions), kEvery.filter(
-      (action) => action !== "share"
-    ));
+    assert.deepEqual(
+      ["share", "export", "duplicate"].map((action) => actions.offers(action)),
+      [false, true, false]
+    );
+    assert.deepEqual(allowed([kHero], actions), kEvery.slice(0, -1));
     assert.deepEqual(
       actions.buttons().map((button) => button.id),
       ["new-folder", "rename", "delete", "replace", "export"]
@@ -99,7 +86,7 @@ describe("AssetActions", () => {
 
     assert.deepEqual(
       allowed([kHero], actions),
-      ["open", "open-window", "new-folder", "replace", "download", "export", "share"]
+      kEvery.filter((action) => action !== "rename" && action !== "delete")
     );
     assert.deepEqual(
       actions.menuItems(["open", "rename", "delete"]).map(({ id, disabled }) => [id, disabled === true]),

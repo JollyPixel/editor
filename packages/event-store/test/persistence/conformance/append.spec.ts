@@ -6,253 +6,130 @@ import {
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { EventVersionConflictError } from "#src/index.ts";
+import {
+  EventVersionConflictError,
+  type Actor,
+  type AppendInput
+} from "#src/index.ts";
 import {
   append,
+  appendInput,
   backends,
-  SYSTEM_ACTOR,
-  USER_ACTOR,
-  seed
+  USER_ACTOR
 } from "../../helpers/backends.ts";
 
 for (const backend of backends) {
   describe(`${backend.name} — append`, () => {
-    test("assigns a monotonically increasing version per asset", async() => {
-      await using store = await backend.create();
-
-      const first = await append(store, "a1", { x: 1 });
-      const second = await append(store, "a1", { x: 2 });
-
-      assert.strictEqual(first.eventVersion, 1);
-      assert.strictEqual(second.eventVersion, 2);
-    });
-
-    test("tracks versions independently per asset", async() => {
-      await using store = await backend.create();
-
-      await append(store, "a1");
-      const event = await append(store, "a2");
-
-      assert.strictEqual(event.eventVersion, 1);
-    });
-
-    test("returns the event exactly as list serves it back", async() => {
-      await using store = await backend.create();
-
-      const appended = await append(
-        store,
-        "a1",
-        { nested: { value: 1 } }
-      );
-      const [read] = await store.reader.list("a1");
-
-      assert.deepEqual(appended, read);
-    });
-
-    test("does not alias the eventData it was given", async() => {
-      await using store = await backend.create();
-      const eventData = {
-        nested: {
-          value: 1
-        }
-      };
-
-      const event = await append(
-        store,
-        "a1",
-        eventData
-      );
-      eventData.nested.value = 999;
-
-      assert.deepEqual(
-        event.eventData,
-        { nested: { value: 1 } }
-      );
-      assert.deepEqual(
-        (await store.reader.list("a1"))[0].eventData,
-        { nested: { value: 1 } }
-      );
-    });
-
-    test("round-trips eventData through JSON", async() => {
-      await using store = await backend.create();
-
-      const event = await append(store, "a1", {
-        when: new Date(0),
-        missing: undefined,
-        nested: { value: 1 }
-      });
-
-      assert.deepEqual(event.eventData, {
-        when: "1970-01-01T00:00:00.000Z",
-        nested: { value: 1 }
-      });
-    });
-
-    test("serves Uint8Array eventData back as bytes", async() => {
-      await using store = await backend.create();
-      const pixels = new Uint8Array([0, 1, 254, 255]);
-
-      await append(store, "a1", {
-        pixels,
-        tiles: [{ heights: pixels.subarray(1, 3) }]
-      });
-      const [read] = await store.reader.list("a1");
-
-      assert.deepEqual(read.eventData, {
-        pixels,
-        tiles: [{ heights: new Uint8Array([1, 254]) }]
-      });
-    });
-
-    test("rejects eventData holding the reserved $bytes key", async() => {
-      await using store = await backend.create();
-
-      const result = await store.writer.append({
-        assetType: "texture",
-        assetId: "a1",
-        eventType: "pixel-set",
-        eventData: { nested: { $bytes: "AAEC" } },
-        actor: USER_ACTOR
-      });
-
-      assert.strictEqual(result.ok, false);
-    });
-
-    test("rejects eventData JSON cannot represent", async() => {
-      await using store = await backend.create();
-
-      const result = await store.writer.append({
-        assetType: "texture",
-        assetId: "a1",
-        eventType: "pixel-set",
-        eventData: 1n,
-        actor: USER_ACTOR
-      });
-
-      assert.strictEqual(result.ok, false);
-    });
-
-    test("a rejected append burns neither an eventId nor a version", async() => {
-      await using store = await backend.create();
-
-      const rejected = await store.writer.append({
-        assetType: "texture",
-        assetId: "a1",
-        eventType: "pixel-set",
-        eventData: Symbol("unserializable"),
-        actor: USER_ACTOR
-      });
-      const event = await append(
-        store,
-        "a1",
-        { x: 1 }
-      );
-
-      assert.strictEqual(rejected.ok, false);
-      assert.strictEqual(event.eventId, 1);
-      assert.strictEqual(event.eventVersion, 1);
-      assert.strictEqual((await store.reader.listAll()).length, 1);
-    });
-
-    test("appends issued together are stored and notified in call order", async() => {
+    test("numbers and notifies appends issued together in call order, versions per asset", async() => {
       await using store = await backend.create();
       const notified: number[] = [];
-      store.subscribe((event) => notified.push(event.eventVersion));
+      store.subscribe((event) => notified.push(event.eventId));
 
-      const appended = await Promise.all([
-        append(store, "a1", { x: 1 }),
-        append(store, "a1", { x: 2 }),
-        append(store, "a1", { x: 3 })
-      ]);
+      const appended = await Promise.all(
+        ["a1", "a1", "a2", "a1"].map((assetId, index) => append(store, assetId, { index }))
+      );
 
       assert.deepEqual(
-        appended.map((event) => [event.eventId, event.eventVersion]),
-        [[1, 1], [2, 2], [3, 3]]
+        appended.map((event) => [event.eventId, event.assetId, event.eventVersion, event.eventData]),
+        [
+          [1, "a1", 1, { index: 0 }],
+          [2, "a1", 2, { index: 1 }],
+          [3, "a2", 1, { index: 2 }],
+          [4, "a1", 3, { index: 3 }]
+        ]
       );
-      assert.deepEqual(notified, [1, 2, 3]);
-      assert.deepEqual(
-        (await store.reader.list("a1")).map((event) => event.eventData),
-        [{ x: 1 }, { x: 2 }, { x: 3 }]
+      assert.deepEqual(notified, [1, 2, 3, 4]);
+      assert.deepEqual(await store.reader.listAll(), appended);
+    });
+
+    test("stores a JSON copy of eventData, with its Uint8Array values as bytes", async() => {
+      await using store = await backend.create();
+      const pixels = new Uint8Array([0, 1, 254, 255]);
+      const nested = { value: 1 };
+      const cases: [eventData: unknown, stored: unknown][] = [
+        [
+          { when: new Date(0), missing: undefined, nested },
+          { when: "1970-01-01T00:00:00.000Z", nested: { value: 1 } }
+        ],
+        [
+          { pixels, tiles: [{ heights: pixels.subarray(1, 3) }] },
+          { pixels: new Uint8Array([0, 1, 254, 255]), tiles: [{ heights: new Uint8Array([1, 254]) }] }
+        ],
+        ["$bytes", "$bytes"]
+      ];
+
+      const appended = await Promise.all(
+        cases.map(([eventData]) => append(store, "a1", eventData))
       );
-    });
-  });
+      nested.value = 999;
+      pixels.fill(9);
 
-  describe(`${backend.name} — expectedVersion`, () => {
-    test("appends when the asset is at the expected version", async() => {
-      await using store = await backend.create();
-      await append(store, "a1");
-
-      const result = await store.writer.append({
-        assetType: "texture",
-        assetId: "a1",
-        eventType: "pixel-set",
-        eventData: {},
-        actor: USER_ACTOR,
-        expectedVersion: 1
-      });
-
-      assert.strictEqual(result.unwrap().eventVersion, 2);
+      const stored = cases.map(([, expected]) => expected);
+      assert.deepEqual(appended.map((event) => event.eventData), stored);
+      assert.deepEqual((await store.reader.list("a1")).map((event) => event.eventData), stored);
     });
 
-    test("expects version 0 for an empty stream", async() => {
+    test("serves the envelope back with a user or a system actor", async() => {
       await using store = await backend.create();
+      const actors: Actor[] = [USER_ACTOR, { type: "system", source: "fs-watcher" }];
 
-      const result = await store.writer.append({
-        assetType: "texture",
-        assetId: "a1",
-        eventType: "pixel-set",
-        eventData: {},
-        actor: USER_ACTOR,
-        expectedVersion: 0
-      });
+      for (const [index, actor] of actors.entries()) {
+        const event = (await store.writer.append({ ...appendInput("a1"), actor })).unwrap();
 
-      assert.strictEqual(result.unwrap().eventVersion, 1);
+        assert.deepEqual(event, {
+          ...appendInput("a1"),
+          eventId: index + 1,
+          eventVersion: index + 1,
+          actor,
+          createdAt: new Date(event.createdAt).toISOString()
+        });
+        assert.deepEqual(await store.reader.get("a1", index + 1), event);
+      }
     });
 
-    test("rejects a stale expected version without appending", async() => {
+    test("rejects what JSON cannot hold, burning neither an eventId nor a version", async() => {
       await using store = await backend.create();
-      await append(store, "a1");
-      await append(store, "a1");
+      const refusals: [input: AppendInput, message: RegExp][] = [
+        [appendInput("a1", { nested: { $bytes: "AAEC" } }), /reserved key "\$bytes"/],
+        [appendInput("a1", 1n), /BigInt/],
+        [appendInput("a1", Symbol("unserializable")), /eventData must be JSON-serializable/],
+        [{ ...appendInput("a1"), eventData: undefined }, /eventData must be JSON-serializable/],
+        [
+          {
+            ...appendInput("a1"),
+            actor: Object.assign({ avatar: new Uint8Array(1) }, USER_ACTOR)
+          },
+          /actor must not hold a Uint8Array/
+        ]
+      ];
 
-      const result = await store.writer.append({
-        assetType: "texture",
-        assetId: "a1",
-        eventType: "pixel-set",
-        eventData: {},
-        actor: USER_ACTOR,
-        expectedVersion: 1
-      });
+      for (const [input, message] of refusals) {
+        const { val: error } = await store.writer.append(input);
 
-      assert.strictEqual(result.ok, false);
-      const error = result.val;
+        assert.ok(error instanceof TypeError, String(message));
+        assert.match(error.message, message);
+      }
+      const event = await append(store, "a1");
+
+      assert.deepEqual([event.eventId, event.eventVersion], [1, 1]);
+      assert.deepEqual(await store.reader.listAll(), [event]);
+    });
+
+    test("appends at the expected version only", async() => {
+      await using store = await backend.create();
+
+      for (const expectedVersion of [0, 1]) {
+        const result = await store.writer.append({ ...appendInput("a1"), expectedVersion });
+        assert.strictEqual(result.unwrap().eventVersion, expectedVersion + 1);
+      }
+      const { val: error } = await store.writer.append({ ...appendInput("a1"), expectedVersion: 1 });
+
       assert.ok(error instanceof EventVersionConflictError);
-      assert.strictEqual(error.assetId, "a1");
-      assert.strictEqual(error.expectedVersion, 1);
-      assert.strictEqual(error.actualVersion, 2);
+      assert.deepEqual(
+        [error.assetId, error.expectedVersion, error.actualVersion],
+        ["a1", 1, 2]
+      );
       assert.strictEqual((await append(store, "a1")).eventVersion, 3);
-    });
-  });
-
-  describe(`${backend.name} — actor`, () => {
-    test("round-trips a user actor", async() => {
-      await using store = await backend.create();
-      await seed(store);
-
-      assert.deepEqual(
-        (await store.reader.list("a1"))[0].actor,
-        USER_ACTOR
-      );
-    });
-
-    test("round-trips a system actor", async() => {
-      await using store = await backend.create();
-      await seed(store);
-
-      assert.deepEqual(
-        (await store.reader.list("a2"))[0].actor,
-        SYSTEM_ACTOR
-      );
     });
   });
 }

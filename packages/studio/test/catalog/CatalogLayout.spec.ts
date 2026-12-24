@@ -6,94 +6,77 @@ import {
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import {
-  CatalogLayout,
-  type LaidOutRecord
-} from "../../src/catalog/CatalogLayout.ts";
+import { AssetPath } from "../../src/catalog/AssetPath.ts";
+import { CatalogLayout } from "../../src/catalog/CatalogLayout.ts";
+import { CollapsedFolders } from "../../src/catalog/CollapsedFolders.ts";
+import { record } from "../helpers/assets.ts";
 
 // CONSTANTS
-const kCave = {
-  id: "map-cave",
-  kind: "voxelmap",
-  path: "maps/cave.voxelmap.json",
-  revision: "a1"
-};
-const kHero = {
-  id: "model-hero",
-  kind: "voxelmodel",
-  path: "models/hero.voxelmodel.json",
-  revision: "b1"
-};
-const kLayout = new CatalogLayout([kCave, kHero], ["maps", "models"]);
-
-function withChange(
-  change: Partial<LaidOutRecord>
-): LaidOutRecord[] {
-  return [
-    {
-      ...kCave,
-      ...change
-    },
-    kHero
-  ];
-}
+const kCave = record("map-cave", "voxelmap", "maps/cave.voxelmap.json");
+const kHero = record("model-hero", "voxelmodel", "models/hero.voxelmodel.json");
+const kFolders = ["maps", "models"];
 
 describe("CatalogLayout", () => {
-  test("matches the same records and folders in any order", () => {
-    assert.ok(kLayout.matches([kHero, kCave], ["models", "maps"]));
+  test("matches the same records and folders in any order, whatever their revision", () => {
+    const layout = new CatalogLayout([kCave, kHero], kFolders);
+
+    assert.ok(layout.matches([kHero, { ...kCave, revision: "a2" }], ["models", "maps"]));
   });
 
-  test("ignores a revision change", () => {
-    assert.ok(kLayout.matches(
-      [
-        {
-          ...kCave,
-          revision: "a2"
-        },
-        kHero
-      ],
-      ["maps", "models"]
-    ));
-  });
+  test("detects a changed, added or removed record or folder", () => {
+    const layout = new CatalogLayout([kCave, kHero], kFolders);
 
-  test("detects a moved or retyped record", () => {
-    assert.ok(!kLayout.matches(
-      withChange({ path: "maps/den.voxelmap.json" }),
-      ["maps", "models"]
-    ));
-    assert.ok(!kLayout.matches(
-      withChange({ kind: "zone" }),
-      ["maps", "models"]
-    ));
-  });
-
-  test("detects an added or removed record", () => {
-    assert.ok(!kLayout.matches([kCave], ["maps", "models"]));
-    assert.ok(!kLayout.matches(
-      [
-        kCave,
-        kHero,
-        {
-          id: "map-den",
-          kind: "voxelmap",
-          path: "maps/den.voxelmap.json"
-        }
-      ],
-      ["maps", "models"]
-    ));
+    for (const [change, records, folders] of [
+      ["moved", [{ ...kCave, path: "maps/den.voxelmap.json" }, kHero], kFolders],
+      ["retyped", [{ ...kCave, kind: "zone" }, kHero], kFolders],
+      ["removed", [kCave], kFolders],
+      ["added", [kCave, kHero, record("den", "voxelmap", "den.voxelmap.json")], kFolders],
+      ["folder removed", [kCave, kHero], ["maps"]],
+      ["folder added", [kCave, kHero], [...kFolders, "props"]]
+    ] as const) {
+      assert.equal(layout.matches(records, folders), false, change);
+    }
   });
 
   test("has the folders listed and those its records sit under", () => {
     const layout = new CatalogLayout([kCave], ["props"]);
 
-    assert.ok(layout.hasFolder("props"));
-    assert.ok(layout.hasFolder("maps"));
-    assert.ok(!layout.hasFolder("map"));
-    assert.ok(!layout.hasFolder("models"));
+    assert.deepEqual(
+      ["props", "maps", "map", "models"].map((folder) => layout.hasFolder(folder)),
+      [true, true, false, false]
+    );
+  });
+});
+
+describe("CollapsedFolders", () => {
+  const collapsed = new CollapsedFolders(["maps", "maps/caves", "sounds"]);
+
+  test("reveals a folder by opening it and every folder above it", () => {
+    assert.deepEqual(
+      collapsed.reveal(AssetPath.parse("maps/caves")).paths,
+      new Set(["sounds"])
+    );
+    assert.deepEqual(
+      collapsed.reveal(AssetPath.parse("maps")).paths,
+      new Set(["maps/caves", "sounds"])
+    );
+    assert.equal(collapsed.reveal(AssetPath.ROOT), collapsed);
   });
 
-  test("detects an added or removed folder", () => {
-    assert.ok(!kLayout.matches([kCave, kHero], ["maps"]));
-    assert.ok(!kLayout.matches([kCave, kHero], ["maps", "models", "props"]));
+  test("follows a moved folder, keeping its old paths", () => {
+    assert.deepEqual(
+      collapsed.follow(AssetPath.parse("maps"), AssetPath.parse("world")).paths,
+      new Set(["maps", "maps/caves", "sounds", "world", "world/caves"])
+    );
+  });
+
+  test("forgets only the folders that left the catalog", () => {
+    const after = new CatalogLayout([], ["maps"]);
+
+    assert.deepEqual(
+      collapsed.forgetRemoved(new CatalogLayout([], ["maps", "maps/caves"]), after).paths,
+      new Set(["maps", "sounds"])
+    );
+    assert.equal(collapsed.forgetRemoved(CatalogLayout.EMPTY, after), collapsed);
   });
 });

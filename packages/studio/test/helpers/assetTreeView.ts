@@ -6,85 +6,49 @@ import {
 } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
-import { AssetKindSet } from "../../src/catalog/AssetKindSet.ts";
-import type { CompanionLinks } from "../../src/catalog/CompanionChoice.ts";
 import { BrowserState } from "../../src/browser/BrowserState.ts";
+import { AssetPath } from "../../src/catalog/AssetPath.ts";
+import type { AssetTreeNode } from "../../src/catalog/AssetTreeModel.ts";
+import type { CompanionLinks } from "../../src/catalog/CompanionChoice.ts";
 import { AssetTreeView } from "../../src/shell/assets/AssetTreeView.ts";
 import type {
+  AssetDropQuestions,
   KindFilterSource,
   OccupancySource
 } from "../../src/shell/assets/AssetTreeViewOptions.ts";
-import type { FakeTreeCatalog } from "./assetTree.ts";
+import {
+  kindEntry,
+  kindSet,
+  record
+} from "./assets.ts";
+import { FakeTreeCatalog } from "./assetTree.ts";
 import { recordErrors } from "./notifications.ts";
 
 // CONSTANTS
-export const MAP_RECORD: AssetRecordData = {
-  id: "map-1",
-  kind: "voxelmap",
-  path: "maps/overworld.voxelmap.json"
-};
-export const MODEL_RECORD: AssetRecordData = {
-  id: "model-1",
-  kind: "voxelmodel",
-  path: "maps/hero.voxelmodel.json"
-};
+export const MAP_RECORD = record("map-1", "voxelmap", "maps/overworld.voxelmap.json");
+export const MODEL_RECORD = record("model-1", "voxelmodel", "maps/hero.voxelmodel.json");
 export const MODEL_MAX_CONTENT_BYTES = 12 * 1024 * 1024;
-export const CATALOG_MAX_CONTENT_BYTES = 16 * 1024 * 1024;
-export const TREE_KINDS = new AssetKindSet({
-  kinds: [
-    {
-      kind: "voxelmap",
-      label: "Voxel map",
-      extension: ".voxelmap.json",
-      extensions: [".voxelmap.json"],
-      companions: ["blockset"]
-    },
-    {
-      kind: "blockset",
-      label: "Blockset",
-      extension: ".blockset.json",
-      extensions: [".blockset.json"]
-    },
-    {
-      kind: "voxelmodel",
-      label: "Voxel model",
-      extension: ".voxelmodel.json",
-      extensions: [".voxelmodel.json"],
-      convertsFrom: [".vox"],
-      maxContentBytes: MODEL_MAX_CONTENT_BYTES
-    },
-    {
-      kind: "pixelart",
-      label: "Pixel art",
-      extension: ".pixelart",
-      extensions: [".pixelart"],
-      convertsFrom: [".png"]
-    }
-  ],
-  editors: [
-    {
-      package: "@jolly-pixel/editor.voxel-map",
-      kinds: ["voxelmap"]
-    },
-    {
-      package: "@jolly-pixel/editor.voxel-model",
-      kinds: ["voxelmodel"]
-    }
-  ],
-  maxContentBytes: CATALOG_MAX_CONTENT_BYTES
-});
-
-export interface TreeViewProbe {
-  view: AssetTreeView;
-  browserState: BrowserState;
-  notifications: NotificationQueue;
-  errors: string[];
-  created: string[];
-  revealed: string[];
-  prompted: string[];
-}
+export const TREE_KINDS = kindSet([
+  kindEntry("voxelmap", "Voxel map", [".voxelmap.json"], {
+    companions: ["blockset"]
+  }),
+  kindEntry("blockset", "Blockset", [".blockset.json"]),
+  kindEntry("voxelmodel", "Voxel model", [".voxelmodel.json"], {
+    convertsFrom: [".vox"],
+    maxContentBytes: MODEL_MAX_CONTENT_BYTES
+  }),
+  kindEntry("pixelart", "Pixel art", [".pixelart"], {
+    convertsFrom: [".png"]
+  })
+], {
+  "voxel-map": ["voxelmap"],
+  "voxel-model": ["voxelmodel"]
+}, 16 * 1024 * 1024);
 
 export interface TreeViewOptions {
+  records?: AssetRecordData[];
+  folders?: string[];
+  edges?: Record<string, string[]>;
   sharing?: boolean;
   picks?: Array<File | null>;
   kindFilter?: KindFilterSource;
@@ -95,18 +59,17 @@ export interface TreeViewOptions {
 }
 
 export function treeView(
-  catalog: FakeTreeCatalog,
   options: TreeViewOptions = {}
-): TreeViewProbe {
+) {
   const {
+    records = [MAP_RECORD],
+    folders = ["maps"],
     sharing = false,
     picks = [],
-    kindFilter = null,
-    presence = null,
-    acceptLargeFiles = false,
     companionLinks = null,
     browserState = new BrowserState(new MemoryStorageAdapter())
   } = options;
+  const catalog = new FakeTreeCatalog(records, folders, options.edges);
   const notifications = new NotificationQueue();
   const errors: string[] = [];
   const created: string[] = [];
@@ -115,25 +78,23 @@ export function treeView(
   const view = new AssetTreeView({
     catalog,
     kinds: TREE_KINDS,
-    kindFilter,
-    presence,
+    kindFilter: options.kindFilter ?? null,
+    presence: options.presence ?? null,
     browserState,
     prompts: {
-      open: (assetId, place) => prompted.push(
-        place === "tab" ? `open ${assetId}` : `open-window ${assetId}`
-      ),
+      open: (assetId, place) => prompted.push(`open ${assetId} in a ${place}`),
       rename: (nodeId) => prompted.push(`rename ${nodeId}`),
       share: sharing ?
         (asset) => prompted.push(`share ${asset.id}`) :
         null,
-      confirmDelete: async() => {
-        prompted.push("confirm delete");
+      confirmDelete: async(deletion) => {
+        prompted.push(`delete ${deletion.assets.map(({ id }) => id).join(",")}`);
 
-        return null;
+        return { companions: false };
       },
       chooseCompanions: async(choice) => {
         for (const slot of choice.slots) {
-          const candidates = slot.candidates.map((record) => record.id);
+          const candidates = slot.candidates.map(({ id }) => id);
           prompted.push(`choose ${slot.entry.kind} ${candidates.join(",")}`);
         }
 
@@ -142,7 +103,7 @@ export function treeView(
       confirmLargeFiles: async(files) => {
         prompted.push(`confirm large ${files.map((file) => file.name).join(",")}`);
 
-        return acceptLargeFiles;
+        return options.acceptLargeFiles ?? false;
       },
       pickFile: async(accept) => {
         prompted.push(`pick ${accept.join(",")}`);
@@ -157,12 +118,59 @@ export function treeView(
   });
 
   return {
+    catalog,
     view,
     browserState,
     notifications,
     errors,
     created,
     revealed,
-    prompted
+    prompted,
+    node: (nodeId: string) => findNode(view.nodes, nodeId),
+    pending: () => pendingRows(view.nodes),
+    expanded: () => [...view.expansion.expandedIds].sort(),
+    paths: () => Array.from(catalog.records(), ({ path }) => path).sort(),
+    applyChange(): void {
+      catalog.change();
+      view.refresh();
+    },
+    showKind(
+      kind: string
+    ): void {
+      view.filter(kind);
+      view.refresh();
+    },
+    drop: (
+      files: File[],
+      conversion: AssetDropQuestions["conversion"] = async() => null
+    ) => view.importFiles(AssetPath.parse("maps"), files, {
+      conversion,
+      conflicts: async() => null
+    })
   };
+}
+
+function findNode(
+  nodes: readonly AssetTreeNode[],
+  nodeId: string
+): AssetTreeNode | undefined {
+  for (const node of nodes) {
+    const found = node.id === nodeId ? node : findNode(node.children ?? [], nodeId);
+    if (found !== undefined) {
+      return found;
+    }
+  }
+
+  return undefined;
+}
+
+function pendingRows(
+  nodes: readonly AssetTreeNode[],
+  folder = ""
+): string[] {
+  return nodes.flatMap((node) => (
+    node.pending === undefined ?
+      pendingRows(node.children ?? [], `${folder}${node.label}/`) :
+      [`${folder}${node.label}: ${node.pending}`]
+  ));
 }

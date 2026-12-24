@@ -14,37 +14,26 @@ import {
 // Import Internal Dependencies
 import { ProjectLinkList } from "../../src/project/ProjectLinkList.ts";
 
-function fullList(): ProjectLinkList {
-  return ProjectLinkList.from(Array.from(
-    { length: PROJECT_LINKS_MAX },
-    (_, index) => `https://castle.dev/${index}`
-  ));
-}
-
 describe("ProjectLinkList", () => {
-  test("adds a typed address in its normalized form, leaving the list unchanged", () => {
-    const list = ProjectLinkList.from(["https://x.com/castle"]);
+  const list = ProjectLinkList.from(["https://x.com/castle"]);
 
-    const added = list.with("  YouTube.com/@castle ");
+  test("adds a typed address in its normalized form and removes it by its address", () => {
+    for (const [text, address] of [
+      ["  YouTube.com/@castle ", "https://youtube.com/@castle"],
+      ["localhost:3000", "https://localhost:3000/"],
+      ["castle.dev:8080/play", "https://castle.dev:8080/play"]
+    ]) {
+      const added = list.with(text);
 
-    assert.deepEqual(added.toJSON(), [
-      "https://x.com/castle",
-      "https://youtube.com/@castle"
-    ]);
+      assert.deepEqual(added.toJSON(), ["https://x.com/castle", address]);
+      assert.deepEqual(added.without("https://x.com/castle").toJSON(), [address]);
+    }
     assert.deepEqual(list.toJSON(), ["https://x.com/castle"]);
   });
 
-  test("reads a host and port typed without a scheme as a web address", () => {
-    const list = ProjectLinkList.from([]);
-
-    assert.deepEqual(list.with("localhost:3000").toJSON(), ["https://localhost:3000/"]);
-    assert.deepEqual(list.with("castle.dev:8080/play").toJSON(), ["https://castle.dev:8080/play"]);
-  });
-
-  test("refuses other schemes, empty text and addresses over the length limit", () => {
-    const list = ProjectLinkList.from([]);
-
+  test("refuses a listed address, other schemes, empty text and too long an address", () => {
     for (const text of [
+      "X.com/castle",
       "   ",
       "data:text/html,castle",
       "mailto:castle@example.com",
@@ -56,20 +45,13 @@ describe("ProjectLinkList", () => {
     }
   });
 
-  test("refuses a listed address and one past the limit", () => {
-    const list = ProjectLinkList.from(["https://x.com/castle"]);
+  test("refuses an address past the limit", () => {
+    const full = ProjectLinkList.from(Array.from(
+      { length: PROJECT_LINKS_MAX },
+      (_, index) => `https://castle.dev/${index}`
+    ));
 
-    assert.throws(() => list.with("X.com/castle"), RangeError);
-    assert.equal(fullList().full, true);
-    assert.throws(() => fullList().with("https://castle.dev/more"), RangeError);
-  });
-
-  test("removes a link by its address", () => {
-    const list = ProjectLinkList.from([
-      "https://x.com/castle",
-      "https://castle.dev/"
-    ]);
-
-    assert.deepEqual(list.without("https://x.com/castle").toJSON(), ["https://castle.dev/"]);
+    assert.deepEqual([list.full, full.full], [false, true]);
+    assert.throws(() => full.with("https://castle.dev/more"), RangeError);
   });
 });

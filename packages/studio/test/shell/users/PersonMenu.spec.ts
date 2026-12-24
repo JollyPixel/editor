@@ -5,62 +5,48 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import { OPEN_ASSETS_KEY } from "@jolly-pixel/server";
-
 // Import Internal Dependencies
 import { CatalogPresence } from "../../../src/catalog/CatalogPresence.ts";
-import {
-  OpenedEditors,
-  type OpenedEditorsSource
-} from "../../../src/shell/users/OpenedEditors.ts";
+import { OpenedEditors } from "../../../src/shell/users/OpenedEditors.ts";
 import {
   PersonMenu,
-  type PersonMenuHost,
   type PersonMenuSubject
 } from "../../../src/shell/users/PersonMenu.ts";
+import { record } from "../../helpers/assets.ts";
 import { FakeTreeCatalog } from "../../helpers/assetTree.ts";
 import {
   MAP_RECORD,
   MODEL_RECORD,
   TREE_KINDS
 } from "../../helpers/assetTreeView.ts";
-import {
-  chatRoomHarness,
-  type ChatRoomHarness
-} from "../../helpers/chatRoom.ts";
+import { ChatRoom } from "../../helpers/chatRoom.ts";
 
-// CONSTANTS
-const kBob: PersonMenuSubject = {
-  personId: "bob",
-  online: true,
-  watchesViewer: false
-};
-const kPixelArt = {
-  id: "art-1",
-  kind: "pixelart",
-  path: "art/hero.pixelart"
-};
-
-interface Fixture extends Disposable {
-  harness: ChatRoomHarness;
-  source: OpenedEditorsSource;
-  bob(): OpenedEditors;
-}
-
-function fixture(): Fixture {
-  const harness = chatRoomHarness("write", { username: "Ada", peerId: "ada" });
-  const presence = new CatalogPresence(harness.room);
-  const source: OpenedEditorsSource = {
-    catalog: new FakeTreeCatalog([MAP_RECORD, MODEL_RECORD, kPixelArt]),
-    kinds: TREE_KINDS,
-    presence
-  };
+function fixture() {
+  const room = new ChatRoom();
+  const presence = new CatalogPresence(room);
+  const catalog = new FakeTreeCatalog([
+    MAP_RECORD,
+    MODEL_RECORD,
+    record("art-1", "pixelart", "art/hero.pixelart")
+  ]);
+  function editors(): OpenedEditors {
+    return new OpenedEditors(presence.people.whereabouts("bob"), {
+      catalog,
+      kinds: TREE_KINDS,
+      presence
+    });
+  }
 
   return {
-    harness,
-    source,
-    bob: () => new OpenedEditors(presence.people.whereabouts("bob"), source),
+    room,
+    presence,
+    editors,
+    menu: (subject: Partial<PersonMenuSubject> = {}) => new PersonMenu({
+      personId: "bob",
+      online: true,
+      watchesViewer: false,
+      ...subject
+    }, editors()),
     [Symbol.dispose]: () => presence.dispose()
   };
 }
@@ -68,162 +54,102 @@ function fixture(): Fixture {
 function labels(
   menu: PersonMenu
 ): string[] {
-  return menu.entries.map(
-    ({ label, disabled = false }) => (disabled ? `(${label})` : label)
-  );
+  return menu.entries.map(({ label, disabled }) => (disabled ? `(${label})` : label));
 }
 
 describe("OpenedEditors", () => {
   test("lists the editors a person has open in their order, the active one marked", () => {
     using opened = fixture();
-    opened.harness.addPeer("bob-1", { username: "Bob", peerId: "bob" }, {
-      [OPEN_ASSETS_KEY]: {
-        open: [MODEL_RECORD.id, MAP_RECORD.id],
-        focused: MAP_RECORD.id
-      }
-    });
-    opened.source.presence?.showTabs([MODEL_RECORD.id], "studio:home");
+    opened.room.shows("bob", "map-1", { open: ["model-1", "map-1"] });
+    opened.presence.showTabs(["model-1"], "studio:home");
 
-    const editors = opened.bob();
+    const editors = opened.editors();
 
     assert.deepEqual(editors.rows, [
       {
-        assetId: MODEL_RECORD.id,
+        assetId: "model-1",
         title: "hero",
         path: "maps/hero.voxelmodel.json",
-        icon: TREE_KINDS.kindIcon("voxelmodel"),
+        icon: "file",
         active: false,
         mine: true
       },
       {
-        assetId: MAP_RECORD.id,
+        assetId: "map-1",
         title: "overworld",
         path: "maps/overworld.voxelmap.json",
-        icon: TREE_KINDS.kindIcon("voxelmap"),
+        icon: "file",
         active: true,
         mine: false
       }
     ]);
-    assert.equal(editors.active?.assetId, MAP_RECORD.id);
-    assert.equal(editors.unreadable, 0);
-    assert.equal(editors.place, null);
+    assert.equal(editors.active, editors.rows[1]);
+    assert.deepEqual([editors.unreadable, editors.place], [0, null]);
   });
 
   test("counts the assets it cannot open without naming them", () => {
     using opened = fixture();
-    opened.harness.addPeer("bob-1", { username: "Bob", peerId: "bob" }, {
-      [OPEN_ASSETS_KEY]: {
-        open: [MAP_RECORD.id, "secret-1", kPixelArt.id],
-        focused: "secret-1"
-      }
-    });
+    opened.room.shows("bob", "secret-1", { open: ["map-1", "secret-1", "art-1"] });
 
-    const editors = opened.bob();
+    const editors = opened.editors();
 
-    assert.deepEqual(editors.rows.map((row) => row.assetId), [MAP_RECORD.id]);
+    assert.deepEqual(editors.rows.map((row) => row.assetId), ["map-1"]);
     assert.equal(editors.unreadable, 2);
     assert.equal(editors.active, null);
-    assert.ok(editors.activeUnreadable);
-  });
-
-  test("names the page of a person who is in no editor", () => {
-    using opened = fixture();
-    opened.harness.addPeer("bob-1", { username: "Bob", peerId: "bob" }, {
-      [OPEN_ASSETS_KEY]: {
-        open: [],
-        focused: null,
-        place: "studio:settings"
-      }
-    });
-
-    const editors = opened.bob();
-
-    assert.deepEqual(editors.rows, []);
-    assert.equal(editors.place, "Settings");
-    assert.ok(!editors.activeUnreadable);
+    assert.equal(editors.activeUnreadable, true);
   });
 });
 
 describe("PersonMenu", () => {
   test("joins the active editor of a person who is in one", () => {
     using opened = fixture();
-    opened.harness.addPeer("bob-1", { username: "Bob", peerId: "bob" }, {
-      [OPEN_ASSETS_KEY]: { open: [MAP_RECORD.id], focused: MAP_RECORD.id }
-    });
-
-    const menu = new PersonMenu(kBob, opened.bob());
+    opened.room.shows("bob", "map-1");
+    const menu = opened.menu();
     const asked: string[] = [];
-    const host: PersonMenuHost = {
-      dispatchEvent: (event) => {
+    const host = {
+      dispatchEvent: (event: Event) => {
         asked.push(`${event.type} ${JSON.stringify((event as CustomEvent).detail)}`);
 
         return true;
       },
       showOpenedEditors: () => asked.push("opened editors")
     };
-    const ran = menu.entries.map((entry) => menu.run(entry.id, host));
-    const foreign = menu.run("kick", host);
 
-    assert.deepEqual(labels(menu), [
-      "Opened editors…",
-      "Join active editor",
-      "In-eye"
-    ]);
-    assert.equal(menu.joinable, MAP_RECORD.id);
-    assert.deepEqual(ran, [true, true, true]);
-    assert.ok(!foreign);
+    assert.deepEqual(labels(menu), ["Opened editors…", "Join active editor", "In-eye"]);
+    assert.equal(menu.joinable, "map-1");
+    assert.deepEqual(
+      [...menu.entries.map((entry) => entry.id), "kick"].map((id) => menu.run(id, host)),
+      [true, true, true, false]
+    );
     assert.deepEqual(asked, [
       "opened editors",
-      `asset-open {"assetId":"${MAP_RECORD.id}","joinPeer":"bob"}`,
+      "asset-open {\"assetId\":\"map-1\",\"joinPeer\":\"bob\"}",
       "in-eye-start {\"personId\":\"bob\"}"
     ]);
   });
 
-  test("greys the join with its reason", () => {
+  test("greys each entry with its reason", () => {
     using opened = fixture();
-    const absent = new PersonMenu(kBob, opened.bob());
-    const offline = new PersonMenu({ ...kBob, online: false }, opened.bob());
-    opened.harness.addPeer("bob-1", { username: "Bob", peerId: "bob" }, {
-      [OPEN_ASSETS_KEY]: {
-        open: [MAP_RECORD.id],
-        focused: null,
-        place: "studio:home"
-      }
-    });
-    const home = new PersonMenu(kBob, opened.bob());
-    opened.harness.patchPresence("bob-1", {
-      [OPEN_ASSETS_KEY]: { open: ["secret-1"], focused: "secret-1" }
-    });
-    const secret = new PersonMenu(kBob, opened.bob());
+    const absent = labels(opened.menu());
+    const offline = labels(opened.menu({ online: false }));
+    const watching = labels(opened.menu({ watchesViewer: true }));
+    opened.room.shows("bob", null, { open: ["map-1"], place: "studio:settings" });
+    const settings = labels(opened.menu());
+    opened.room.shows("bob", "secret-1");
 
-    assert.deepEqual(labels(absent), [
+    assert.deepEqual(absent, [
       "Opened editors…",
       "(Join active editor · Not in an editor)",
       "In-eye"
     ]);
-    assert.deepEqual(labels(offline), [
+    assert.deepEqual(offline, [
       "(Opened editors… · Offline)",
       "(Join active editor · Offline)",
       "(In-eye · Offline)"
     ]);
-    assert.deepEqual(labels(home), [
-      "Opened editors…",
-      "(Join active editor · On Home)",
-      "In-eye"
-    ]);
-    assert.deepEqual(labels(secret), [
-      "Opened editors…",
-      "(Join active editor · No access)",
-      "In-eye"
-    ]);
-    assert.equal(secret.joinable, null);
-  });
-
-  test("refuses to watch someone who is watching the viewer", () => {
-    using opened = fixture();
-
-    const menu = new PersonMenu({ ...kBob, watchesViewer: true }, opened.bob());
-
-    assert.equal(labels(menu).at(-1), "(In-eye · Is watching you)");
+    assert.equal(watching[2], "(In-eye · Is watching you)");
+    assert.equal(settings[1], "(Join active editor · On Settings)");
+    assert.equal(labels(opened.menu())[1], "(Join active editor · No access)");
+    assert.equal(opened.menu().joinable, null);
   });
 });

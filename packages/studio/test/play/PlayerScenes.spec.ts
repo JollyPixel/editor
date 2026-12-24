@@ -15,6 +15,7 @@ import { Systems } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
 import { PlayerScenes } from "../../src/play/PlayerScenes.ts";
+import { record } from "../helpers/assets.ts";
 import {
   SceneFiles,
   actor,
@@ -25,128 +26,73 @@ import {
 
 // CONSTANTS
 const kCatalog = new AssetCatalog([
-  new AssetRecord({
-    id: "menu-id",
-    kind: "scene",
-    path: "menu.scene.json"
-  }),
-  new AssetRecord({
-    id: "arena-id",
-    kind: "scene",
-    path: "levels/arena.scene.json"
-  }),
-  new AssetRecord({
-    id: "harbor-id",
-    kind: "scene",
-    path: "levels/harbor.scene.json"
-  }),
-  new AssetRecord({
-    id: "body-id",
-    kind: "scene",
-    path: "prefabs/body.scene.json"
-  }),
-  new AssetRecord({
-    id: "map-id",
-    kind: "voxelmap",
-    path: "levels/arena.voxelmap.json"
-  })
-]);
+  record("menu-id", "scene", "menu.scene.json"),
+  record("arena-id", "scene", "levels/arena.scene.json"),
+  record("harbor-id", "scene", "levels/harbor.scene.json"),
+  record("body-id", "scene", "prefabs/body.scene.json"),
+  record("map-id", "voxelmap", "levels/arena.voxelmap.json")
+].map((data) => new AssetRecord(data)));
 const kArena = sceneFile(scenePrefab("body-id"));
-const kBody = sceneWithActors([
-  actor("crate", {
-    components: [
-      {
-        id: "body",
-        type: "RigidBody",
-        data: {},
-        assets: {}
-      }
-    ]
-  })
-]);
+const kBody = {
+  id: "body",
+  type: "RigidBody",
+  data: {},
+  assets: {}
+};
 
 function playerScenes(
   attach: () => Promise<void> = async() => undefined
-): {
-  scenes: PlayerScenes;
-  attached: () => number;
-} {
-  let attached = 0;
-  const scenes = new PlayerScenes({
+): PlayerScenes {
+  return new PlayerScenes({
     files: new SceneFiles([
       ["menu-id", sceneFile()],
       ["arena-id", kArena],
       ["harbor-id", sceneFile(scenePrefab("body-id"))],
-      ["body-id", kBody]
+      ["body-id", sceneWithActors([actor("crate", { components: [kBody] })])]
     ]),
     catalog: kCatalog,
     components: new Systems.ComponentDefinitions(),
     physics: {
       uses: (component) => component.type === "RigidBody",
-      attach: () => {
-        attached++;
-
-        return attach();
-      }
+      attach
     }
   });
-
-  return {
-    scenes,
-    attached: () => attached
-  };
 }
 
 describe("PlayerScenes", () => {
   test("finds a scene by asset ID, by project path, or by path without its extension", async() => {
-    const { scenes } = playerScenes();
+    const scenes = playerScenes();
 
-    const found = ["arena-id", "levels/arena.scene.json", "levels/arena"].map(
-      (ref) => scenes.scene(ref)
-    );
-    await Promise.all(found.map((scene) => scene.prepare()));
+    for (const ref of ["arena-id", "levels/arena.scene.json", "levels/arena"]) {
+      const scene = scenes.scene(ref);
+      await scene.prepare();
 
-    assert.deepStrictEqual(
-      found.map((scene) => [scene.name, scene.file === kArena]),
-      [["arena", true], ["arena", true], ["arena", true]]
-    );
+      assert.equal(scene.name, "arena", ref);
+      assert.equal(scene.file, kArena, ref);
+    }
   });
 
   test("throws on a ref that names no scene of the game", () => {
-    const { scenes } = playerScenes();
+    const scenes = playerScenes();
 
     assert.throws(() => scenes.scene("map-id"), AssetKindMismatchError);
-    assert.throws(
-      () => scenes.scene("levels/arena.voxelmap.json"),
-      /No scene "levels\/arena.voxelmap.json"/
-    );
-    assert.throws(() => scenes.scene("levels/cave"), /No scene "levels\/cave"/);
+    for (const ref of ["levels/arena.voxelmap.json", "levels/cave"]) {
+      assert.throws(() => scenes.scene(ref), new RegExp(`No scene "${ref}"`));
+    }
   });
 
-  test("attaches physics once, before the first scene whose prefabs use it", async() => {
-    const { scenes, attached } = playerScenes();
+  test("attaches physics once, before the first scene that uses it, again after a failure", async() => {
+    const failure = new Error("physics backend failed to load");
+    const outcomes = [Promise.reject(failure), Promise.resolve()];
+    let attached = 0;
+    const scenes = playerScenes(() => outcomes[attached++]);
 
     await scenes.scene("menu-id").prepare();
-    const beforeArena = attached();
-    await scenes.scene("arena-id").prepare();
-    await scenes.scene("harbor-id").prepare();
-
-    assert.deepStrictEqual([beforeArena, attached()], [0, 1]);
-  });
-
-  test("attaches physics again at the next scene that uses it after a failed attach", async() => {
-    const failure = new Error("physics backend failed to load");
-    let fail = true;
-    const { scenes, attached } = playerScenes(async() => {
-      if (fail) {
-        fail = false;
-        throw failure;
-      }
-    });
-
+    assert.equal(attached, 0);
     await assert.rejects(async() => scenes.scene("arena-id").prepare(), failure);
     await scenes.scene("harbor-id").prepare();
-
-    assert.strictEqual(attached(), 2);
+    assert.equal(attached, 2);
+    await scenes.scene("arena-id").prepare();
+    assert.equal(attached, 2);
   });
 });

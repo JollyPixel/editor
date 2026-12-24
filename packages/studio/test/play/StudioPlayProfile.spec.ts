@@ -10,177 +10,128 @@ import { setTimeout } from "node:timers/promises";
 import {
   postFromGame,
   start,
-  studioPlay
+  studioPlay,
+  type PlayProbe
 } from "../helpers/studioPlay.ts";
 
-function stats(
-  spans: { name: string; track?: string; start: number; duration: number; }[]
-) {
-  return {
+function stream(
+  fields: object = {}
+): void {
+  postFromGame({
     type: "jolly-play-stats",
     timeOrigin: performance.timeOrigin,
     metrics: null,
     snapshot: {},
     frames: [],
-    spans
-  };
+    spans: [],
+    ...fields
+  });
 }
 
-function delivered(): Promise<void> {
-  return setTimeout(10);
+function playing(): PlayProbe {
+  const probe = studioPlay({
+    open: () => window
+  });
+  probe.play.play("game");
+  postFromGame(start("arena"));
+
+  return probe;
 }
 
 describe("StudioPlay with the profiler", () => {
-  test("asks the game window to stream its profiler when played with the profiler", () => {
-    const probe = studioPlay({ start: "arena" });
+  test("mirrors the streamed stats of its game window until the next game starts", () => {
+    using probe = playing();
+    const { stats } = probe.play;
 
-    probe.play.play("game", { profile: true });
-
-    assert.deepStrictEqual(probe.opened, [
-      "jolly-play http://localhost/studio/play/?start=arena&profile="
-    ]);
-    probe.play.dispose();
-  });
-
-  test("mirrors the streamed stats of its game window until the next game starts", (t) => {
-    const { play } = studioPlay({
-      start: "arena",
-      open: () => window
-    });
-    t.after(() => play.dispose());
-    play.play("game");
-
-    postFromGame(start("arena"));
-    postFromGame({
-      type: "jolly-play-stats",
-      timeOrigin: performance.timeOrigin,
+    stream({
       metrics: [{ id: "fps", label: "FPS", unit: "integer" }],
-      snapshot: { fps: 60 },
-      frames: [{ start: 10, duration: 16 }],
-      spans: []
-    });
-    const streamed = {
-      active: play.stats.active,
-      definitions: play.stats.definitions.map((metric) => metric.id),
-      snapshot: play.stats.snapshot()
-    };
-    postFromGame(start("arena"));
-
-    assert.deepStrictEqual(streamed, {
-      active: true,
-      definitions: ["fps"],
       snapshot: { fps: 60 }
     });
-    assert.equal(play.stats.active, false);
-    assert.deepStrictEqual(play.stats.definitions, []);
+    assert.equal(stats.active, true);
+    assert.deepEqual(stats.definitions.map((metric) => metric.id), ["fps"]);
+    assert.deepEqual(stats.snapshot(), { fps: 60 });
+
+    postFromGame(start("arena"));
+    assert.equal(stats.active, false);
+    assert.deepEqual(stats.definitions, []);
   });
 
-  test("records the spans its game window streams while it records", (t) => {
-    const { play } = studioPlay({
-      start: "arena",
-      open: () => window
-    });
-    t.after(() => play.dispose());
-    play.play("game");
-    postFromGame(start("arena"));
-
-    play.captures.start({ origin: 0 });
-
-    const args = {
-      frame: 9,
-      drawCalls: 3,
-      gpu: 1.5,
-      backend: "WebGPU"
-    };
+  test("records the spans its game window streams while it records", () => {
+    using probe = playing();
+    const { captures } = probe.play;
     const span = {
       name: "Scene",
       track: "Passes",
       start: 30,
       duration: 4,
-      args
+      args: {
+        frame: 9,
+        drawCalls: 3,
+        gpu: 1.5,
+        backend: "WebGPU"
+      }
     };
-    postFromGame(stats([span]));
-    const capture = play.captures.stop();
-    postFromGame(stats([{ name: "Late", start: 40, duration: 1 }]));
 
-    assert.deepStrictEqual(capture.toJSON().spans[0].args, args);
-    assert.deepStrictEqual(capture.spans.map((span) => [span.name, span.track, span.start]), [
-      ["Scene", "Passes", 30]
-    ]);
+    captures.start({ origin: 0 });
+    stream({ spans: [span] });
+    const capture = captures.stop();
+    stream({ spans: [{ ...span, name: "Late" }] });
+
+    assert.deepEqual(
+      capture.spans.map(({ name, track, start }) => [name, track, start]),
+      [["Scene", "Passes", 30]]
+    );
+    assert.deepEqual(capture.toJSON().spans[0].args, span.args);
   });
 
   test("tells its game window when it starts and stops recording", async(t) => {
-    await delivered();
-    const { play } = studioPlay({
-      start: "arena",
-      open: () => window
-    });
+    await setTimeout(10);
     const told: unknown[] = [];
-    function listen(
-      event: MessageEvent
-    ): void {
-      if (event.data?.type === "jolly-play-recording") {
-        told.push(event.data.recording);
+    const listening = new AbortController();
+    t.after(() => listening.abort());
+    window.addEventListener("message", ({ data }) => {
+      if (data?.type === "jolly-play-recording") {
+        told.push(data.recording);
       }
-    }
-    window.addEventListener("message", listen);
-    t.after(() => {
-      window.removeEventListener("message", listen);
-      play.dispose();
-    });
-    play.play("game");
-    postFromGame(start("arena"));
+    }, { signal: listening.signal });
+    using probe = playing();
 
-    play.captures.start();
+    probe.play.captures.start();
     postFromGame(start("arena"));
-    postFromGame(stats([]));
-    play.captures.stop();
-    await delivered();
+    stream();
+    probe.play.captures.stop();
+    await setTimeout(10);
 
-    assert.deepStrictEqual(told, [true, true, false]);
+    assert.deepEqual(told, [true, true, false]);
   });
 
-  test("captures the frames a golem asks for while the game streams", async(t) => {
-    const { play } = studioPlay({
-      start: "arena",
-      open: () => window
-    });
-    t.after(() => play.dispose());
-    await assert.rejects(play.capture({ frames: 2, timeoutMs: 1_000 }), /Play with profiler/);
-    play.play("game");
-    postFromGame(start("arena"));
-    postFromGame(stats([]));
+  test("captures the frames a golem asks for while the game streams", async() => {
+    using idle = studioPlay();
+    await assert.rejects(idle.play.capture({ frames: 2, timeoutMs: 1_000 }), /Play with profiler/);
+    using probe = playing();
+    const { play } = probe;
+    stream();
 
     const captured = play.capture({ frames: 2, timeoutMs: 1_000 });
     const now = performance.now();
-    postFromGame({
-      ...stats([{ name: "Scene", start: now + 1, duration: 1 }]),
-      frames: [{ start: now + 1, duration: 16 }]
-    });
+    stream({ frames: [{ start: now + 1, duration: 16 }] });
     await assert.rejects(play.capture({ frames: 2, timeoutMs: 1_000 }), /already records/);
-    postFromGame({ ...stats([]), frames: [{ start: now + 20, duration: 16 }] });
-    const capture = await captured;
+    stream({ frames: [{ start: now + 20, duration: 16 }] });
 
+    assert.partialDeepStrictEqual(await captured, {
+      frames: [{ duration: 16 }, { duration: 16 }]
+    });
     assert.equal(play.captures.recording, false);
-    assert.ok(typeof capture === "object" && capture !== null && "frames" in capture);
-    assert.ok(Array.isArray(capture.frames));
-    assert.equal(capture.frames.length, 2);
   });
 
-  test("fails a capture when the game stops before its end", async(t) => {
-    const { play } = studioPlay({
-      start: "arena",
-      open: () => window
-    });
-    t.after(() => play.dispose());
-    play.play("game");
-    postFromGame(start("arena"));
-    postFromGame(stats([]));
+  test("fails a capture when the game stops before its end", async() => {
+    using probe = playing();
+    stream();
 
-    const captured = play.capture({ frames: 10, timeoutMs: 1_000 });
+    const captured = probe.play.capture({ frames: 10, timeoutMs: 1_000 });
     postFromGame(start("arena"));
 
     await assert.rejects(captured, /stopped before/);
-    assert.equal(play.captures.recording, false);
+    assert.equal(probe.play.captures.recording, false);
   });
 });

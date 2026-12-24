@@ -69,13 +69,6 @@ export class SignInDialog {
     this.password = page.getByLabel("Password");
   }
 
-  async signIn(
-    username: string
-  ): Promise<void> {
-    await this.#fill(username);
-    await this.password.press("Enter");
-  }
-
   async register(
     username: string
   ): Promise<void> {
@@ -103,13 +96,11 @@ export class SignInDialog {
 
 export class AccountBadge {
   readonly root: Locator;
-  readonly avatar: Locator;
 
   constructor(
     page: Page
   ) {
     this.root = page.locator("#studio-actions studio-account");
-    this.avatar = this.root.locator("jolly-avatar img");
   }
 
   async openSettings(
@@ -121,14 +112,12 @@ export class AccountBadge {
 
 export class Roster {
   readonly tree: Locator;
-  readonly avatar: Locator;
   readonly openedEditors: Locator;
 
   constructor(
     page: Page
   ) {
     this.tree = page.locator("studio-users jolly-tree");
-    this.avatar = this.tree.locator("jolly-avatar img");
     this.openedEditors = page.getByRole("dialog", { name: "Opened editors" });
   }
 

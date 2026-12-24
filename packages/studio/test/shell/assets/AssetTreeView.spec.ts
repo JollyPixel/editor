@@ -6,256 +6,159 @@ import {
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
 
+// Import Third-party Dependencies
+import {
+  CATALOG_CREATE,
+  CATALOG_RENAME
+} from "@jolly-pixel/asset-server/client";
+import type { JollyReparentDetail } from "@jolly-pixel/ui";
+
 // Import Internal Dependencies
 import { AssetPath } from "../../../src/catalog/AssetPath.ts";
-import {
-  assetNodeId,
-  folderNodeId
-} from "../../../src/catalog/AssetTreeModel.ts";
-import {
-  FakeTreeCatalog,
-  findLabel,
-  pendingRows
-} from "../../helpers/assetTree.ts";
+import { assetNodeId } from "../../../src/catalog/AssetTreeModel.ts";
+import { CatalogPresence } from "../../../src/catalog/CatalogPresence.ts";
+import { LARGE_FILE_BYTES } from "../../../src/shell/assets/fileSize.ts";
+import { folderId } from "../../helpers/assets.ts";
 import {
   MAP_RECORD,
+  MODEL_MAX_CONTENT_BYTES,
   MODEL_RECORD,
-  TREE_KINDS,
-  treeView
+  treeView,
+  type TreeViewOptions
 } from "../../helpers/assetTreeView.ts";
+import { ChatRoom } from "../../helpers/chatRoom.ts";
 import { readChips } from "../../helpers/notifications.ts";
+
+// CONSTANTS
+const kMap = assetNodeId(MAP_RECORD.id);
+const kModel = assetNodeId(MODEL_RECORD.id);
+const kMaps = folderId("maps");
+
+async function replacedModel(
+  picks: Array<File | null>,
+  options: TreeViewOptions = {}
+) {
+  const tree = treeView({
+    records: [MAP_RECORD, MODEL_RECORD],
+    picks: [...picks],
+    ...options
+  });
+  for (let pick = 0; pick < picks.length; pick++) {
+    tree.view.run("replace", [kModel]);
+    await setImmediate();
+  }
+
+  return tree;
+}
 
 describe("AssetTreeView", () => {
   test("shows a new name while renaming and the old one again when the rename fails", async() => {
-    const catalog = new FakeTreeCatalog([MAP_RECORD], ["maps"]);
+    const { catalog, view, errors, node } = treeView();
     catalog.failure = "disk full";
-    const { view, errors } = treeView(catalog);
-    const nodeId = assetNodeId(MAP_RECORD.id);
-    const before = findLabel(view.nodes, nodeId);
 
-    const renaming = view.rename(nodeId, "world");
-    const during = findLabel(view.nodes, nodeId);
+    const renaming = view.rename(kMap, "world");
+    assert.equal(node(kMap)?.label, "world.voxelmap.json");
     await renaming;
 
-    assert.notEqual(during, before);
-    assert.equal(findLabel(view.nodes, nodeId), before);
+    assert.equal(node(kMap)?.label, "overworld.voxelmap.json");
     assert.equal(errors.length, 1);
   });
 
-  test("keeps a renamed folder collapsed and selected under its new path", async() => {
-    const catalog = new FakeTreeCatalog([MAP_RECORD], ["maps"]);
-    const { view, browserState } = treeView(catalog);
-    const maps = folderNodeId(AssetPath.parse("maps"));
-    const world = folderNodeId(AssetPath.parse("world"));
-    view.expansion.toggle(maps, false);
-    view.select([maps]);
-
-    await view.rename(maps, "world");
-    catalog.change();
-    view.refresh();
-
-    assert.ok(view.model.has(world));
-    assert.deepEqual(view.expansion.expandedIds, []);
-    assert.deepEqual(view.selected, [world]);
-    assert.deepEqual(browserState.collapsedFolders, new Set(["world"]));
-  });
-
-  test("hands the tree the same expanded list until a folder toggles", () => {
-    const catalog = new FakeTreeCatalog([MAP_RECORD], ["maps"]);
-    const { view } = treeView(catalog);
-    const maps = folderNodeId(AssetPath.parse("maps"));
-    const expanded = view.expansion.expandedIds;
-
-    view.select([assetNodeId(MAP_RECORD.id)]);
-    catalog.change();
-    view.refresh();
-
-    assert.deepEqual(expanded, [maps]);
-    assert.equal(view.expansion.expandedIds, expanded);
-    view.expansion.toggle(maps, false);
-    assert.deepEqual(view.expansion.expandedIds, []);
-  });
-
-  test("asks once per convertible format and adds the dropped files in the folder", async() => {
-    const catalog = new FakeTreeCatalog([MAP_RECORD], ["maps"]);
-    const { view, errors, notifications } = treeView(catalog);
-    const asked: string[] = [];
-    view.expansion.collapseAll();
-
-    await view.importFiles(AssetPath.parse("maps"), [
-      new File(["png"], "hero.png"),
-      new File(["png"], "tiles.png"),
-      new File(["vox"], "tree.vox"),
-      new File(["txt"], "notes.txt"),
-      new File(["zip"], "photos.zip")
-    ], {
-      conversion: async(group) => {
-        asked.push(group.format);
-
-        return group.format === ".png" ?
-          { convertTo: TREE_KINDS.findEntry("pixelart") ?? null } :
-          null;
-      },
-      conflicts: async() => null
+  test("badges the row of an asset when a peer opens it", () => {
+    const room = new ChatRoom();
+    using presence = new CatalogPresence(room);
+    const { node } = treeView({
+      records: [MAP_RECORD, MODEL_RECORD],
+      presence
     });
-    catalog.change();
 
-    assert.deepEqual(asked, [".png", ".vox"]);
-    assert.deepEqual(
-      [...catalog.records()].map((record) => record.path).sort(),
-      [
-        "maps/hero.pixelart",
-        "maps/notes.txt",
-        "maps/overworld.voxelmap.json",
-        "maps/photos.zip",
-        "maps/tiles.pixelart"
-      ]
-    );
-    assert.ok(view.expansion.expandedIds.includes(folderNodeId(AssetPath.parse("maps"))));
-    assert.deepEqual(errors, []);
-    assert.deepEqual(readChips(notifications), ["success Added 4 files"]);
+    assert.equal(node(kMap)?.badges, undefined);
+    room.shows("alice", MAP_RECORD.id);
+
+    assert.deepEqual(node(kMap)?.badges?.map((badge) => badge.title), ["Alice · Editing"]);
+    assert.equal(node(kModel)?.badges, undefined);
   });
 
-  test("shows dropped files as pending rows until the catalog lists them", async() => {
-    const catalog = new FakeTreeCatalog([MAP_RECORD], ["maps"]);
-    const { view, revealed } = treeView(catalog);
-    const asked: string[] = [];
-    const release = catalog.hold();
-
-    const importing = view.importFiles(AssetPath.parse("maps"), [
-      new File(["png"], "hero.png"),
-      new File(["vox"], "tree.vox"),
-      new File(["txt"], "notes.txt")
-    ], {
-      conversion: async(group) => {
-        asked.push(group.format);
-
-        return { convertTo: group.kinds[0] ?? null };
-      },
-      conflicts: async() => null
+  test("a role without the rename and create rights renames, moves and adds nothing", async() => {
+    const { catalog, view, errors, created, ...tree } = treeView({
+      folders: ["maps", "world"]
     });
+    const intoWorld: JollyReparentDetail = {
+      movedIds: [kMap],
+      targetId: folderId("world"),
+      where: "inside"
+    };
+    assert.equal(view.acceptsDrop(intoWorld), true);
+    catalog.refuse(CATALOG_RENAME, CATALOG_CREATE);
+
+    await view.rename(kMap, "world");
+    await view.move(intoWorld);
+    view.createAsset("voxelmap", AssetPath.parse("maps"));
+    await tree.drop([new File(["txt"], "notes.txt")]);
+    tree.applyChange();
+
+    assert.deepEqual(tree.paths(), [MAP_RECORD.path]);
+    assert.deepEqual(created, []);
+    assert.deepEqual(errors, ["Your role cannot add assets to this project"]);
+    assert.deepEqual([view.allows("rename", [kMap]), view.acceptsDrop(intoWorld)], [false, false]);
+  });
+
+  test("moves an asset into a folder, and deletes a folder once confirmed", async() => {
+    const { view, prompted, paths, applyChange } = treeView({
+      folders: ["maps", "world"]
+    });
+
+    await view.move({ movedIds: [kMap], targetId: folderId("world"), where: "inside" });
+    applyChange();
+    assert.deepEqual(paths(), ["world/overworld.voxelmap.json"]);
+    view.run("delete", [folderId("world")]);
+    view.run("delete", [kMaps]);
     await setImmediate();
-    const askedWhileAdding = [...asked];
-    const whileAdding = pendingRows(view.nodes);
-    release();
-    await importing;
-    const beforeEcho = pendingRows(view.nodes);
-    catalog.change();
-    view.refresh();
+    applyChange();
 
-    const added = [...catalog.byId.values()]
-      .filter(({ id }) => id !== MAP_RECORD.id);
-    assert.deepEqual(askedWhileAdding, [".png", ".vox"]);
-    assert.deepEqual(whileAdding, [
-      "maps/hero.pixelart: Converting to Pixel art",
-      "maps/notes.txt: Adding",
-      "maps/tree.voxelmodel.json: Converting to Voxel model"
-    ]);
-    assert.deepEqual(beforeEcho, whileAdding);
-    assert.deepEqual(pendingRows(view.nodes), []);
-    assert.deepEqual(added.map(({ path }) => path).sort(), [
-      "maps/hero.pixelart",
-      "maps/notes.txt",
-      "maps/tree.voxelmodel.json"
-    ]);
-    assert.equal(revealed.length, 1);
-    assert.ok(added.some(({ id }) => revealed[0] === assetNodeId(id)));
+    assert.deepEqual(prompted, [`delete ${MAP_RECORD.id}`]);
+    assert.deepEqual([paths(), view.nodes], [[], []]);
   });
 
-  test("reveals a dropped file the catalog lists before its add resolves", async() => {
-    const catalog = new FakeTreeCatalog([MAP_RECORD], ["maps"]);
-    catalog.echoBeforeReply = true;
-    const { view, revealed } = treeView(catalog);
-
-    await view.importFiles(AssetPath.parse("maps"), [
-      new File(["txt"], "notes.txt")
-    ], {
-      conversion: async() => null,
-      conflicts: async() => null
-    });
-    view.refresh();
-
-    assert.deepEqual(pendingRows(view.nodes), []);
-    assert.deepEqual(revealed, [assetNodeId("created-1")]);
-  });
-
-  test("removes the pending row of a file the catalog refuses", async() => {
-    const catalog = new FakeTreeCatalog([MAP_RECORD], ["maps"]);
-    catalog.failure = "disk full";
-    const { view, errors, revealed, notifications } = treeView(catalog);
-
-    await view.importFiles(AssetPath.parse("maps"), [
-      new File(["txt"], "notes.txt")
-    ], {
-      conversion: async() => null,
-      conflicts: async() => null
-    });
-
-    assert.deepEqual(pendingRows(view.nodes), []);
-    assert.deepEqual(errors, []);
-    assert.deepEqual(revealed, []);
-    assert.deepEqual(readChips(notifications), [
-      "error Could not add \"notes.txt\": disk full"
-    ]);
-  });
-});
-
-describe("AssetTreeView actions", () => {
   test("offers share only when the studio can share, and only on one asset", () => {
-    const catalog = new FakeTreeCatalog([MAP_RECORD], ["maps"]);
-    const maps = folderNodeId(AssetPath.parse("maps"));
-    const map = assetNodeId(MAP_RECORD.id);
-    const offline = treeView(catalog);
-    const online = treeView(catalog, { sharing: true });
+    for (const sharing of [false, true]) {
+      const { view, prompted } = treeView({ sharing });
 
-    offline.view.run("share", [map]);
-    online.view.run("share", [maps]);
-    online.view.run("share", [map]);
+      view.run("share", [kMap]);
+      view.run("share", [kMaps]);
 
-    assert.deepEqual(
-      [offline.view.allows("share", [map]), online.view.allows("share", [maps])],
-      [false, false]
-    );
-    assert.deepEqual(offline.prompted, []);
-    assert.deepEqual(online.prompted, [`share ${MAP_RECORD.id}`]);
+      assert.deepEqual(
+        [view.allows("share", [kMap]), view.allows("share", [kMaps])],
+        [sharing, false]
+      );
+      assert.deepEqual(prompted, sharing ? [`share ${MAP_RECORD.id}`] : []);
+    }
   });
 
   test("opens and renames through the page's prompts, rename on one row only", () => {
-    const catalog = new FakeTreeCatalog([MAP_RECORD, MODEL_RECORD], ["maps"]);
-    const { view, prompted } = treeView(catalog);
-    const map = assetNodeId(MAP_RECORD.id);
-    const model = assetNodeId(MODEL_RECORD.id);
+    const { view, prompted } = treeView({ records: [MAP_RECORD, MODEL_RECORD] });
 
-    view.run("open", [map]);
-    view.run("open-window", [map]);
-    view.run("rename", [map, model]);
-    view.select([model]);
+    view.run("open", [kMap]);
+    view.run("open-window", [kMap]);
+    view.run("rename", [kMap, kModel]);
+    view.select([kModel]);
     view.run("rename");
 
     assert.deepEqual(prompted, [
-      `open ${MAP_RECORD.id}`,
-      `open-window ${MAP_RECORD.id}`,
-      `rename ${model}`
+      "open map-1 in a tab",
+      "open map-1 in a window",
+      `rename ${kModel}`
     ]);
   });
 
   test("replaces an asset with a file of its format or one its kind converts, refusing others", async() => {
-    const catalog = new FakeTreeCatalog([MAP_RECORD, MODEL_RECORD], ["maps"]);
-    const { view, prompted, notifications } = treeView(catalog, {
-      picks: [
-        new File(["json"], "Hero.VoxelModel.json"),
-        new File(["vox"], "tree.vox"),
-        new File(["txt"], "notes.txt"),
-        null
-      ]
-    });
-    const model = assetNodeId(MODEL_RECORD.id);
-
-    for (let pick = 0; pick < 4; pick++) {
-      view.run("replace", [model]);
-      await setImmediate();
-    }
-    view.run("replace", [assetNodeId(MAP_RECORD.id), model]);
+    const { catalog, view, prompted, notifications } = await replacedModel([
+      new File(["json"], "Hero.VoxelModel.json"),
+      new File(["vox"], "tree.vox"),
+      new File(["txt"], "notes.txt"),
+      null
+    ]);
+    view.run("replace", [kMap, kModel]);
 
     assert.deepEqual(catalog.replaced, [
       { assetId: MODEL_RECORD.id, content: "json", from: undefined },
@@ -267,18 +170,35 @@ describe("AssetTreeView actions", () => {
       "success Replaced \"hero.voxelmodel.json\": with \"tree.vox\"",
       "success Replaced \"hero.voxelmodel.json\": with \"Hero.VoxelModel.json\""
     ]);
-    assert.deepEqual(new Set(prompted), new Set(["pick .voxelmodel.json,.vox"]));
+    assert.deepEqual([...new Set(prompted)], ["pick .voxelmodel.json,.vox"]);
     assert.equal(prompted.length, 4);
   });
 
+  test("refuses a replacement over its kind's limit and sends a large one once confirmed", async() => {
+    for (const acceptLargeFiles of [false, true]) {
+      const { catalog, errors, prompted } = await replacedModel(
+        [MODEL_MAX_CONTENT_BYTES, LARGE_FILE_BYTES].map(
+          (size) => new File([new Uint8Array(size + 1)], "new.voxelmodel.json")
+        ),
+        { acceptLargeFiles }
+      );
+
+      assert.deepEqual(errors, [
+        "Could not replace \"hero.voxelmodel.json\": \"new.voxelmodel.json\" is larger than 12 MiB"
+      ]);
+      assert.equal(prompted.at(-1), "confirm large new.voxelmodel.json");
+      assert.equal(catalog.replaced.length, acceptLargeFiles ? 1 : 0);
+    }
+  });
+
   test("turns the replace notification into the catalog's refusal", async() => {
-    const catalog = new FakeTreeCatalog([MODEL_RECORD], []);
-    catalog.failure = "disk full";
-    const { view, errors, notifications } = treeView(catalog, {
+    const { catalog, view, errors, notifications } = treeView({
+      records: [MODEL_RECORD],
       picks: [new File(["json"], "Hero.VoxelModel.json")]
     });
+    catalog.failure = "disk full";
 
-    view.run("replace", [assetNodeId(MODEL_RECORD.id)]);
+    view.run("replace", [kModel]);
     await setImmediate();
 
     assert.deepEqual(errors, []);

@@ -5,76 +5,64 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import type { AssetRecordData } from "@jolly-pixel/asset";
-
 // Import Internal Dependencies
-import {
-  ExportTargets,
-  type ExportUser
-} from "../../../src/shell/export/ExportTargets.ts";
+import { ExportTargets } from "../../../src/shell/export/ExportTargets.ts";
 import { GAME_SECTION } from "../../../src/shell/settings/SettingsSections.ts";
+import { record } from "../../helpers/assets.ts";
 
 // CONSTANTS
-const kScene: AssetRecordData = {
-  id: "scene-1",
-  kind: "scene",
-  path: "scenes/main.scene.json"
-};
-const kUnused = Promise.withResolvers<never>().promise;
-const kSignedIn: ExportUser = {
-  online: true,
-  exportGame: () => kUnused,
-  exportProject: () => kUnused
-};
-const kOffline: ExportUser = {
-  online: false,
-  exportGame: () => kUnused
-};
-const kTargets = ExportTargets.offeredTo(kSignedIn);
+const kScene = record("scene-1", "scene", "scenes/main.scene.json");
+
+function pending(): Promise<never> {
+  return Promise.withResolvers<never>().promise;
+}
+
+function disabled(
+  targets: ExportTargets
+): string[] {
+  return targets.options()
+    .filter((option) => option.disabled === true)
+    .map((option) => option.value);
+}
 
 describe("ExportTargets", () => {
-  test("opens on the target picked last time while it can export", () => {
-    const cases = [
-      { remembered: "", scene: kScene, expected: "web" },
-      { remembered: "", scene: null, expected: "project" },
-      { remembered: "project", scene: kScene, expected: "project" },
-      { remembered: "web", scene: null, expected: "project" },
-      { remembered: "gone", scene: kScene, expected: "web" }
-    ];
+  const targets = ExportTargets.offeredTo({
+    online: true,
+    exportGame: pending,
+    exportProject: pending
+  });
 
-    for (const { remembered, scene, expected } of cases) {
+  test("opens on the target picked last time while it can export", () => {
+    for (const [remembered, scene, expected] of [
+      ["", kScene, "web"],
+      ["", null, "project"],
+      ["project", kScene, "project"],
+      ["web", null, "project"],
+      ["gone", kScene, "web"]
+    ] as const) {
       assert.equal(
-        kTargets.initial(remembered, scene).name,
+        targets.initial(remembered, scene).name,
         expected,
-        `remembered "${remembered}", scene ${scene === null ? "unset" : "set"}`
+        `remembered "${remembered}", scene ${scene?.id}`
       );
     }
   });
 
   test("blocks the web game until a default scene is set, pointing to its setting", () => {
-    const web = kTargets.find("web");
-    assert.ok(web);
+    const web = targets.find("web");
 
-    assert.equal(web.blocker(null)?.settingsSection, GAME_SECTION);
+    assert.equal(web?.blocker(null)?.settingsSection, GAME_SECTION);
     assert.equal(web.blocker(kScene), null);
   });
 
-  test("offers desktop and android as disabled tiles", () => {
-    const disabled = kTargets.options()
-      .filter((option) => option.disabled === true)
-      .map((option) => option.value);
+  test("offers desktop and android as disabled tiles, and only the web game offline", () => {
+    const offline = ExportTargets.offeredTo({
+      online: false,
+      exportGame: pending
+    });
 
-    assert.deepEqual(disabled, ["desktop", "android"]);
-  });
-
-  test("offers only the web game offline", () => {
-    const offline = ExportTargets.offeredTo(kOffline);
-    const disabled = offline.options()
-      .filter((option) => option.disabled === true)
-      .map((option) => option.value);
-
-    assert.deepEqual(disabled, ["desktop", "android", "project"]);
+    assert.deepEqual(disabled(targets), ["desktop", "android"]);
+    assert.deepEqual(disabled(offline), ["desktop", "android", "project"]);
     assert.equal(offline.find("project"), undefined);
     assert.equal(offline.initial("project", kScene).name, "web");
   });

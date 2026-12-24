@@ -4,78 +4,57 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
-  Welcome,
   WelcomeDefinitionError,
   type Tour,
-  type WelcomeOptions
+  type Welcome
 } from "#src/index.ts";
-import { tour } from "../helpers/tours.ts";
-import { path } from "../helpers/welcomes.ts";
+import {
+  path,
+  tour,
+  welcome
+} from "../helpers/definitions.ts";
 
 // CONSTANTS
-const kBasics = tour(undefined, { id: "editor.basics" });
-
-function options(
-  overrides: Partial<WelcomeOptions> = {}
-): WelcomeOptions {
-  return {
-    id: "editor.welcome",
-    version: 1,
-    title: "Welcome",
-    body: "",
-    paths: [path("explore"), path("quick", [kBasics])],
-    ...overrides
-  };
-}
+const kTour = tour();
 
 describe("Welcome", () => {
-  test("recommends the first path by default", () => {
-    const welcome = new Welcome(options());
+  test("recommends the first path unless another is named", () => {
+    const first = welcome();
+    const named = welcome(undefined, { recommended: "course" });
 
-    assert.equal(welcome.recommended.id, "explore");
-    assert.deepEqual([...welcome].map(({ id }) => id), ["explore", "quick"]);
-  });
-
-  test("recommends the named path", () => {
-    const welcome = new Welcome(options({ recommended: "quick" }));
-
-    assert.equal(welcome.recommended, welcome.path("quick"));
-    assert.equal(welcome.path("missing"), null);
+    assert.deepEqual([...first].map(({ id }) => id), ["explore", "course"]);
+    assert.equal(first.recommended, first.path("explore"));
+    assert.equal(named.recommended, named.path("course"));
+    assert.equal(first.path("missing"), null);
   });
 
   test("fills the path defaults and copies the tours", () => {
-    const tours = [kBasics];
-    const welcome = new Welcome(options({ paths: [path("quick", tours)] }));
+    const tours = [kTour];
+    const [quick] = welcome([path("quick", tours)]).paths;
     tours.length = 0;
 
-    const [quick] = welcome.paths;
     assert.equal(quick.effort, null);
-    assert.deepEqual(quick.tours, [kBasics]);
+    assert.deepEqual(quick.tours, [kTour]);
     assert.ok(Object.isFrozen(quick.tours));
   });
 
-  const broken: Array<[string, string, WelcomeOptions]> = [
-    ["an id that is not dotted identifiers", "id", options({ id: "editor welcome" })],
-    ["a version of zero", "version", options({ version: 0 })],
-    ["a blank title", "title", options({ title: " " })],
-    ["no paths", "paths", options({ paths: [] })],
-    ["a blank path title", "paths[0].title", options({ paths: [path("quick", [], { title: "" })] })],
-    ["a blank effort", "paths[0].effort", options({ paths: [path("quick", [], { effort: " " })] })],
-    [
-      "a path tour that is not a tour",
-      "paths[0].tours[0]",
-      options({ paths: [path("quick", ["basics" as unknown as Tour])] })
-    ],
-    ["a repeated path tour", "paths[0].tours[1].id", options({ paths: [path("quick", [kBasics, kBasics])] })],
-    ["a repeated path id", "paths[1].id", options({ paths: [path("quick"), path("quick")] })],
-    ["an unknown recommended path", "recommended", options({ recommended: "full" })]
+  const broken: Array<[string, string, () => Welcome]> = [
+    ["an id that is not dotted identifiers", "id", () => welcome(undefined, { id: "editor welcome" })],
+    ["a version of zero", "version", () => welcome(undefined, { version: 0 })],
+    ["a blank title", "title", () => welcome(undefined, { title: " " })],
+    ["no paths", "paths", () => welcome([])],
+    ["a blank path title", "paths[0].title", () => welcome([path("quick", [], { title: "" })])],
+    ["a blank effort", "paths[0].effort", () => welcome([path("quick", [], { effort: " " })])],
+    ["a path tour that is not a tour", "paths[0].tours[0]", () => welcome([
+      path("quick", ["basics" as unknown as Tour])
+    ])],
+    ["a repeated path tour", "paths[0].tours[1].id", () => welcome([path("quick", [kTour, kTour])])],
+    ["a repeated path id", "paths[1].id", () => welcome([path("quick"), path("quick")])],
+    ["an unknown recommended path", "recommended", () => welcome(undefined, { recommended: "full" })]
   ];
-  for (const [label, field, definition] of broken) {
+  for (const [label, field, define] of broken) {
     test(`names the field for ${label}`, () => {
-      assert.throws(
-        () => new Welcome(definition),
-        (error) => error instanceof WelcomeDefinitionError && error.field === field
-      );
+      assert.throws(define, (error) => error instanceof WelcomeDefinitionError && error.field === field);
     });
   }
 });

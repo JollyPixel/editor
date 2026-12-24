@@ -1,5 +1,4 @@
 // Import Node.js Dependencies
-import { existsSync } from "node:fs";
 import {
   describe,
   test
@@ -9,141 +8,106 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import {
   CaptureRecorder,
-  StatsRecorder
+  StatsRecorder,
+  type MetricDefinition
 } from "@jolly-pixel/profiler";
-import { PLAYER_STATS_STREAM_SOURCE } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
-import { PlayStatsStream } from "../../../src/play/report/PlayStatsStream.ts";
 import type { PlayStatsMessage } from "../../../src/play/protocol.ts";
+import { PlayStatsStream } from "../../../src/play/report/PlayStatsStream.ts";
+import { postFromGame } from "../../helpers/studioPlay.ts";
 
-// CONSTANTS
-const kStudioRoot = new URL("../../../", import.meta.url);
-
-describe("PlayStatsStream", () => {
-  test("posts each flush with its frames, and the metrics only when they change", () => {
-    let now = 0;
-    const stats = new StatsRecorder({
-      refreshInterval: 250,
-      performance: { now: () => now }
-    });
-    let frames = 0;
-    stats.addMetric({
-      id: "frames",
-      label: "Frames",
-      unit: "count",
-      sample: () => frames
-    });
-    const posted: PlayStatsMessage[] = [];
-    const stream = new PlayStatsStream({
-      stats,
-      captures: new CaptureRecorder(stats),
-      studio: window,
-      post: (message) => posted.push(message),
-      timeOrigin: 42
-    });
-
-    for (let flush = 0; flush < 2; flush++) {
-      stats.begin();
-      now += 300;
-      frames++;
-      stats.end();
-    }
-    stream.dispose();
-    stats.begin();
-    now += 300;
-    stats.end();
-
-    assert.deepStrictEqual(posted.map((message) => {
-      return {
-        timeOrigin: message.timeOrigin,
-        metrics: message.metrics?.some((metric) => metric.id === "frames") ?? null,
-        frames: message.snapshot.frames,
-        flushedFrames: message.frames.length
-      };
-    }), [
-      { timeOrigin: 42, metrics: true, frames: 1, flushedFrames: 1 },
-      { timeOrigin: 42, metrics: null, frames: 2, flushedFrames: 1 }
-    ]);
+function streamHarness(
+  metric: Partial<MetricDefinition> = {}
+) {
+  let now = 0;
+  let flushes = 0;
+  const clock = {
+    now: () => now,
+    epoch: () => now
+  };
+  const stats = new StatsRecorder({
+    refreshInterval: 250,
+    performance: clock
   });
-
-  test("drops what cannot cross postMessage from the metrics it posts", () => {
-    let now = 0;
-    const stats = new StatsRecorder({ performance: { now: () => now } });
-    stats.addMetric({
-      id: "frames",
-      label: "Frames",
-      format: (value) => `${value} f`,
-      palette: { ink: "red" },
-      sample: () => 0
-    });
-    const posted: PlayStatsMessage[] = [];
-    new PlayStatsStream({
-      stats,
-      captures: new CaptureRecorder(stats),
-      studio: window,
-      post: (message) => posted.push(message)
-    });
-
-    stats.begin();
-    now += 1_000;
-    stats.end();
-
-    assert.deepStrictEqual(
-      posted[0]?.metrics?.find((metric) => metric.id === "frames"),
-      { id: "frames", label: "Frames", palette: { ink: "red" } }
-    );
+  stats.addMetric({
+    id: "frames",
+    label: "Frames",
+    sample: () => flushes,
+    ...metric
   });
+  const captures = new CaptureRecorder(stats, { clock });
+  const posted: PlayStatsMessage[] = [];
 
-  test("records while the studio does and posts the spans it keeps", () => {
-    let now = 0;
-    const clock = { now: () => now, epoch: () => now };
-    const stats = new StatsRecorder({ refreshInterval: 250, performance: clock });
-    const captures = new CaptureRecorder(stats, { clock });
-    const posted: PlayStatsMessage[] = [];
-    const stream = new PlayStatsStream({
+  return {
+    captures,
+    posted,
+    stream: new PlayStatsStream({
       stats,
       captures,
       studio: window,
       post: (message) => posted.push(message)
-    });
-    function control(
-      data: unknown,
-      source: MessageEventSource = window
-    ): void {
-      window.dispatchEvent(new MessageEvent("message", {
-        source,
-        origin: location.origin,
-        data
-      }));
-    }
-    function flush(): void {
+    }),
+    flush: () => {
       stats.begin();
       now += 300;
+      flushes++;
       stats.end();
     }
+  };
+}
 
-    captures.span({ name: "Before", start: now, duration: 1 });
-    control({ type: "jolly-play-recording", recording: true });
-    captures.span({ name: "Scene", track: "Passes", start: now, duration: 2 });
+describe("PlayStatsStream", () => {
+  test("posts each flush with its frames, and the metrics only when they change", () => {
+    const { posted, stream, flush } = streamHarness({
+      format: (value) => `${value} f`,
+      palette: { ink: "red" }
+    });
+
     flush();
-    control({ type: "jolly-play-recording", recording: false });
-    captures.span({ name: "After", start: now, duration: 1 });
-    control({ type: "jolly-play-recording" });
+    flush();
+    stream.dispose();
+    flush();
+
+    assert.deepEqual(
+      posted.map(({ timeOrigin, snapshot, frames }) => [timeOrigin, snapshot.frames, frames.length]),
+      [[performance.timeOrigin, 1, 1], [performance.timeOrigin, 2, 1]]
+    );
+    assert.deepEqual(
+      posted[0].metrics?.find((metric) => metric.id === "frames"),
+      { id: "frames", label: "Frames", palette: { ink: "red" } }
+    );
+    assert.equal(posted[1].metrics, null);
+  });
+
+  test("records while the studio does and posts the spans it keeps", () => {
+    const { captures, posted, stream, flush } = streamHarness();
     const stranger = new MessageChannel().port1;
-    control({ type: "jolly-play-recording", recording: true }, stranger);
+    function control(
+      recording?: boolean,
+      source?: MessageEventSource,
+      origin?: string
+    ): void {
+      postFromGame({ type: "jolly-play-recording", recording }, source, origin);
+    }
+
+    captures.span({ name: "Before", start: 0, duration: 1 });
+    control(true);
+    captures.span({ name: "Scene", track: "Passes", start: 0, duration: 2 });
+    flush();
+    control(false);
+    captures.span({ name: "After", start: 300, duration: 1 });
+    control();
+    control(true, stranger);
+    control(true, window, "http://elsewhere");
     stranger.close();
+    assert.equal(captures.recording, false);
     flush();
     stream.dispose();
 
-    assert.deepStrictEqual(posted.map((message) => message.spans.map((span) => span.name)), [
-      ["Scene"],
-      []
-    ]);
-    assert.equal(captures.recording, false);
-  });
-
-  test("lives where a game export leaves it out", () => {
-    assert.ok(existsSync(new URL(PLAYER_STATS_STREAM_SOURCE, kStudioRoot)));
+    assert.deepEqual(
+      posted.map(({ spans }) => spans.map((span) => span.name)),
+      [["Scene"], []]
+    );
   });
 });

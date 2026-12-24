@@ -7,21 +7,14 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { recordAt } from "../../src/catalog/recordAt.ts";
+import { record } from "../helpers/assets.ts";
 
 describe("recordAt", () => {
-  test("finds the record at a path whatever its case", () => {
-    const readme = { id: "b", kind: "text", path: "readme.MD" };
+  test("finds the record at a whole path whatever its case, else nothing", () => {
+    const nested = record("a", "text", "docs/README.md");
+    const readme = record("b", "text", "readme.MD");
 
-    assert.equal(recordAt([
-      { id: "a", kind: "text", path: "docs/README.md" },
-      readme
-    ], "README.md"), readme);
-  });
-
-  test("finds nothing when no record has the path", () => {
-    assert.equal(recordAt([
-      { id: "a", kind: "text", path: "docs/README.md" },
-      { id: "b", kind: "text", path: "README.txt" }
-    ], "README.md"), null);
+    assert.equal(recordAt([nested, readme], "README.md"), readme);
+    assert.equal(recordAt([nested, record("c", "text", "README.txt")], "README.md"), null);
   });
 });

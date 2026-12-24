@@ -6,82 +6,64 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import type { ProjectsReply } from "@jolly-pixel/server";
+import type {
+  ProjectsReply,
+  ProjectSummary
+} from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import { HostedProject } from "../../src/projects/HostedProject.ts";
 
 // CONSTANTS
 const kServer = "http://localhost/jolly/";
-const kListing = {
-  unavailable: null,
-  access: {
-    join: "request",
-    listed: false,
-    description: ""
-  }
-} as const;
-const kProjects: ProjectsReply = {
-  account: {
-    id: "alice",
-    username: "Alice",
-    owner: false
-  },
-  claimed: true,
-  archives: [],
-  removal: "unlist",
-  projects: [
-    {
-      ...kListing,
-      slug: "castle",
-      membership: {
-        status: "active",
-        role: "member"
-      }
-    },
-    {
-      ...kListing,
-      slug: "forest",
-      membership: {
-        status: "pending"
-      }
-    },
-    {
-      ...kListing,
-      slug: "keep",
-      membership: null
+
+function project(
+  slug: string,
+  membership: ProjectSummary["membership"]
+): ProjectSummary {
+  return {
+    slug,
+    membership,
+    unavailable: null,
+    access: {
+      join: "request",
+      listed: false,
+      description: ""
     }
-  ]
-};
-
-function serverFetch(
-  replies: Record<string, unknown>
-): typeof globalThis.fetch {
-  return async(input) => {
-    const reply = replies[String(input)];
-
-    return reply === undefined ?
-      Response.json({ code: "not-found", message: "no route" }, { status: 404 }) :
-      Response.json(reply);
   };
 }
 
 describe("HostedProject", () => {
   test("resolves the server's pages and the other projects the account joined", async() => {
-    const fetch = serverFetch({
-      [`${kServer}api/projects/`]: kProjects
-    });
+    const reply: ProjectsReply = {
+      account: {
+        id: "alice",
+        username: "Alice",
+        owner: false
+      },
+      claimed: true,
+      archives: [],
+      removal: "unlist",
+      projects: [
+        project("castle", { status: "active", role: "member" }),
+        project("forest", { status: "pending" }),
+        project("keep", null)
+      ]
+    };
+    const requested: string[] = [];
 
-    const hosted = HostedProject.at(`${kServer}p/castle/?tab=home`, fetch);
+    const hosted = HostedProject.at(`${kServer}p/castle/?tab=home`, async(input) => {
+      requested.push(String(input));
+
+      return Response.json(reply);
+    });
 
     assert.ok(hosted !== null);
     assert.equal(hosted.slug, "castle");
     assert.equal(hosted.server.projectsPage.href, `${kServer}projects/`);
     assert.equal(hosted.server.projectPage("forest").href, `${kServer}p/forest/`);
-    assert.deepEqual(
-      (await hosted.others()).map((project) => project.slug),
-      ["forest"]
-    );
+    assert.deepEqual((await hosted.others()).map(({ slug }) => slug), ["forest"]);
+    assert.deepEqual(requested, [`${kServer}api/projects/`]);
   });
 
   test("is null for a studio served outside a projects folder", () => {

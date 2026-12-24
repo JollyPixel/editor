@@ -12,13 +12,25 @@ import {
   EditorFrames,
   type EditorFramesOptions
 } from "../../src/tabs/EditorFrames.ts";
-import { idleShare } from "./catalogShare.ts";
 import { sharedSections } from "./gameSettings.ts";
 
 // CONSTANTS
 export const FRAME_ORIGIN = "http://localhost";
 
 let current: EditorFrames | undefined;
+
+export function frameDefaults() {
+  return {
+    launchOrigin: FRAME_ORIGIN,
+    share: {
+      serve: (connector: MessagePort) => () => connector.close()
+    },
+    notifications: new NotificationQueue(),
+    preferences: new Preferences(),
+    sharedSections: sharedSections(),
+    scopes: new PreferenceScopes(SHELL_PREFERENCES, [])
+  };
+}
 
 export function editorFrames(
   options: Partial<EditorFramesOptions> = {}
@@ -27,25 +39,11 @@ export function editorFrames(
   document.body.append(container);
   current = new EditorFrames({
     container,
-    launchOrigin: FRAME_ORIGIN,
-    share: idleShare(),
-    notifications: new NotificationQueue(),
-    ...options,
-    preferences: options.preferences ?? new Preferences(),
-    sharedSections: options.sharedSections ?? sharedSections(),
-    scopes: options.scopes ?? new PreferenceScopes(SHELL_PREFERENCES, [])
+    ...frameDefaults(),
+    ...options
   });
 
   return current;
-}
-
-export function scope(): HTMLElement {
-  const element = document.createElement("jolly-scope");
-  element.setAttribute("theme", "dark");
-  element.setAttribute("density", "comfortable");
-  document.body.append(element);
-
-  return element;
 }
 
 export function frame(): HTMLIFrameElement {
@@ -56,13 +54,15 @@ export function frame(): HTMLIFrameElement {
 }
 
 export function recordPosts(
-  target: HTMLIFrameElement
-): Array<[unknown, string]> {
-  const posted: Array<[unknown, string]> = [];
-  assert.ok(target.contentWindow);
-  Object.assign(target.contentWindow, {
-    postMessage: (message: unknown, origin: string) => {
-      posted.push([message, origin]);
+  target: Window | null = frame().contentWindow,
+  ports: Transferable[] = []
+): unknown[] {
+  const posted: unknown[] = [];
+  assert.ok(target);
+  Object.assign(target, {
+    postMessage: (message: unknown, origin: string, transfer: Transferable[] = []) => {
+      posted.push(origin === FRAME_ORIGIN ? message : { misdirected: origin });
+      ports.push(...transfer);
     }
   });
 
@@ -78,6 +78,16 @@ export function postFrom(
     origin: FRAME_ORIGIN,
     data
   }));
+}
+
+export function postFromFrame(
+  data: unknown
+): void {
+  postFrom(frame().contentWindow, data);
+}
+
+export function launchFrame(): void {
+  postFromFrame({ type: "jolly-ready" });
 }
 
 export function disposeFrames(): void {

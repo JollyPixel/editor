@@ -1,19 +1,11 @@
 // Import Node.js Dependencies
 import {
-  after,
-  before,
   describe,
   test
 } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs/promises";
-import path from "node:path";
 
 // Import Third-party Dependencies
-import {
-  build,
-  createServer
-} from "vite";
 import {
   BLOCKSET_ASSET,
   VOXEL_MAP_ASSET
@@ -23,19 +15,20 @@ import {
   TEXTURE_ASSET
 } from "@jolly-pixel/asset-server";
 import { PROJECT_MANIFEST_FILE } from "@jolly-pixel/server";
-import {
-  listen,
-  voxelMapProject
-} from "@jolly-pixel/server/testing";
+import { voxelMapProject } from "@jolly-pixel/server/testing";
+import { build } from "vite";
 
 // Import Internal Dependencies
 import { projectManifest } from "../../../vite/project/manifest.ts";
-import {
-  createTempDir,
-  removeTempDir
-} from "../../helpers/tempDir.ts";
+import { devServer } from "../../helpers/devServer.ts";
+import { TempDir } from "../../helpers/tempDir.ts";
 
 // CONSTANTS
+const kKindDefaults = {
+  convertsFrom: [],
+  companions: [],
+  parts: []
+};
 const kManifest = {
   editors: [
     {
@@ -49,24 +42,19 @@ const kManifest = {
   kinds: [
     {
       ...BLOCKSET_ASSET,
-      convertsFrom: [],
-      extensions: [BLOCKSET_ASSET.extension],
-      companions: [],
-      parts: []
+      ...kKindDefaults,
+      extensions: [BLOCKSET_ASSET.extension]
     },
     {
       ...VOXEL_MAP_ASSET,
-      convertsFrom: [],
+      ...kKindDefaults,
       extensions: [VOXEL_MAP_ASSET.extension],
-      companions: [BLOCKSET_ASSET.kind],
-      parts: []
+      companions: [BLOCKSET_ASSET.kind]
     },
     {
       ...TEXTURE_ASSET,
-      convertsFrom: [],
+      ...kKindDefaults,
       extensions: [".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".ktx2"],
-      companions: [],
-      parts: [],
       preview: "server"
     }
   ],
@@ -89,68 +77,24 @@ const kManifest = {
 };
 
 describe("projectManifest", () => {
-  let root: string;
-
-  before(async() => {
-    root = await createTempDir("studio-manifest-");
-    await fs.writeFile(
-      path.join(root, "index.html"),
-      "<script type=\"module\" src=\"./main.ts\"></script>"
-    );
-    await fs.writeFile(
-      path.join(root, "main.ts"),
-      "document.title = \"studio\";\n"
-    );
-  });
-
-  after(async() => {
-    await removeTempDir(root);
-  });
-
-  test("serves the editors and the kinds on the dev server", async() => {
-    const vite = await createServer({
-      root,
-      configFile: false,
-      logLevel: "silent",
-      appType: "custom",
-      server: {
-        middlewareMode: true
-      },
-      plugins: [projectManifest(voxelMapProject(root, "/pkg/dist"))]
+  test("gives the editors and the kinds, served by the dev server or written on build", async() => {
+    await using dir = await TempDir.create({
+      "index.html": "<script type=\"module\" src=\"./main.ts\"></script>",
+      "main.ts": "document.title = \"studio\";\n"
     });
-    await using server = await listen(vite.middlewares);
+    const plugins = [projectManifest(voxelMapProject(dir.root, "/pkg/dist"))];
+    await using server = await devServer(dir.root, plugins);
 
-    try {
-      const response = await server.fetch(`/${PROJECT_MANIFEST_FILE}`);
+    const response = await server.fetch(`/${PROJECT_MANIFEST_FILE}`);
+    assert.equal(response.headers.get("content-type"), "application/json; charset=utf-8");
+    assert.deepEqual(await response.json(), kManifest);
 
-      assert.strictEqual(
-        response.headers.get("content-type"),
-        "application/json; charset=utf-8"
-      );
-      assert.deepEqual(await response.json(), kManifest);
-    }
-    finally {
-      await vite.close();
-    }
-  });
-
-  test("writes the editors and the kinds on build", async() => {
-    const outDir = path.join(root, "out");
     await build({
-      root,
+      root: dir.root,
       configFile: false,
       logLevel: "silent",
-      build: {
-        outDir
-      },
-      plugins: [projectManifest(voxelMapProject(root, "/pkg/dist"))]
+      plugins
     });
-
-    assert.deepEqual(
-      JSON.parse(
-        await fs.readFile(path.join(outDir, PROJECT_MANIFEST_FILE), "utf8")
-      ),
-      kManifest
-    );
+    assert.deepEqual(JSON.parse(await dir.read(`dist/${PROJECT_MANIFEST_FILE}`)), kManifest);
   });
 });

@@ -6,10 +6,9 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { definePreferences } from "@jolly-pixel/preferences";
 import {
-  type EditorScopes,
-  ProjectRights
+  ProjectRights,
+  type EditorScopes
 } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
@@ -17,43 +16,23 @@ import {
   SHELL_PREFERENCES,
   STUDIO_PREFERENCES
 } from "../../../shared/preferences.ts";
-import { AssetKindSet } from "../../../src/catalog/AssetKindSet.ts";
-import { SettingsSections } from "../../../src/shell/settings/SettingsSections.ts";
+import {
+  SettingsSections,
+  type SettingsSectionsOptions
+} from "../../../src/shell/settings/SettingsSections.ts";
+import {
+  kindEntry,
+  kindSet
+} from "../../helpers/assets.ts";
+import {
+  chordScope,
+  toggleScope
+} from "../../helpers/preferenceScopes.ts";
 
 // CONSTANTS
-const kPixelArt = definePreferences({
-  name: "pixel-art",
-  label: "Pixel art",
-  fields: {
-    grid: {
-      type: "boolean",
-      label: "Grid",
-      default: false
-    }
-  }
-});
-const kPixelArtKeys = definePreferences({
-  name: "pixel-art-keybindings",
-  label: "Pixel art",
-  fields: {
-    rotate: {
-      type: "chord",
-      label: "Rotate",
-      default: ["r"]
-    }
-  }
-});
-const kVoxelMap = definePreferences({
-  name: "voxel-map",
-  label: "Voxel map",
-  fields: {
-    lighting: {
-      type: "boolean",
-      label: "Lighting",
-      default: true
-    }
-  }
-});
+const kPixelArt = toggleScope("pixel-art", "Pixel art");
+const kPixelArtKeys = chordScope("pixel-art-keybindings", "Pixel art");
+const kVoxelMap = toggleScope("voxel-map", "Voxel map");
 const kVoxelMapEditor: EditorScopes = {
   name: "voxel-map",
   kinds: ["voxelmap"],
@@ -66,55 +45,20 @@ const kPixelArtEditor: EditorScopes = {
   scopes: [kPixelArt, kPixelArtKeys],
   shared: []
 };
-const kKinds = new AssetKindSet({
-  kinds: [
-    {
-      kind: "voxelmap",
-      label: "Voxel map",
-      extension: ".voxelmap.json",
-      extensions: [".voxelmap.json"],
-      icon: "kind:voxelmap"
-    },
-    {
-      kind: "pixelart",
-      label: "Pixel art",
-      extension: ".pixelart.json",
-      extensions: [".pixelart.json"],
-      icon: "kind:pixelart"
-    },
-    {
-      kind: "blockset",
-      label: "Blockset",
-      extension: ".blockset.json",
-      extensions: [".blockset.json"]
-    }
-  ],
-  editors: [],
-  maxContentBytes: 1024
-});
-const kEveryRight = new ProjectRights({
+const kEveryRight = {
   share: true,
   export: true,
   readSettings: true,
   editSettings: true,
   audit: true,
   manageAccess: true
-});
-
-function outline(
-  settings: SettingsSections
-): Record<string, Record<string, string[]>> {
-  return Object.fromEntries(settings.tabs.map((tab) => [
-    tab.id,
-    Object.fromEntries(tab.groups.map(
-      (group) => [group.id, group.sections.map((section) => section.id)]
-    ))
-  ]));
-}
+};
+const kYou = ["account", "appearance", "studio", "access-keys"];
+const kAllEditors = ["viewport", "color-picker"];
 
 function sections(
   rights = ProjectRights.NONE,
-  editors: EditorScopes[] = [kVoxelMapEditor, kPixelArtEditor]
+  options: Partial<SettingsSectionsOptions> = {}
 ): SettingsSections {
   return new SettingsSections({
     user: {
@@ -122,7 +66,7 @@ function sections(
       rights
     },
     shellScopes: [...SHELL_PREFERENCES.scopes, ...SHELL_PREFERENCES.common],
-    editors,
+    editors: [kVoxelMapEditor, kPixelArtEditor],
     kindPackages: [
       {
         name: "@jolly-pixel/asset.voxel-map",
@@ -137,148 +81,189 @@ function sections(
         sceneComponents: []
       }
     ],
-    kinds: kKinds
+    kinds: kindSet([
+      kindEntry("voxelmap", "Voxel map", [".voxelmap.json"], { icon: "kind:voxelmap" }),
+      kindEntry("pixelart", "Pixel art", [".pixelart.json"], { icon: "kind:pixelart" }),
+      kindEntry("blockset", "Blockset", [".blockset.json"])
+    ]),
+    ...options
   });
 }
 
-describe("SettingsSections", () => {
+function offlineSections(
+  shellScopes: SettingsSectionsOptions["shellScopes"]
+): SettingsSections {
+  return new SettingsSections({
+    user: {
+      online: false,
+      rights: ProjectRights.NONE
+    },
+    shellScopes
+  });
+}
+
+function outline(
+  settings: SettingsSections
+): Record<string, Record<string, string[]>> {
+  return Object.fromEntries(settings.tabs.map((tab) => [
+    tab.id,
+    Object.fromEntries(tab.groups.map(
+      (group) => [group.id, group.sections.map((section) => section.id)]
+    ))
+  ]));
+}
+
+function page(
+  settings: SettingsSections,
+  id: string
+) {
+  const section = settings.find(id);
+  assert.ok(section?.kind === "preferences", id);
+
+  return {
+    label: section.label,
+    icon: section.icon,
+    forms: section.forms.map((scope) => scope.name),
+    keys: section.keyBindings.map((scope) => scope.name)
+  };
+}
+
+describe("SettingsSections under You", () => {
   test("groups editor pages after You, each scope under the editor declaring it", () => {
     const settings = sections();
 
     assert.deepEqual(outline(settings), {
       you: {
-        you: [
-          "account",
-          "appearance",
-          "studio",
-          "access-keys"
-        ],
-        "all-editors": ["viewport", "color-picker"],
+        you: kYou,
+        "all-editors": kAllEditors,
         editors: ["editor:voxel-map", "editor:pixel-art"]
       }
     });
-    const pixelArt = settings.find("editor:pixel-art");
-    assert.ok(pixelArt?.kind === "preferences");
-    assert.equal(pixelArt.label, "Pixel art");
-    assert.equal(pixelArt.icon, "kind:pixelart");
-    assert.deepEqual(pixelArt.forms, [kPixelArt]);
-    assert.deepEqual(pixelArt.keyBindings, [kPixelArtKeys]);
-    const voxelMap = settings.find("editor:voxel-map");
-    assert.ok(voxelMap?.kind === "preferences");
-    assert.deepEqual(voxelMap.forms, [kVoxelMap]);
-    assert.deepEqual(voxelMap.keyBindings, []);
+    assert.deepEqual(page(settings, "editor:pixel-art"), {
+      label: "Pixel art",
+      icon: "kind:pixelart",
+      forms: ["pixel-art"],
+      keys: ["pixel-art-keybindings"]
+    });
+    assert.deepEqual(page(settings, "editor:voxel-map"), {
+      label: "Voxel map",
+      icon: "kind:voxelmap",
+      forms: ["voxel-map"],
+      keys: []
+    });
   });
 
   test("shows a shared scope under the first editor reading it when no editor declares it", () => {
-    const voxelMap = sections(ProjectRights.NONE, [kVoxelMapEditor]).find("editor:voxel-map");
+    const { forms, keys } = page(
+      sections(undefined, { editors: [kVoxelMapEditor] }),
+      "editor:voxel-map"
+    );
 
-    assert.ok(voxelMap?.kind === "preferences");
-    assert.deepEqual(voxelMap.forms, [kVoxelMap, kPixelArt]);
-    assert.deepEqual(voxelMap.keyBindings, [kPixelArtKeys]);
-  });
-
-  test("gives every page an icon", () => {
-    const missing = [...sections(kEveryRight)]
-      .filter((section) => section.icon === undefined)
-      .map((section) => section.id);
-
-    assert.deepEqual(missing, []);
+    assert.deepEqual(forms, ["voxel-map", "pixel-art"]);
+    assert.deepEqual(keys, ["pixel-art-keybindings"]);
   });
 
   test("leaves out a group with no section and the Project tab without project rights", () => {
-    const settings = sections(ProjectRights.NONE, []);
-
-    assert.deepEqual(outline(settings), {
+    assert.deepEqual(outline(sections(undefined, { editors: [] })), {
       you: {
-        you: [
-          "account",
-          "appearance",
-          "studio",
-          "access-keys"
-        ],
-        "all-editors": ["viewport", "color-picker"]
+        you: kYou,
+        "all-editors": kAllEditors
       }
     });
   });
 
-  test("has an Account page but no Access keys without an account", () => {
-    const settings = new SettingsSections({
-      user: {
-        online: false,
-        rights: ProjectRights.NONE
-      },
-      shellScopes: [STUDIO_PREFERENCES]
-    });
+  test("gathers the shell scopes into Appearance, Studio, Viewport and Color picker", () => {
+    const settings = sections();
 
-    assert.equal(settings.first?.id, "account");
-    assert.equal(settings.find("access-keys"), undefined);
+    for (const [id, forms, keys] of [
+      ["appearance", ["studio"], []],
+      ["studio", ["studio-general", "lantern"], []],
+      ["viewport", ["runtime", "camera"], ["camera"]],
+      ["color-picker", ["color-picker"], []]
+    ] as const) {
+      const shown = page(settings, id);
+
+      assert.deepEqual([shown.forms, shown.keys], [forms, keys], id);
+    }
+    assert.deepEqual(
+      settings.shortcutScopes.map((scope) => scope.name),
+      ["camera", "pixel-art-keybindings"]
+    );
   });
 
-  test("gives an offline project the Game page under the id Play links to", () => {
-    const settings = new SettingsSections({
-      user: {
-        online: false,
-        rights: ProjectRights.NONE
-      },
-      shellScopes: [STUDIO_PREFERENCES]
-    });
+  test("offline, keeps the Account and Game pages, and a page for each scope no other lists", () => {
+    const settings = offlineSections([STUDIO_PREFERENCES, toggleScope("tours", "Tours")]);
 
-    assert.deepEqual(outline(settings).project, {
-      project: ["project-game"]
+    assert.deepEqual(outline(settings), {
+      you: {
+        you: ["account", "appearance", "tours"]
+      },
+      project: {
+        project: ["project-game"]
+      }
     });
+    assert.equal(settings.first?.id, "account");
     assert.equal(settings.find("project-game")?.kind, "offline-game");
   });
+});
 
-  test("shows only the settings pages to a role that reads settings without managing access", () => {
-    const settings = sections(new ProjectRights({
-      ...kEveryRight.toJSON(),
-      audit: false,
-      manageAccess: false
-    }));
+describe("SettingsSections under Project", () => {
+  const everything = sections(new ProjectRights(kEveryRight));
 
-    const { project } = outline(settings);
-    assert.deepEqual(Object.keys(project), ["project", "assets"]);
-    assert.equal(settings.find("project-invitations"), undefined);
+  test("shows the sections the role reads", () => {
+    const project = ["project-general", "project-game", "project-storage"];
+    const members = ["project-access", "project-invitations", "project-audit"];
+    const assets = ["kind-package:@jolly-pixel/asset.voxel-map"];
+    for (const [refused, expected] of [
+      [[], { project, members, assets }],
+      [["audit", "manageAccess"], { project, assets }],
+      [["readSettings", "audit", "manageAccess"], undefined]
+    ] as const) {
+      const rights = new ProjectRights({
+        ...kEveryRight,
+        ...Object.fromEntries(refused.map((right) => [right, false]))
+      });
+
+      assert.deepEqual(outline(sections(rights)).project, expected, refused.join());
+    }
   });
 
-  test("puts Access keys under You, the sections the role reads and kind packages under Project", () => {
-    const settings = sections(kEveryRight);
-    const { you: { you }, project: { project, members, assets } } = outline(settings);
-    assert.deepEqual(you.slice(-1), ["access-keys"]);
-    assert.equal(settings.tabHolding("editor:pixel-art")?.id, "you");
-    assert.equal(settings.tabHolding("project-audit")?.id, "project");
-    assert.deepEqual(project, [
-      "project-general",
-      "project-game",
-      "project-storage"
-    ]);
-    assert.deepEqual(members, [
-      "project-access",
-      "project-invitations",
-      "project-audit"
-    ]);
-    assert.deepEqual(assets, ["kind-package:@jolly-pixel/asset.voxel-map"]);
-    const kindPackage = sections(kEveryRight)
-      .find("kind-package:@jolly-pixel/asset.voxel-map");
+  test("names a kind package after its kinds and finds the tab holding a page", () => {
+    const kindPackage = everything.find("kind-package:@jolly-pixel/asset.voxel-map");
+
     assert.ok(kindPackage?.kind === "kind-package");
     assert.equal(kindPackage.label, "Voxel map, Blockset");
     assert.equal(kindPackage.icon, "kind:voxelmap");
+    assert.ok(everything.ids.includes("project-audit"));
+    assert.equal(everything.tabHolding("editor:pixel-art")?.id, "you");
+    assert.equal(everything.tabHolding("project-audit")?.id, "project");
+  });
 
-    const reader = sections(new ProjectRights({
-      ...kEveryRight.toJSON(),
-      readSettings: false,
-      audit: false,
-      manageAccess: false
-    }));
-    assert.deepEqual(reader.ids, [
-      "account",
-      "appearance",
-      "studio",
-      "access-keys",
-      "viewport",
-      "color-picker",
-      "editor:voxel-map",
-      "editor:pixel-art"
-    ]);
+  test("gives every page an icon and keeps single-column pages narrow", () => {
+    const pages = [...everything];
+
+    assert.deepEqual(pages.filter(({ icon }) => icon === undefined), []);
+    assert.deepEqual(
+      pages.filter(({ wide }) => wide !== true).map(({ id }) => id),
+      ["account", "access-keys", "kind-package:@jolly-pixel/asset.voxel-map"]
+    );
+  });
+
+  test("counts the pending access requests on Invitations only", () => {
+    const roster = {
+      requests: ["ada", "bob"].map((username) => {
+        return {
+          id: username,
+          username
+        };
+      })
+    };
+
+    assert.deepEqual(
+      [...everything]
+        .map((section) => [section.id, section.pending?.(roster) ?? 0])
+        .filter(([, count]) => count !== 0),
+      [["project-invitations", 2]]
+    );
   });
 });

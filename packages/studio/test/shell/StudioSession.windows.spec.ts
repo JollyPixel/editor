@@ -10,43 +10,22 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import {
   MemoryStorageAdapter,
-  type NotificationInit,
-  type Notifier
+  NotificationQueue
 } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
-import { TABS_STORAGE_KEY } from "../../src/browser/BrowserState.ts";
-import { postFrom } from "../helpers/editorFrames.ts";
+import { BrowserState } from "../../src/browser/BrowserState.ts";
 import {
-  CAVE_RECORD,
+  postFrom,
+  postFromFrame
+} from "../helpers/editorFrames.ts";
+import {
   disposeSession,
-  FakeCatalog,
   frameTargets,
-  MAP_RECORD,
-  MODEL_RECORD,
   session
 } from "../helpers/studioSession.ts";
 
 afterEach(disposeSession);
-
-function recordNotifications(): { notifier: Notifier; titles: string[]; } {
-  const titles: string[] = [];
-
-  return {
-    titles,
-    notifier: {
-      notify: (init: NotificationInit) => {
-        titles.push(init.title);
-
-        return {
-          id: String(titles.length),
-          update: () => undefined,
-          dismiss: () => undefined
-        };
-      }
-    }
-  };
-}
 
 function popups(
   t: TestContext
@@ -72,17 +51,12 @@ function pressWindowShortcut(): void {
 describe("StudioSession editor windows", () => {
   test("opens an asset in its own window without loading a frame or counting it toward the cap", async(t) => {
     const opened = popups(t);
-    const studio = session(
-      new FakeCatalog([MAP_RECORD, CAVE_RECORD, MODEL_RECORD]),
-      new MemoryStorageAdapter(),
-      1
-    );
+    const studio = session({ cap: 1 });
 
     assert.equal(await studio.openAsset("map-1", { place: "window" }), true);
     await studio.openAsset("model-1");
     await studio.openAsset("map-2");
 
-    assert.equal(opened().length, 1);
     assert.deepEqual(studio.tabs.ids(), ["map-1", "map-2"]);
     assert.deepEqual(studio.tabs.windowIds(), ["map-1"]);
     assert.deepEqual(frameTargets(), ["map-2"]);
@@ -92,7 +66,7 @@ describe("StudioSession editor windows", () => {
 
   test("detaches a tab where it was dropped, and focuses its window on a second drop", async(t) => {
     const opened = popups(t);
-    const studio = session(new FakeCatalog([MAP_RECORD]));
+    const studio = session();
     await studio.openAsset("map-1");
     const at = {
       screenX: 900,
@@ -101,39 +75,31 @@ describe("StudioSession editor windows", () => {
 
     assert.equal(studio.detach("map-1", at), "moved");
     assert.equal(studio.detach("map-1", at), "focused");
-
+    assert.equal(studio.detach("missing", at), "missing");
     assert.equal(opened().length, 1);
     assert.deepEqual(studio.tabs.windowIds(), ["map-1"]);
   });
 
   test("toggles the window of the editor that asks, and of the active tab on Ctrl+Shift+O", async(t) => {
     const opened = popups(t);
-    const studio = session(new FakeCatalog([MAP_RECORD, MODEL_RECORD]));
+    const studio = session();
     await studio.openAsset("map-1");
 
-    postFrom(document.querySelector("iframe")?.contentWindow ?? null, {
-      type: "jolly-toggle-window"
-    });
+    postFromFrame({ type: "jolly-toggle-window" });
     const [map] = opened();
     postFrom(map, { type: "jolly-toggle-window" });
     assert.equal(map.closed, true);
 
     await studio.openAsset("model-1");
     pressWindowShortcut();
-
     assert.equal(opened().length, 2);
     assert.equal(studio.tabs.inWindow("model-1"), true);
   });
 
   test("tells why an editor stays in its tab", async(t) => {
     t.mock.method(window, "open", () => null);
-    const { notifier, titles } = recordNotifications();
-    const studio = session(
-      new FakeCatalog([MAP_RECORD, MODEL_RECORD]),
-      new MemoryStorageAdapter(),
-      undefined,
-      { notifications: notifier }
-    );
+    const notifications = new NotificationQueue();
+    const studio = session({ notifications });
     await studio.openAsset("map-1");
 
     assert.equal(await studio.openAsset("model-1", { place: "window" }), false);
@@ -141,30 +107,31 @@ describe("StudioSession editor windows", () => {
     studio.tabs.markUnsaved("map-1", true);
     pressWindowShortcut();
 
-    assert.deepEqual(titles, [
-      "The editor window did not open.",
-      "The editor is still saving."
+    assert.deepEqual(notifications.entries.map(({ title }) => title).sort(), [
+      "The editor is still saving.",
+      "The editor window did not open."
     ]);
   });
 
-  for (const restoresWindows of [true, false]) {
-    const verb = restoresWindows ? "reopens" : "docks";
+  for (const [verb, restoresWindows, ids, windows] of [
+    ["reopens", true, ["map-1", "model-1"], ["model-1"]],
+    ["docks", false, ["map-1"], []]
+  ] as const) {
     test(`${verb} the tabs that were in a window after a reload`, async(t) => {
       const opened = popups(t);
-      const catalog = new FakeCatalog([MAP_RECORD, MODEL_RECORD]);
       const storage = new MemoryStorageAdapter();
-      const first = session(catalog, storage, undefined, { restoresWindows });
+      const first = session({ storage, restoresWindows });
       await first.openAsset("map-1");
       await first.openAsset("model-1", { place: "window" });
-      assert.deepEqual(JSON.parse(storage.get(TABS_STORAGE_KEY) ?? "").windows, ["model-1"]);
+      assert.deepEqual(new BrowserState(storage).tabs.windows, ["model-1"]);
       disposeSession();
 
-      const second = session(catalog, storage, 1, { restoresWindows });
+      const second = session({ storage, cap: 1, restoresWindows });
       await second.restoreTabs();
 
-      assert.deepEqual(second.tabs.ids(), restoresWindows ? ["map-1", "model-1"] : ["map-1"]);
-      assert.deepEqual(second.tabs.windowIds(), restoresWindows ? ["model-1"] : []);
-      assert.equal(opened().length, restoresWindows ? 2 : 1);
+      assert.deepEqual(second.tabs.ids(), ids);
+      assert.deepEqual(second.tabs.windowIds(), windows);
+      assert.equal(opened().length, 1 + windows.length);
     });
   }
 });

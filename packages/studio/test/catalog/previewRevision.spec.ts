@@ -11,55 +11,27 @@ import {
   type PreviewRevisionCatalog
 } from "../../src/catalog/previewRevision.ts";
 
-function createCatalog(
+function findRevision(
+  assetId: string,
   revisions: Record<string, string>
-): PreviewRevisionCatalog {
-  const catalog = {
-    record: (assetId: string) => (
-      assetId in revisions ?
-        {
-          revision: revisions[assetId]
-        } :
-        undefined
-    ),
+): string {
+  return previewRevision({
+    record: (id: string) => (id in revisions ? { revision: revisions[id] } : undefined),
     dependencies: {
-      transitiveDependencies: (assetId: string) => (
-        assetId === "model" ?
-          [
-            {
-              id: "texture",
-              kind: "pixelart"
-            }
-          ] :
-          []
-      )
+      transitiveDependencies: (id: string) => (id === "model" ? [{ id: "texture" }] : [])
     }
-  };
-
-  return catalog as unknown as PreviewRevisionCatalog;
+  } as unknown as PreviewRevisionCatalog, assetId);
 }
 
 describe("previewRevision", () => {
-  test("keys an asset without dependencies on its own revision", () => {
-    const catalog = createCatalog({ texture: "t1" });
-
-    assert.strictEqual(previewRevision(catalog, "texture"), "t1");
-  });
-
-  test("changes when a dependency moves alone", () => {
-    const before = previewRevision(
-      createCatalog({ model: "r1", texture: "t1" }),
-      "model"
-    );
-    const after = previewRevision(
-      createCatalog({ model: "r1", texture: "t2" }),
-      "model"
-    );
-
-    assert.notStrictEqual(after, before);
-    assert.strictEqual(
-      previewRevision(createCatalog({ model: "r1", texture: "t2" }), "model"),
-      after
-    );
+  test("keys an asset on its own revision and those of its dependencies", () => {
+    for (const [assetId, revisions, expected] of [
+      ["texture", { texture: "t1" }, "t1"],
+      ["model", { model: "r1", texture: "t1" }, "r1 texture@t1"],
+      ["model", { model: "r1", texture: "t2" }, "r1 texture@t2"],
+      ["model", {}, " texture@"]
+    ] as const) {
+      assert.equal(findRevision(assetId, revisions), expected);
+    }
   });
 });

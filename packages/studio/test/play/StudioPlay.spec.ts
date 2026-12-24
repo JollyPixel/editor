@@ -21,93 +21,59 @@ import {
 } from "../helpers/studioPlay.ts";
 
 describe("StudioPlay", () => {
-  test("plays the default scene, else the scene of the active tab", () => {
-    const withDefault = studioPlay({ start: "arena", active: "menu" });
-    const withoutDefault = studioPlay({ active: "menu" });
+  test("opens the default scene or the active one, on the offline project if any", () => {
+    for (const [options, scope, query] of [
+      [{ active: "menu" }, "game", "?start=arena"],
+      [{ active: "menu" }, "scene", "?start=menu"],
+      [{ active: "menu", start: null }, "game", "?start=menu"],
+      [{ query: { offline: "studio" } }, "game", "?start=arena&offline=studio"],
+      [{ active: "grass" }, "scene", null],
+      [{ start: "grass" }, "game", null]
+    ] as const) {
+      using probe = studioPlay(options);
 
-    withDefault.play.play("game");
-    withoutDefault.play.play("game");
-
-    assert.deepStrictEqual(withDefault.opened, [
-      "jolly-play http://localhost/studio/play/?start=arena"
-    ]);
-    assert.deepStrictEqual(withoutDefault.opened, [
-      "jolly-play http://localhost/studio/play/?start=menu"
-    ]);
-    withDefault.play.dispose();
-    withoutDefault.play.dispose();
+      assert.equal(probe.play.play(scope), query !== null);
+      assert.deepEqual(probe.opened, query === null ? [] : [`jolly-play /studio/play/${query}`]);
+    }
   });
 
-  test("opens an offline game with the offline project in the play URL", () => {
-    const offline = studioPlay({ start: "arena", query: { offline: "studio" } });
-
-    offline.play.play("game");
-
-    assert.deepStrictEqual(offline.opened, [
-      "jolly-play http://localhost/studio/play/?start=arena&offline=studio"
-    ]);
-    offline.play.dispose();
-  });
-
-  test("asks the game window for the performance HUD while the setting is on", () => {
+  test("asks the game window for the profiler, and for the HUD while the setting is on", () => {
     let stats = true;
-    const probe = studioPlay({ start: "arena", stats: () => stats });
+    using probe = studioPlay({ stats: () => stats });
 
     probe.play.play("game");
     stats = false;
     probe.play.play("game");
+    probe.play.play("game", { profile: true });
 
-    assert.deepStrictEqual(probe.opened, [
-      "jolly-play http://localhost/studio/play/?start=arena&stats=",
-      "jolly-play http://localhost/studio/play/?start=arena"
+    assert.deepEqual(probe.opened, [
+      "jolly-play /studio/play/?start=arena&stats=",
+      "jolly-play /studio/play/?start=arena",
+      "jolly-play /studio/play/?start=arena&profile="
     ]);
-    probe.play.dispose();
   });
 
-  test("plays the current scene only from a scene tab", () => {
-    const fromScene = studioPlay({ start: "arena", active: "menu" });
-    const fromTexture = studioPlay({ start: "arena", active: "grass" });
-
-    assert.strictEqual(fromScene.play.play("scene"), true);
-    assert.strictEqual(fromTexture.play.play("scene"), false);
-
-    assert.deepStrictEqual(fromScene.opened, [
-      "jolly-play http://localhost/studio/play/?start=menu"
-    ]);
-    assert.deepStrictEqual(fromTexture.opened, []);
-    fromScene.play.dispose();
-    fromTexture.play.dispose();
-  });
-
-  test("ignores a default scene that is gone or not a scene", () => {
-    const { play, opened } = studioPlay({ start: "grass" });
-
-    assert.strictEqual(play.defaultScene, null);
-    assert.strictEqual(play.play("game"), false);
-    assert.deepStrictEqual(opened, []);
-    play.dispose();
-  });
-
-  test("announces a change when the default scene changes", () => {
-    const { play, project } = studioPlay();
+  test("announces a change when the default scene changes, until disposed", () => {
+    const { play, project } = studioPlay({ start: "grass" });
     let changes = 0;
     play.addEventListener(PLAY_CHANGE, () => changes++);
+    assert.deepEqual([play.defaultScene], [null]);
 
     project.game = { start: "arena" };
     project.dispatchEvent(new Event(GAME_CHANGE));
     play.dispose();
     project.dispatchEvent(new Event(GAME_CHANGE));
 
-    assert.strictEqual(changes, 1);
-    assert.strictEqual(play.defaultScene?.id, "arena");
+    assert.equal(changes, 1);
+    assert.equal(play.defaultScene?.id, "arena");
   });
 
   test("announces a launch each time the game window opens", () => {
     let blocked = false;
-    const { play, opened } = studioPlay({
-      start: "arena",
+    using probe = studioPlay({
       open: () => (blocked ? null : window)
     });
+    const { play, opened } = probe;
     const launches: number[] = [];
     play.addEventListener(PLAY_LAUNCH, () => launches.push(opened.length));
 
@@ -117,70 +83,47 @@ describe("StudioPlay", () => {
     blocked = true;
     play.play("game");
 
-    assert.deepStrictEqual(launches, [1, 2]);
-    play.dispose();
+    assert.deepEqual(launches, [1, 2]);
   });
 
   test("logs the runs and messages of the game window it opened, and no other", () => {
-    const { play } = studioPlay({
-      start: "arena",
-      open: () => window
-    });
-
-    window.dispatchEvent(new MessageEvent("message", { data: logs("stray") }));
-    play.play("game");
-    postFromGame(start("arena"));
-    postFromGame(logs("boom"));
-    play.dispose();
-    postFromGame(logs("after dispose"));
-
-    assert.deepStrictEqual(play.log.rows.map(describeRow), [
-      "run levels/arena.scene.json",
-      "error boom"
-    ]);
-  });
-
-  test("logs the messages of a game window opened before the studio reloaded", (t) => {
-    const { play } = studioPlay({ start: "arena" });
-    t.after(() => {
-      window.name = "";
-      play.dispose();
-    });
-    window.name = "jolly-play";
-
-    window.dispatchEvent(new MessageEvent("message", {
-      data: logs("boom"),
-      origin: location.origin,
-      source: window
-    }));
-
-    assert.deepStrictEqual(play.log.rows.map(describeRow), ["error boom"]);
-  });
-
-  test("starts a run in its log each time a game starts, which may clear the runs before", (t) => {
     let clears = false;
     const { play } = studioPlay({
-      start: "arena",
       open: () => window,
       log: new PlayLog({ clearsOnStart: () => clears })
     });
-    t.after(() => play.dispose());
+    function rows(): string[] {
+      return play.log.rows.map(describeRow);
+    }
+
+    postFromGame(logs("too early"));
     play.play("game");
-
+    postFromGame(logs("stray"), null);
     postFromGame(start("arena"));
-    postFromGame(logs("first"));
+    postFromGame(logs("boom"));
     postFromGame(start("gone"));
-    const kept = play.log.rows.map(describeRow);
-    clears = true;
-    postFromGame(start("arena"));
-
-    assert.deepStrictEqual(kept, [
+    assert.deepEqual(rows(), [
       "run levels/arena.scene.json",
-      "error first",
+      "error boom ×1",
       "run gone"
     ]);
-    assert.deepStrictEqual(play.log.rows.map(describeRow), [
-      "run levels/arena.scene.json"
-    ]);
+
+    clears = true;
+    postFromGame(start("arena"));
+    play.dispose();
+    postFromGame(logs("after dispose"));
+    assert.deepEqual(rows(), ["run levels/arena.scene.json"]);
+  });
+
+  test("logs the messages of a game window opened before the studio reloaded", (t) => {
+    using probe = studioPlay();
+    t.after(() => {
+      window.name = "";
+    });
+
+    window.name = "jolly-play";
+    postFromGame(logs("boom"));
+
+    assert.deepEqual(probe.play.log.rows.map(describeRow), ["error boom ×1"]);
   });
 });

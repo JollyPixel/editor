@@ -11,7 +11,7 @@ import { OPEN_ASSETS_KEY } from "@jolly-pixel/server";
 // Import Internal Dependencies
 import type { AssetOccupancy } from "../../src/catalog/AssetOccupancy.ts";
 import { CatalogPresence } from "../../src/catalog/CatalogPresence.ts";
-import { chatRoomHarness } from "../helpers/chatRoom.ts";
+import { ChatRoom } from "../helpers/chatRoom.ts";
 
 function occupants(
   occupancy: AssetOccupancy,
@@ -23,263 +23,151 @@ function occupants(
 }
 
 describe("CatalogPresence", () => {
-  test("lists each peer on the assets it has open, the focused ones first", () => {
-    const harness = chatRoomHarness();
-    using presence = new CatalogPresence(harness.room);
+  test("lists each other person on the assets they have open, the focused ones first", () => {
+    const room = new ChatRoom();
+    using presence = new CatalogPresence(room);
 
-    harness.addPeer("bob", { username: "Bob" }, {
-      [OPEN_ASSETS_KEY]: { open: ["map-1"], focused: null }
-    });
-    harness.addPeer("alice", { username: "Alice" }, {
-      [OPEN_ASSETS_KEY]: { open: ["map-1", "model-1"], focused: "map-1" }
-    });
-    harness.addPeer("builder", { username: "Builder" }, {
-      [OPEN_ASSETS_KEY]: { open: [], focused: "scene-1" }
-    });
-    harness.addPeer("old", { username: "Old" }, {
-      [OPEN_ASSETS_KEY]: ["map-1"]
-    });
+    room.shows("bob", null, { open: ["map-1"] });
+    room.shows("alice", "map-1", { open: ["map-1", "model-1"] });
+    room.shows("builder", "scene-1", { open: [] });
+    room.shows("ada-2", "map-1");
+    room.addPeer("old", { presence: { [OPEN_ASSETS_KEY]: ["map-1"] } });
 
     assert.deepEqual(occupants(presence.occupancy, "map-1"), ["Alice (editing)", "Bob"]);
     assert.deepEqual(occupants(presence.occupancy, "model-1"), ["Alice"]);
     assert.deepEqual(occupants(presence.occupancy, "scene-1"), ["Builder (editing)"]);
   });
 
-  test("leaves out the other connections of the local person", () => {
-    const harness = chatRoomHarness("write", { username: "Ada", peerId: "ada" });
-    using presence = new CatalogPresence(harness.room);
+  test("follows a peer that changes tabs, name or leaves, until disposed", () => {
+    const room = new ChatRoom();
+    const presence = new CatalogPresence(room);
+    let changes = 0;
+    presence.addEventListener("change", () => changes++);
+    room.shows("alice", "map-1");
 
-    harness.addPeer("other-tab", { username: "Ada", peerId: "ada" }, {
-      [OPEN_ASSETS_KEY]: { open: ["map-1"], focused: "map-1" }
-    });
-    harness.addPeer("bob", { username: "Bob", peerId: "bob" }, {
-      [OPEN_ASSETS_KEY]: { open: ["map-1"], focused: null }
-    });
-
-    assert.deepEqual(occupants(presence.occupancy, "map-1"), ["Bob"]);
-  });
-
-  test("follows a peer that changes tabs or leaves", () => {
-    const harness = chatRoomHarness();
-    using presence = new CatalogPresence(harness.room);
-    harness.addPeer("alice", { username: "Alice" }, {
-      [OPEN_ASSETS_KEY]: { open: ["map-1"], focused: "map-1" }
-    });
-
-    harness.patchPresence("alice", {
-      [OPEN_ASSETS_KEY]: { open: ["map-1", "model-1"], focused: "model-1" }
-    });
-    const switched = presence.occupancy;
-    harness.removePeer("alice");
-
-    assert.deepEqual(occupants(switched, "map-1"), ["Alice"]);
-    assert.deepEqual(occupants(switched, "model-1"), ["Alice (editing)"]);
+    room.shows("alice", "model-1", { open: ["map-1", "model-1"] });
+    assert.deepEqual(occupants(presence.occupancy, "map-1"), ["Alice"]);
+    assert.deepEqual(occupants(presence.occupancy, "model-1"), ["Alice (editing)"]);
+    room.patchPeerProfile("alice", { username: "Alicia" });
+    assert.deepEqual(occupants(presence.occupancy, "map-1"), ["Alicia"]);
+    room.removePeer("alice");
     assert.ok(presence.occupancy.isEmpty);
+
+    presence.dispose();
+    const before = changes;
+    room.shows("bob", "map-1");
+    room.patchPeerProfile("bob", { username: "Bobby" });
+    assert.equal(changes, before);
   });
 
   test("publishes the open tabs, with the focused asset or the page shown instead", () => {
-    const harness = chatRoomHarness();
+    const room = new ChatRoom();
+    const open = ["map-1", "model-1"];
     let now = 0;
-    using presence = new CatalogPresence(harness.room, () => ++now);
+    using presence = new CatalogPresence(room, () => ++now);
 
     presence.takeAttention();
+    presence.watch(null);
     presence.showTabs(["map-1"], "map-1");
-    presence.showTabs(["map-1", "model-1"], "studio:home");
-    presence.showTabs(["map-1", "model-1"], "studio:home");
-    presence.showTabs(["map-1", "model-1"], "studio:settings");
-    presence.showTabs(["map-1", "model-1"], "studio:settings", "project-game");
-    presence.showTabs(["map-1", "model-1"], "map-1", "project-game");
+    presence.showTabs(open, "studio:home");
+    presence.showTabs(open, "studio:home");
+    presence.showTabs(open, "studio:settings", "project-game");
+    presence.showTabs(open, "map-1", "project-game");
+    presence.takeAttention();
 
-    assert.deepEqual(harness.published, [
-      {
-        [OPEN_ASSETS_KEY]: {
-          open: ["map-1"],
-          focused: "map-1",
-          activeAt: 1
-        }
-      },
-      {
-        [OPEN_ASSETS_KEY]: {
-          open: ["map-1", "model-1"],
-          focused: null,
-          place: "studio:home",
-          activeAt: 2
-        }
-      },
-      {
-        [OPEN_ASSETS_KEY]: {
-          open: ["map-1", "model-1"],
-          focused: null,
-          place: "studio:settings",
-          activeAt: 3
-        }
-      },
-      {
-        [OPEN_ASSETS_KEY]: {
-          open: ["map-1", "model-1"],
-          focused: null,
-          place: "studio:settings",
-          section: "project-game",
-          activeAt: 4
-        }
-      },
-      {
-        [OPEN_ASSETS_KEY]: {
-          open: ["map-1", "model-1"],
-          focused: "map-1",
-          activeAt: 5
-        }
-      }
+    assert.deepEqual(room.presencePatches.map((patch) => patch[OPEN_ASSETS_KEY]), [
+      { open: ["map-1"], focused: "map-1", activeAt: 1 },
+      { open, focused: null, place: "studio:home", activeAt: 2 },
+      { open, focused: null, place: "studio:settings", section: "project-game", activeAt: 3 },
+      { open, focused: "map-1", activeAt: 4 },
+      { open, focused: "map-1", activeAt: 5 }
     ]);
     assert.ok(presence.shows("model-1"));
     assert.ok(!presence.shows("scene-1"));
   });
 
-  test("publishes the same tabs again when the window takes the attention back", () => {
-    const harness = chatRoomHarness();
-    let now = 0;
-    using presence = new CatalogPresence(harness.room, () => ++now);
-
-    presence.showTabs(["map-1"], "map-1");
-    presence.takeAttention();
-
-    assert.deepEqual(harness.published.at(-1), {
-      [OPEN_ASSETS_KEY]: {
-        open: ["map-1"],
-        focused: "map-1",
-        activeAt: 2
-      }
-    });
-  });
-
   test("places a person where their most recent connection is, with every editor they have open", () => {
-    const harness = chatRoomHarness("write", { username: "Ada", peerId: "ada" });
-    using presence = new CatalogPresence(harness.room);
+    const room = new ChatRoom();
+    using presence = new CatalogPresence(room);
 
-    harness.addPeer("bob-window", { username: "Bob", peerId: "bob" }, {
-      [OPEN_ASSETS_KEY]: {
-        open: ["map-1", "model-1"],
-        focused: "map-1",
-        activeAt: 10
-      }
-    });
-    harness.addPeer("bob-desktop", { username: "Bob", peerId: "bob" }, {
-      [OPEN_ASSETS_KEY]: {
-        open: ["scene-1", "map-1"],
-        focused: "scene-1",
-        activeAt: 20
-      }
-    });
-    harness.addPeer("other-tab", { username: "Ada", peerId: "ada" }, {
-      [OPEN_ASSETS_KEY]: { open: ["map-1"], focused: "map-1" }
-    });
-    const bob = presence.people.whereabouts("bob");
+    room.shows("bob-window", "map-1", { open: ["map-1", "model-1"], activeAt: 10 });
+    room.shows("bob-desktop", "scene-1", { open: ["scene-1", "map-1"], activeAt: 20 });
+    room.shows("ada-2", "map-1");
 
-    assert.equal(bob?.personId, "bob");
-    assert.equal(bob?.peer.displayName, "Bob");
-    assert.deepEqual(bob?.open, ["scene-1", "map-1", "model-1"]);
-    assert.equal(bob?.active, "scene-1");
-    assert.equal(bob?.place, null);
+    assert.partialDeepStrictEqual(presence.people.whereabouts("bob"), {
+      personId: "bob",
+      peer: { displayName: "Bob" },
+      open: ["scene-1", "map-1", "model-1"],
+      active: "scene-1",
+      place: null
+    });
     assert.equal(presence.people.whereabouts("ada"), null);
     assert.equal(presence.people.whereabouts("carol"), null);
   });
 
+  test("names the page a person shows while no editor has their focus", () => {
+    const room = new ChatRoom();
+    using presence = new CatalogPresence(room);
+
+    room.shows("bob", null, { open: ["map-1"], place: "studio:home", section: "readme" });
+    assert.partialDeepStrictEqual(presence.people.whereabouts("bob"), {
+      active: null,
+      place: "studio:home",
+      section: "readme"
+    });
+    room.shows("bob", "map-1");
+    assert.partialDeepStrictEqual(presence.people.whereabouts("bob"), {
+      active: "map-1",
+      place: null,
+      section: null
+    });
+  });
+
   test("follows who watches whom down to the person who drives the view", () => {
-    const harness = chatRoomHarness("write", { username: "Ada", peerId: "ada" });
-    using presence = new CatalogPresence(harness.room);
-    harness.addPeer("bob-1", { username: "Bob", peerId: "bob" }, {
-      [OPEN_ASSETS_KEY]: { open: [], focused: null, watching: "carol" }
-    });
-    harness.addPeer("carol-1", { username: "Carol", peerId: "carol" }, {
-      [OPEN_ASSETS_KEY]: { open: ["map-1"], focused: "map-1" }
-    });
-    harness.addPeer("dave-1", { username: "Dave", peerId: "dave" }, {
-      [OPEN_ASSETS_KEY]: { open: [], focused: null, watching: "erin" }
-    });
-    harness.addPeer("erin-1", { username: "Erin", peerId: "erin" }, {
-      [OPEN_ASSETS_KEY]: { open: [], focused: null, watching: "ada" }
-    });
+    const room = new ChatRoom();
+    using presence = new CatalogPresence(room);
+    room.shows("bob", null, { watching: "carol" });
+    room.shows("carol", "map-1");
+    room.shows("dave", null, { watching: "erin" });
+    room.shows("erin", null, { watching: "ada" });
+    room.shows("fay", null, { watching: "gus" });
+    room.shows("gus", null, { watching: "fay" });
 
     const { people } = presence;
-    const names = people.trail("bob").map(({ peer }) => peer.displayName);
 
-    assert.deepEqual(names, ["Bob", "Carol"]);
-    assert.deepEqual(people.trail("nobody"), []);
-    assert.ok(!people.watchesLocal("bob"));
-    assert.ok(people.watchesLocal("erin"));
-    assert.ok(people.watchesLocal("dave"));
-    assert.deepEqual(
-      people.watchers().map((peer) => peer.displayName),
-      ["Dave", "Erin"]
-    );
+    for (const [personId, trail] of [
+      ["bob", ["bob", "carol"]],
+      ["dave", ["dave", "erin"]],
+      ["fay", ["fay", "gus"]],
+      ["nobody", []]
+    ] as const) {
+      assert.deepEqual(people.trail(personId).map((person) => person.personId), trail);
+    }
+    assert.deepEqual(people.watchers().map((peer) => peer.displayName), ["Dave", "Erin"]);
   });
 
   test("publishes who it watches and whom it dismissed, until they stop watching", () => {
-    const harness = chatRoomHarness("write", { username: "Ada", peerId: "ada" });
-    using presence = new CatalogPresence(harness.room, () => 1);
-    harness.addPeer("bob-1", { username: "Bob", peerId: "bob" }, {
-      [OPEN_ASSETS_KEY]: { open: [], focused: null, watching: "ada" }
-    });
+    const room = new ChatRoom();
+    using presence = new CatalogPresence(room, () => 1);
+    const published = {
+      open: [],
+      focused: null,
+      place: "studio:home",
+      activeAt: 1,
+      watching: "carol"
+    };
+    room.shows("bob", null, { watching: "ada" });
     presence.showTabs([], "studio:home");
 
     presence.watch("carol");
     presence.dismiss("bob");
-    const dismissing = harness.published.at(-1);
-    harness.patchPresence("bob-1", {
-      [OPEN_ASSETS_KEY]: { open: [], focused: null }
-    });
+    presence.dismiss("bob");
+    room.shows("bob", null);
 
-    assert.deepEqual(dismissing, {
-      [OPEN_ASSETS_KEY]: {
-        open: [],
-        focused: null,
-        place: "studio:home",
-        activeAt: 1,
-        watching: "carol",
-        dismissed: ["bob"]
-      }
-    });
-    assert.deepEqual(harness.published.at(-1), {
-      [OPEN_ASSETS_KEY]: {
-        open: [],
-        focused: null,
-        place: "studio:home",
-        activeAt: 1,
-        watching: "carol"
-      }
-    });
-  });
-
-  test("names the page a person shows while no editor has their focus", () => {
-    const harness = chatRoomHarness();
-    using presence = new CatalogPresence(harness.room);
-    harness.addPeer("bob-1", { username: "Bob", peerId: "bob" }, {
-      [OPEN_ASSETS_KEY]: {
-        open: ["map-1"],
-        focused: null,
-        place: "studio:home",
-        section: "readme",
-        activeAt: 5
-      }
-    });
-
-    const home = presence.people.whereabouts("bob");
-    harness.patchPresence("bob-1", {
-      [OPEN_ASSETS_KEY]: {
-        open: ["map-1"],
-        focused: "map-1",
-        activeAt: 6
-      }
-    });
-    const editing = presence.people.whereabouts("bob");
-    harness.removePeer("bob-1");
-
-    assert.equal(home?.active, null);
-    assert.equal(home?.place, "studio:home");
-    assert.equal(home?.section, "readme");
-    assert.equal(editing?.section, null);
-    assert.equal(editing?.active, "map-1");
-    assert.equal(editing?.place, null);
-    assert.equal(presence.people.whereabouts("bob"), null);
+    assert.deepEqual(room.presencePatches.slice(1).map((patch) => patch[OPEN_ASSETS_KEY]), [
+      published,
+      { ...published, dismissed: ["bob"] },
+      published
+    ]);
   });
 });

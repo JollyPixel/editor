@@ -7,265 +7,187 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
-  ChordConflictError,
-  InvalidPreferencesError,
+  MAX_ENTRIES_LENGTH,
   PreferenceScope,
   defineKeyBindings,
-  definePreferences
+  type PreferenceField
 } from "#src/index.ts";
+import { VIEW } from "./helpers/scopes.ts";
 
 // CONSTANTS
-const kView = definePreferences({
-  name: "view",
-  label: "View",
-  fields: {
-    grid: {
-      type: "boolean",
-      label: "Grid",
-      default: true
-    },
-    lighting: {
-      type: "enum",
-      label: "Lighting",
-      options: [
-        {
-          value: "day",
-          label: "Day"
-        },
-        {
-          value: "night",
-          label: "Night"
-        }
-      ],
-      default: "day"
-    },
-    speed: {
-      type: "range",
-      label: "Speed",
-      min: 0.25,
-      max: 4,
-      default: 1
-    },
-    frame: {
-      type: "chord",
-      label: "Frame selection",
-      default: ["f"]
-    },
-    background: {
-      type: "color",
-      label: "Background",
-      default: null
-    }
-  }
-});
-
-const kKeys = defineKeyBindings({
-  name: "keys",
-  label: "Keys",
-  defaults: {
-    undo: "Mod+z",
-    copy: "Mod+c",
-    paste: "Mod+v"
-  },
-  actions: {
-    undo: {
-      label: "Undo"
-    },
-    copy: {
-      label: "Copy",
-      group: "Clipboard"
-    },
-    paste: {
-      label: "Paste",
-      group: "Clipboard"
-    }
-  }
-});
-
-const kHeld = definePreferences({
-  name: "held",
-  label: "Held keys",
-  fields: {
-    invertY: {
-      type: "boolean",
-      label: "Invert Y",
-      group: "Look",
-      default: false
-    },
-    forward: {
-      type: "key",
-      label: "Forward",
-      group: "Fly",
-      default: ["KeyW"]
-    },
-    up: {
-      type: "key",
-      label: "Up",
-      group: "Fly",
-      default: ["Space"]
-    },
-    lookUp: {
-      type: "key",
-      label: "Look up",
-      group: "Look",
-      default: ["KeyI"]
-    }
-  }
-});
+const kEntryLength = MAX_ENTRIES_LENGTH - JSON.stringify({ a: "" }).length;
 
 describe("PreferenceScope", () => {
-  test("resolves overrides over the field defaults", () => {
-    assert.deepEqual(kView.resolve({ lighting: "night" }), {
+  test("resolves overrides over the field defaults, frozen", () => {
+    const values = VIEW.resolve({ lighting: "night", speed: 5 });
+
+    assert.deepEqual(values, {
       grid: true,
       lighting: "night",
+      undo: ["Mod+z"],
       speed: 1,
-      frame: ["f"],
-      background: null
+      background: null,
+      copy: ["Mod+c"],
+      forward: ["KeyW"],
+      tabs: {}
     });
+    assert.ok(Object.isFrozen(values));
   });
 
-  test("prunes unknown fields, refused values and defaults", () => {
-    assert.deepEqual(kView.prune({
-      grid: false,
-      lighting: "dusk",
-      speed: 1,
-      frame: ["f"],
-      retired: true
-    }), {
-      grid: false
+  test("parse and prune keep valid overrides", () => {
+    for (const [key, value, stored = value] of [
+      ["grid", false],
+      ["lighting", "night"],
+      ["speed", 0.25],
+      ["speed", 4],
+      ["background", "#A0B1C2", "#a0b1c2"],
+      ["undo", []],
+      ["undo", ["a", "b", "c", "x".repeat(64)]],
+      ["forward", ["ArrowUp", "KeyZ"]],
+      ["tabs", { a: "x".repeat(kEntryLength) }]
+    ] as const) {
+      assert.deepEqual(VIEW.parse({ [key]: value }), { [key]: stored }, key);
+      assert.deepEqual(VIEW.prune({ [key]: value }), { [key]: stored }, key);
+    }
+  });
+
+  test("parse refuses and prune drops unknown fields and invalid values", () => {
+    for (const [key, value] of [
+      ["retired", true],
+      ["grid", "yes"],
+      ["lighting", "dusk"],
+      ["speed", 0.2],
+      ["speed", 5],
+      ["background", "red"],
+      ["undo", ["a", "b", "c", "d", "e"]],
+      ["undo", [""]],
+      ["undo", ["x".repeat(65)]],
+      ["forward", ["Mod+w"]],
+      ["forward", ["KeyA", "KeyB", "KeyC", "KeyD", "KeyE"]],
+      ["tabs", { a: "x".repeat(kEntryLength + 1) }]
+    ] as const) {
+      assert.throws(() => VIEW.parse({ [key]: value }), {
+        name: "InvalidPreferencesError",
+        scope: "view"
+      }, key);
+      assert.deepEqual(VIEW.prune({ [key]: value }), {}, key);
+    }
+    assert.throws(() => VIEW.parse(null), { name: "InvalidPreferencesError" });
+    assert.deepEqual(VIEW.prune(null), {});
+  });
+
+  test("values equal to the default are not stored", () => {
+    const overrides = { undo: ["Mod+u"], tabs: { a: "1" }, speed: 2 };
+
+    assert.deepEqual(VIEW.parse(VIEW.defaults), {});
+    assert.deepEqual(VIEW.prune(VIEW.defaults), {});
+    assert.deepEqual(VIEW.update(overrides, { undo: ["Mod+z"], tabs: {} }), { speed: 2 });
+    assert.deepEqual(overrides, { undo: ["Mod+u"], tabs: { a: "1" }, speed: 2 });
+  });
+
+  test("splits binding fields from form fields, by group", () => {
+    assert.deepEqual([VIEW.form, VIEW.keyBindings].map((groups) => groups.map(
+      ({ label, fields }) => [label, fields.map(([key]) => key)]
+    )), [
+      [[null, ["grid", "speed", "tabs"]], ["Scene", ["lighting", "background"]]],
+      [[null, ["undo", "forward"]], ["Clipboard", ["copy"]]]
+    ]);
+  });
+
+  test("a chord belongs to one field, which another can take by trading", () => {
+    const conflict = {
+      name: "ChordConflictError",
+      chord: "Mod+z",
+      key: "copy",
+      owner: "undo"
+    };
+
+    assert.throws(() => VIEW.update({}, { copy: ["Mod+z"] }), conflict);
+    assert.throws(() => VIEW.update({}, { undo: ["Mod+c"] }), {
+      chord: "Mod+c",
+      key: "undo",
+      owner: "copy"
     });
-    assert.deepEqual(kView.prune("dark"), {});
+    assert.throws(
+      () => VIEW.update({ undo: ["Mod+u"] }, { copy: ["Mod+z"], undo: ["Mod+z"] }),
+      conflict
+    );
+    const traded = { undo: ["Mod+c"], copy: ["Mod+z"] };
+    assert.deepEqual(VIEW.update({}, traded), traded);
   });
 
-  test("parse refuses unknown fields and refused values", () => {
-    assert.throws(
-      () => kView.parse({ retired: true }),
-      InvalidPreferencesError
-    );
-    assert.throws(
-      () => kView.parse({ speed: 5 }),
-      InvalidPreferencesError
-    );
-    assert.throws(
-      () => kView.parse({ frame: ["a", "b", "c", "d", "e"] }),
-      InvalidPreferencesError
-    );
-    assert.throws(
-      () => kView.parse({ background: "red" }),
-      InvalidPreferencesError
-    );
-    assert.deepEqual(kView.parse({ speed: 2, grid: true }), { speed: 2 });
-    assert.deepEqual(kView.parse({ background: "#A0B1C2" }), {
-      background: "#a0b1c2"
-    });
+  test("bindings falls back to the default of a missing or invalid override", () => {
+    assert.deepEqual([...VIEW.bindings({ undo: [], copy: "Mod+x" })], [
+      ["undo", []],
+      ["forward", ["KeyW"]],
+      ["copy", ["Mod+c"]]
+    ]);
   });
 
-  test("updating a field to its default removes the override", () => {
-    const overrides = kView.update({ frame: ["g"] }, { frame: ["f"] });
+  test("round-trips through its JSON descriptor, refusing a malformed one", () => {
+    const descriptor = JSON.parse(JSON.stringify(VIEW));
 
-    assert.deepEqual(overrides, {});
+    assert.deepEqual(PreferenceScope.from(descriptor).toJSON(), VIEW.toJSON());
+    for (const malformed of [
+      { name: "View" },
+      { label: "" },
+      { fields: { grid: { type: "boolean", label: "Grid" } } }
+    ]) {
+      assert.throws(() => PreferenceScope.from({ ...descriptor, ...malformed }));
+    }
   });
 
-  test("splits chord fields from form fields, by group", () => {
-    assert.deepEqual(
-      kView.form.flatMap((group) => group.fields.map(([key]) => key)),
-      ["grid", "lighting", "speed", "background"]
-    );
-    assert.deepEqual(
-      kKeys.keyBindings.map((group) => [
-        group.label,
-        group.fields.map(([key]) => key)
-      ]),
-      [[null, ["undo"]], ["Clipboard", ["copy", "paste"]]]
-    );
-    assert.deepEqual(kKeys.form, []);
-  });
-
-  test("refuses a chord another field of the scope holds", () => {
+  test("refuses an invalid definition", () => {
+    const speed: PreferenceField = {
+      type: "range",
+      label: "Speed",
+      min: 1,
+      max: 2,
+      default: 3
+    };
+    for (const [name, field, message] of [
+      ["View", VIEW.fields.grid, /not kebab-case/],
+      ["view", speed, /refuses its default/],
+      ["view", { ...speed, min: 4 }, /min above max/]
+    ] as const) {
+      assert.throws(
+        () => new PreferenceScope({ name, label: "View", fields: { field } }),
+        { name: "InvalidPreferencesError", message }
+      );
+    }
+    const { undo } = VIEW.fields;
     assert.throws(
-      () => kKeys.update({}, { copy: ["Mod+z"] }),
-      (error: unknown) => error instanceof ChordConflictError &&
-        error.chord === "Mod+z" &&
-        error.key === "copy" &&
-        error.owner === "undo"
-    );
-    assert.throws(
-      () => kKeys.update({ undo: ["Mod+u"] }, { copy: ["Mod+z"], undo: ["Mod+z"] }),
-      ChordConflictError
+      () => new PreferenceScope({ name: "view", label: "View", fields: { undo, redo: undo } }),
+      { name: "ChordConflictError" }
     );
   });
+});
 
-  test("lists held-key fields with the bindings, refusing chords and shared keys", () => {
-    assert.deepEqual(
-      kHeld.keyBindings.map((group) => group.label),
-      ["Fly", "Look"]
-    );
-    assert.throws(
-      () => kHeld.update({}, { forward: ["Mod+w"] }),
-      (error: unknown) => error instanceof InvalidPreferencesError &&
-        !(error instanceof ChordConflictError)
-    );
-    assert.throws(
-      () => kHeld.update({}, { forward: ["Space"] }),
-      ChordConflictError
-    );
+test("defineKeyBindings declares one chord field per action", () => {
+  const keys = defineKeyBindings({
+    name: "keys",
+    label: "Keys",
+    defaults: {
+      undo: "Mod+z",
+      copy: ["Mod+c", "Mod+Insert"]
+    },
+    actions: {
+      undo: { label: "Undo" },
+      copy: { label: "Copy", group: "Clipboard" }
+    }
   });
 
-  test("accepts two fields trading chords in one update", () => {
-    assert.deepEqual(
-      kKeys.update({}, { undo: ["Mod+c"], copy: ["Mod+z"] }),
-      {
-        undo: ["Mod+c"],
-        copy: ["Mod+z"]
+  assert.deepEqual(keys.toJSON(), {
+    name: "keys",
+    label: "Keys",
+    fields: {
+      undo: { type: "chord", label: "Undo", default: ["Mod+z"] },
+      copy: {
+        type: "chord",
+        label: "Copy",
+        group: "Clipboard",
+        default: ["Mod+c", "Mod+Insert"]
       }
-    );
-  });
-
-  test("round-trips through its JSON descriptor", () => {
-    const scope = PreferenceScope.from(
-      JSON.parse(JSON.stringify(kView))
-    );
-
-    assert.equal(scope.name, "view");
-    assert.deepEqual(scope.parse({ lighting: "night" }), {
-      lighting: "night"
-    });
-  });
-
-  test("refuses a definition whose default it would refuse", () => {
-    assert.throws(() => definePreferences({
-      name: "view",
-      label: "View",
-      fields: {
-        speed: {
-          type: "range",
-          label: "Speed",
-          min: 1,
-          max: 2,
-          default: 3
-        }
-      }
-    }), InvalidPreferencesError);
-    assert.throws(() => defineKeyBindings({
-      name: "keys",
-      label: "Keys",
-      defaults: {
-        undo: "Mod+z",
-        redo: "Mod+z"
-      },
-      actions: {
-        undo: {
-          label: "Undo"
-        },
-        redo: {
-          label: "Redo"
-        }
-      }
-    }), ChordConflictError);
-    assert.throws(() => definePreferences({
-      name: "View",
-      label: "View",
-      fields: {}
-    }), InvalidPreferencesError);
+    }
   });
 });

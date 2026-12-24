@@ -6,255 +6,156 @@ import {
   test
 } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs/promises";
 import path from "node:path";
 
 // Import Third-party Dependencies
 import {
-  build,
-  createServer
-} from "vite";
-import {
   BUNDLE,
-  createDist,
-  INDEX_HTML,
-  listen
+  INDEX_HTML
 } from "@jolly-pixel/server/testing";
+import { build } from "vite";
 
 // Import Internal Dependencies
-import type { EditorPageFiles } from "../../../vite/pages/EditorPageFiles.ts";
 import { editorPages } from "../../../vite/pages/editorPages.ts";
+import { devServer } from "../../helpers/devServer.ts";
 import {
+  builtEditor,
   EDITOR_CSS,
-  voxelMapPages,
-  writeEditorPage
+  editorSources,
+  voxelMapPages
 } from "../../helpers/editorPages.ts";
-import {
-  createTempDir,
-  removeTempDir
-} from "../../helpers/tempDir.ts";
+import { TempDir } from "../../helpers/tempDir.ts";
 
 // CONSTANTS
 const kScriptUrl = /(?:src|href)="([^"]+\.js)"/g;
-const kBundledStylesheet = /href="\.\.\/\.\.\/assets\/[^"]+\.css"/;
 const kServedScript = /<script type="module" src="(\/@fs\/[^"]+)"/;
 const kStudioModule = "virtual:studio-module";
 
-async function readScripts(
-  page: string
-): Promise<string[]> {
-  const html = await fs.readFile(page, "utf8");
-
-  return Array.from(
-    html.matchAll(kScriptUrl),
-    ([, url]) => path.resolve(path.dirname(page), url)
-  );
-}
-
 describe("editorPages", () => {
-  let dist: string;
-  let root: string;
+  let editor: Awaited<ReturnType<typeof builtEditor>>;
+  let dir: TempDir;
 
   before(async() => {
-    dist = await createDist();
-    root = await createTempDir("studio-root-");
-    await fs.writeFile(
-      path.join(root, "index.html"),
-      "<script type=\"module\" src=\"./main.ts\"></script>"
-    );
-    await fs.writeFile(
-      path.join(root, "main.ts"),
-      "import { mount } from \"./shared.ts\";\nmount(\"studio\");\n"
-    );
-    await fs.writeFile(
-      path.join(root, "shared.ts"),
-      "export function mount(name: string) {\n  document.title = name;\n}\n"
-    );
+    editor = await builtEditor();
+    dir = await TempDir.create({
+      "index.html": "<script type=\"module\" src=\"./main.ts\"></script>",
+      "pages/about.html": "<script type=\"module\" src=\"../main.ts\"></script>",
+      "main.ts": "import { mount } from \"./shared.ts\";\nmount(\"studio\");\n",
+      "shared.ts": "export function mount(name: string) {\n  document.title = name;\n}\n"
+    });
   });
 
   after(async() => {
-    await removeTempDir(path.dirname(dist));
-    await removeTempDir(root);
-  });
-
-  test("serves the editor pages on the dev server", async() => {
-    const vite = await createServer({
-      root,
-      configFile: false,
-      logLevel: "silent",
-      appType: "custom",
-      server: {
-        middlewareMode: true
-      },
-      plugins: [editorPages(voxelMapPages(dist))]
-    });
-    await using server = await listen(vite.middlewares);
-
-    try {
-      const response = await server.fetch("/editors/voxel-map/");
-
-      assert.strictEqual(response.status, 200);
-      assert.strictEqual(await response.text(), INDEX_HTML);
-    }
-    finally {
-      await vite.close();
-    }
-  });
-
-  test("compiles an editor page on the dev server with the studio's plugins", async() => {
-    const editor = await createTempDir("studio-editor-page-");
-    const page = await writeEditorPage(
-      editor,
-      `import value from "${kStudioModule}";\ndocument.title = value;\n`
-    );
-    const vite = await createServer({
-      root,
-      configFile: false,
-      logLevel: "silent",
-      appType: "custom",
-      server: {
-        middlewareMode: true
-      },
-      plugins: [
-        editorPages(voxelMapPages(dist, page)),
-        {
-          name: "studio-module",
-          resolveId: (id) => (id === kStudioModule ? `\0${id}` : null),
-          load: (id) => (
-            id === `\0${kStudioModule}` ? "export default \"studio\";" : null
-          )
-        }
-      ]
-    });
-    await using server = await listen(vite.middlewares);
-
-    try {
-      const html = await (await server.fetch("/editors/voxel-map/")).text();
-      const [, script] = html.match(kServedScript) ?? [];
-      assert.ok(script, html);
-
-      const entry = await server.fetch(script);
-      assert.strictEqual(entry.status, 200);
-      assert.match(await entry.text(), /__x00__virtual:studio-module/);
-
-      const stylesheet = await server.fetch("/editors/voxel-map/main.css");
-      assert.strictEqual(await stylesheet.text(), EDITOR_CSS);
-    }
-    finally {
-      await vite.close();
-      await removeTempDir(editor);
-    }
+    await editor[Symbol.asyncDispose]();
+    await dir[Symbol.asyncDispose]();
   });
 
   function buildStudio(
-    pages: EditorPageFiles,
     outDir: string,
-    shellPages: string[] = []
+    html?: string
   ) {
     return build({
-      root,
+      root: dir.root,
       base: "./",
       configFile: false,
       logLevel: "silent",
       build: {
         outDir
       },
-      plugins: [editorPages(pages, { shellPages })]
+      plugins: [
+        editorPages(voxelMapPages(editor.dist, html), { shellPages: ["about"] })
+      ]
     });
   }
 
-  test("builds a shell page from pages/ into the folder of its route", async() => {
-    const outDir = path.join(root, "shell");
-    await fs.mkdir(path.join(root, "pages"), { recursive: true });
-    await fs.writeFile(
-      path.join(root, "pages", "about.html"),
-      "<script type=\"module\" src=\"../main.ts\"></script>"
+  async function assetScripts(
+    outDir: string,
+    page: string
+  ): Promise<string[]> {
+    const scripts = Array.from(
+      (await dir.read(`${outDir}/${page}`)).matchAll(kScriptUrl),
+      ([, url]) => path.posix.join(path.posix.dirname(page), url)
+    );
+    assert.ok(scripts.length > 0, page);
+    assert.ok(scripts.every((script) => script.startsWith("assets/")), page);
+
+    return scripts;
+  }
+
+  test("serves the built editor pages on the dev server", async() => {
+    await using server = await devServer(
+      dir.root,
+      [editorPages(voxelMapPages(editor.dist))]
     );
 
-    await buildStudio(voxelMapPages(dist), outDir, ["about"]);
-    const scripts = await readScripts(path.join(outDir, "about", "index.html"));
+    const response = await server.fetch("/editors/voxel-map/");
 
-    assert.ok(scripts.length > 0);
-    assert.ok(
-      scripts.every((script) => script.startsWith(path.join(outDir, "assets")))
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), INDEX_HTML);
+  });
+
+  test("compiles an editor page on the dev server with the studio's plugins", async() => {
+    await using sources = await editorSources(
+      `import value from "${kStudioModule}";\ndocument.title = value;\n`
     );
+    await using server = await devServer(dir.root, [
+      editorPages(voxelMapPages(editor.dist, sources.path("index.html"))),
+      {
+        name: "studio-module",
+        resolveId: (id) => (id === kStudioModule ? `\0${id}` : null),
+        load: (id) => (
+          id === `\0${kStudioModule}` ? "export default \"studio\";" : null
+        )
+      }
+    ]);
+
+    const html = await (await server.fetch("/editors/voxel-map/")).text();
+    const script = kServedScript.exec(html)?.[1];
+    assert.ok(script, html);
+    const entry = await server.fetch(script);
+
+    assert.equal(entry.status, 200);
+    assert.match(await entry.text(), /__x00__virtual:studio-module/);
+    const stylesheet = await server.fetch("/editors/voxel-map/main.css");
+    assert.equal(await stylesheet.text(), EDITOR_CSS);
+  });
+
+  test("builds the shell pages into their route and copies the built editor pages", async() => {
+    await buildStudio("out");
+
+    await assetScripts("out", "about/index.html");
+    assert.equal(await dir.read("out/editors/voxel-map/index.html"), INDEX_HTML);
+    assert.equal(await dir.read("out/editors/voxel-map/assets/index.js"), BUNDLE);
   });
 
   test("compiles an editor page with the shell into shared chunks", async() => {
-    const editor = await createTempDir("studio-editor-page-");
-    const shared = path
-      .relative(path.join(editor, "src"), path.join(root, "shared.ts"))
-      .replaceAll("\\", "/");
-    const page = await writeEditorPage(
-      editor,
+    await using sources = await editorSources("");
+    const shared = path.relative(sources.path("src"), dir.path("shared.ts")).replaceAll("\\", "/");
+    await sources.write(
+      "src/index.ts",
       `import { mount } from "${shared}";\nmount("editor");\n`
     );
-    const outDir = path.join(root, "compiled");
 
-    try {
-      await buildStudio(voxelMapPages(dist, page), outDir);
-      const editorDir = path.join(outDir, "editors", "voxel-map");
-      const shellScripts = await readScripts(path.join(outDir, "index.html"));
-      const editorScripts = await readScripts(path.join(editorDir, "index.html"));
-      const editorHtml = await fs.readFile(
-        path.join(editorDir, "index.html"),
-        "utf8"
-      );
+    await buildStudio("compiled", sources.path("index.html"));
+    const shellScripts = await assetScripts("compiled", "index.html");
+    const editorScripts = await assetScripts("compiled", "editors/voxel-map/index.html");
 
-      assert.ok(editorScripts.length > 0);
-      assert.ok(
-        editorScripts.every((script) => script.startsWith(
-          path.join(outDir, "assets")
-        ))
-      );
-      assert.ok(shellScripts.some((script) => editorScripts.includes(script)));
-      assert.match(editorHtml, kBundledStylesheet);
-      assert.strictEqual(
-        await fs.readFile(path.join(editorDir, "main.css"), "utf8"),
-        EDITOR_CSS
-      );
-    }
-    finally {
-      await removeTempDir(editor);
-    }
+    assert.ok(shellScripts.some((script) => editorScripts.includes(script)));
+    assert.match(
+      await dir.read("compiled/editors/voxel-map/index.html"),
+      /href="\.\.\/\.\.\/assets\/[^"]+\.css"/
+    );
+    assert.equal(await dir.read("compiled/editors/voxel-map/main.css"), EDITOR_CSS);
   });
 
   test("rejects an editor page with a root-absolute URL", async() => {
-    const editor = await createTempDir("studio-editor-page-");
-    const page = path.join(editor, "index.html");
-    await fs.writeFile(
-      page,
-      "<script type=\"module\" src=\"/src/index.ts\"></script>"
-    );
+    await using sources = await TempDir.create({
+      "index.html": "<script type=\"module\" src=\"/src/index.ts\"></script>"
+    });
 
-    try {
-      await assert.rejects(
-        buildStudio(voxelMapPages(dist, page), path.join(root, "rejected")),
-        /"\/src\/index\.ts": studio pages use relative URLs/
-      );
-    }
-    finally {
-      await removeTempDir(editor);
-    }
-  });
-
-  test("copies the built pages of the editors it does not compile", async() => {
-    const outDir = path.join(root, "out");
-    await buildStudio(voxelMapPages(dist), outDir);
-
-    assert.strictEqual(
-      await fs.readFile(
-        path.join(outDir, "editors", "voxel-map", "index.html"),
-        "utf8"
-      ),
-      INDEX_HTML
-    );
-    assert.strictEqual(
-      await fs.readFile(
-        path.join(outDir, "editors", "voxel-map", "assets", "index.js"),
-        "utf8"
-      ),
-      BUNDLE
+    await assert.rejects(
+      buildStudio("rejected", sources.path("index.html")),
+      /"\/src\/index\.ts": studio pages use relative URLs/
     );
   });
 });

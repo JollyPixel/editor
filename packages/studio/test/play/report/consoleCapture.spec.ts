@@ -8,57 +8,58 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   captureConsole,
-  type CapturedConsole,
   type ConsoleCall
 } from "../../../src/play/report/consoleCapture.ts";
+import { formatValues } from "../../../src/play/report/formatValues.ts";
 
-function fakeConsole(): CapturedConsole & { written: unknown[][]; } {
+function capturedConsole(
+  onCall: () => void = () => undefined
+) {
   const written: unknown[][] = [];
   function write(
     ...values: unknown[]
   ): void {
     written.push(values);
   }
-
-  return {
-    written,
+  const target = {
     debug: write,
     log: write,
     info: write,
     warn: write,
     error: write
   };
+  const calls: ConsoleCall[] = [];
+  const capture = captureConsole(target, (call) => {
+    calls.push(call);
+    onCall();
+  });
+
+  return { ...capture, target, write, written, calls };
 }
 
 describe("captureConsole", () => {
   test("reports each call with its call site and still writes it", () => {
-    const target = fakeConsole();
-    const calls: ConsoleCall[] = [];
-    captureConsole(target, (call) => calls.push(call));
+    const { target, written, calls } = capturedConsole();
 
     target.log("hp", 3);
     target.warn("low");
 
-    assert.deepStrictEqual(target.written, [["hp", 3], ["low"]]);
-    assert.deepStrictEqual(calls.map((call) => [call.level, call.message]), [
-      ["log", "hp 3"],
-      ["warn", "low"]
-    ]);
-    const { trace } = calls[0];
-    assert.ok(trace !== null);
-    assert.equal(trace.origin, "call");
-    assert.match(trace.stack, /consoleCapture\.spec\.ts/);
+    assert.deepEqual(written, [["hp", 3], ["low"]]);
+    assert.deepEqual(
+      calls.map(({ level, message }) => [level, message]),
+      [["log", "hp 3"], ["warn", "low"]]
+    );
+    assert.equal(calls[0].trace?.origin, "call");
+    assert.match(calls[0].trace.stack, /consoleCapture\.spec\.ts/);
   });
 
   test("reports the stack of an error among the values instead of the call site", () => {
-    const target = fakeConsole();
-    const calls: ConsoleCall[] = [];
-    captureConsole(target, (call) => calls.push(call));
+    const { target, calls } = capturedConsole();
     const error = new Error("boom");
 
     target.error("failed:", error);
 
-    assert.deepStrictEqual(calls, [
+    assert.deepEqual(calls, [
       {
         level: "error",
         message: "failed: Error: boom",
@@ -70,32 +71,51 @@ describe("captureConsole", () => {
     ]);
   });
 
-  test("writes through the original console without reporting", () => {
-    const target = fakeConsole();
-    const calls: ConsoleCall[] = [];
-    const { original } = captureConsole(target, (call) => calls.push(call));
+  test("reports neither the original console, nested calls, nor any once released", () => {
+    const { target, original, release, write, written, calls } = capturedConsole(
+      () => target.log("nested")
+    );
 
     original.warn("engine");
-
-    assert.deepStrictEqual(target.written, [["engine"]]);
-    assert.deepStrictEqual(calls, []);
-  });
-
-  test("ignores the calls made while reporting, and restores the console", () => {
-    const target = fakeConsole();
-    const { log } = target;
-    const calls: ConsoleCall[] = [];
-    const { release } = captureConsole(target, (call) => {
-      calls.push(call);
-      target.log("nested");
-    });
-
     target.log("outer");
     release();
     target.log("after");
 
-    assert.deepStrictEqual(calls.map((call) => call.message), ["outer"]);
-    assert.equal(target.log, log);
-    assert.deepStrictEqual(target.written, [["outer"], ["nested"], ["after"]]);
+    assert.deepEqual(calls.map((call) => call.message), ["outer"]);
+    assert.equal(target.log, write);
+    assert.deepEqual(written, [["engine"], ["outer"], ["nested"], ["after"]]);
+  });
+});
+
+describe("formatValues", () => {
+  test("shows each value as console.log does, a circular reference included", () => {
+    function jump(): number {
+      return 1;
+    }
+    const circular: Record<string, unknown> = { name: "hero" };
+    circular.self = circular;
+
+    for (const [value, text] of [
+      ["hp", "hp"],
+      [3, "3"],
+      [null, "null"],
+      [undefined, "undefined"],
+      [{ x: 1, y: [2], jump, cause: new TypeError("bad") },
+        "{\"x\":1,\"y\":[2],\"jump\":\"[Function jump]\",\"cause\":\"TypeError: bad\"}"],
+      [new TypeError("bad"), "TypeError: bad"],
+      [jump, "[Function jump]"],
+      [new Map([["a", 1]]), "{\"a\":1}"],
+      [new Set([2n]), "[\"2n\"]"],
+      [circular, "{\"name\":\"hero\",\"self\":\"[Circular]\"}"]
+    ]) {
+      assert.equal(formatValues([value, true]), `${text} true`);
+    }
+  });
+
+  test("cuts very long messages", () => {
+    const longest = "x".repeat(10_000);
+
+    assert.equal(formatValues([longest]), longest);
+    assert.equal(formatValues([`${longest}x`]), `${longest}…`);
   });
 });

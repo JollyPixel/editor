@@ -7,55 +7,58 @@ import { MemoryStorageAdapter } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import { LanternSeen } from "#src/LanternSeen.ts";
-import { tour } from "./helpers/tours.ts";
 import {
   path,
+  tour,
   welcome
-} from "./helpers/welcomes.ts";
+} from "./helpers/definitions.ts";
+
+function version(
+  value: number
+) {
+  return tour(undefined, { version: value });
+}
 
 describe("LanternSeen", () => {
-  test("stores the recorded version under the tour id", () => {
+  test("counts a tour as seen up to the version stored under its id", () => {
     const storage = new MemoryStorageAdapter();
-    new LanternSeen(storage).record(tour(undefined, { version: 3 }));
+    const seen = new LanternSeen(storage);
+    assert.equal(seen.has(version(2)), false);
 
-    assert.equal(storage.get("jolly-pixel:lantern:test.tour"), "3");
-  });
+    seen.record(version(2));
 
-  test("counts a tour as seen up to the recorded version", () => {
-    const seen = new LanternSeen(new MemoryStorageAdapter());
-    assert.equal(seen.has(tour(undefined, { version: 2 })), false);
+    assert.equal(storage.get("jolly-pixel:lantern:test.tour"), "2");
+    assert.deepEqual([1, 2, 3].map((value) => seen.has(version(value))), [true, true, false]);
 
-    seen.record(tour(undefined, { version: 2 }));
-
-    assert.equal(seen.has(tour(undefined, { version: 1 })), true);
-    assert.equal(seen.has(tour(undefined, { version: 2 })), true);
-    assert.equal(seen.has(tour(undefined, { version: 3 })), false);
-  });
-
-  test("ignores a stored value that is not a version", () => {
-    const storage = new MemoryStorageAdapter();
     storage.set("jolly-pixel:lantern:test.tour", "yes");
-
-    assert.equal(new LanternSeen(storage).has(tour()), false);
+    assert.equal(seen.has(version(1)), false);
   });
 
-  test("forgets only the tours it is given", () => {
+  test("remembers a suggestion per tour version", () => {
     const seen = new LanternSeen(new MemoryStorageAdapter());
-    const first = tour(undefined, { id: "a.first" });
-    const second = tour(undefined, { id: "a.second" });
-    seen.record(first);
-    seen.record(second);
+    seen.recordSuggestion(version(2));
 
-    seen.forget(first);
+    assert.deepEqual([2, 3].map((value) => seen.suggested(version(value))), [true, false]);
+    assert.equal(seen.has(version(2)), false);
+  });
 
-    assert.equal(seen.has(first), false);
-    assert.equal(seen.has(second), true);
+  test("forgets only the tours it is given, their suggestion included", () => {
+    const seen = new LanternSeen(new MemoryStorageAdapter());
+    const other = tour(undefined, { id: "test.other" });
+    for (const recorded of [version(1), other]) {
+      seen.record(recorded);
+      seen.recordSuggestion(recorded);
+    }
+
+    seen.forget(version(1));
+
+    assert.deepEqual([seen.has(version(1)), seen.suggested(version(1))], [false, false]);
+    assert.deepEqual([seen.has(other), seen.suggested(other)], [true, true]);
   });
 
   test("keeps offers muted in storage until unmuted", () => {
     const storage = new MemoryStorageAdapter();
     new LanternSeen(storage).mute();
-
     const seen = new LanternSeen(storage);
     assert.equal(seen.muted, true);
 
@@ -63,35 +66,16 @@ describe("LanternSeen", () => {
     assert.equal(new LanternSeen(storage).muted, false);
   });
 
-  test("remembers a suggestion per tour version until the tour is forgotten", () => {
-    const seen = new LanternSeen(new MemoryStorageAdapter());
-    seen.recordSuggestion(tour(undefined, { version: 2 }));
-
-    assert.equal(seen.suggested(tour(undefined, { version: 2 })), true);
-    assert.equal(seen.suggested(tour(undefined, { version: 3 })), false);
-
-    seen.forget(tour());
-    assert.equal(seen.suggested(tour()), false);
-  });
-
-  test("reads back the chosen path of the same welcome version", () => {
+  test("reads back the path chosen in the same welcome version, until forgotten", () => {
     const storage = new MemoryStorageAdapter();
     const first = welcome();
     new LanternSeen(storage).choose(first, first.paths[1]);
-
     const seen = new LanternSeen(storage);
+
     assert.equal(storage.get("jolly-pixel:lantern-welcome:test.welcome"), "1:course");
     assert.equal(seen.path(first), first.paths[1]);
-    assert.equal(seen.path(welcome(undefined, { version: 2 })), null);
-  });
-
-  test("returns no path for a forgotten choice or a path the welcome lost", () => {
-    const storage = new MemoryStorageAdapter();
-    const seen = new LanternSeen(storage);
-    const first = welcome();
-    seen.choose(first, first.paths[1]);
-
-    assert.equal(seen.path(welcome([path("explore")])), null);
+    assert.equal(seen.path(welcome(undefined, { version: 2 })), null, "newer version");
+    assert.equal(seen.path(welcome([path("explore")])), null, "path the welcome lost");
 
     seen.forgetPath(first);
     assert.equal(seen.path(first), null);

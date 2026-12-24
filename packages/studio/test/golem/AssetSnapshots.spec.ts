@@ -6,51 +6,51 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import type { SnapshotRequest } from "@jolly-pixel/editor.host";
 import { STUDIO_SNAPSHOT_TIMEOUT_MS } from "@jolly-pixel/server";
 import { decodeBase64 } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
+import { AssetSnapshots } from "../../src/golem/AssetSnapshots.ts";
 import {
-  AssetSnapshots,
-  type SnapshotComposer
-} from "../../src/golem/AssetSnapshots.ts";
-import type { SnapshotTile } from "../../src/golem/SnapshotSheet.ts";
-import type { PreviewRenderOptions } from "../../src/preview/PreviewQueue.ts";
+  SnapshotSheet,
+  type SnapshotTile
+} from "../../src/golem/SnapshotSheet.ts";
 
-function setup(
-  open: string[]
-) {
+function setup() {
   const asked: unknown[] = [];
-  const composed: { count: number; size: number; tiles: SnapshotTile[]; }[] = [];
+  const composed: SnapshotTile[][] = [];
   const snapshots = new AssetSnapshots({
     editors: {
-      shows: (assetId) => open.includes(assetId),
-      snapshot: (assetId: string, request: SnapshotRequest) => {
+      shows: (assetId) => assetId === "map-1",
+      snapshot: async(assetId, request) => {
         asked.push({ editor: assetId, ...request });
 
-        return Promise.resolve(Uint8Array.of(0));
+        return Uint8Array.of(0);
       }
     },
     previews: {
-      render: (assetId: string, options: PreviewRenderOptions) => {
+      render: async(assetId, options) => {
         asked.push({ preview: assetId, ...options });
 
-        return Promise.resolve(options.views.map((view, index) => {
+        return options.views.map((view, index) => {
           return {
             view,
             image: Uint8Array.of(index + 1)
           };
-        }));
+        });
       }
     },
-    sheet: (count, size): SnapshotComposer => {
+    sheet: (count, size) => {
       return {
         cell: size / count,
-        compose: (tiles) => {
-          composed.push({ count, size, tiles: [...tiles] });
+        compose: async(tiles) => {
+          composed.push([...tiles]);
 
-          return Promise.resolve({ bytes: Uint8Array.of(9, 9), width: size, height: size / count });
+          return {
+            bytes: Uint8Array.of(9, 9),
+            width: size,
+            height: size / count
+          };
         }
       };
     }
@@ -61,24 +61,27 @@ function setup(
 
 describe("AssetSnapshots", () => {
   test("shows the open editor, or else an iso view, when no view is asked for", async() => {
-    const { snapshots, asked } = setup(["map-1"]);
+    const { snapshots, asked } = setup();
 
     const editor = await snapshots.take("map-1", undefined, 512);
-    const framed = await snapshots.take("model-1", undefined, 512);
+    const { data, ...framed } = await snapshots.take("model-1", undefined, 512);
 
     assert.deepEqual(asked, [
       { editor: "map-1", size: 512, timeoutMs: STUDIO_SNAPSHOT_TIMEOUT_MS },
       { preview: "model-1", views: ["iso"], size: 512 }
     ]);
     assert.deepEqual(editor.views, ["editor"]);
-    assert.deepEqual(framed.views, ["iso"]);
-    assert.equal(framed.type, "image/png");
-    assert.deepEqual(decodeBase64(framed.data), Uint8Array.of(9, 9));
-    assert.deepEqual([framed.width, framed.height], [512, 512]);
+    assert.deepEqual(framed, {
+      type: "image/png",
+      width: 512,
+      height: 512,
+      views: ["iso"]
+    });
+    assert.deepEqual(decodeBase64(data), Uint8Array.of(9, 9));
   });
 
   test("renders every framed view in one preview, in the order asked, without repeats", async() => {
-    const { snapshots, asked, composed } = setup(["map-1"]);
+    const { snapshots, asked, composed } = setup();
 
     const sheet = await snapshots.take("map-1", ["top", "editor", "front", "top"], 900);
 
@@ -87,10 +90,42 @@ describe("AssetSnapshots", () => {
       { preview: "map-1", views: ["top", "front"], size: 300 }
     ]);
     assert.deepEqual(sheet.views, ["top", "editor", "front"]);
-    assert.deepEqual(composed[0]?.tiles, [
+    assert.deepEqual(composed, [[
       { view: "top", image: Uint8Array.of(1) },
       { view: "editor", image: Uint8Array.of(0) },
       { view: "front", image: Uint8Array.of(2) }
+    ]]);
+  });
+});
+
+describe("SnapshotSheet", () => {
+  test("lays up to three views in a row, more in a near-square grid", () => {
+    for (const [count, columns, rows, cell, width, height] of [
+      [1, 1, 1, 1024, 1024, 1024],
+      [2, 2, 1, 512, 1024, 512],
+      [3, 3, 1, 341, 1023, 341],
+      [4, 2, 2, 512, 1024, 1024],
+      [5, 3, 2, 341, 1023, 682],
+      [7, 3, 3, 341, 1023, 1023]
+    ]) {
+      const sheet = new SnapshotSheet(count, 1024);
+
+      assert.deepEqual(
+        [sheet.columns, sheet.rows, sheet.cell, sheet.width, sheet.height],
+        [columns, rows, cell, width, height],
+        `${count} views`
+      );
+    }
+  });
+
+  test("places cells row by row", () => {
+    const sheet = new SnapshotSheet(5, 900);
+
+    assert.deepEqual([0, 2, 3, 4].map((index) => sheet.cellAt(index)), [
+      { x: 0, y: 0 },
+      { x: 600, y: 0 },
+      { x: 0, y: 300 },
+      { x: 300, y: 300 }
     ]);
   });
 });

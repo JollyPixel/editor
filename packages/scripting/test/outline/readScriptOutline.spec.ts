@@ -5,54 +5,31 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import { readScriptOutline } from "#src/outline/outliner/node.ts";
 
-// CONSTANTS
-const kScript = `
-import { Behavior, Easing, SceneProperty } from "@jolly-pixel/ecs";
-import * as THREE from "three";
-
-export class PlayerBehavior extends Behavior {
-  @SceneProperty({ type: "number", label: "Speed", description: "Units per second" })
-  speed = 0.05;
-
-  @SceneProperty({ type: "Vector3" })
-  spawn = new THREE.Vector3(1, -2, 3);
-
-  @SceneProperty({ type: "Color" })
-  tint = new THREE.Color("#ff8800");
-
-  @SceneProperty({ type: "string[]" })
-  tags = ["hero", "blue"];
-
-  @SceneProperty({ type: "Actor" })
-  target = null;
-
-  @SceneProperty({ type: "Easing" })
-  ease = Easing.create("quad");
-
-  @SceneProperty({ type: "Easing" })
-  bounce = Easing.from({ type: "back", direction: "out", "overshoot": 2 });
-
-  @SceneProperty({ type: "Easing" })
-  computed = Easing.from(makeEase());
-
-  hidden = 3;
-}
-
-export class Idle extends Behavior {}
-
-class Helper {
-  value = 1;
-}
-`;
-
 describe("readScriptOutline", () => {
-  test("lists behaviors with their declared scene properties and defaults", async() => {
-    const outline = await readScriptOutline(kScript);
+  test("lists behaviors with their declared scene properties", async() => {
+    const outline = await readScriptOutline(`
+      export class Player extends Behavior {
+        @SceneProperty({ type: "number", label: "Speed", description: "Units per second" })
+        speed = 0.05;
+        @SceneProperty({ type: "Actor" })
+        target;
+        @SceneProperty({ type: kType })
+        computed = 1;
+        @SceneProperty(kOptions)
+        shared = 2;
+        hidden = 3;
+      }
+      export class Idle extends ecs.Behavior {}
+      export default class extends Behavior {}
+      class Helper {
+        value = 1;
+      }
+    `);
 
     assert.deepEqual(outline, {
       behaviors: [
         {
-          name: "PlayerBehavior",
+          name: "Player",
           properties: [
             {
               key: "speed",
@@ -62,55 +39,9 @@ describe("readScriptOutline", () => {
               default: 0.05
             },
             {
-              key: "spawn",
-              type: "Vector3",
-              label: "spawn",
-              description: "",
-              default: [1, -2, 3]
-            },
-            {
-              key: "tint",
-              type: "Color",
-              label: "tint",
-              description: "",
-              default: "#ff8800"
-            },
-            {
-              key: "tags",
-              type: "string[]",
-              label: "tags",
-              description: "",
-              default: ["hero", "blue"]
-            },
-            {
               key: "target",
               type: "Actor",
               label: "target",
-              description: "",
-              default: null
-            },
-            {
-              key: "ease",
-              type: "Easing",
-              label: "ease",
-              description: "",
-              default: "quad"
-            },
-            {
-              key: "bounce",
-              type: "Easing",
-              label: "bounce",
-              description: "",
-              default: {
-                type: "back",
-                direction: "out",
-                overshoot: 2
-              }
-            },
-            {
-              key: "computed",
-              type: "Easing",
-              label: "computed",
               description: "",
               default: null
             }
@@ -128,10 +59,41 @@ describe("readScriptOutline", () => {
     });
   });
 
+  test("reads the literal defaults of scene properties, and null for any other", async() => {
+    const cases: Array<[initializer: string, value: unknown]> = [
+      ["-0.5", -0.5],
+      ["true", true],
+      ["`text`", "text"],
+      ["(2 as number)", 2],
+      ["null", null],
+      ["-speed", null],
+      ["[\"hero\", \"blue\"]", ["hero", "blue"]],
+      ["[\"hero\", name]", null],
+      ["new THREE.Vector3(1, -2, 3)", [1, -2, 3]],
+      ["new THREE.Vector3(1, y, 3)", null],
+      ["new THREE.Color(\"#ff8800\")", "#ff8800"],
+      ["new Scalar(4)", [4]],
+      ["Easing.create(\"quad\")", "quad"],
+      ["Easing.from({ type: \"back\", \"overshoot\": 2 })", { type: "back", overshoot: 2 }],
+      ["Easing.from({ type: makeType() })", null],
+      ["Easing.from({ ...shared })", null],
+      ["Easing.from({ [key]: 1 })", null],
+      ["Easing.from(makeEase())", null]
+    ];
+    const properties = cases.map(
+      ([initializer], index) => `@SceneProperty({ type: "any" }) p${index} = ${initializer};`
+    );
+
+    const outline = await readScriptOutline(`class Defaults { ${properties.join("\n")} }`);
+
+    assert.deepEqual(
+      outline?.behaviors[0].properties.map((property, index) => [cases[index][0], property.default]),
+      cases
+    );
+  });
+
   test("lists the signals and public methods of a behavior", async() => {
     const outline = await readScriptOutline(`
-      import { Behavior, SignalEvent } from "@jolly-pixel/ecs";
-
       export class Health extends Behavior {
         readonly damaged = new SignalEvent<[amount: number, source: string]>();
         readonly died: SignalEvent = new SignalEvent();
@@ -143,12 +105,12 @@ describe("readScriptOutline", () => {
         protected regenerate() {}
         #reset() {}
         static spawn() {}
-        update() {}
+        bind() {} awake() {} start() {} update() {} fixedUpdate() {} destroy() {} onDestroy() {}
       }
     `);
 
     const [health] = outline?.behaviors ?? [];
-    assert.deepEqual(health?.signals, [
+    assert.deepEqual(health.signals, [
       {
         key: "damaged",
         params: [{ name: "amount", type: "number" }, { name: "source", type: "string" }]
@@ -156,7 +118,7 @@ describe("readScriptOutline", () => {
       { key: "died", params: [] },
       { key: "healed", params: [{ name: "arg0", type: "number" }] }
     ]);
-    assert.deepEqual(health?.methods, [
+    assert.deepEqual(health.methods, [
       {
         key: "heal",
         params: [{ name: "amount", type: "number" }, { name: "quiet", type: "" }]

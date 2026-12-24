@@ -5,114 +5,114 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Internal Dependencies
-import type { AssetKindEntry } from "../../../src/catalog/AssetKindSet.ts";
-import { AssetPath } from "../../../src/catalog/AssetPath.ts";
+// Import Third-party Dependencies
 import {
-  commandsFailingAt,
-  droppedFile,
-  importPlan
-} from "../../helpers/assetCommands.ts";
+  CATALOG_PLAN,
+  CatalogRejectedError,
+  type ImportPlan
+} from "@jolly-pixel/asset-server/client";
+
+// Import Internal Dependencies
+import { DroppedFile } from "../../../src/browser/DroppedFile.ts";
+import { AssetPath } from "../../../src/catalog/AssetPath.ts";
+import { commandsFailingAt } from "../../helpers/assetCommands.ts";
+import {
+  kindEntry,
+  record
+} from "../../helpers/assets.ts";
 import { readChips } from "../../helpers/notifications.ts";
 
-// CONSTANTS
-const kPixelArtKind: AssetKindEntry = {
-  kind: "pixelart",
-  label: "Pixel art",
-  extension: ".pixelart",
-  extensions: [".pixelart"],
-  convertsFrom: [".png"]
-};
+function droppedFile(
+  name: string
+): DroppedFile {
+  return new DroppedFile(new File(["bytes"], name));
+}
+
+function importPlan(
+  live: string[] = []
+): ImportPlan {
+  return {
+    live: live.map((id) => record(id, "pixelart", `sprites/${id}.pixelart`)),
+    fresh: [],
+    sharedDependents: [],
+    incompatible: []
+  };
+}
 
 describe("AssetCommands dropped files", () => {
   test("adds a dropped file at its path, converted from its format when asked", async() => {
     const { commands, created, errors } = commandsFailingAt(-1);
-    const sprites = AssetPath.parse("sprites");
+    const pixelArt = kindEntry("pixelart", "Pixel art", [".pixelart"], {
+      convertsFrom: [".png"]
+    });
 
-    await commands.add(
-      sprites.child("hero.pixelart"),
-      droppedFile("hero.PNG", "png"),
-      kPixelArtKind,
-      () => undefined
-    );
-    await commands.add(
-      sprites.child("hero.PNG"),
-      droppedFile("hero.PNG", "png"),
-      null,
-      () => undefined
-    );
+    for (const [path, convertTo] of [
+      ["sprites/hero.pixelart", pixelArt],
+      ["sprites/hero.PNG", null]
+    ] as const) {
+      await commands.add(
+        AssetPath.parse(path),
+        droppedFile("hero.PNG"),
+        convertTo,
+        () => undefined
+      );
+    }
 
+    const content = new TextEncoder().encode("bytes");
     assert.partialDeepStrictEqual(created, [
-      [
-        "sprites/hero.pixelart",
-        new TextEncoder().encode("png"),
-        {
-          kind: "pixelart",
-          from: ".png",
-          onConflict: "suffix"
-        }
-      ],
-      [
-        "sprites/hero.PNG",
-        new TextEncoder().encode("png"),
-        {
-          kind: undefined,
-          from: undefined,
-          onConflict: "suffix"
-        }
-      ]
+      ["sprites/hero.pixelart", content, { kind: "pixelart", from: ".png", onConflict: "suffix" }],
+      ["sprites/hero.PNG", content, { kind: undefined, from: undefined, onConflict: "suffix" }]
     ]);
     assert.deepEqual(errors, []);
   });
 
   test("asks how to import an archive only when some of its assets exist", async() => {
-    const fresh = commandsFailingAt(-1, { plan: importPlan(0) });
-    const live = commandsFailingAt(-1, { plan: importPlan(2) });
-    const dismissed = commandsFailingAt(-1, { plan: importPlan(2) });
-    const asked: number[] = [];
+    for (const [live, answer, asks, imported] of [
+      [[], "copy", 0, ["keep"]],
+      [["a", "b"], "replace", 1, ["replace"]],
+      [["a", "b"], null, 1, []]
+    ] as const) {
+      const plan = importPlan([...live]);
+      const { commands, imports } = commandsFailingAt(-1, { plan });
+      const asked: ImportPlan[] = [];
 
-    await fresh.commands.importIfArchive(droppedFile("pack.zip"), async() => "copy");
-    await live.commands.importIfArchive(droppedFile("pack.zip"), async(plan) => {
-      asked.push(plan.live.length);
+      assert.equal(
+        await commands.importIfArchive(droppedFile("pack.zip"), async(conflicts) => {
+          asked.push(conflicts);
 
-      return "replace";
-    });
-    await dismissed.commands.importIfArchive(droppedFile("pack.zip"), async() => null);
+          return answer;
+        }),
+        true
+      );
 
-    assert.deepEqual(fresh.imports, ["keep"]);
-    assert.deepEqual(live.imports, ["replace"]);
-    assert.deepEqual(asked, [2]);
-    assert.deepEqual(dismissed.imports, []);
+      assert.equal(asked.length, asks);
+      assert.ok(asked.every((conflicts) => conflicts === plan));
+      assert.deepEqual(imports, imported);
+    }
   });
 
   test("answers false for a .zip the catalog refuses to plan, and reports other failures", async() => {
-    const refused = commandsFailingAt(-1);
-    const offline = commandsFailingAt(-1, {
-      plan: new Error("connection closed")
-    });
+    for (const [plan, handled, chips] of [
+      [new CatalogRejectedError("not an asset archive", CATALOG_PLAN), false, []],
+      [new Error("connection closed"), true, ["error Could not import \"pack.zip\": connection closed"]],
+      [importPlan(), true, ["error Could not import \"pack.zip\": disk full"]]
+    ] as const) {
+      const { commands, notifications } = commandsFailingAt(0, { plan });
 
-    assert.equal(
-      await refused.commands.importIfArchive(droppedFile("photos.zip"), async() => "keep"),
-      false
-    );
-    assert.equal(
-      await offline.commands.importIfArchive(droppedFile("pack.zip"), async() => "keep"),
-      true
-    );
-
-    assert.deepEqual(refused.errors, []);
-    assert.deepEqual(offline.errors, ['Could not import "pack.zip": connection closed']);
-    assert.deepEqual([...refused.imports, ...offline.imports], []);
+      assert.equal(
+        await commands.importIfArchive(droppedFile("pack.zip"), async() => "keep"),
+        handled
+      );
+      assert.deepEqual(readChips(notifications), chips);
+    }
   });
 
   test("names each asset an archive import could not write", async() => {
     const { commands, errors, notifications } = commandsFailingAt(-1, {
-      plan: importPlan(0),
+      plan: importPlan(),
       failed: [
         {
-          id: "a",
-          kind: "pixelart",
-          path: "sprites/a.pixelart",
+          ...record("a", "pixelart", "sprites/a.pixelart"),
           reason: "unknown kind"
         }
       ]
@@ -122,7 +122,7 @@ describe("AssetCommands dropped files", () => {
 
     assert.deepEqual(errors, []);
     assert.deepEqual(readChips(notifications), [
-      'warning Imported "pack.zip": "sprites/a.pixelart": unknown kind'
+      "warning Imported \"pack.zip\": \"sprites/a.pixelart\": unknown kind"
     ]);
   });
 });

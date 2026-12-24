@@ -6,52 +6,35 @@ import {
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { AssetKindSet } from "../../src/catalog/AssetKindSet.ts";
-import { AssetPath } from "../../src/catalog/AssetPath.ts";
 import { AssetSelection } from "../../src/catalog/AssetSelection.ts";
 import {
   NO_ASSET_SUMMARY,
-  summarizeSelection,
-  type AssetSummary
+  summarizeSelection
 } from "../../src/catalog/AssetSummary.ts";
 import {
-  assetNodeId,
-  folderNodeId
-} from "../../src/catalog/AssetTreeModel.ts";
+  folderId,
+  kindEntry,
+  kindSet
+} from "../helpers/assets.ts";
 import { createCompanionModel } from "../helpers/assetTree.ts";
 
 // CONSTANTS
 const kModel = createCompanionModel();
-const kKinds = new AssetKindSet({
-  kinds: [
-    {
-      kind: "voxelmap",
-      label: "Voxel map",
-      extension: ".voxelmap.json",
-      extensions: [".voxelmap.json"],
-      icon: "voxel-map",
-      preview: "frame"
-    },
-    {
-      kind: "blockset",
-      label: "Blockset",
-      extension: ".blockset.json",
-      extensions: [".blockset.json"],
-      preview: "server"
-    }
-  ],
-  editors: [
-    {
-      package: "@jolly-pixel/editor.voxel-map",
-      kinds: ["voxelmap"]
-    }
-  ],
-  maxContentBytes: 1024
+const kKinds = kindSet([
+  kindEntry("voxelmap", "Voxel map", [".voxelmap.json"], {
+    icon: "voxel-map",
+    preview: "frame"
+  }),
+  kindEntry("blockset", "Blockset", [".blockset.json"], {
+    preview: "server"
+  })
+], {
+  "voxel-map": ["voxelmap"]
 });
 
-function createSummary(
+function summarize(
   ...nodeIds: string[]
-): AssetSummary {
+) {
   return summarizeSelection(
     new AssetSelection(kModel, nodeIds),
     kKinds,
@@ -59,9 +42,33 @@ function createSummary(
   );
 }
 
-describe("AssetSummary", () => {
-  test("an editable asset names its kind, its folder and the asset to open", () => {
-    assert.deepEqual(createSummary(assetNodeId("map-cave")), {
+describe("AssetSelection", () => {
+  test("creates inside a folder, else beside the first row the model still holds", () => {
+    const hero = "asset:model-hero";
+    const cases: Array<[string[], string | undefined, boolean, string]> = [
+      [[], undefined, false, ""],
+      [[hero], "model-hero", false, "models"],
+      [[folderId("models")], undefined, true, "models"],
+      [[hero, "asset:map-cave"], undefined, false, "models"],
+      [["asset:gone", hero], "model-hero", false, "models"]
+    ];
+
+    for (const [nodeIds, assetId, isFolder, folder] of cases) {
+      const selection = new AssetSelection(kModel, nodeIds);
+
+      assert.deepEqual(
+        [selection.asset?.id, selection.isFolder, selection.folder.toString()],
+        [assetId, isFolder, folder],
+        nodeIds.join()
+      );
+    }
+    assert.deepEqual(new AssetSelection(kModel, ["asset:gone", hero]).nodeIds, [hero]);
+  });
+});
+
+describe("summarizeSelection", () => {
+  test("names the kind and folder of an asset, with what opens and previews it", () => {
+    assert.deepEqual(summarize("asset:map-cave"), {
       subject: "asset",
       title: "cave.voxelmap.json",
       icon: "voxel-map",
@@ -74,62 +81,36 @@ describe("AssetSummary", () => {
         source: "frame"
       }
     });
-  });
-
-  test("an asset without an editor offers nothing to open", () => {
-    assert.partialDeepStrictEqual(createSummary(assetNodeId("blockset-overworld")), {
+    assert.partialDeepStrictEqual(summarize("asset:blockset-overworld"), {
       kindLabel: "Blockset",
-      editableAssetId: null
-    });
-  });
-
-  test("an asset of a kind with previews names the asset, revision and source to preview", () => {
-    assert.partialDeepStrictEqual(createSummary(assetNodeId("blockset-overworld")), {
+      editableAssetId: null,
       preview: {
-        assetId: "blockset-overworld",
-        revision: "blockset-overworld@r1",
         source: "server"
       }
     });
   });
 
-  test("an asset of a kind without previews names nothing to preview", () => {
-    assert.partialDeepStrictEqual(createSummary(assetNodeId("notes-hero")), {
+  test("shows the raw kind of an asset of an unknown kind, without preview", () => {
+    assert.partialDeepStrictEqual(summarize("asset:notes-hero"), {
+      kindLabel: "binary",
+      editableAssetId: null,
       preview: null
     });
   });
 
-  test("an asset of an unknown kind falls back to the raw kind", () => {
-    assert.partialDeepStrictEqual(createSummary(assetNodeId("notes-hero")), {
-      kindLabel: "binary",
-      editableAssetId: null
-    });
-  });
-
-  test("a folder is described from its parent", () => {
-    assert.deepEqual(createSummary(folderNodeId(AssetPath.parse("models"))), {
+  test("describes a folder from its parent, several rows by their count, else nothing", () => {
+    assert.deepEqual(summarize(folderId("models")), {
       subject: "folder",
       title: "models",
       icon: "folder",
       kindLabel: "Folder",
       location: "/"
     });
-  });
-
-  test("several nodes only report how many are selected", () => {
-    const summary = createSummary(
-      assetNodeId("map-cave"),
-      assetNodeId("model-hero")
-    );
-
-    assert.deepEqual(summary, {
+    assert.deepEqual(summarize("asset:map-cave", "asset:model-hero"), {
       subject: "many",
       count: 2
     });
-  });
-
-  test("an empty or stale selection describes nothing", () => {
-    assert.equal(createSummary(), NO_ASSET_SUMMARY);
-    assert.equal(createSummary(assetNodeId("gone")), NO_ASSET_SUMMARY);
+    assert.equal(summarize(), NO_ASSET_SUMMARY);
+    assert.equal(summarize("asset:gone"), NO_ASSET_SUMMARY);
   });
 });

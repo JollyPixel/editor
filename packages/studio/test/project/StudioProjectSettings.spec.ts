@@ -8,11 +8,11 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import {
   DEFAULT_PROJECT_SECTIONS,
-  type ProjectSettingsReply,
-  type SettingsUpdate,
   KindFilter,
   ProjectRights,
-  projectSectionsSchema
+  projectSectionsSchema,
+  type ProjectSettingsReply,
+  type SettingsUpdate
 } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
@@ -23,12 +23,12 @@ import {
   LINKS_CHANGE,
   StudioProjectSettings
 } from "../../src/project/StudioProjectSettings.ts";
+import { DEFAULT_SECTIONS } from "../helpers/gameSettings.ts";
 
-class SettingsBackend {
-  reads = 0;
-  updates: SettingsUpdate[] = [];
-  #revision = 1;
-  #reply: ProjectSettingsReply = {
+async function settingsHarness() {
+  let reads = 0;
+  let revision = 1;
+  let reply: ProjectSettingsReply = {
     revision: "1",
     name: "project",
     editors: [],
@@ -37,196 +37,138 @@ class SettingsBackend {
     ...DEFAULT_PROJECT_SECTIONS,
     runtimeOptions: {}
   };
-
-  read = async(): Promise<ProjectSettingsReply> => {
-    this.reads++;
-
-    return this.#reply;
-  };
-
-  replace = async(
-    update: SettingsUpdate
-  ): Promise<ProjectSettingsReply> => {
-    const sent: SettingsUpdate = JSON.parse(JSON.stringify(update));
-    this.updates.push(sent);
-    if (sent.revision !== this.#reply.revision) {
-      throw new ApiRequestError(409, "stale", "stale-settings");
-    }
-
-    return this.saveElsewhere(sent.sections);
-  };
-
-  saveElsewhere(
-    sections: SettingsUpdate["sections"] = {}
+  const updates: SettingsUpdate[] = [];
+  function saveElsewhere(
+    sections: SettingsUpdate["sections"]
   ): ProjectSettingsReply {
-    this.#reply = {
-      ...this.#reply,
+    reply = {
+      ...reply,
       ...projectSectionsSchema.partial().parse(sections),
-      revision: String(++this.#revision)
+      revision: String(++revision)
     };
 
-    return this.#reply;
+    return reply;
   }
-}
+  const project = new StudioProjectSettings({
+    read: async() => {
+      reads++;
 
-async function settings(
-  backend = new SettingsBackend()
-): Promise<StudioProjectSettings> {
-  const project = new StudioProjectSettings(
-    backend,
-    ProjectRights.NONE,
-    {
-      ...DEFAULT_PROJECT_SECTIONS,
-      runtimeOptions: {}
+      return reply;
+    },
+    replace: async(update) => {
+      const sent: SettingsUpdate = JSON.parse(JSON.stringify(update));
+      updates.push(sent);
+      if (sent.revision !== reply.revision) {
+        throw new ApiRequestError(409, "stale", "stale-settings");
+      }
+
+      return saveElsewhere(sent.sections);
     }
-  );
+  }, ProjectRights.NONE, DEFAULT_SECTIONS);
   await project.load();
 
-  return project;
+  return {
+    project,
+    game: project.drafts.section("game"),
+    updates,
+    saveElsewhere,
+    reads: () => reads
+  };
 }
 
 describe("StudioProjectSettings", () => {
-  test("announces the kind filter only when a reply changes it", async() => {
-    const project = await settings();
-    let changes = 0;
-    project.addEventListener(KIND_FILTER_CHANGE, () => changes++);
+  test("announces each shared section only when a reply changes it", async() => {
+    const { project, game } = await settingsHarness();
+    const changes: string[] = [];
+    for (const type of [KIND_FILTER_CHANGE, GAME_CHANGE, LINKS_CHANGE]) {
+      project.addEventListener(type, () => changes.push(type));
+    }
 
-    project.drafts.section("kindFilter").edit(new KindFilter(["voxelmodel"]));
-    await project.save();
-    await project.load();
+    for (const [type, edit] of [
+      [KIND_FILTER_CHANGE, () => project.drafts.edit("kindFilter", new KindFilter(["voxelmodel"]))],
+      [GAME_CHANGE, () => game.edit({ start: "arena" })],
+      [LINKS_CHANGE, () => project.drafts.edit("links", project.links.with("https://x.com/castle"))]
+    ] as const) {
+      edit();
+      await project.save();
+      await project.load();
 
-    assert.strictEqual(changes, 1);
+      assert.deepEqual(changes.splice(0), [type]);
+    }
     assert.deepEqual(project.kindFilter.hidden, ["voxelmodel"]);
-  });
-
-  test("announces the default scene only when a reply changes it", async() => {
-    const project = await settings();
-    let changes = 0;
-    project.addEventListener(GAME_CHANGE, () => changes++);
-
-    project.drafts.section("game").edit({ start: "arena" });
-    await project.save();
-    await project.load();
-
-    assert.strictEqual(changes, 1);
     assert.deepEqual(project.game, { start: "arena" });
-  });
-
-  test("announces the links only when a reply changes them", async() => {
-    const project = await settings();
-    let changes = 0;
-    project.addEventListener(LINKS_CHANGE, () => changes++);
-
-    project.drafts.section("links").edit(
-      project.links.with("https://www.youtube.com/@castle")
-    );
-    await project.save();
-    await project.load();
-
-    assert.strictEqual(changes, 1);
-    assert.deepEqual(project.links.toJSON(), ["https://www.youtube.com/@castle"]);
-  });
-
-  test("counts an edit as unsaved only when it differs from the saved section", async() => {
-    const project = await settings();
-
-    project.drafts.section("game").edit({ start: null });
-    assert.equal(project.drafts.changed, false);
-
-    project.drafts.section("game").edit({ start: "arena" });
-    assert.equal(project.drafts.changed, true);
+    assert.deepEqual(project.links.toJSON(), ["https://x.com/castle"]);
   });
 
   test("saves every changed section in one update with the read revision, then drops the drafts", async() => {
-    const backend = new SettingsBackend();
-    const project = await settings(backend);
-    project.drafts.section("kindFilter").edit(new KindFilter(["voxelmap"]));
-    project.drafts.section("game").edit({ start: "arena" });
-    const physics = project.drafts.section("physics").saved;
-    assert.ok(physics !== null);
-    project.drafts.section("physics").edit(physics);
+    const { project, game, updates } = await settingsHarness();
+    const physics = project.drafts.section("physics");
+    assert.ok(physics.saved !== null);
 
+    physics.edit(physics.saved);
+    game.edit({ start: null });
+    assert.equal(project.drafts.changed, false);
+    project.drafts.section("kindFilter").edit(new KindFilter(["voxelmap"]));
+    game.edit({ start: "arena" });
+    assert.equal(project.drafts.changed, true);
     assert.equal(await project.save(), true);
 
-    assert.deepEqual(backend.updates, [
+    assert.deepEqual(updates, [
       {
         revision: "1",
         sections: {
-          kindFilter: {
-            hidden: ["voxelmap"]
-          },
-          game: {
-            start: "arena"
-          }
+          kindFilter: { hidden: ["voxelmap"] },
+          game: { start: "arena" }
         }
       }
     ]);
     assert.equal(project.drafts.changed, false);
-    assert.deepEqual(project.drafts.section("game").current, { start: "arena" });
+    assert.deepEqual(game.current, { start: "arena" });
   });
 
-  test("keeps the drafts and flags a conflict on settings saved elsewhere, then overwrites", async() => {
-    const backend = new SettingsBackend();
-    const project = await settings(backend);
-    backend.saveElsewhere({
-      game: {
-        start: "lobby"
-      }
-    });
-    project.drafts.section("game").edit({ start: "arena" });
+  test("keeps the drafts and flags a conflict until it overwrites or reloads", async() => {
+    for (const [settle, start] of [["overwrite", "arena"], ["reload", "lobby"]] as const) {
+      const { project, game, saveElsewhere } = await settingsHarness();
+      saveElsewhere({ game: { start: "lobby" } });
+      game.edit({ start: "arena" });
 
-    assert.equal(await project.save(), false);
-    assert.equal(project.conflict, true);
-    assert.equal(project.drafts.changed, true);
+      assert.equal(await project.save(), false);
+      assert.deepEqual([project.conflict, project.drafts.changed], [true, true]);
+      await project[settle]();
 
-    assert.equal(await project.overwrite(), true);
-    assert.equal(project.conflict, false);
-    assert.deepEqual(project.game, { start: "arena" });
+      assert.deepEqual([project.conflict, project.drafts.changed], [false, false]);
+      assert.deepEqual([project.game, game.current], [{ start }, { start }]);
+    }
+  });
+
+  test("reports another failure without calling it a conflict", async() => {
+    const project = new StudioProjectSettings({
+      read: () => Promise.reject(new ApiRequestError(500, "disk full", "invalid-request")),
+      replace: () => assert.fail()
+    }, ProjectRights.NONE, DEFAULT_SECTIONS);
+
+    await project.load();
+
+    assert.deepEqual([project.error, project.conflict], ["disk full", false]);
   });
 
   test("clears the conflict when the settings saved elsewhere already hold the edit", async() => {
-    const backend = new SettingsBackend();
-    const project = await settings(backend);
-    project.drafts.section("game").edit({ start: "arena" });
-    backend.saveElsewhere({
-      game: {
-        start: "arena"
-      }
-    });
+    const { project, game, updates, saveElsewhere } = await settingsHarness();
+    game.edit({ start: "arena" });
+    saveElsewhere({ game: { start: "arena" } });
+
     assert.equal(await project.save(), false);
     assert.equal(project.conflict, true);
-
     assert.equal(await project.overwrite(), false);
-
-    assert.equal(project.conflict, false);
-    assert.equal(project.drafts.changed, false);
-    assert.equal(backend.updates.length, 1);
+    assert.deepEqual([project.conflict, project.drafts.changed], [false, false]);
+    assert.equal(updates.length, 1);
   });
 
   test("shares one read between overlapping loads", async() => {
-    const backend = new SettingsBackend();
-    const project = await settings(backend);
+    const { project, reads } = await settingsHarness();
 
     await Promise.all([project.load(), project.load()]);
 
-    assert.equal(backend.reads, 2);
-  });
-
-  test("drops the drafts and shows the newest settings on reload after a conflict", async() => {
-    const backend = new SettingsBackend();
-    const project = await settings(backend);
-    backend.saveElsewhere({
-      game: {
-        start: "lobby"
-      }
-    });
-    project.drafts.section("game").edit({ start: "arena" });
-    await project.save();
-
-    await project.reload();
-
-    assert.equal(project.conflict, false);
-    assert.equal(project.drafts.changed, false);
-    assert.deepEqual(project.drafts.section("game").current, { start: "lobby" });
+    assert.equal(reads(), 2);
   });
 });

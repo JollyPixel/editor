@@ -1,52 +1,23 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
-import {
-  describe,
-  test
-} from "node:test";
+import { test } from "node:test";
 
 // Import Internal Dependencies
 import { sizeFromDelta } from "../src/index.ts";
 
-describe("sizeFromDelta", () => {
-  test("grows from a start-edge handle", () => {
-    assert.equal(sizeFromDelta({
-      initialSize: 200,
-      startDrag: 100,
-      current: 150,
-      fromStart: true,
-      min: 0,
-      max: Number.POSITIVE_INFINITY
-    }), 250);
-  });
-
-  test("grows from an end-edge handle", () => {
-    assert.equal(sizeFromDelta({
-      initialSize: 200,
-      startDrag: 100,
-      current: 50,
-      fromStart: false,
-      min: 0,
-      max: Number.POSITIVE_INFINITY
-    }), 250);
-  });
-
-  test("clamps to both bounds", () => {
-    const options = {
-      initialSize: 200,
-      startDrag: 100,
-      fromStart: true,
-      min: 120,
-      max: 280
-    };
-
-    assert.equal(sizeFromDelta({
-      ...options,
-      current: -100
-    }), 120);
-    assert.equal(sizeFromDelta({
-      ...options,
-      current: 500
-    }), 280);
-  });
+test("sizeFromDelta follows the pointer from the anchored edge, within both bounds", () => {
+  for (
+    const [current, fromStart, expected] of [
+      [150, true, 250],
+      [50, false, 250],
+      [-100, true, 120],
+      [500, true, 280]
+    ] as const
+  ) {
+    assert.equal(
+      sizeFromDelta({ initialSize: 200, startDrag: 100, current, fromStart, min: 120, max: 280 }),
+      expected,
+      `current=${current} fromStart=${fromStart}`
+    );
+  }
 });

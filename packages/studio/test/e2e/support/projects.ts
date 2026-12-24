@@ -1,6 +1,5 @@
 // Import Third-party Dependencies
 import type {
-  Download,
   Locator,
   Page
 } from "@playwright/test";
@@ -116,50 +115,6 @@ export class ProjectsPage {
   ): Promise<void> {
     await this.#choose(slug, "Delete…");
     await confirmDialog(this.#page, `Delete the project "${slug}"?`, "Delete");
-  }
-
-  async archive(
-    slug: string
-  ): Promise<void> {
-    await this.#choose(slug, "Archive…");
-    await confirmDialog(this.#page, `Archive the project "${slug}"?`, "Archive");
-  }
-
-  async showArchived(): Promise<void> {
-    await this.root.locator("studio-archived-projects summary").click();
-  }
-
-  archivedRow(
-    slug: string
-  ): Locator {
-    return this.root.locator(`section[data-archived="${slug}"]`);
-  }
-
-  async restoreAs(
-    slug: string,
-    to: string
-  ): Promise<void> {
-    await this.archivedRow(slug).getByRole("button", { name: "Restore" }).click();
-    const dialog = this.#dialog(`Restore "${slug}" under another name`);
-    await dialog.getByRole("textbox").fill(to);
-    await dialog.getByRole("button", {
-      name: "Restore",
-      exact: true
-    }).click();
-  }
-
-  async downloadArchived(
-    slug: string
-  ): Promise<Download> {
-    await this.archivedRow(slug).getByRole("button", {
-      name: `More actions for ${slug}`
-    }).click();
-    const [download] = await Promise.all([
-      this.#page.waitForEvent("download"),
-      this.root.getByRole("menuitem", { name: "Download" }).click()
-    ]);
-
-    return download;
   }
 
   async #choose(

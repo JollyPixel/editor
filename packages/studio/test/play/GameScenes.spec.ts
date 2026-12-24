@@ -18,6 +18,19 @@ import {
   sceneWithActors
 } from "../helpers/sceneFiles.ts";
 
+function component(
+  id: string,
+  type: string,
+  data: Systems.SceneComponentFile["data"] = {}
+): Systems.SceneComponentFile {
+  return {
+    id,
+    type,
+    data,
+    assets: {}
+  };
+}
+
 describe("GameScenes", () => {
   test("loads a scene and every scene its prefabs expand, once each", async() => {
     const files = new SceneFiles([
@@ -30,62 +43,47 @@ describe("GameScenes", () => {
 
     await scenes.load("arena");
 
-    assert.deepStrictEqual(files.loaded.sort(), ["arena", "door", "house", "tree"]);
-    assert.notStrictEqual(scenes.find("door"), null);
-    assert.strictEqual(scenes.find("map"), null);
+    assert.deepEqual(files.loaded.sort(), ["arena", "door", "house", "tree"]);
+    assert.notEqual(scenes.find("door"), null);
+    assert.equal(scenes.find("map"), null);
   });
 
   test("finds a component that passes a check in expanded actors, overrides applied", async() => {
-    function solidMap(
-      component: Readonly<Systems.SceneComponentFile>
-    ): boolean {
-      return component.type === "VoxelMap" && component.data.collision === true;
-    }
-    const ground: Systems.SceneComponentFile = {
-      id: "ground",
-      type: "VoxelMap",
-      data: {
-        collision: false
-      },
-      assets: {}
-    };
-    async function scenes(
-      overrides: Systems.SceneOverridesFile["components"]
-    ): Promise<GameScenes> {
-      const loaded = new GameScenes(new SceneFiles([
-        ["arena", sceneWithActors([
-          actor("island", {
-            prefab: scenePrefab("terrain"),
-            overrides: { components: overrides }
-          })
-        ])],
-        ["terrain", sceneWithActors([
-          actor("map", { components: [ground] }),
-          actor("cliff", { prefab: scenePrefab("rock") })
-        ])],
-        ["rock", sceneWithActors([actor("map", { components: [ground] })])]
-      ]));
-      await loaded.load("arena");
-
-      return loaded;
-    }
+    const map = actor("map", {
+      components: [component("ground", "VoxelMap", { collision: false })]
+    });
     const solid = {
       data: {
         collision: true
       }
     };
 
-    assert.deepStrictEqual(
-      [
-        (await scenes({})).uses("arena", solidMap),
-        (await scenes({})).uses("arena", (component) => component.type === "VoxelMap"),
-        (await scenes({ ground: solid })).uses("arena", solidMap),
-        (await scenes({ "cliff/ground": solid })).uses("arena", solidMap),
-        (await scenes({ "cave/ground": solid })).uses("arena", solidMap),
-        (await scenes({ ground: { assets: {} } })).uses("arena", solidMap)
-      ],
-      [false, true, true, true, false, false]
-    );
+    for (const [overrides, isSolid] of [
+      [{}, false],
+      [{ ground: solid }, true],
+      [{ "cliff/ground": solid }, true],
+      [{ "cave/ground": solid }, false],
+      [{ ground: { assets: {} } }, false]
+    ] as Array<[Systems.SceneOverridesFile["components"], boolean]>) {
+      const scenes = new GameScenes(new SceneFiles([
+        ["arena", sceneWithActors([
+          actor("island", {
+            prefab: scenePrefab("terrain"),
+            overrides: { components: overrides }
+          })
+        ])],
+        ["terrain", sceneWithActors([map, actor("cliff", { prefab: scenePrefab("rock") })])],
+        ["rock", sceneWithActors([map])]
+      ]));
+      await scenes.load("arena");
+
+      assert.equal(scenes.uses("arena", ({ type }) => type === "VoxelMap"), true);
+      assert.equal(
+        scenes.uses("arena", ({ data }) => data.collision === true),
+        isSolid,
+        JSON.stringify(overrides)
+      );
+    }
   });
 
   test("rejects when a scene fails to load", async() => {
@@ -97,12 +95,6 @@ describe("GameScenes", () => {
   });
 
   test("loads the scene of a shared template and the scenes its template actors expand", async() => {
-    const light: Systems.SceneComponentFile = {
-      id: "light",
-      type: "Light",
-      data: {},
-      assets: {}
-    };
     const files = new SceneFiles([
       ["arena", sceneWithActors([actor("oak", { template: { id: "tree", scene: scenePrefab("forest") } })])],
       ["forest", {
@@ -110,7 +102,7 @@ describe("GameScenes", () => {
         templates: [{
           id: "tree",
           name: "Tree",
-          components: [light],
+          components: [component("light", "Light")],
           actors: [actor("rock", { prefab: scenePrefab("rock") })]
         }]
       }],
@@ -120,7 +112,7 @@ describe("GameScenes", () => {
 
     await scenes.load("arena");
 
-    assert.deepStrictEqual(files.loaded.sort(), ["arena", "forest", "rock"]);
-    assert.strictEqual(scenes.uses("arena", ({ type }) => type === "Light"), true);
+    assert.deepEqual(files.loaded.sort(), ["arena", "forest", "rock"]);
+    assert.equal(scenes.uses("arena", ({ type }) => type === "Light"), true);
   });
 });

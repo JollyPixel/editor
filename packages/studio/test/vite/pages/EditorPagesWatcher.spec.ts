@@ -7,136 +7,112 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
-import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 // Import Third-party Dependencies
 import {
-  BUNDLE,
-  INDEX_HTML,
-  voxelMapEditor
-} from "@jolly-pixel/server/testing";
+  EditorPackages,
+  type EditorPage
+} from "@jolly-pixel/server/node";
+import { voxelMapEditor } from "@jolly-pixel/server/testing";
 
 // Import Internal Dependencies
-import {
-  EDITOR_PAGE_REBUILT_EVENT,
-  type EditorPageRebuilt
-} from "../../../shared/editorPageRebuilt.ts";
+import { EDITOR_PAGE_REBUILT_EVENT } from "../../../shared/editorPageRebuilt.ts";
+import { EditorPageFiles } from "../../../vite/pages/EditorPageFiles.ts";
 import {
   EDITOR_PAGE_SETTLE_MS,
-  EditorPagesWatcher,
-  type EditorPagesServer
+  type EditorPagesWatcher
 } from "../../../vite/pages/EditorPagesWatcher.ts";
-import {
-  createTempDir,
-  removeTempDir
-} from "../../helpers/tempDir.ts";
+import { TempDir } from "../../helpers/tempDir.ts";
 
 // CONSTANTS
 const kBuiltAt = new Date("2026-01-01T00:00:00.000Z");
 const kReadAt = new Date("2026-01-01T02:00:00.000Z");
 
 describe("EditorPagesWatcher", () => {
-  let parent: string;
-  let mapDist: string;
-  let modelDist: string;
-  let sent: Array<[string, EditorPageRebuilt]>;
+  let dir: TempDir;
+  let sent: string[];
   let warnings: string[];
   let watcher: EditorPagesWatcher;
 
-  const server: EditorPagesServer = {
-    config: {
-      logger: {
-        warn: (message) => warnings.push(message)
-      }
-    },
-    ws: {
-      send: (event, payload) => sent.push([event, payload])
-    }
-  };
-
   beforeEach(async() => {
-    parent = await createTempDir("studio-watch-");
-    mapDist = path.join(parent, "voxel-map", "dist");
-    modelDist = path.join(parent, "voxel-model", "dist");
+    dir = await TempDir.create({
+      "prebuilt/index.html": "page",
+      "map/index.html": "page"
+    });
+    await fs.utimes(dir.path("map/index.html"), kBuiltAt, kBuiltAt);
     sent = [];
     warnings = [];
-    watcher = new EditorPagesWatcher(server, [
-      voxelMapEditor(mapDist),
-      voxelMapEditor(modelDist, { name: "voxel-model" })
-    ]);
+    const pages: Record<string, EditorPage> = {
+      map: { kind: "built" },
+      model: { kind: "built" },
+      prebuilt: { kind: "prebuilt" },
+      compiled: {
+        kind: "source",
+        html: dir.path("compiled", "index.html")
+      }
+    };
+    watcher = new EditorPageFiles(new EditorPackages(
+      Object.entries(pages).map(([name, page]) => voxelMapEditor(dir.path(name), { name, page }))
+    )).watch({
+      config: {
+        logger: {
+          warn: (message) => warnings.push(message)
+        }
+      },
+      ws: {
+        send: (event, { name }) => sent.push(`${event} ${name}`)
+      }
+    });
   });
 
   afterEach(async() => {
     watcher.close();
-    await removeTempDir(parent);
+    await dir[Symbol.asyncDispose]();
   });
 
-  test("announces each rebuilt page once its writes settle", async() => {
-    await fs.mkdir(path.join(mapDist, "assets"));
-    await fs.writeFile(path.join(mapDist, "assets", "index.js"), BUNDLE);
-    await fs.writeFile(path.join(mapDist, "index.html"), INDEX_HTML);
-    await fs.writeFile(path.join(modelDist, "index.html"), INDEX_HTML);
-    await settle(() => sent.length === 2);
+  async function settle(
+    announced = 0
+  ): Promise<void> {
+    const deadline = Date.now() + (EDITOR_PAGE_SETTLE_MS * 10);
+    while (sent.length < announced && Date.now() < deadline) {
+      await sleep(25);
+    }
+    await sleep(EDITOR_PAGE_SETTLE_MS * 2);
+  }
 
-    assert.deepEqual(sent.toSorted(byName), [
-      [EDITOR_PAGE_REBUILT_EVENT, { name: "voxel-map" }],
-      [EDITOR_PAGE_REBUILT_EVENT, { name: "voxel-model" }]
+  test("announces once each rebuilt page that is neither prebuilt nor compiled", async() => {
+    await dir.write("map/assets/index.js", "bundle");
+    for (const name of ["prebuilt", "compiled", "map", "model"]) {
+      await dir.write(`${name}/index.html`, "rebuilt page");
+    }
+    await settle(2);
+
+    assert.deepEqual(sent.toSorted(), [
+      `${EDITOR_PAGE_REBUILT_EVENT} map`,
+      `${EDITOR_PAGE_REBUILT_EVENT} model`
     ]);
     assert.deepEqual(warnings, []);
   });
 
   test("keeps watching a folder a build empties and refills", async() => {
-    await fs.mkdir(path.join(mapDist, "assets"));
-    await fs.writeFile(path.join(mapDist, "assets", "index.js"), BUNDLE);
-    await settle(() => sent.length === 1);
+    await dir.write("map/assets/index.js", "bundle");
+    await settle(1);
+    await fs.rm(dir.path("map/assets"), { recursive: true });
+    await dir.write("map/assets/index.js", "bundle");
+    await settle(2);
 
-    await fs.rm(path.join(mapDist, "assets"), { recursive: true });
-    await fs.mkdir(path.join(mapDist, "assets"));
-    await fs.writeFile(path.join(mapDist, "assets", "index.js"), BUNDLE);
-    await settle(() => sent.length === 2);
-
-    assert.deepEqual(sent.map(([, page]) => page.name), [
-      "voxel-map",
-      "voxel-map"
-    ]);
+    assert.equal(sent.length, 2);
   });
 
-  test("ignores files the page already had when watching started", async() => {
-    watcher.close();
-    const index = path.join(mapDist, "index.html");
-    await fs.writeFile(index, INDEX_HTML);
-    await fs.utimes(index, kBuiltAt, kBuiltAt);
-    watcher = new EditorPagesWatcher(server, [voxelMapEditor(mapDist)]);
-
-    await fs.utimes(index, kReadAt, kBuiltAt);
-    await sleep(EDITOR_PAGE_SETTLE_MS * 2);
-
+  test("ignores a read of a file, and everything once closed", async() => {
+    await fs.utimes(dir.path("map/index.html"), kReadAt, kBuiltAt);
+    await settle();
     assert.deepEqual(sent, []);
-  });
 
-  test("stops announcing once closed", async() => {
     watcher.close();
-    await fs.writeFile(path.join(mapDist, "index.html"), INDEX_HTML);
-    await sleep(EDITOR_PAGE_SETTLE_MS * 2);
-
+    await dir.write("map/index.html", "rebuilt page");
+    await settle();
     assert.deepEqual(sent, []);
   });
 });
-
-async function settle(
-  done: () => boolean
-): Promise<void> {
-  const deadline = Date.now() + (EDITOR_PAGE_SETTLE_MS * 10);
-  while (!done() && Date.now() < deadline) {
-    await sleep(25);
-  }
-  await sleep(EDITOR_PAGE_SETTLE_MS * 2);
-}
-
-function byName(
-  left: [string, EditorPageRebuilt],
-  right: [string, EditorPageRebuilt]
-): number {
-  return left[1].name.localeCompare(right[1].name);
-}

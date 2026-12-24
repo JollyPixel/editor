@@ -1,68 +1,80 @@
 // Import Node.js Dependencies
-import { describe, test } from "node:test";
+import {
+  describe,
+  test
+} from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
+import { AssetOccupancy } from "../../src/catalog/AssetOccupancy.ts";
 import { AssetPath } from "../../src/catalog/AssetPath.ts";
 import {
   AssetTreeModel,
-  assetNodeId,
-  folderNodeId,
-  type AssetRelocation
+  type AssetTreeNode,
+  type AssetTreeOverlay
 } from "../../src/catalog/AssetTreeModel.ts";
-import { InvalidAssetNameError } from "../../src/catalog/errors/InvalidAssetNameError.ts";
 import {
+  folderId,
+  record
+} from "../helpers/assets.ts";
+import {
+  COMPANION_EDGES,
+  COMPANION_RECORDS,
   TREE_RECORDS,
+  createCompanionModel,
+  createDependencies,
   shape
 } from "../helpers/assetTree.ts";
 
 // CONSTANTS
 const kModel = new AssetTreeModel(TREE_RECORDS);
-const kMaps = folderNodeId(AssetPath.parse("maps"));
-const kTextures = folderNodeId(AssetPath.parse("textures"));
-const kBlocks = folderNodeId(AssetPath.parse("textures/blocks"));
+const kNoOverlay: AssetTreeOverlay = {
+  labels: new Map(),
+  rows: new Map(),
+  occupancy: AssetOccupancy.EMPTY
+};
 
-function plain(
-  relocation: AssetRelocation | null
-): unknown {
-  return relocation === null ?
-    null :
-    {
-      nodeId: relocation.nodeId,
-      from: relocation.from.toString(),
-      to: relocation.to.toString(),
-      renames: relocation.renames
-    };
+function badged(
+  nodes: readonly AssetTreeNode[]
+): string[] {
+  return nodes.flatMap((node) => [
+    ...(node.badges ?? []).map((badge) => `${node.label}: ${badge.title}`),
+    ...badged(node.children ?? [])
+  ]);
 }
 
-describe("AssetTreeModel", () => {
+describe("AssetTreeModel.nodes", () => {
   test("groups records into path prefix folders, folders first, sorted", () => {
     assert.deepEqual(shape(kModel.nodes), [
       ["maps", ["cave.voxelmap.json", "overworld.voxelmap.json"]],
       ["textures", [["blocks", ["stone.pixelart"]], "A.pixelart", "b.pixelart"]],
       "README.bin"
     ]);
+    assert.deepEqual(AssetTreeModel.EMPTY.nodes, []);
   });
 
   test("gives stable ids, renamable rows and data to folders and assets", () => {
-    const maps = kModel.node(kMaps);
-    assert.equal(maps?.icon, "folder");
-    assert.equal(maps?.renamable, true);
-    assert.equal(maps?.data?.type, "folder");
-    assert.equal(maps?.data?.path.toString(), "maps");
+    const maps = kModel.node("folder:maps");
+    const cave = kModel.node("asset:map-2");
 
-    const cave = kModel.node(assetNodeId("map-2"));
-    assert.equal(cave?.renamable, true);
-    assert.equal(cave?.children, undefined);
-    assert.deepEqual(cave?.data?.type === "asset" && {
-      id: cave.data.id,
-      kind: cave.data.kind,
-      path: cave.data.path.toString()
-    }, {
-      id: "map-2",
-      kind: "voxelmap",
-      path: "maps/cave.voxelmap.json"
+    assert.partialDeepStrictEqual(maps, {
+      icon: "folder",
+      renamable: true,
+      data: {
+        type: "folder",
+        path: AssetPath.parse("maps")
+      }
     });
+    assert.partialDeepStrictEqual(cave, {
+      renamable: true,
+      data: {
+        type: "asset",
+        id: "map-2",
+        kind: "voxelmap",
+        path: AssetPath.parse("maps/cave.voxelmap.json")
+      }
+    });
+    assert.equal(cave?.children, undefined);
   });
 
   test("resolves icons and details per kind", () => {
@@ -74,140 +86,151 @@ describe("AssetTreeModel", () => {
       }
     });
 
-    assert.equal(model.node(assetNodeId("map-1"))?.icon, "map");
-    assert.equal(model.node(assetNodeId("readme"))?.icon, undefined);
-    assert.equal(model.node(assetNodeId("readme"))?.detail, "no editor");
-    assert.equal(model.node(assetNodeId("map-1"))?.detail, undefined);
+    assert.deepEqual(
+      ["asset:map-1", "asset:readme"].map((id) => {
+        const node = model.node(id);
+
+        return [node?.icon, node?.detail];
+      }),
+      [["map", undefined], [undefined, "no editor"]]
+    );
   });
 
-  test("is empty for no records", () => {
-    assert.deepEqual(AssetTreeModel.EMPTY.nodes, []);
+  test("shows a given folder, whatever the kind filter", () => {
+    const model = new AssetTreeModel(TREE_RECORDS, {
+      kind: "binary",
+      folders: [AssetPath.parse("maps/caves/deep")]
+    });
+
+    assert.deepEqual(shape(model.nodes), [
+      ["maps", [["caves", [["deep", []]]]]],
+      "README.bin"
+    ]);
+    assert.deepEqual(
+      Array.from(model.folders(), String).sort(),
+      ["maps", "maps/caves", "maps/caves/deep"]
+    );
   });
 
-  test("deletes the asset itself or every asset under a folder", () => {
+  test("filters by kind, hiding the folders that hold only other kinds at any depth", () => {
+    const records = [
+      ...TREE_RECORDS,
+      record("map-in-textures", "voxelmap", "textures/level.voxelmap.json"),
+      record("map-deep", "voxelmap", "worlds/north/caves/deep.voxelmap.json"),
+      record("tex-in-worlds", "pixelart", "worlds/south/sand.pixelart")
+    ];
+    const model = new AssetTreeModel(records, { kind: "voxelmap" });
+
+    assert.deepEqual(shape(model.nodes), [
+      ["maps", ["cave.voxelmap.json", "overworld.voxelmap.json"]],
+      ["textures", ["level.voxelmap.json"]],
+      ["worlds", [["north", [["caves", ["deep.voxelmap.json"]]]]]]
+    ]);
+    assert.equal(model.has(folderId("textures/blocks")), false);
+    assert.equal(model.has("asset:readme"), false);
     assert.deepEqual(
-      kModel.planDeletion([assetNodeId("readme")]).assets.map((asset) => asset.id),
-      ["readme"]
+      new AssetTreeModel(TREE_RECORDS, { kind: null }).nodes,
+      kModel.nodes
     );
-    assert.deepEqual(
-      kModel.planDeletion([kTextures]).assets.map((asset) => asset.id),
-      ["tex-b", "tex-a", "tex-nested"]
-    );
-    assert.equal(kModel.planDeletion(["asset:unknown"]).isEmpty, true);
   });
 });
 
-describe("AssetTreeModel.planRename", () => {
-  test("renames an asset in its folder and keeps its extension", () => {
-    assert.deepEqual(plain(kModel.planRename(assetNodeId("map-2"), "tunnel")), {
-      nodeId: assetNodeId("map-2"),
-      from: "maps/cave.voxelmap.json",
-      to: "maps/tunnel.voxelmap.json",
-      renames: [
-        {
-          assetId: "map-2",
-          to: "maps/tunnel.voxelmap.json"
-        }
-      ]
-    });
-  });
+describe("AssetTreeModel companions", () => {
+  test("nests an asset under the same-named asset that references it, with no toggle", () => {
+    const model = createCompanionModel();
 
-  test("renames every asset under a folder, nested ones included", () => {
-    assert.deepEqual(kModel.planRename(kTextures, "art")?.renames, [
-      {
-        assetId: "tex-b",
-        to: "art/b.pixelart"
-      },
-      {
-        assetId: "tex-a",
-        to: "art/A.pixelart"
-      },
-      {
-        assetId: "tex-nested",
-        to: "art/blocks/stone.pixelart"
-      }
+    assert.deepEqual(shape(model.nodes), [
+      ["maps", [
+        "cave.voxelmap.json",
+        ["overworld.voxelmap.json", ["overworld.blockset.json"]]
+      ]],
+      ["models", [
+        "hero.bin",
+        ["hero.voxelmodel.json", ["hero.pixelart"]]
+      ]]
     ]);
+    assert.equal(model.node("asset:map-overworld")?.collapsible, false);
+    assert.equal(model.node("asset:map-cave")?.collapsible, undefined);
   });
 
-  test("ignores siblings sharing the folder name as a prefix", () => {
-    const model = new AssetTreeModel([
-      {
-        id: "inside",
-        kind: "binary",
-        path: "map/a.bin"
-      },
-      {
-        id: "outside",
-        kind: "binary",
-        path: "maps/b.bin"
+  test("nests nothing without a single same-named owner in the same folder", () => {
+    const rival = record("rival", "voxelmodel", "maps/overworld.voxelmodel.json");
+    const models: Array<[string, AssetTreeModel]> = [
+      ["no dependencies", new AssetTreeModel(COMPANION_RECORDS)],
+      ["another folder", createCompanionModel([
+        COMPANION_RECORDS[0],
+        record("blockset-overworld", "blockset", "blocksets/overworld.blockset.json")
+      ])],
+      ["two owners", createCompanionModel([...COMPANION_RECORDS, rival], {
+        ...COMPANION_EDGES,
+        rival: ["blockset-overworld"]
+      })],
+      ["a cycle", createCompanionModel(COMPANION_RECORDS, {
+        "map-overworld": ["blockset-overworld"],
+        "blockset-overworld": ["map-overworld"]
+      })]
+    ];
+
+    for (const [reason, model] of models) {
+      for (const id of ["map-overworld", "blockset-overworld", "rival"]) {
+        assert.equal(model.node(`asset:${id}`)?.children, undefined, `${id}, ${reason}`);
       }
-    ]);
-
-    assert.deepEqual(model.planRename(folderNodeId(AssetPath.parse("map")), "world")?.renames, [
-      {
-        assetId: "inside",
-        to: "world/a.bin"
-      }
-    ]);
+    }
   });
 
-  test("returns null for an unknown node or an unchanged path", () => {
-    assert.equal(kModel.planRename("asset:unknown", "x"), null);
-    assert.equal(kModel.planRename(assetNodeId("map-2"), "cave"), null);
-  });
+  test("keeps a companion under its shown owner, or in its folder when the filter hides it", () => {
+    for (const [kind, expected] of [
+      ["blockset", [["maps", ["overworld.blockset.json"]]]],
+      ["voxelmodel", [["models", [["hero.voxelmodel.json", ["hero.pixelart"]]]]]]
+    ] as const) {
+      const model = new AssetTreeModel(COMPANION_RECORDS, {
+        kind,
+        dependencies: createDependencies(COMPANION_EDGES)
+      });
 
-  test("throws for an invalid name", () => {
-    assert.throws(() => kModel.planRename(kMaps, "a/b"), InvalidAssetNameError);
+      assert.deepEqual(shape(model.nodes), expected);
+    }
   });
 });
 
-describe("AssetTreeModel drops", () => {
-  test("lands inside a folder, or in the folder of an above/below target", () => {
-    assert.equal(kModel.dropFolder({ targetId: kTextures, where: "inside" })?.toString(), "textures");
-    assert.equal(kModel.dropFolder({ targetId: kBlocks, where: "below" })?.toString(), "textures");
-    assert.equal(kModel.dropFolder({ targetId: assetNodeId("readme"), where: "above" })?.isRoot, true);
-    assert.equal(kModel.dropFolder({ targetId: assetNodeId("map-1"), where: "inside" }), null);
-  });
-
-  test("accepts a move to another folder only", () => {
-    const readme = assetNodeId("readme");
-
-    assert.equal(kModel.acceptsDrop({ movedIds: [readme], targetId: kMaps, where: "inside" }), true);
-    assert.equal(kModel.acceptsDrop({ movedIds: [readme], targetId: kMaps, where: "below" }), false);
-    assert.equal(kModel.acceptsDrop({
-      movedIds: [readme],
-      targetId: assetNodeId("map-1"),
-      where: "inside"
-    }), false);
-    assert.equal(kModel.acceptsDrop({ movedIds: [kTextures], targetId: kBlocks, where: "inside" }), false);
-  });
-
-  test("moves an asset and a whole folder, keeping nested paths", () => {
-    assert.deepEqual(
-      kModel.planMoves({ movedIds: [assetNodeId("readme")], targetId: kMaps, where: "inside" }).map(plain),
-      [
-        {
-          nodeId: assetNodeId("readme"),
-          from: "README.bin",
-          to: "maps/README.bin",
-          renames: [{ assetId: "readme", to: "maps/README.bin" }]
-        }
-      ]
-    );
-    assert.deepEqual(
-      kModel.planMoves({ movedIds: [kBlocks], targetId: kMaps, where: "above" })
-        .map((relocation) => relocation.renames),
-      [[{ assetId: "tex-nested", to: "blocks/stone.pixelart" }]]
-    );
-  });
-
-  test("skips a row whose folder moves with it", () => {
-    const moves = kModel.planMoves({
-      movedIds: [kTextures, assetNodeId("tex-nested")],
-      targetId: kMaps,
-      where: "inside"
+describe("AssetTreeModel.present", () => {
+  test("replaces labels and sorts extra rows into their folder, without touching the model", () => {
+    const presented = kModel.present({
+      ...kNoOverlay,
+      labels: new Map([["asset:map-2", "tunnel.voxelmap.json"]]),
+      rows: new Map([
+        [folderId("textures/blocks"), [{ id: "pending:1", label: "dirt.pixelart" }]],
+        [folderId(""), [{ id: "pending:2", label: "A.bin" }]]
+      ])
     });
 
-    assert.deepEqual(moves.map((relocation) => relocation.nodeId), [kTextures]);
+    assert.deepEqual(shape(presented), [
+      ["maps", ["tunnel.voxelmap.json", "overworld.voxelmap.json"]],
+      ["textures", [
+        ["blocks", ["dirt.pixelart", "stone.pixelart"]],
+        "A.pixelart",
+        "b.pixelart"
+      ]],
+      "A.bin",
+      "README.bin"
+    ]);
+    assert.equal(kModel.node("asset:map-2")?.label, "cave.voxelmap.json");
+    assert.equal(kModel.present(kNoOverlay), kModel.nodes);
+  });
+
+  test("badges the open assets, an owner of companions included, never a folder", () => {
+    const alice = {
+      clientId: "alice",
+      displayName: "Alice",
+      color: "red"
+    };
+    const occupancy = new AssetOccupancy([
+      [alice, { open: ["model-hero", "texture-hero"], focused: "model-hero" }]
+    ]);
+
+    assert.deepEqual(badged(createCompanionModel().present({ ...kNoOverlay, occupancy })), [
+      "hero.voxelmodel.json: Alice · Editing",
+      "hero.pixelart: Alice · Open"
+    ]);
   });
 });
