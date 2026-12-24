@@ -2,253 +2,183 @@
 import {
   afterEach,
   describe,
+  mock,
   test
 } from "node:test";
 import assert from "node:assert/strict";
-import { Buffer } from "node:buffer";
-import { deflateSync } from "node:zlib";
 
 // Import Internal Dependencies
 import {
   decodeRaster,
   decodeRasterCanvas
-} from "#src/raster/decodeRaster.ts";
+} from "#src/raster/index.ts";
 import {
-  chunk,
   header,
+  idat,
   png,
   FRAGILE_PIXELS
 } from "../fixtures/png.ts";
-import { canvasPixels } from "../fixtures/canvas.ts";
 
-interface FrameStub {
-  codedWidth: number;
-  codedHeight: number;
-  allocationSize: (options: unknown) => number;
-  copyTo: (buffer: Uint8ClampedArray, options: unknown) => Promise<void>;
-  close: () => void;
-}
+// CONSTANTS
+const kExact = {
+  width: 2,
+  height: 1,
+  data: Uint8ClampedArray.from(FRAGILE_PIXELS)
+};
+const kFromBitmap = {
+  ...kExact,
+  data: Uint8ClampedArray.of(1, 2, 3, 4, 5, 6, 7, 8)
+};
+const kPngBlob = new Blob([png(header(2, 1, 6), idat([0, ...FRAGILE_PIXELS]))], { type: "image/png" });
+const kOpaqueBlob = new Blob(["x"], { type: "image/x-unknown" });
 
-interface DecoderStubOptions {
-  allocationSize?: number;
-  throwOnConstruct?: boolean;
-  throwOnDecode?: boolean;
-  throwOnCopy?: boolean;
-}
-
-interface DecoderProbe {
-  closedDecoders: number;
-  closedFrames: number;
-}
-
-interface BitmapProbe {
-  options?: ImageBitmapOptions;
-}
+type DecoderStep = "construct" | "decode" | "stride" | "copy";
 
 function installImageDecoder(
-  options: DecoderStubOptions = {}
-): DecoderProbe {
-  const probe: DecoderProbe = {
-    closedDecoders: 0,
-    closedFrames: 0
-  };
-
-  class ImageDecoderStub {
-    completed = Promise.resolve();
-
-    constructor() {
-      if (options.throwOnConstruct) {
-        throw new Error("unsupported type");
-      }
-    }
-
-    async decode(): Promise<{ image: FrameStub; }> {
-      if (options.throwOnDecode) {
-        throw new Error("decode failed");
-      }
-
-      let closed = false;
-
-      return {
-        image: {
-          codedWidth: 2,
-          codedHeight: 1,
-          allocationSize: () => (
-            options.allocationSize ?? FRAGILE_PIXELS.length
-          ),
-          copyTo: async(buffer: Uint8ClampedArray) => {
-            await Promise.resolve();
-            if (closed) {
-              throw new Error("frame closed during copy");
-            }
-            if (options.throwOnCopy) {
-              throw new Error("copy failed");
-            }
-            buffer.set(FRAGILE_PIXELS);
-          },
-          close: () => {
-            closed = true;
-            probe.closedFrames++;
-          }
-        }
-      };
-    }
-
-    close(): void {
-      probe.closedDecoders++;
+  failingStep?: DecoderStep
+): unknown[] {
+  const calls: unknown[] = [];
+  function run(
+    step: DecoderStep,
+    options?: unknown
+  ): void {
+    calls.push(options === undefined ? step : [step, options]);
+    if (step === failingStep) {
+      throw new Error(`${step} failed`);
     }
   }
-
-  Object.assign(globalThis, { ImageDecoder: ImageDecoderStub });
-
-  return probe;
-}
-
-function installBitmapDecoder(): BitmapProbe {
-  const probe: BitmapProbe = {};
 
   Object.assign(globalThis, {
-    createImageBitmap: async(
-      _blob: Blob,
-      bitmapOptions?: ImageBitmapOptions
-    ) => {
-      probe.options = bitmapOptions;
-      const canvas = document.createElement("canvas");
-      canvas.width = 2;
-      canvas.height = 1;
+    ImageDecoder: class {
+      completed = Promise.resolve();
 
-      return Object.assign(canvas, {
-        close: () => undefined
-      });
+      constructor(
+        { data, ...options }: ImageDecoderInit
+      ) {
+        assert.deepEqual(data, new TextEncoder().encode("x"));
+        run("construct", options);
+      }
+
+      async decode() {
+        run("decode");
+
+        return {
+          image: {
+            codedWidth: 2,
+            codedHeight: 1,
+            allocationSize: () => (failingStep === "stride" ? 64 : 8),
+            async copyTo(pixels: Uint8ClampedArray, options: unknown) {
+              await Promise.resolve();
+              run("copy", options);
+              pixels.set(FRAGILE_PIXELS);
+            },
+            close: () => calls.push("close frame")
+          }
+        };
+      }
+
+      close() {
+        calls.push("close decoder");
+      }
     }
   });
 
-  return probe;
+  return calls;
 }
 
-function fragilePngBlob(): Blob {
-  const payload = png([
-    header(2, 1, 6),
-    chunk("IDAT", deflateSync(Buffer.from([0, ...FRAGILE_PIXELS])))
-  ]);
+function installBitmapDecoder() {
+  const close = mock.fn();
+  const createImageBitmap = mock.fn(async(..._args: unknown[]) => {
+    return {
+      ...kFromBitmap,
+      close
+    };
+  });
+  Object.assign(globalThis, { createImageBitmap });
 
-  return new Blob([payload], { type: "image/png" });
+  return {
+    close,
+    createImageBitmap
+  };
 }
 
-function opaqueBlob(): Blob {
-  return new Blob(["x"], { type: "image/x-unknown" });
+function readCanvas(
+  canvas: HTMLCanvasElement
+) {
+  const context = canvas.getContext("2d");
+  assert.ok(context);
+  assert.equal(context.imageSmoothingEnabled, false);
+
+  return context.getImageData(0, 0, canvas.width, canvas.height);
 }
 
-function clearDecoders(): void {
+afterEach(() => {
+  mock.restoreAll();
   Reflect.deleteProperty(globalThis, "ImageDecoder");
   Reflect.deleteProperty(globalThis, "createImageBitmap");
-}
+});
 
 describe("decodeRaster", () => {
-  afterEach(clearDecoders);
+  test("prefers WebCodecs even for PNG, copying the file's own samples before releasing them", async() => {
+    const calls = installImageDecoder();
 
-  test("prefers WebCodecs, returning the file's own samples untouched", async() => {
-    installImageDecoder();
-
-    const image = await decodeRaster(opaqueBlob());
-
-    assert.strictEqual(image.width, 2);
-    assert.strictEqual(image.height, 1);
-    assert.deepStrictEqual([...image.data], FRAGILE_PIXELS);
+    assert.deepEqual(await decodeRaster(new Blob(["x"], { type: "image/png" })), kExact);
+    assert.deepEqual(calls, [
+      ["construct", { type: "image/png", colorSpaceConversion: "none", preferAnimation: false }],
+      "decode",
+      ["copy", { format: "RGBA", colorSpace: "srgb" }],
+      "close frame",
+      "close decoder"
+    ]);
   });
 
-  test("releases the decoder and the frame", async() => {
-    const probe = installImageDecoder();
-
-    await decodeRaster(opaqueBlob());
-
-    assert.deepStrictEqual(probe, {
-      closedDecoders: 1,
-      closedFrames: 1
-    });
-  });
-
-  test("falls back to the canvas decoder, asking it not to alter the pixels", async() => {
-    const bitmap = installBitmapDecoder();
-
-    await decodeRaster(opaqueBlob());
-
-    assert.deepStrictEqual(bitmap.options, {
-      premultiplyAlpha: "none",
-      colorSpaceConversion: "none"
-    });
-  });
-
-  const fallbackCases: {
-    name: string;
-    decoder?: DecoderStubOptions;
-    blob?: Blob;
-  }[] = [
-    {
-      name: "the codec rejects the type",
-      decoder: { throwOnConstruct: true }
-    },
-    {
-      name: "decoding throws",
-      decoder: { throwOnDecode: true }
-    },
-    {
-      name: "the frame would need a padded stride",
-      decoder: { allocationSize: 64 }
-    },
-    {
-      name: "copying the frame fails",
-      decoder: { throwOnCopy: true }
-    },
-    {
-      name: "the PNG bytes are unreadable",
-      blob: new Blob(["png"], { type: "image/png" })
-    }
+  const fallbacks: [reason: string, step: DecoderStep, released: string[]][] = [
+    ["the codec rejects the type", "construct", []],
+    ["decoding throws", "decode", ["close decoder"]],
+    ["the frame would need a padded stride", "stride", ["close frame", "close decoder"]],
+    ["copying the frame fails", "copy", ["close frame", "close decoder"]]
   ];
+  for (const [reason, step, released] of fallbacks) {
+    test(`falls back to the canvas decoder when ${reason}`, async() => {
+      const calls = installImageDecoder(step);
+      installBitmapDecoder();
 
-  for (const { name, decoder, blob = opaqueBlob() } of fallbackCases) {
-    test(`falls back to the canvas decoder when ${name}`, async() => {
-      if (decoder) {
-        installImageDecoder(decoder);
-      }
-      const bitmap = installBitmapDecoder();
-
-      const image = await decodeRaster(blob);
-
-      assert.strictEqual(image.width, 2);
-      assert.ok(bitmap.options, "the canvas decoder ran");
+      assert.deepEqual(await decodeRaster(kOpaqueBlob), kFromBitmap);
+      assert.deepEqual(calls.filter((call) => String(call).startsWith("close")), released);
     });
   }
 
+  test("asks the canvas decoder not to alter the pixels of an unreadable PNG", async() => {
+    const { close, createImageBitmap } = installBitmapDecoder();
+    const blob = new Blob(["png"], { type: "image/png" });
+
+    assert.deepEqual(await decodeRaster(blob), kFromBitmap);
+    assert.deepEqual(createImageBitmap.mock.calls[0].arguments, [
+      blob,
+      { premultiplyAlpha: "none", colorSpaceConversion: "none" }
+    ]);
+    assert.equal(close.mock.callCount(), 1);
+  });
+
   test("decodes PNG losslessly without WebCodecs, skipping the canvas", async() => {
-    const bitmap = installBitmapDecoder();
+    const { createImageBitmap } = installBitmapDecoder();
 
-    const image = await decodeRaster(fragilePngBlob());
-
-    assert.strictEqual(image.width, 2);
-    assert.strictEqual(image.height, 1);
-    assert.deepStrictEqual([...image.data], FRAGILE_PIXELS);
-    assert.strictEqual(
-      bitmap.options,
-      undefined,
-      "the canvas decoder never ran"
-    );
+    assert.deepEqual(await decodeRaster(kPngBlob), kExact);
+    assert.equal(createImageBitmap.mock.callCount(), 0);
   });
 });
 
 describe("decodeRasterCanvas", () => {
-  afterEach(clearDecoders);
-
-  test("puts the exactly decoded samples on a canvas of the image size", async() => {
+  test("puts exactly decoded samples, or else the bitmap, on a canvas of the image size", async() => {
     installBitmapDecoder();
 
-    const canvas = await decodeRasterCanvas(fragilePngBlob());
+    assert.deepEqual(readCanvas(await decodeRasterCanvas(kPngBlob)), kExact);
+    assert.deepEqual(readCanvas(await decodeRasterCanvas(kOpaqueBlob)).data, kFromBitmap.data);
+  });
 
-    assert.strictEqual(canvas.width, 2);
-    assert.strictEqual(canvas.height, 1);
-    assert.deepStrictEqual(
-      [...canvasPixels(canvas)],
-      FRAGILE_PIXELS
-    );
+  test("throws when no 2D context is available", async() => {
+    mock.method(HTMLCanvasElement.prototype, "getContext", () => null);
+
+    await assert.rejects(decodeRasterCanvas(kPngBlob), /Unable to acquire a 2D canvas context/);
   });
 });

@@ -26,15 +26,12 @@ export function reclaimCanvasFocus(
       while (active?.shadowRoot?.activeElement) {
         active = active.shadowRoot.activeElement;
       }
-      if (active === null || active === canvas) {
-        return;
-      }
 
-      const role = active.getAttribute("role");
+      const role = active?.getAttribute("role") ?? null;
       const isButton = role === null ?
-        active.localName === "button" ||
+        active?.localName === "button" ||
         (
-          active.localName === "input" &&
+          active?.localName === "input" &&
           kButtonInputTypes.has(active.getAttribute("type")?.toLowerCase() ?? "text")
         ) :
         kButtonRoles.has(role);
@@ -42,7 +39,7 @@ export function reclaimCanvasFocus(
         return;
       }
 
-      let node: Element | null = active;
+      let node = active;
       while (node !== null) {
         if (
           node.localName === "dialog" ||

@@ -13,137 +13,49 @@ import {
 import { BlockSurface } from "../../../src/document/blocks/index.ts";
 import { ChunkGeometryKey } from "../../../src/view/meshing/index.ts";
 
-function key(
-  blocksetId: string
-): ChunkGeometryKey {
-  return new ChunkGeometryKey(blocksetId, new BlockSurface());
-}
-
-function makeGeometry(
-  positions: number[],
-  indices: number[]
+function makeTriangle(
+  x = 0,
+  indices: number[] | null = [0, 1, 2]
 ): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(positions, 3)
-  );
-  geometry.setIndex(indices);
+  const positions = [x, 0, 0, x + 1, 0, 0, x, 1, 0];
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2));
 
-  return geometry;
+  return geometry.setIndex(indices);
 }
 
-function makeTriangle(
-  offset = 0
-): THREE.BufferGeometry {
-  return makeGeometry(
-    [offset, 0, 0, offset + 1, 0, 0, offset, 1, 0],
-    [0, 1, 2]
-  );
+function merge(
+  ...geometries: THREE.BufferGeometry[]
+) {
+  return mergeChunkGeometries(new Map(geometries.map((geometry, index) => [
+    new ChunkGeometryKey(`blockset-${index}`, new BlockSurface()),
+    geometry
+  ])));
 }
 
 describe("mergeChunkGeometries", () => {
-  it("returns null for an empty map", () => {
-    assert.equal(mergeChunkGeometries(new Map()), null);
-  });
-
-  it("returns the input geometry unowned on the single-blockset fast path", () => {
+  it("returns a single geometry as it is, unowned", () => {
     const geometry = makeTriangle();
-
-    const merged = mergeChunkGeometries(new Map([[key("atlas"), geometry]]));
-
-    assert.ok(merged);
-    assert.equal(merged.geometry, geometry, "no copy should be allocated");
-    assert.equal(merged.owned, false);
+    assert.deepEqual(merge(geometry), { geometry, owned: false });
   });
 
-  it("merges into owned typed buffers with offset indices", () => {
-    const merged = mergeChunkGeometries(new Map([
-      [key("a"), makeTriangle(0)],
-      [key("b"), makeTriangle(10)]
-    ]));
-
-    assert.ok(merged);
-    assert.equal(merged.owned, true);
-    const positions = merged.geometry.getAttribute("position").array;
-    const index = merged.geometry.getIndex();
-    assert.ok(index);
-    assert.ok(positions instanceof Float32Array);
-    assert.ok(index.array instanceof Uint32Array);
+  it("merges the positions and drawn indices of indexed geometries into owned buffers", () => {
+    const [first, second] = [makeTriangle(0, [0, 1, 2, 0, 2, 1]), makeTriangle(10)];
+    first.setDrawRange(0, 3);
+    const merged = merge(first, makeTriangle(5, null), second);
+    assert.equal(merged?.owned, true);
+    assert.deepEqual(Object.keys(merged.geometry.attributes), ["position"]);
     assert.deepEqual(
-      [...positions],
-      [0, 0, 0, 1, 0, 0, 0, 1, 0, 10, 0, 0, 11, 0, 0, 10, 1, 0]
+      merged.geometry.getAttribute("position").array,
+      new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 10, 0, 0, 11, 0, 0, 10, 1, 0])
     );
-    assert.deepEqual([...index.array], [0, 1, 2, 3, 4, 5]);
+    assert.deepEqual(merged.geometry.getIndex()?.array, new Uint32Array([0, 1, 2, 3, 4, 5]));
   });
 
-  it("keeps only collision-relevant attributes", () => {
-    const first = makeTriangle(0);
-    first.setAttribute(
-      "uv",
-      new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2)
-    );
-
-    const merged = mergeChunkGeometries(new Map([
-      [key("a"), first],
-      [key("b"), makeTriangle(10)]
-    ]));
-
-    assert.ok(merged);
-    assert.equal(merged.geometry.getAttribute("uv"), undefined);
-  });
-
-  it("skips non-indexed geometries", () => {
-    const nonIndexed = new THREE.BufferGeometry();
-    nonIndexed.setAttribute(
-      "position",
-      new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3)
-    );
-
-    const merged = mergeChunkGeometries(new Map([
-      [key("a"), makeTriangle(0)],
-      [key("b"), nonIndexed]
-    ]));
-
-    assert.ok(merged);
-    assert.equal(merged.geometry.getAttribute("position").count, 3);
-  });
-
-  it("returns null when every geometry is skipped", () => {
-    const nonIndexed = new THREE.BufferGeometry();
-    nonIndexed.setAttribute(
-      "position",
-      new THREE.Float32BufferAttribute([0, 0, 0], 3)
-    );
-    const other = new THREE.BufferGeometry();
-    other.setAttribute(
-      "position",
-      new THREE.Float32BufferAttribute([1, 1, 1], 3)
-    );
-
-    const merged = mergeChunkGeometries(new Map([
-      [key("a"), nonIndexed],
-      [key("b"), other]
-    ]));
-
-    assert.equal(merged, null);
-  });
-});
-
-describe("mergeChunkGeometries draw range", () => {
-  it("merges only the indices each geometry draws", () => {
-    const shared = [0, 1, 2, 0, 2, 1];
-    const a = makeGeometry([0, 0, 0, 1, 0, 0, 0, 1, 0], shared);
-    const b = makeGeometry([5, 0, 0, 6, 0, 0, 5, 1, 0], shared);
-    a.setDrawRange(0, 3);
-    b.setDrawRange(0, 3);
-
-    const merged = mergeChunkGeometries(new Map([[key("a"), a], [key("b"), b]]));
-
-    assert.ok(merged);
-    const index = merged.geometry.getIndex();
-    assert.ok(index);
-    assert.deepEqual([...index.array], [0, 1, 2, 3, 4, 5]);
+  it("returns null when there is nothing to merge", () => {
+    assert.equal(merge(), null);
+    assert.equal(merge(makeTriangle(0, null), makeTriangle(1, null)), null);
   });
 });
 
@@ -151,15 +63,7 @@ describe("drawnIndices", () => {
   it("clamps the draw range to the index", () => {
     const geometry = makeTriangle();
     geometry.setDrawRange(1, 10);
-
-    const indices = drawnIndices(geometry);
-    assert.ok(indices);
-    assert.deepEqual([...indices], [1, 2]);
-  });
-
-  it("returns null for a non-indexed geometry", () => {
-    const geometry = new THREE.BufferGeometry();
-
-    assert.equal(drawnIndices(geometry), null);
+    assert.deepEqual([...drawnIndices(geometry) ?? []], [1, 2]);
+    assert.equal(drawnIndices(makeTriangle(0, null)), null);
   });
 });

@@ -113,10 +113,6 @@ the random UUID; an id already in use adds nothing and returns that layer.
 
 All layers, top of the stack first.
 
-#### `uniqueLayerName(base: string): string`
-
-`base`, or `base (n)` with the first free `n`.
-
 #### `updateLayer(name: string, update: VoxelLayerUpdate): boolean`
 
 Changes `name`, `visible`, `anchor`, `compositing` or `properties`. A taken name gets a

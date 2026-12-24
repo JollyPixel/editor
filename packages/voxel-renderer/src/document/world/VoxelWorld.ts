@@ -367,12 +367,6 @@ export class VoxelWorld extends Emitter<VoxelWorldEvents> {
     return this.#layers.byId(id);
   }
 
-  uniqueLayerName(
-    base: string
-  ): string {
-    return this.#layers.uniqueName(base);
-  }
-
   countBlocks(): Map<number, number> {
     const counts = new Map<number, number>();
     for (const layer of this.#layers) {

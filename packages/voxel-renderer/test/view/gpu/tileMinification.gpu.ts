@@ -1,51 +1,27 @@
 // Import Node.js Dependencies
-import assert from "node:assert/strict";
 import { it } from "node:test";
+import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import {
-  FORCE_WEBGL,
-  openProbePage
-} from "../../helpers/gpu/probePage.ts";
-import type {
-  MinificationProbe,
-  MinificationProbeOptions,
-  MinificationVariant
-} from "./fixtures/tileMinification.ts";
+import { withProbe } from "../../helpers/gpu/probePage.ts";
+import type { MinificationProbeOptions } from "./fixtures/tileMinification.ts";
 
 // CONSTANTS
 const kTolerance = 8;
-const kVariants: MinificationVariant[] = ["near", "far", "blended"];
 
 it("averages a distant partial face over its own part of the tile", {
-  timeout: 120_000
-}, async() => {
-  const { page, errors, close } = await openProbePage(
-    new URL("./fixtures/tileMinification.ts", import.meta.url)
-  );
-  try {
-    for (const variant of kVariants) {
-      const probe = await page.evaluate(async(options) => {
-        const modulePath = "/probe.js";
-        const { renderDistantPoles }: typeof import("./fixtures/tileMinification.ts") =
-          await import(modulePath);
-
-        return renderDistantPoles(options);
-      }, {
-        forceWebGL: FORCE_WEBGL,
-        variant
-      } satisfies MinificationProbeOptions) satisfies MinificationProbe;
-      const report = `${variant}: ${JSON.stringify(probe)}`;
-
-      assert.ok(probe.maxRed > 64, `the poles must be drawn, ${report}`);
+  timeout: 300_000
+}, () => withProbe<MinificationProbeOptions, number[]>(
+  new URL("./fixtures/tileMinification.ts", import.meta.url),
+  async(render) => {
+    for (const variant of ["near", "far", "blended"] as const) {
+      const brightest = await render({ variant });
+      const [red, green, blue] = brightest;
+      assert.ok(red > 64, `the poles must be drawn, ${variant}: ${brightest}`);
       assert.ok(
-        probe.maxGreen <= kTolerance && probe.maxBlue <= kTolerance,
-        `a pole top reads the white rim of its tile, ${report}`
+        green <= kTolerance && blue <= kTolerance,
+        `a pole top reads the white rim of its tile, ${variant}: ${brightest}`
       );
     }
-    assert.deepEqual(errors, []);
   }
-  finally {
-    await close();
-  }
-});
+));

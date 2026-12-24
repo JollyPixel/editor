@@ -3,7 +3,8 @@ import type {
   AssetPath,
   AssetRecord
 } from "@jolly-pixel/asset";
-import { Loading } from "@jolly-pixel/ui/elements/loading";
+import "@jolly-pixel/ui/elements/loading";
+import type { Loading } from "@jolly-pixel/ui/elements/loading";
 import { delay } from "@jolly-pixel/utils";
 
 // CONSTANTS
@@ -58,12 +59,13 @@ export class RuntimeLoadingScreen implements LoadingScreen {
     canvas.style.opacity = "0";
     canvas.style.transition = "opacity 0.5s ease-in";
 
-    const existing = container.querySelector(
+    let loading = container.querySelector<Loading>(
       ":scope > jolly-loading"
     );
-    const loading = existing === null
-      ? createLoading(container)
-      : assertLoading(existing);
+    if (loading === null) {
+      loading = document.createElement("jolly-loading");
+      container.append(loading);
+    }
 
     return new RuntimeLoadingScreen(
       canvas,
@@ -129,26 +131,4 @@ function fileName(
   catch {
     return name;
   }
-}
-
-function createLoading(
-  container: HTMLElement
-): Loading {
-  const element = document.createElement("jolly-loading");
-  const loading = assertLoading(element);
-  container.appendChild(loading);
-
-  return loading;
-}
-
-function assertLoading(
-  element: Element
-): Loading {
-  if (!(element instanceof Loading)) {
-    throw new TypeError(
-      "Expected jolly-loading to be a Loading element."
-    );
-  }
-
-  return element;
 }

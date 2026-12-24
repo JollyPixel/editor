@@ -6,12 +6,22 @@ import assert from "node:assert/strict";
 import { VOXEL_ABSENT } from "../../../../src/document/world/index.ts";
 import { VoxelStore } from "../../../../src/document/world/storage/VoxelStore.ts";
 
+function fill(
+  count: number,
+  store = new VoxelStore()
+): VoxelStore {
+  for (let key = 0; key < count; key++) {
+    store.set(key * 7, key + 1);
+  }
+
+  return store;
+}
+
 function collect(
   store: VoxelStore
 ): Map<number, number> {
   const { keys, values, capacity } = store;
   const found = new Map<number, number>();
-
   for (let slot = 0; slot < capacity; slot++) {
     if (keys[slot] >= 0) {
       found.set(keys[slot], values[slot]);
@@ -21,169 +31,38 @@ function collect(
   return found;
 }
 
-describe("VoxelStore constructor", () => {
-  it("starts empty with a power-of-two capacity", () => {
-    const store = new VoxelStore();
-
-    assert.equal(store.size, 0);
-    assert.equal(store.capacity & (store.capacity - 1), 0);
+describe("VoxelStore", () => {
+  it("rounds its capacity up to a power of two, 16 at least", () => {
+    assert.deepEqual(
+      [undefined, 2, 1000, 1024].map((capacity) => new VoxelStore(capacity).capacity),
+      [16, 16, 1024, 1024]
+    );
   });
 
-  it("rounds a requested capacity up to a power of two", () => {
-    assert.equal(new VoxelStore(1000).capacity, 1024);
-    assert.equal(new VoxelStore(1024).capacity, 1024);
-  });
-
-  it("marks every slot free, including slot 0", () => {
+  it("writes, overwrites and deletes a key, 0 included", () => {
     const store = new VoxelStore();
-
     assert.equal(store.get(0), VOXEL_ABSENT);
-    assert.equal(collect(store).size, 0);
-  });
-});
-
-describe("VoxelStore get / set", () => {
-  it("returns VOXEL_ABSENT for a missing key", () => {
-    const store = new VoxelStore();
-
-    assert.equal(store.get(42), VOXEL_ABSENT);
-    assert.equal(store.has(42), false);
-  });
-
-  it("reads back what was written", () => {
-    const store = new VoxelStore();
-    store.set(42, 7);
-
-    assert.equal(store.get(42), 7);
-    assert.equal(store.has(42), true);
+    assert.equal(store.has(0), false);
+    assert.equal(store.delete(0), false);
+    assert.equal(store.set(0, 5), true);
+    assert.equal(store.set(0, 0), false);
+    assert.equal(store.get(0), 0, "a zero value is not an absent key");
+    assert.equal(store.has(0), true);
     assert.equal(store.size, 1);
-  });
-
-  it("treats key 0 as a real key", () => {
-    const store = new VoxelStore();
-    store.set(0, 5);
-
-    assert.equal(store.get(0), 5);
-    assert.equal(store.size, 1);
-  });
-
-  it("stores a zero value distinctly from an absent key", () => {
-    const store = new VoxelStore();
-    store.set(3, 0);
-
-    assert.equal(store.get(3), 0);
-    assert.equal(store.get(4), VOXEL_ABSENT);
-  });
-
-  it("reports whether the key was new", () => {
-    const store = new VoxelStore();
-
-    assert.equal(store.set(1, 1), true);
-    assert.equal(store.set(1, 2), false);
-  });
-
-  it("overwrites in place without growing the size", () => {
-    const store = new VoxelStore();
-    store.set(9, 1);
-    store.set(9, 2);
-
-    assert.equal(store.get(9), 2);
-    assert.equal(store.size, 1);
-  });
-});
-
-describe("VoxelStore growth", () => {
-  it("keeps every entry retrievable across rehashes", () => {
-    const store = new VoxelStore();
-    const count = 5000;
-
-    for (let i = 0; i < count; i++) {
-      store.set(i * 7, i + 1);
-    }
-
-    assert.equal(store.size, count);
-    assert.ok(store.capacity >= count);
-    for (let i = 0; i < count; i++) {
-      assert.equal(store.get(i * 7), i + 1, `key ${i * 7}`);
-    }
-  });
-
-  it("never exceeds a 3/4 load factor", () => {
-    const store = new VoxelStore();
-
-    for (let i = 0; i < 2000; i++) {
-      store.set(i, 1);
-      assert.ok(
-        store.size < (store.capacity * 3) / 4,
-        `size ${store.size} of capacity ${store.capacity}`
-      );
-    }
-  });
-
-  it("iterating slots yields exactly the stored pairs", () => {
-    const store = new VoxelStore();
-    for (let i = 0; i < 500; i++) {
-      store.set(i * 3, i + 1);
-    }
-
-    const found = collect(store);
-    assert.equal(found.size, 500);
-    for (let i = 0; i < 500; i++) {
-      assert.equal(found.get(i * 3), i + 1);
-    }
-  });
-});
-
-describe("VoxelStore delete", () => {
-  it("returns false for a missing key", () => {
-    const store = new VoxelStore();
-
-    assert.equal(store.delete(1), false);
+    assert.equal(store.delete(0), true);
+    assert.equal(store.get(0), VOXEL_ABSENT);
     assert.equal(store.size, 0);
   });
 
-  it("removes the entry and decrements the size", () => {
-    const store = new VoxelStore();
-    store.set(1, 10);
-    store.set(2, 20);
-
-    assert.equal(store.delete(1), true);
-    assert.equal(store.get(1), VOXEL_ABSENT);
-    assert.equal(store.get(2), 20);
-    assert.equal(store.size, 1);
-  });
-
-  it("keeps colliding keys reachable after the one before them is deleted", () => {
-    const store = new VoxelStore(16);
-    const keys: number[] = [];
-
-    for (let i = 0; i < 10; i++) {
-      keys.push(i);
-      store.set(i, i + 1);
-    }
-
-    for (const removed of [3, 7, 0, 9]) {
-      assert.equal(store.delete(removed), true);
-      const index = keys.indexOf(removed);
-      keys.splice(index, 1);
-
-      for (const key of keys) {
-        assert.equal(store.get(key), key + 1, `key ${key} after deleting ${removed}`);
-      }
-    }
-  });
-
-  it("survives an interleaved churn of writes and deletes", () => {
+  it("matches a Map through a churn of writes and deletes, under a 3/4 load", () => {
     const store = new VoxelStore();
     const reference = new Map<number, number>();
-
     let seed = 12345;
     function random(): number {
       seed = (Math.imul(seed, 1103515245) + 12345) & 0x7FFFFFFF;
 
       return seed;
     }
-
     for (let step = 0; step < 20000; step++) {
       const key = random() % 800;
       if (random() % 3 === 0) {
@@ -195,39 +74,85 @@ describe("VoxelStore delete", () => {
         reference.set(key, value);
       }
       assert.equal(store.size, reference.size, `size at step ${step}`);
+      assert.ok(store.size < (store.capacity * 3) / 4, `load at step ${step}`);
     }
-
     for (const [key, value] of reference) {
       assert.equal(store.get(key), value, `key ${key}`);
     }
     assert.deepEqual(collect(store), reference);
   });
 
-  it("frees the slot so it can be reused", () => {
-    const store = new VoxelStore();
-    store.set(5, 1);
-    store.delete(5);
-    store.set(5, 2);
+  it("drops every entry on clear but stays usable", () => {
+    const store = fill(100);
+    store.clear();
+    assert.equal(store.size, 0);
+    assert.equal(collect(store).size, 0);
+    store.set(7, 3);
+    assert.deepEqual(collect(store), new Map([[7, 3]]));
+  });
 
-    assert.equal(store.get(5), 2);
-    assert.equal(store.size, 1);
+  it("reserves room once, keeping its entries and never shrinking", () => {
+    const store = fill(10);
+    store.reserve(100);
+    const { capacity } = store;
+    assert.deepEqual(collect(store), collect(fill(10)));
+    fill(100, store);
+    assert.equal(store.capacity, capacity);
+    store.reserve(1);
+    assert.equal(store.capacity, capacity);
   });
 });
 
-describe("VoxelStore clear", () => {
-  it("drops every entry but keeps the table usable", () => {
-    const store = new VoxelStore();
-    for (let i = 0; i < 100; i++) {
-      store.set(i, i);
+describe("VoxelStore copyFrom", () => {
+  it("takes the entries and capacity of a larger or smaller source", () => {
+    for (const [held, copied] of [[3, 40], [40, 1], [2, 1]]) {
+      const source = fill(copied);
+      const target = fill(held);
+      target.copyFrom(source);
+      assert.equal(target.size, copied);
+      assert.equal(target.capacity, source.capacity);
+      assert.deepEqual(collect(target), collect(source));
+      for (let key = 0; key < copied; key++) {
+        assert.equal(target.delete(key * 7), true);
+      }
+      fill(60, target);
+      assert.deepEqual(collect(target), collect(fill(60)));
+      assert.deepEqual(collect(source), collect(fill(copied)), "source untouched");
     }
+  });
+});
 
-    store.clear();
+describe("VoxelStore shared memory", () => {
+  it("moves its entries into SharedArrayBuffers and stays there when it grows", () => {
+    const store = fill(2);
+    assert.equal(store.shared, false);
+    store.share();
+    assert.deepEqual(collect(store), collect(fill(2)));
+    fill(100, store);
+    assert.equal(store.shared, true);
+    assert.ok(store.keys.buffer instanceof SharedArrayBuffer);
+    assert.ok(store.values.buffer instanceof SharedArrayBuffer);
+    assert.deepEqual(collect(store), collect(fill(100)));
+  });
 
-    assert.equal(store.size, 0);
-    assert.equal(store.get(50), VOXEL_ABSENT);
-    assert.equal(collect(store).size, 0);
+  it("reads another store's arrays and sees its later writes", () => {
+    const owner = fill(2);
+    owner.share();
+    const view = VoxelStore.fromArrays(owner.keys, owner.values, owner.size);
+    owner.set(8, 80);
+    assert.equal(view.shared, true);
+    assert.equal(view.size, 2);
+    assert.equal(view.get(7), 2);
+    assert.equal(view.get(8), 80);
+  });
 
-    store.set(7, 3);
-    assert.equal(store.get(7), 3);
+  it("rejects arrays that are not one power-of-two table", () => {
+    for (const [keys, values] of [[24, 24], [16, 32], [8, 8]]) {
+      assert.throws(
+        () => VoxelStore.fromArrays(new Int32Array(keys), new Uint32Array(values), 0),
+        RangeError,
+        `${keys} keys`
+      );
+    }
   });
 });

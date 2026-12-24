@@ -1,209 +1,138 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import {
+  describe,
+  test,
+  type TestContext
+} from "node:test";
 
 // Import Third-party Dependencies
-import {
-  CaptureRecorder,
-  StatsRecorder,
-  type Capture
-} from "@jolly-pixel/profiler";
+import type { Capture } from "@jolly-pixel/profiler";
 
 // Import Internal Dependencies
+import type { ProfilerOptions } from "../../src/metrics/Profiler.ts";
 import {
-  Profiler,
-  type ProfilerOptions
-} from "../../src/metrics/Profiler.ts";
+  createRuntime,
+  mount
+} from "../helpers/createRuntime.ts";
+import { stubProperty } from "../helpers/stubProperty.ts";
 
-function standaloneProfiler(
-  options: ProfilerOptions
-): Profiler {
-  const recorder = new StatsRecorder();
-
-  return new Profiler(recorder, new CaptureRecorder(recorder), options);
-}
-
-function recordButton(
-  root: ParentNode
-): HTMLElementTagNameMap["jolly-button"] {
-  const button = root.querySelector("jolly-button");
-  assert.ok(button);
-
-  return button;
-}
-
-function steppedRecorder(): { recorder: StatsRecorder; flush(): void; } {
+async function mountProfiler(
+  t: TestContext,
+  options: Partial<ProfilerOptions> = {}
+) {
   let now = 0;
-  const recorder = new StatsRecorder({
-    refreshInterval: 100,
-    performance: {
-      now: () => now
-    }
-  });
-  recorder.addMetric({
-    id: "calls",
-    label: "CALLS",
-    sample: () => 12
-  });
+  t.mock.method(performance, "now", () => now);
+  const { runtime } = createRuntime(t);
+  const target = mount(t, document.createElement("div"));
+  const profiler = await runtime.metrics.mountProfiler({ target, ...options });
+  const actions = options.actions ?? target;
+  const button = actions.querySelector("jolly-button");
+  const status = actions.querySelector<HTMLElement>("[role=status]");
+  assert.ok(button && status);
 
   return {
-    recorder,
+    captures: runtime.captures,
+    stats: runtime.stats,
+    target,
+    profiler,
+    button,
+    status,
     flush(): void {
-      now += 100;
-      recorder.begin();
-      recorder.end();
+      now += 250;
+      runtime.stats.begin();
+      runtime.stats.end();
     }
   };
 }
 
-function callsSamples(
-  profiler: Profiler
-): number {
-  const line = profiler.element.shadowRoot?.querySelector("polyline[data-metric=\"calls\"]");
-  const points = line?.getAttribute("points") ?? "";
-
-  return points === "" ? 0 : points.split(" ").length;
-}
-
-function recordingStatus(
-  root: ParentNode
-): HTMLElement {
-  const status = root.querySelector<HTMLElement>("[role=\"status\"]");
-  assert.ok(status);
-
-  return status;
-}
-
 describe("Profiler", () => {
-  it("fills a target pane with the board and a Record action", () => {
-    const recorder = new StatsRecorder();
-    const target = document.createElement("div");
-
-    const profiler = new Profiler(recorder, new CaptureRecorder(recorder), { target });
-
-    assert.strictEqual(target.querySelector("jolly-stats-board"), profiler.element);
-    assert.equal(profiler.element.recorder, recorder);
-    assert.equal(recordButton(target).slot, "actions");
-    assert.equal(recordingStatus(target).slot, "actions");
-
-    profiler.dispose();
-    assert.equal(target.childElementCount, 0);
-  });
-
-  it("puts the Record action and its status in the actions element", () => {
-    const target = document.createElement("div");
+  test("fills the target with the board and the actions element with the Record action", async(t) => {
     const actions = document.createElement("div");
+    const { stats, target, profiler, button, status } = await mountProfiler(t, {
+      actions,
+      filter: ({ id }) => id === "calls"
+    });
 
-    const profiler = standaloneProfiler({ target, actions });
-
-    assert.ok(target.querySelector("jolly-stats-board"));
-    assert.equal(target.querySelector("jolly-button"), null);
-    assert.equal(recordButton(actions).textContent, "Record");
-    assert.equal(recordButton(actions).icon, "record");
-    assert.equal(recordingStatus(actions).hidden, true);
+    assert.deepEqual([...target.children], [profiler.element]);
+    assert.equal(profiler.element.recorder, stats);
+    assert.equal(profiler.element.filter?.({ id: "fps", label: "", sample: () => 0 }), false);
+    assert.deepEqual([button.slot, status.slot, status.hidden], ["actions", "actions", true]);
+    assert.deepEqual([button.textContent, button.icon, button.pressed], ["Record", "record", false]);
 
     profiler.dispose();
-    assert.equal(actions.childElementCount, 0);
+    assert.equal(target.childElementCount + actions.childElementCount, 0);
   });
 
-  it("shows the elapsed time and samples while recording", () => {
-    const { recorder, flush } = steppedRecorder();
-    const target = document.createElement("div");
+  test("records from its button, showing the elapsed time and samples", async(t) => {
+    const recorded: Capture[] = [];
     const changes: boolean[] = [];
-    const profiler = new Profiler(recorder, new CaptureRecorder(recorder), {
-      target,
-      onCapture: () => undefined,
+    const { profiler, button, status, flush } = await mountProfiler(t, {
+      onCapture: (capture) => recorded.push(capture),
       onRecordingChange: (recording) => changes.push(recording)
     });
-    const button = recordButton(target);
-    const status = recordingStatus(target);
 
     button.click();
     flush();
     flush();
-    assert.equal(button.textContent, "Stop");
-    assert.equal(button.icon, "stop");
-    assert.equal(status.hidden, false);
-    assert.match(status.textContent ?? "", /^0:00 · 2 samples$/);
+    assert.equal(profiler.recording, true);
+    assert.deepEqual([button.textContent, button.icon, button.pressed], ["Stop", "stop", true]);
+    assert.deepEqual([status.hidden, status.textContent], [false, "0:00 · 2 samples"]);
 
     button.click();
-    assert.equal(status.hidden, true);
+    assert.equal(profiler.recording, false);
+    assert.deepEqual([button.textContent, status.hidden], ["Record", true]);
     assert.deepEqual(changes, [true, false]);
-    profiler.dispose();
+    assert.deepEqual(recorded.map((capture) => capture.samples.length), [2]);
   });
 
-  it("follows a shared capture recorder started elsewhere, and leaves it running once disposed", () => {
-    const recorder = new StatsRecorder();
-    const captures = new CaptureRecorder(recorder);
-    const target = document.createElement("div");
+  for (const [title, processName] of [["My game", "My game"], ["", "JollyPixel"]]) {
+    test(`downloads a recording as a "${processName}" trace from a page titled "${title}"`, async(t) => {
+      stubProperty(t, document, "title", title);
+      const blobs: Blob[] = [];
+      t.mock.method(URL, "createObjectURL", (blob: Blob) => {
+        blobs.push(blob);
+
+        return "about:blank";
+      });
+      t.mock.method(HTMLAnchorElement.prototype, "click", () => undefined);
+      const { button } = await mountProfiler(t);
+      button.click();
+      button.click();
+
+      assert.ok((await blobs[0].text()).includes(processName));
+    });
+  }
+
+  test("follows a recording started elsewhere, and leaves it running once disposed", async(t) => {
     const changes: boolean[] = [];
-    const profiler = new Profiler(recorder, captures, {
-      target,
+    const { captures, profiler, button } = await mountProfiler(t, {
       onRecordingChange: (recording) => changes.push(recording)
     });
 
     captures.start();
     assert.equal(profiler.recording, true);
-    assert.equal(recordButton(target).textContent, "Stop");
-
+    assert.equal(button.textContent, "Stop");
     profiler.dispose();
     assert.equal(captures.recording, true);
     captures.stop();
     assert.deepEqual(changes, [true]);
   });
 
-  it("hands each stopped recording to onCapture", () => {
-    const captures: Capture[] = [];
-    const target = document.createElement("div");
-    const profiler = standaloneProfiler({
-      target,
-      onCapture: (capture) => captures.push(capture)
-    });
-    const button = recordButton(target);
+  test("draws the recorder history only while it is rendered", async(t) => {
+    const { target, profiler: { element }, flush } = await mountProfiler(t);
+    async function drawnSamples(): Promise<number> {
+      flush();
+      await element.updateComplete;
+      const points = element.shadowRoot?.querySelector("polyline[data-metric=calls]")?.getAttribute("points");
 
-    button.click();
-    assert.equal(profiler.recording, true);
-    assert.equal(button.textContent, "Stop");
-    button.click();
-
-    assert.equal(profiler.recording, false);
-    assert.equal(button.textContent, "Record");
-    assert.equal(captures.length, 1);
-    profiler.dispose();
-  });
-
-  it("draws the recorder history, advancing when a value repeats", async() => {
-    const { recorder, flush } = steppedRecorder();
-    const target = document.createElement("div");
-    document.body.append(target);
-    const profiler = new Profiler(recorder, new CaptureRecorder(recorder), { target });
-
-    flush();
-    flush();
-    await profiler.element.updateComplete;
-
-    assert.equal(callsSamples(profiler), 2);
-    profiler.dispose();
-    target.remove();
-  });
-
-  it("redraws only while it is rendered", async() => {
-    const { recorder, flush } = steppedRecorder();
-    const target = document.createElement("div");
-    document.body.append(target);
-    const profiler = new Profiler(recorder, new CaptureRecorder(recorder), { target });
-    await profiler.element.updateComplete;
+      return points ? points.split(" ").length : 0;
+    }
+    await element.updateComplete;
 
     target.style.display = "none";
-    flush();
-    await profiler.element.updateComplete;
-    assert.equal(callsSamples(profiler), 0);
-
+    assert.equal(await drawnSamples(), 0);
     target.style.display = "";
-    flush();
-    await profiler.element.updateComplete;
-    assert.equal(callsSamples(profiler), 2);
-    profiler.dispose();
-    target.remove();
+    assert.equal(await drawnSamples(), 2);
   });
 });

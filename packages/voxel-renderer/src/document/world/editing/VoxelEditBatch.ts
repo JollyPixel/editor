@@ -80,10 +80,6 @@ export class VoxelEditBatch {
     this.#mask = chunkSize - 1;
   }
 
-  get hasPendingCells(): boolean {
-    return this.#pendingCells > 0;
-  }
-
   write(
     layer: VoxelLayer,
     position: Vector3Like,
@@ -120,18 +116,6 @@ export class VoxelEditBatch {
     }
     cells.write(entry, packed, partner);
     layer.writePackedAt(position, packed, partner);
-  }
-
-  touch(
-    layer: VoxelLayer,
-    position: Vector3Like
-  ): void {
-    this.#touch(
-      layer,
-      position.x - layer.position.x,
-      position.y - layer.position.y,
-      position.z - layer.position.z
-    );
   }
 
   #touch(

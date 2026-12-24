@@ -3,251 +3,89 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { VoxelWorld } from "../../../src/document/world/index.ts";
 import { makeVoxelEntry } from "../../helpers/voxelEntry.ts";
 import {
-  withoutId,
+  layerNames,
+  makeWorld,
   writeVoxel
 } from "../../helpers/world.ts";
 
-describe("VoxelWorld — cloneLayer", () => {
-  it("derives an unused name from the source when none is given", () => {
-    const world = new VoxelWorld(8);
-    world.addLayer("layer");
+// CONSTANTS
+const kOrigin = { x: 0, y: 0, z: 0 };
+const kNext = { x: 1, y: 0, z: 0 };
 
-    assert.equal(world.cloneLayer("layer")?.name, "layer (1)");
-    assert.equal(world.cloneLayer("layer")?.name, "layer (2)");
-    assert.equal(world.cloneLayer("layer (1)")?.name, "layer (3)");
-  });
-
-  it("de-duplicates a requested name that is already taken", () => {
-    const world = new VoxelWorld(8);
-    world.addLayer("A");
-    world.addLayer("B");
-
-    assert.equal(world.cloneLayer("A", { name: "B" })?.name, "B (1)");
-  });
-
-  it("inserts the copy directly above the source and renumbers the stack", () => {
-    const world = new VoxelWorld(8);
-    world.addLayer("Bottom");
-    world.addLayer("Middle");
-    world.addLayer("Top");
-
-    world.cloneLayer("Middle", { name: "Copy" });
-
+describe("VoxelWorld cloneLayer", () => {
+  it("inserts a copy under an unused name, directly above its source", () => {
+    const { world, layers: [bottom] } = makeWorld("Bottom", "Top");
+    assert.equal(world.cloneLayer("Bottom")?.name, "Bottom (1)");
+    assert.equal(world.cloneLayer("Bottom (1)")?.name, "Bottom (2)");
+    const clone = world.cloneLayer("Bottom", { name: "Top", visible: false });
+    assert.deepEqual([clone?.name, clone?.visible], ["Top (1)", false]);
+    assert.notEqual(clone?.id, bottom.id);
     assert.deepEqual(
-      world.layers().map((layer) => layer.name),
-      ["Top", "Copy", "Middle", "Bottom"]
+      world.layers().map(({ name, order }) => [name, order]),
+      [["Top", 4], ["Bottom (2)", 3], ["Bottom (1)", 2], ["Top (1)", 1], ["Bottom", 0]]
     );
-    assert.deepEqual(
-      world.layers().map((layer) => layer.order),
-      [3, 2, 1, 0]
-    );
-  });
-
-  it("gives the copy an id of its own", () => {
-    const world = new VoxelWorld(8);
-    const original = world.addLayer("A");
-
-    assert.notEqual(world.cloneLayer("A")?.id, original.id);
-  });
-
-  it("applies the overrides it is handed to the copy", () => {
-    const world = new VoxelWorld(8);
-    const original = world.addLayer("A");
-
-    const clone = world.cloneLayer("A", { name: "A_1", visible: false });
-
-    assert.ok(clone);
-    assert.ok(world.findLayer("A"));
-    assert.deepEqual(withoutId(clone), {
-      ...withoutId(original),
-      name: "A_1",
-      rank: clone.rank,
-      visible: false
-    });
+    assert.equal(world.cloneLayer("Top")?.order, 5);
   });
 
   it("clones nothing when the source layer is unknown", () => {
-    const world = new VoxelWorld(8);
-
-    assert.equal(world.cloneLayer("A", { name: "A_1" }), undefined);
-    assert.equal(world.findLayer("A_1"), undefined);
+    const { world, commands } = makeWorld();
+    assert.equal(world.cloneLayer("A", { name: "B" }), undefined);
+    assert.deepEqual(commands, []);
   });
 });
 
-describe("VoxelWorld — mergeLayer", () => {
-  it("copies the source voxels into the target and consumes the source", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("Target");
-    world.addLayer("Source");
-    const moved = makeVoxelEntry(3, 0);
-    writeVoxel(world, "Source", { x: 1, y: 0, z: 0 }, moved);
-
-    assert.equal(world.mergeLayer("Source", "Target"), true);
-
-    assert.equal(world.findLayer("Source"), undefined);
-    assert.deepEqual(
-      world.findLayer("Target")?.voxelAt({ x: 1, y: 0, z: 0 }),
-      moved
-    );
-    assert.deepEqual(
-      world.layers().map((layer) => layer.order),
-      [0]
-    );
-  });
-
-  it("keeps the higher layer's voxels when merging down", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("Target");
-    world.addLayer("Source");
-    const winner = makeVoxelEntry(9, 2);
-    writeVoxel(world, "Target", { x: 0, y: 0, z: 0 }, makeVoxelEntry(1, 0));
-    writeVoxel(world, "Source", { x: 0, y: 0, z: 0 }, winner);
-
-    assert.equal(world.mergeLayer("Source", "Target"), true);
-
-    assert.deepEqual(
-      world.findLayer("Target")?.voxelAt({ x: 0, y: 0, z: 0 }),
-      winner
-    );
-  });
-
-  it("keeps the higher layer's voxels when merging up", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("Source");
-    world.addLayer("Target");
-    const winner = makeVoxelEntry(9, 2);
-    writeVoxel(world, "Source", { x: 0, y: 0, z: 0 }, makeVoxelEntry(1, 0));
-    writeVoxel(world, "Target", { x: 0, y: 0, z: 0 }, winner);
-
-    assert.equal(world.mergeLayer("Source", "Target"), true);
-
-    assert.deepEqual(
-      world.findLayer("Target")?.voxelAt({ x: 0, y: 0, z: 0 }),
-      winner
-    );
-  });
-
-  it("folds the source properties in behind the target's own", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("Target", { properties: { biome: "forest", tag: "keep" } });
-    world.addLayer("Source", { properties: { biome: "desert", seed: 7 } });
-
-    assert.equal(world.mergeLayer("Source", "Target"), true);
-
-    assert.deepEqual(world.findLayer("Target")?.properties, {
-      biome: "forest",
-      tag: "keep",
-      seed: 7
-    });
+describe("VoxelWorld mergeLayer", () => {
+  it("folds a layer into another, the higher one winning either way", () => {
+    for (const [source, target] of [["Top", "Base"], ["Base", "Top"]]) {
+      const { world, layers: [base, top] } = makeWorld("Base", "Top");
+      base.properties = { owner: "Base", base: 1 };
+      top.properties = { owner: "Top", top: 1 };
+      writeVoxel(world, "Base", kOrigin, makeVoxelEntry(1));
+      writeVoxel(world, "Top", kOrigin, makeVoxelEntry(9, 2));
+      writeVoxel(world, source, kNext, makeVoxelEntry(3));
+      assert.equal(world.mergeLayer(source, target), true);
+      const [merged, ...others] = world.layers();
+      assert.deepEqual(others, []);
+      assert.deepEqual([merged.name, merged.order], [target, 0]);
+      assert.deepEqual(merged.voxelAt(kOrigin), makeVoxelEntry(9, 2), `${source} into ${target}`);
+      assert.deepEqual(merged.voxelAt(kNext), makeVoxelEntry(3));
+      assert.deepEqual(merged.properties, { owner: target, base: 1, top: 1 });
+    }
   });
 
   it("merges nothing when either side is unknown, or both are the same", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("Known");
-
-    assert.equal(world.mergeLayer("NoSuch", "Known"), false);
-    assert.equal(world.mergeLayer("Known", "NoSuch"), false);
-    assert.equal(world.mergeLayer("Known", "Known"), false);
-    assert.ok(world.findLayer("Known"));
+    const { world, commands } = makeWorld("Known");
+    for (const [source, target] of [["No", "Known"], ["Known", "No"], ["Known", "Known"]]) {
+      assert.equal(world.mergeLayer(source, target), false);
+    }
+    assert.deepEqual(layerNames(world), ["Known"]);
+    assert.deepEqual(commands, []);
   });
 });
 
-describe("VoxelWorld — mergeAllLayers", () => {
-  it("collapses the stack into one layer, higher priority winning", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("Base");
-    world.addLayer("Top");
-    world.addLayer("Above");
-    const winner = makeVoxelEntry(9, 0);
-    writeVoxel(world, "Base", { x: 0, y: 0, z: 0 }, makeVoxelEntry(1, 0));
-    writeVoxel(world, "Top", { x: 0, y: 0, z: 0 }, winner);
-
-    const merged = world.mergeAllLayers();
-
-    assert.equal(merged.length, 1);
-    assert.deepEqual(world.layers(), merged);
-    assert.deepEqual(merged[0].voxelAt({ x: 0, y: 0, z: 0 }), winner);
-  });
-
-  it("hands back the only layer untouched", () => {
-    const world = new VoxelWorld(4);
-    const layer = world.addLayer("Only");
-    const entry = makeVoxelEntry(2, 0);
-    writeVoxel(world, "Only", { x: 0, y: 0, z: 0 }, entry);
-
-    assert.deepEqual(world.mergeAllLayers(), [layer]);
-    assert.equal(world.layers().length, 1);
-    assert.deepEqual(layer.voxelAt({ x: 0, y: 0, z: 0 }), entry);
-  });
-
-  it("has nothing to merge in an empty world", () => {
-    assert.deepEqual(new VoxelWorld(4).mergeAllLayers(), []);
-  });
-
-  it("folds merged-away properties behind the target's own", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("Base", { properties: { biome: "forest" } });
-    world.addLayer("Top", { properties: { biome: "desert", seed: 7 } });
-
-    const [merged] = world.mergeAllLayers();
-
-    assert.deepEqual(merged.properties, { biome: "forest", seed: 7 });
-  });
-
-  it("merges the layers on each side of an excluded one separately", () => {
-    const world = new VoxelWorld(4);
-    const base = world.addLayer("Base");
-    world.addLayer("Ground");
-    const water = world.addLayer("Water");
-    const decor = world.addLayer("Decor");
-    world.addLayer("Top");
-
-    const merged = world.mergeAllLayers({ except: ["Water"] });
-
-    assert.deepEqual(merged, [decor, base]);
+describe("VoxelWorld mergeAllLayers", () => {
+  it("collapses the layers on each side of an excluded one, higher voxels winning", () => {
+    const { world, layers: [base, , water, decor] } = makeWorld("Base", "Ground", "Water", "Decor", "Top");
+    writeVoxel(world, "Base", kOrigin, makeVoxelEntry(1));
+    writeVoxel(world, "Ground", kOrigin, makeVoxelEntry(2));
+    writeVoxel(world, "Water", kNext, makeVoxelEntry(5));
+    writeVoxel(world, "Top", kNext, makeVoxelEntry(9));
+    assert.deepEqual(world.mergeAllLayers({ except: ["Water", "NoSuch"] }), [decor, base]);
     assert.deepEqual(world.layers(), [decor, water, base]);
+    assert.equal(base.voxelAt(kOrigin)?.blockId, 2);
+    assert.equal(world.voxelAt(kNext)?.blockId, 9);
+    assert.deepEqual(world.mergeAllLayers(), [base]);
+    assert.deepEqual(world.layers(), [base]);
+    assert.equal(base.voxelAt(kNext)?.blockId, 9);
   });
 
-  it("keeps an excluded layer between the layers it sat between", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("Base");
-    world.addLayer("Ground");
-    world.addLayer("Water");
-    world.addLayer("Decor");
-    world.addLayer("Top");
-    const overGround = { x: 0, y: 0, z: 0 };
-    const underTop = { x: 1, y: 0, z: 0 };
-    const water = makeVoxelEntry(5, 0);
-    const top = makeVoxelEntry(9, 0);
-    writeVoxel(world, "Ground", overGround, makeVoxelEntry(1, 0));
-    writeVoxel(world, "Water", overGround, water);
-    writeVoxel(world, "Water", underTop, makeVoxelEntry(5, 0));
-    writeVoxel(world, "Top", underTop, top);
-
-    world.mergeAllLayers({ except: ["Water"] });
-
-    assert.equal(world.layers().length, 3);
-    assert.deepEqual(world.voxelAt(overGround), water);
-    assert.deepEqual(world.voxelAt(underTop), top);
-  });
-
-  it("merges nothing when every layer is excluded", () => {
-    const world = new VoxelWorld(4);
-    const base = world.addLayer("Base");
-    const top = world.addLayer("Top");
-
-    assert.deepEqual(world.mergeAllLayers({ except: ["Base", "Top"] }), []);
-    assert.deepEqual(world.layers(), [top, base]);
-  });
-
-  it("ignores excluded names that match no layer", () => {
-    const world = new VoxelWorld(4);
-    const base = world.addLayer("Base");
-    world.addLayer("Top");
-
-    assert.deepEqual(world.mergeAllLayers({ except: ["NoSuch"] }), [base]);
+  it("leaves a lone, empty or fully excluded stack as it is", () => {
+    assert.deepEqual(makeWorld().world.mergeAllLayers(), []);
+    const { world, layers: [only] } = makeWorld("Only");
+    assert.deepEqual(world.mergeAllLayers(), [only]);
+    assert.deepEqual(world.mergeAllLayers({ except: ["Only"] }), []);
+    assert.deepEqual(world.layers(), [only]);
   });
 });

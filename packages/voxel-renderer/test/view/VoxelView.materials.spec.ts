@@ -7,6 +7,7 @@ import * as THREE from "three";
 
 // Import Internal Dependencies
 import type { VoxelView } from "../../src/view/VoxelView.ts";
+import type { BlockDefinition } from "../../src/document/blocks/index.ts";
 import { makeBlockDef } from "../helpers/blocks.ts";
 import { makeAtlasDef } from "../helpers/atlas.ts";
 import { mockTexture } from "../helpers/mockTexture.ts";
@@ -16,267 +17,143 @@ import {
   placeCube,
   type ViewTestOptions
 } from "../helpers/view.ts";
-import {
-  CUBE_ID as kCubeId,
-  LEAVES_ID as kLeavesId
-} from "../helpers/ids.ts";
+import { CUBE_ID as kCubeId } from "../helpers/ids.ts";
 
-type ChunkMaterial = THREE.MeshLambertMaterial | THREE.MeshStandardMaterial;
+// CONSTANTS
+const kOtherId = 5;
 
-function readMaterials(
-  view: VoxelView
-): ChunkMaterial[] {
-  return chunkMeshes(view).map((mesh) => mesh.material as ChunkMaterial);
-}
+type ChunkMaterial = (THREE.MeshLambertMaterial | THREE.MeshStandardMaterial) & {
+  normalNode?: unknown;
+};
 
-function meshedGround(
-  engineOptions: ViewTestOptions = {}
+function makePairView(
+  other: Partial<BlockDefinition> = {},
+  options: ViewTestOptions = {}
 ): VoxelView {
-  const view = makeView(engineOptions);
-  view.document.world.addLayer("Ground");
+  const view = makeView({
+    blocks: [
+      makeBlockDef(kCubeId, "cube", { blendGroup: "grass" }),
+      makeBlockDef(kOtherId, "cube", other)
+    ],
+    ...options
+  });
   placeCube(view, "Ground", { x: 0, y: 0, z: 0 });
+  placeCube(view, "Ground", { x: 1, y: 0, z: 0 }, kOtherId);
 
   return view;
 }
 
+function readMaterials(
+  view: VoxelView
+): ChunkMaterial[] {
+  view.flush();
+
+  return chunkMeshes(view).map(({ material }) => material as ChunkMaterial);
+}
+
+function readGold(
+  view: VoxelView
+): THREE.MeshStandardMaterial | undefined {
+  return readMaterials(view).find(
+    (material) => material instanceof THREE.MeshStandardMaterial
+  );
+}
+
 describe("VoxelView - chunk materials", () => {
-  it("renders an opaque block with an opaque front-sided material", () => {
-    const view = meshedGround();
-    view.flush();
-
-    const [material] = readMaterials(view);
-    assert.equal(material.transparent, false);
-    assert.equal(material.depthWrite, true);
-    assert.equal(material.side, THREE.FrontSide);
+  it("draws opaque blocks front-sided and blended ones apart, double-sided, on one atlas", () => {
+    const [solid, ...others] = readMaterials(makePairView());
+    assert.deepEqual(others, []);
+    assert.equal(solid.transparent, false);
+    assert.equal(solid.depthWrite, true);
+    assert.equal(solid.side, THREE.FrontSide);
+    const view = makePairView({ alphaMode: "blend" });
+    const blended = readMaterials(view).filter(({ transparent }) => transparent);
+    assert.equal(chunkMeshes(view).length, 2);
+    assert.equal(blended.length, 1);
+    assert.equal(blended[0].depthWrite, false);
+    assert.equal(blended[0].side, THREE.DoubleSide);
+    assert.equal(new Set(readMaterials(view).map(({ map }) => map)).size, 1);
   });
 
-  it("gives transparent blocks their own double-sided mesh on an opaque layer", () => {
-    const view = meshedGround({
-      blocks: [
-        makeBlockDef(kCubeId, "cube"),
-        makeBlockDef(kLeavesId, "cube", { alphaMode: "blend" })
-      ]
-    });
-    placeCube(view, "Ground", { x: 2, y: 0, z: 0 }, kLeavesId);
-    view.flush();
-
-    const meshes = chunkMeshes(view);
-    const solid = meshes.find((mesh) => !mesh.name.includes(":surface="));
-    const cutout = meshes.find((mesh) => mesh.name.includes(":surface="));
-    assert.equal(meshes.length, 2);
-    assert.ok(solid && cutout);
-
-    const solidMaterial = solid.material as ChunkMaterial;
-    const cutoutMaterial = cutout.material as ChunkMaterial;
-    assert.equal(solidMaterial.map, cutoutMaterial.map);
-    assert.equal(solidMaterial.transparent, false);
-    assert.equal(cutoutMaterial.transparent, true);
-    assert.equal(cutoutMaterial.depthWrite, false);
-    assert.equal(solidMaterial.side, THREE.FrontSide);
-    assert.equal(cutoutMaterial.side, THREE.DoubleSide);
-  });
-});
-
-describe("VoxelView - material groups", () => {
-  const kGoldId = 5;
-
-  function goldView(
-    groups: Array<string | undefined>
-  ): VoxelView {
-    const view = meshedGround({
-      blocks: [
-        makeBlockDef(kCubeId, "cube"),
-        makeBlockDef(kGoldId, "cube", { materialGroup: groups[1] })
-      ],
-      rendering: {
-        material: "standard",
-        customizer(
-          material,
-          _blocksetId,
-          surface
-        ) {
-          if (
-            material instanceof THREE.MeshStandardMaterial &&
-            surface.materialGroup === "gold"
-          ) {
-            material.metalness = 1;
+  it("customizes the material of each group", () => {
+    for (const materialGroup of ["gold", undefined]) {
+      const view = makePairView({ materialGroup }, {
+        rendering: {
+          material: "standard",
+          customizer: (material, _blocksetId, surface) => {
+            if (material instanceof THREE.MeshStandardMaterial) {
+              material.metalness = surface.materialGroup === "gold" ? 1 : 0;
+            }
           }
         }
-      }
-    });
-    placeCube(view, "Ground", { x: 2, y: 0, z: 0 }, kGoldId);
-    view.flush();
-
-    return view;
-  }
-
-  it("gives a grouped block its own customizable material on one atlas", () => {
-    const view = goldView([undefined, "gold"]);
-
-    const materials = readMaterials(view) as THREE.MeshStandardMaterial[];
-    assert.equal(materials.length, 2);
-    assert.deepEqual(
-      materials.map((material) => material.metalness).sort(),
-      [0, 1]
-    );
-    assert.equal(materials[0].map, materials[1].map);
+      });
+      const metalness = readMaterials(view).map((material) => (
+        material instanceof THREE.MeshStandardMaterial ? material.metalness : null
+      ));
+      assert.deepEqual(metalness.sort(), materialGroup === undefined ? [0] : [0, 1]);
+    }
   });
 
-  it("shares one material between ungrouped blocks", () => {
-    const view = goldView([undefined, undefined]);
-
-    assert.equal(readMaterials(view).length, 1);
-  });
-});
-
-describe("VoxelView - document material group finishes", () => {
-  const kGoldId = 5;
-
-  function lambertGold(): VoxelView {
-    const view = meshedGround({
-      blocks: [
-        makeBlockDef(kCubeId, "cube"),
-        makeBlockDef(kGoldId, "cube", { materialGroup: "gold" })
-      ]
-    });
-    placeCube(view, "Ground", { x: 2, y: 0, z: 0 }, kGoldId);
-    view.flush();
-
-    return view;
-  }
-
-  function goldMaterial(
-    view: VoxelView
-  ): ChunkMaterial | undefined {
-    return readMaterials(view).find(
-      (material) => material instanceof THREE.MeshStandardMaterial
-    );
-  }
-
-  it("rebuilds a lambert view with a standard material for a defined group", () => {
-    const view = lambertGold();
-    assert.equal(goldMaterial(view), undefined);
-
+  it("follows the finish of a document material group, in place once drawn", () => {
+    const view = makePairView({ materialGroup: "gold" });
+    assert.equal(readGold(view), undefined);
     view.document.defineMaterialGroup({ id: "gold", roughness: 0.3, metalness: 1 });
-    view.flush();
-
-    const gold = goldMaterial(view);
-    assert.ok(gold instanceof THREE.MeshStandardMaterial);
-    assert.equal(gold.metalness, 1);
-    assert.equal(gold.roughness, 0.3);
+    const gold = readGold(view);
+    assert.deepEqual([gold?.roughness, gold?.metalness], [0.3, 1]);
     assert.equal(readMaterials(view).length, 2);
-  });
-
-  it("edits the finish of the drawn material in place", () => {
-    const view = lambertGold();
-    view.document.defineMaterialGroup({ id: "gold" });
-    view.flush();
-    const gold = goldMaterial(view);
-
     view.document.defineMaterialGroup({ id: "gold", emissive: "#ff0000" });
-
     assert.equal(view.pendingRebuilds, 0);
-    assert.equal(goldMaterial(view), gold);
+    assert.equal(readGold(view), gold);
     assert.equal(gold?.emissive.getHexString(), "ff0000");
-  });
-
-  it("goes back to the view material when the group is removed", () => {
-    const view = lambertGold();
-    view.document.defineMaterialGroup({ id: "gold", metalness: 1 });
-    view.flush();
-
     view.document.removeMaterialGroup("gold");
-    view.flush();
-
-    assert.equal(goldMaterial(view), undefined);
+    assert.equal(readGold(view), undefined);
   });
-});
 
-describe("VoxelView - document blend groups", () => {
-  const kDirtId = 5;
+  it("remeshes blended faces when a blend group is defined and removed", () => {
+    const view = makePairView({ blendGroup: "dirt" }, { blendGroups: [{ id: "grass" }] });
+    function countBlended(): number {
+      view.flush();
 
-  function blendedMeshes(
-    view: VoxelView
-  ): string[] {
-    return chunkMeshes(view)
-      .map((mesh) => mesh.name)
-      .filter((name) => name.endsWith(":blended"));
-  }
-
-  it("remeshes blended faces when a group is defined and removed", () => {
-    const view = meshedGround({
-      blocks: [
-        makeBlockDef(kCubeId, "cube", { blendGroup: "grass" }),
-        makeBlockDef(kDirtId, "cube", { blendGroup: "dirt" })
-      ],
-      blendGroups: [{ id: "grass" }]
-    });
-    placeCube(view, "Ground", { x: 1, y: 0, z: 0 }, kDirtId);
-    view.flush();
-    assert.deepEqual(blendedMeshes(view), []);
-
+      return chunkMeshes(view).filter(({ name }) => name.endsWith(":blended")).length;
+    }
+    assert.equal(countBlended(), 0);
     view.document.defineBlendGroup({ id: "dirt" });
-    view.flush();
-    assert.equal(blendedMeshes(view).length, 1);
-
+    assert.equal(countBlended(), 1);
     view.document.removeBlendGroup("dirt");
-    view.flush();
-    assert.deepEqual(blendedMeshes(view), []);
-  });
-});
-
-describe("VoxelView - tile minification", () => {
-  it("fades distant tiles to their average colour by default", () => {
-    assert.equal(meshedGround().rendering.tileMinification, "average");
+    assert.equal(countBlended(), 0);
   });
 
-  it("honours the constructor option", () => {
-    const view = meshedGround({ rendering: { tileMinification: "nearest" } });
-
-    assert.equal(view.rendering.tileMinification, "nearest");
-  });
-
-  it("replaces chunk materials when switched", () => {
-    const view = meshedGround();
-    view.flush();
+  it("averages distant tiles unless told otherwise, replacing materials when switched", () => {
+    const nearest = makeView({ rendering: { tileMinification: "nearest" } });
+    assert.equal(nearest.rendering.tileMinification, "nearest");
+    const view = makePairView();
     const [before] = readMaterials(view);
-
+    assert.equal(view.rendering.tileMinification, "average");
     view.rendering.tileMinification = "nearest";
-    view.flush();
-
     assert.equal(view.rendering.tileMinification, "nearest");
     assert.notEqual(readMaterials(view)[0], before);
   });
-});
 
-describe("VoxelView - normal textures", () => {
-  function readNormalNode(
-    material: THREE.Material
-  ): unknown {
-    return (material as { normalNode?: unknown; }).normalNode ?? null;
-  }
-
-  it("lights chunks with the normal texture loaded next to the atlas", () => {
-    const view = meshedGround();
-    view.flush();
-    assert.equal(readNormalNode(readMaterials(view)[0]), null);
-
-    view.loadBlockset(makeAtlasDef(), mockTexture(), { normal: mockTexture() });
-    view.flush();
-
-    assert.notEqual(readNormalNode(readMaterials(view)[0]), null);
+  it("covers masked blocks by alpha once switched on, replacing materials only then", () => {
+    const view = makePairView({ alphaMode: "mask" });
+    for (const [alphaToCoverage, rebuilds] of [[false, false], [true, true], [true, false]]) {
+      const [before] = readMaterials(view);
+      view.rendering.alphaToCoverage = alphaToCoverage;
+      assert.equal(view.rendering.alphaToCoverage, alphaToCoverage);
+      const materials = readMaterials(view);
+      assert.equal(materials.includes(before), !rebuilds);
+      assert.equal(materials.some((material) => material.alphaToCoverage), alphaToCoverage);
+    }
   });
 
-  it("drops the relief when the blockset is reloaded without one", () => {
-    const view = meshedGround();
+  it("lights chunks with the normal texture loaded next to the atlas", () => {
+    const view = makePairView();
     const texture = mockTexture();
-    view.loadBlockset(makeAtlasDef(), texture, { normal: mockTexture() });
-    view.flush();
-
-    view.loadBlockset(makeAtlasDef(), texture);
-    view.flush();
-
-    assert.equal(view.atlases.requireLoadedAtlas().normal, null);
-    assert.equal(readNormalNode(readMaterials(view)[0]), null);
+    for (const normal of [undefined, mockTexture(), undefined]) {
+      view.loadBlockset(makeAtlasDef(), texture, { normal });
+      const [{ normalNode }] = readMaterials(view);
+      assert.equal(Boolean(normalNode), normal !== undefined);
+      assert.equal(view.atlases.requireLoadedAtlas().normal, normal ?? null);
+    }
   });
 });

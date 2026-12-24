@@ -5,87 +5,46 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   resolveBlockDefinition,
-  type BlockDefinition,
-  type ResolvedBlockDefinition
+  type BlockDefinition
 } from "../../../src/document/blocks/index.ts";
-import { classifyBlockRedefinition } from "../../../src/document/blocks/BlockRedefinition.ts";
+import {
+  classifyBlockRedefinition,
+  type BlockRedefinition
+} from "../../../src/document/blocks/BlockRedefinition.ts";
 import { makeBlockDef } from "../../helpers/blocks.ts";
-import { CUBE_ID } from "../../helpers/ids.ts";
+
+type Overrides = Partial<BlockDefinition>;
 
 function cube(
-  overrides: Partial<BlockDefinition> = {}
-): ResolvedBlockDefinition {
-  return resolveBlockDefinition(makeBlockDef(CUBE_ID, "cube", overrides));
+  overrides: Overrides = {}
+) {
+  return resolveBlockDefinition(makeBlockDef(1, "cube", overrides));
 }
 
 describe("classifyBlockRedefinition", () => {
-  it("reports a block with no previous definition as added", () => {
+  it("reports the widest effect of a change", () => {
+    const top = { col: 0, row: 0 };
+    const bottom = { col: 1, row: 0 };
+    const cases: [name: string, expected: BlockRedefinition, next: Overrides, previous?: Overrides][] = [
+      ["identical", "metadata", {}],
+      ["name and properties", "metadata", { name: "Granite", properties: { hardness: 3 } }],
+      [
+        "key order of the faces",
+        "metadata",
+        { faceTextures: { bottom, top } },
+        { faceTextures: { top, bottom } }
+      ],
+      ["moved tile", "tiles", { name: "Granite", defaultTexture: { col: 3, row: 1, size: 32 } }],
+      ["moved face tile", "tiles", { faceTextures: { top: bottom } }, { faceTextures: { top } }],
+      ["turned tile", "mesh", { defaultTexture: { ...top, rotation: 1 } }],
+      ["relinked tile", "mesh", { defaultTexture: { ...top, blocksetId: "stone" } }],
+      ["shape", "occlusion", { shapeId: "slabBottom" }],
+      ["alpha mode", "occlusion", { alphaMode: "mask" }],
+      ["blend group", "occlusion", { blendGroup: "grass" }]
+    ];
+    for (const [name, expected, next, previous] of cases) {
+      assert.equal(classifyBlockRedefinition(cube(previous), cube(next)), expected, name);
+    }
     assert.equal(classifyBlockRedefinition(undefined, cube()), "added");
-  });
-
-  it("reports a change of name or properties alone as metadata", () => {
-    const next = cube({
-      name: "Granite",
-      properties: { hardness: 3 }
-    });
-
-    assert.equal(classifyBlockRedefinition(cube(), next), "metadata");
-  });
-
-  it("reports an identical definition as metadata", () => {
-    assert.equal(classifyBlockRedefinition(cube(), cube()), "metadata");
-  });
-
-  it("reports moved tile regions as tiles, whatever happened to the name", () => {
-    const moved = cube({
-      name: "Granite",
-      defaultTexture: { col: 3, row: 1, size: 32 }
-    });
-    const movedFace = cube({
-      faceTextures: { top: { col: 1, row: 0 } }
-    });
-
-    assert.equal(classifyBlockRedefinition(cube(), moved), "tiles");
-    assert.equal(
-      classifyBlockRedefinition(cube({ faceTextures: { top: { col: 0, row: 0 } } }), movedFace),
-      "tiles"
-    );
-  });
-
-  it("reports a turned or relinked tile as a mesh change", () => {
-    const turned = cube({
-      defaultTexture: { col: 0, row: 0, rotation: 1 }
-    });
-    const relinked = cube({
-      defaultTexture: { col: 0, row: 0, blocksetId: "stone" }
-    });
-
-    assert.equal(classifyBlockRedefinition(cube(), turned), "mesh");
-    assert.equal(classifyBlockRedefinition(cube(), relinked), "mesh");
-  });
-
-  it("reports a change of shape, alpha mode or blend group as occlusion", () => {
-    const slab = resolveBlockDefinition(makeBlockDef(CUBE_ID, "slabBottom"));
-
-    assert.equal(classifyBlockRedefinition(cube(), slab), "occlusion");
-    assert.equal(classifyBlockRedefinition(cube(), cube({ alphaMode: "mask" })), "occlusion");
-    assert.equal(classifyBlockRedefinition(cube(), cube({ blendGroup: "grass" })), "occlusion");
-  });
-
-  it("ignores the key order of the face textures", () => {
-    const previous = cube({
-      faceTextures: {
-        top: { col: 0, row: 0 },
-        bottom: { col: 1, row: 0 }
-      }
-    });
-    const next = cube({
-      faceTextures: {
-        bottom: { col: 1, row: 0 },
-        top: { col: 0, row: 0 }
-      }
-    });
-
-    assert.equal(classifyBlockRedefinition(previous, next), "metadata");
   });
 });

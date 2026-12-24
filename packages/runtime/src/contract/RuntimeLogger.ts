@@ -1,10 +1,6 @@
 export type RuntimeLogMeta = Record<string, unknown>;
 
 export interface RuntimeLogger {
-  warn(
-    message: string,
-    meta?: RuntimeLogMeta
-  ): void;
   step<T>(
     name: string,
     run: () => Promise<T>,
@@ -13,10 +9,6 @@ export interface RuntimeLogger {
 }
 
 export class SilentLogger implements RuntimeLogger {
-  warn(): void {
-    return;
-  }
-
   step<T>(
     _name: string,
     run: () => Promise<T>

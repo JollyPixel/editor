@@ -21,13 +21,6 @@ const kFaceUAxis: readonly number[] = [2, 2, 0, 0, 0, 0];
 const kFaceVAxis: readonly number[] = [1, 1, 2, 2, 1, 1];
 const kEpsilon = 1e-6;
 
-export function projectFaceUv(
-  face: FACE,
-  vertex: Vec3
-): Vec2 {
-  return kFaceProjectors[face](vertex);
-}
-
 export function faceUvSpan(
   face: FACE,
   normal: Vec3

@@ -1,9 +1,6 @@
 // Import Internal Dependencies
 import {
   packVoxel,
-  voxelBlockId,
-  voxelPatchWrites,
-  voxelTransform,
   VOXEL_ABSENT,
   VoxelPatchBuilder,
   type PackedVoxel,
@@ -13,14 +10,6 @@ import {
 // CONSTANTS
 const kCellStride = 5;
 const kPartnerStride = 3;
-
-export interface PatchEntry {
-  x: number;
-  y: number;
-  z: number;
-  blockId: number;
-  transform: number;
-}
 
 export function flatPatch(
   cells: readonly number[],
@@ -49,49 +38,4 @@ export function flatPatch(
   }
 
   return patch.toPatch();
-}
-
-export function patchCells(
-  patch: VoxelPatch
-): number[] {
-  return Array.from(voxelPatchWrites(patch)).flatMap(
-    ({ position, packed }) => [
-      position.x,
-      position.y,
-      position.z,
-      ...blockAndTransform(packed)
-    ]
-  );
-}
-
-export function patchEntries(
-  patch: VoxelPatch
-): PatchEntry[] {
-  return Array.from(voxelPatchWrites(patch), ({ position, packed }) => {
-    const [blockId, transform] = blockAndTransform(packed);
-
-    return {
-      ...position,
-      blockId,
-      transform
-    };
-  });
-}
-
-export function patchPartners(
-  patch: VoxelPatch
-): number[] {
-  return Array.from(voxelPatchWrites(patch)).flatMap(
-    ({ partner }, cell) => (partner === VOXEL_ABSENT ?
-      [] :
-      [cell, ...blockAndTransform(partner)])
-  );
-}
-
-function blockAndTransform(
-  packed: PackedVoxel
-): [number, number] {
-  return packed === VOXEL_ABSENT ?
-    [0, 0] :
-    [voxelBlockId(packed), voxelTransform(packed)];
 }

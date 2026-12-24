@@ -3,268 +3,195 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { VoxelWorld } from "../../../src/document/world/index.ts";
+import {
+  packVoxel,
+  rankBetween,
+  VoxelWorld,
+  type VoxelLayer
+} from "../../../src/document/world/index.ts";
 import { FACE } from "../../../src/document/geometry/faceDirection.ts";
-import type { VoxelWorldContentCommand } from "../../../src/document/commands/index.ts";
+import {
+  deserializeVoxelWorld,
+  serializeVoxelWorld
+} from "../../../src/document/serialization/index.ts";
 import { makeVoxelEntry } from "../../helpers/voxelEntry.ts";
-import { eraseVoxel, writeVoxel } from "../../helpers/world.ts";
+import {
+  layerNames,
+  makeWorld,
+  writeVoxel
+} from "../../helpers/world.ts";
 
-function layerNames(
-  world: VoxelWorld
-): string[] {
-  return world.layers().map((layer) => layer.name);
+// CONSTANTS
+const kOrigin = { x: 0, y: 0, z: 0 };
+
+function moveCommand(
+  layer: VoxelLayer,
+  rank: string
+) {
+  return { action: "layer-moved", layerId: layer.id, metadata: { rank } } as const;
 }
 
-describe("VoxelWorld — layer lifecycle", () => {
-  it("starts empty and finds a layer back by name", () => {
-    const world = new VoxelWorld(4);
-    assert.equal(world.layers().length, 0);
-
-    const layer = world.addLayer("Ground");
-
-    assert.equal(layer.name, "Ground");
-    assert.equal(world.findLayer("Ground"), layer);
-    assert.equal(world.findLayer("NoSuchLayer"), undefined);
-  });
-
-  it("adds a layer under a given id once, and hands that layer back after", () => {
-    const world = new VoxelWorld(4);
-    const commands: VoxelWorldContentCommand[] = [];
-    world.on("command", (command) => commands.push(command));
-
+describe("VoxelWorld layers", () => {
+  it("add on top under an id used once, and remove once", () => {
+    const { world, commands } = makeWorld();
     const draft = world.addLayer("Draft", { id: "draft", visible: false });
-    const again = world.addLayer("Other", { id: "draft" });
-
-    assert.equal(again, draft);
+    assert.equal(world.addLayer("Other", { id: "draft" }), draft);
+    assert.equal(world.findLayer("Draft"), draft);
     assert.equal(world.findLayerById("draft"), draft);
-    assert.deepEqual(layerNames(world), ["Draft"]);
-    assert.deepEqual(commands.map((command) => command.action), ["added"]);
+    assert.equal(world.findLayer("NoSuch"), undefined);
+    const top = world.addLayer("Top");
+    assert.notEqual(top.id, draft.id);
+    assert.deepEqual(world.layers(), [top, draft]);
+    assert.equal(world.removeLayer("Draft"), true);
+    assert.equal(world.removeLayer("Draft"), false);
+    assert.deepEqual(world.layers(), [top]);
+    assert.deepEqual(commands.map(({ action }) => action), ["added", "added", "removed"]);
     assert.deepEqual(commands[0], {
       action: "added",
       layerId: "draft",
-      metadata: {
-        name: "Draft",
-        rank: draft.rank,
-        options: { visible: false }
-      }
+      metadata: { name: "Draft", rank: draft.rank, options: { visible: false } }
     });
   });
 
-  it("hands layers back highest-priority first", () => {
-    const world = new VoxelWorld(4);
-    const base = world.addLayer("Base");
-    const top = world.addLayer("Top");
-
-    assert.deepEqual(world.layers(), [top, base]);
+  it("restore on top without a command", () => {
+    const { world, commands } = makeWorld("Ground");
+    const position = { x: 4, y: 0, z: 0 };
+    const layer = world.restoreLayer({ id: "layer_42", name: "Props", position });
+    assert.equal(world.layers()[0], layer);
+    assert.equal(layer.id, "layer_42");
+    assert.deepEqual(layer.position, position);
+    assert.deepEqual(commands, []);
   });
 
-  it("removes a layer and reports whether there was one", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("Ground");
-
-    assert.equal(world.removeLayer("Ground"), true);
-    assert.equal(world.findLayer("Ground"), undefined);
-    assert.equal(world.layers().length, 0);
-
-    assert.equal(world.removeLayer("Ground"), false);
+  it("update only the options they are given, addressed by id once renamed", () => {
+    const { world, layers: [layer], commands } = makeWorld("Ground");
+    assert.equal(world.updateLayer("Ground", { compositing: "replace", properties: { a: 1 } }), true);
+    assert.equal(world.updateLayer("Ground", { visible: false, anchor: true, name: "Floor" }), true);
+    assert.equal(world.updateLayer("Ground", { visible: true }), false);
+    const { visible, anchor, compositing, properties } = layer;
+    assert.deepEqual(
+      { visible, anchor, compositing, properties },
+      { visible: false, anchor: true, compositing: "replace", properties: { a: 1 } }
+    );
+    assert.equal(world.findLayer("Floor"), layer);
+    assert.deepEqual(commands.at(-1), {
+      action: "updated",
+      layerId: layer.id,
+      metadata: { options: { visible: false, anchor: true, name: "Floor" } }
+    });
   });
 
-  it("drops every layer, and the removals still pending, on clear", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("A");
-    world.addLayer("B");
-    writeVoxel(world, "A", { x: 0, y: 0, z: 0 }, makeVoxelEntry());
+  it("clear with the removals still pending", () => {
+    const { world } = makeWorld("A", "B");
+    writeVoxel(world, "A", kOrigin);
+    world.templates.createFromLayer("A", { name: "house" });
     world.removeLayer("A");
-
     world.clear();
+    assert.deepEqual(world.layers(), []);
+    assert.equal(world.templates.size, 0);
+    assert.deepEqual([...world.drainDetachedChunks()], []);
+  });
 
-    assert.equal(world.layers().length, 0);
+  it("hand over the chunks of a removed layer and the emptied ones, once", () => {
+    const { world, layers: [a, b] } = makeWorld("A", "B");
+    writeVoxel(world, "A", kOrigin);
+    writeVoxel(world, "B", kOrigin);
+    const detached = [
+      { layer: a, chunk: a.chunkAt(0, 0, 0) },
+      { layer: b, chunk: b.chunkAt(0, 0, 0) }
+    ];
+    world.removeLayer("A");
+    world.removeVoxel("B", { position: kOrigin });
+    assert.deepEqual([...world.drainDetachedChunks()], detached);
     assert.deepEqual([...world.drainDetachedChunks()], []);
   });
 });
 
-describe("VoxelWorld — layer ordering", () => {
-  it("stacks a layer added after a removal on top, with dense orders", () => {
-    const world = new VoxelWorld(4);
-    for (const name of ["A", "B", "C"]) {
-      world.addLayer(name);
+describe("VoxelWorld layer order", () => {
+  it("moves a layer to a clamped index or past a neighbour, staying dense", () => {
+    const { world } = makeWorld("Removed", "A", "B", "C");
+    world.removeLayer("Removed");
+    const moves: [move: () => void, names: string][] = [
+      [() => world.moveLayerTo("C", 2), "B A C"],
+      [() => world.moveLayerTo("A", 0), "A B C"],
+      [() => world.moveLayerTo("A", 99), "B C A"],
+      [() => world.moveLayerTo("A", -4), "A B C"],
+      [() => world.moveLayer("A", "down"), "B A C"],
+      [() => world.moveLayer("C", "up"), "B C A"]
+    ];
+    for (const [move, names] of moves) {
+      move();
+      assert.equal(layerNames(world).join(" "), names, String(move));
+      assert.deepEqual(world.layers().map(({ order }) => order), [2, 1, 0]);
     }
-
-    world.removeLayer("A");
-    world.addLayer("D");
-
-    assert.deepEqual(
-      world.layers().map((layer) => [layer.name, layer.order]),
-      [["D", 2], ["C", 1], ["B", 0]]
-    );
   });
 
-  it("swaps a layer's priority with its neighbour in the stack", () => {
-    const world = new VoxelWorld(4);
-    const base = world.addLayer("Base");
-    const top = world.addLayer("Top");
-
-    world.moveLayer("Top", "down");
-    assert.deepEqual([top.order, base.order], [0, 1]);
-
-    world.moveLayer("Top", "up");
-    assert.deepEqual([top.order, base.order], [1, 0]);
-  });
-
-  it("stays put at either end of the stack, or for an unknown name", () => {
-    const world = new VoxelWorld(4);
-    const only = world.addLayer("Only");
-    const { order } = only;
-
-    world.moveLayer("Only", "up");
-    world.moveLayer("Only", "down");
-    assert.doesNotThrow(() => world.moveLayer("NoSuch", "up"));
-
-    assert.equal(only.order, order);
-  });
-
-  it("moves a layer to an absolute position in the stack", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("A");
-    world.addLayer("B");
-    world.addLayer("C");
-    assert.deepEqual(layerNames(world), ["C", "B", "A"]);
-
-    world.moveLayerTo("C", 2);
-    assert.deepEqual(layerNames(world), ["B", "A", "C"]);
-
-    world.moveLayerTo("A", 0);
-    assert.deepEqual(layerNames(world), ["A", "B", "C"]);
-  });
-
-  it("re-ranks order densely and descending after an absolute move", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("A");
-    world.addLayer("B");
-    world.addLayer("C");
-
-    world.moveLayerTo("C", 2);
-
-    assert.deepEqual(
-      world.layers().map((layer) => layer.order),
-      [2, 1, 0]
-    );
-  });
-
-  it("clamps an out-of-range index to the ends of the stack", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("A");
-    world.addLayer("B");
-    world.addLayer("C");
-
-    world.moveLayerTo("C", 99);
-    assert.deepEqual(layerNames(world), ["B", "A", "C"]);
-
-    world.moveLayerTo("C", -4);
-    assert.deepEqual(layerNames(world), ["C", "B", "A"]);
-  });
-
-  it("emits nothing for a move that changes nothing, or an unknown name", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("A");
-    world.addLayer("B");
-
-    const actions: string[] = [];
-    world.on("command", (event) => actions.push(event.action));
-
+  it("emits the rank a move settles on, and nothing for one that changes nothing", () => {
+    const { world, layers: [a, b], commands } = makeWorld("A", "B");
     world.moveLayerTo("B", 0);
     world.moveLayerTo("NoSuch", 1);
+    world.moveLayer("NoSuch", "up");
     world.moveLayer("A", "down");
     world.moveLayer("B", "up");
-
-    assert.deepEqual(actions, []);
+    assert.deepEqual(commands, []);
+    world.moveLayerTo("B", 99);
+    assert.deepEqual(commands, [moveCommand(b, b.rank)]);
+    assert.ok(b.rank < a.rank);
   });
 
-  it("emits the rank that places the layer at the clamped index", () => {
-    const world = new VoxelWorld(4);
-    const a = world.addLayer("A");
-    const b = world.addLayer("B");
-
-    const events: VoxelWorldContentCommand[] = [];
-    world.on("command", (event) => events.push(event));
-
-    world.moveLayerTo("B", 99);
-
-    assert.deepEqual(events, [
-      {
-        action: "layer-moved",
-        layerId: b.id,
-        metadata: { rank: b.rank }
-      }
-    ]);
-    assert.ok(b.rank < a.rank);
-    assert.deepEqual(layerNames(world), ["A", "B"]);
+  it("converges whichever order concurrent moves arrive in", () => {
+    const { world: seed, layers: [a, , c] } = makeWorld("A", "B", "C");
+    const moves = [
+      moveCommand(a, rankBetween(c.rank, null)),
+      moveCommand(c, rankBetween(null, a.rank))
+    ];
+    for (const order of [moves, moves.toReversed()]) {
+      const { world } = makeWorld();
+      deserializeVoxelWorld(serializeVoxelWorld(seed), world);
+      order.forEach((move) => world.applyCommand(move));
+      assert.deepEqual(layerNames(world), ["A", "B", "C"]);
+    }
   });
 });
 
-describe("VoxelWorld — voxel access", () => {
-  it("round-trips a voxel through the named layer", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("Ground");
-    const entry = makeVoxelEntry(5);
-
-    writeVoxel(world, "Ground", { x: 2, y: 1, z: 3 }, entry);
-    assert.deepEqual(world.voxelAt({ x: 2, y: 1, z: 3 }), entry);
-
-    eraseVoxel(world, "Ground", { x: 2, y: 1, z: 3 });
-    assert.equal(world.voxelAt({ x: 2, y: 1, z: 3 }), undefined);
+describe("VoxelWorld voxels", () => {
+  it("composite the highest visible layer that has one", () => {
+    const { world, layers: [base, top] } = makeWorld("Base", "Top");
+    const under = { x: 5, y: 0, z: 0 };
+    writeVoxel(world, "Base", kOrigin, makeVoxelEntry(1));
+    writeVoxel(world, "Base", under, makeVoxelEntry(3, 1));
+    writeVoxel(world, "Top", kOrigin, makeVoxelEntry(2));
+    assert.deepEqual(world.voxelAt(kOrigin), makeVoxelEntry(2));
+    assert.equal(world.packedAt(kOrigin), packVoxel(2, 0));
+    assert.deepEqual(world.voxelWithLayerAt(kOrigin), { entry: makeVoxelEntry(2), layer: top });
+    assert.deepEqual(world.voxelAt(under), makeVoxelEntry(3, 1));
+    assert.deepEqual(world.neighbourVoxel({ x: 4, y: 0, z: 0 }, FACE.PosX), makeVoxelEntry(3, 1));
+    top.visible = false;
+    assert.equal(world.voxelWithLayerAt(kOrigin)?.layer, base);
+    assert.equal(world.voxelAt({ x: 9, y: 9, z: 9 }), undefined);
+    assert.equal(world.voxelWithLayerAt({ x: 9, y: 9, z: 9 }), undefined);
+    assert.equal(world.packedAt({ x: 9, y: 9, z: 9 }), -1);
   });
 
-  it("reads nothing out of an empty world", () => {
-    const world = new VoxelWorld(4);
-
-    assert.equal(world.voxelAt({ x: 0, y: 0, z: 0 }), undefined);
-    assert.equal(world.voxelWithLayerAt({ x: 0, y: 0, z: 0 }), undefined);
-    assert.equal(world.neighbourVoxel({ x: 0, y: 0, z: 0 }, FACE.PosX), undefined);
-  });
-
-  it("never hands out a layer id that a restored layer already holds", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("Loaded").id = "layer_1";
-
-    const added = world.addLayer("Added");
-
-    assert.notEqual(added.id, "layer_1");
-    assert.equal(new Set(world.layers().map((layer) => layer.id)).size, 2);
-  });
-
-  it("emits nothing for an erase aimed at a layer that does not exist", () => {
-    const world = new VoxelWorld(4);
-    const actions: string[] = [];
-    world.on("command", (command) => actions.push(command.action));
-
-    world.removeVoxel("NoSuch", { position: { x: 0, y: 0, z: 0 } });
-    world.removeVoxelBulk("NoSuch", [{ position: { x: 0, y: 0, z: 0 } }]);
-
-    assert.deepEqual(actions, []);
-  });
-
-  it("refuses to write to a layer that does not exist, but tolerates erasing from one", () => {
-    const world = new VoxelWorld(4);
-
+  it("are refused by an unknown layer, which tolerates a removal", () => {
+    const { world, commands } = makeWorld();
     assert.throws(
-      () => world.placeVoxel("NoSuch", { position: { x: 0, y: 0, z: 0 }, blockId: 1 }),
+      () => world.placeVoxel("NoSuch", { position: kOrigin, blockId: 1 }),
       /layer "NoSuch" does not exist/
     );
-    assert.doesNotThrow(
-      () => world.removeVoxel("NoSuch", { position: { x: 0, y: 0, z: 0 } })
-    );
+    world.removeVoxel("NoSuch", { position: kOrigin });
+    world.removeVoxelBulk("NoSuch", [{ position: kOrigin }]);
+    assert.deepEqual(commands, []);
   });
+});
 
-  it("steps one cell along a face to reach a neighbour", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("Ground");
-    const entry = makeVoxelEntry(3);
-    writeVoxel(world, "Ground", { x: 1, y: 0, z: 0 }, entry);
-
-    assert.deepEqual(
-      world.neighbourVoxel({ x: 0, y: 0, z: 0 }, FACE.PosX),
-      entry
+describe("VoxelWorld chunk size", () => {
+  it("defaults to 16 and must be a power of two", () => {
+    assert.equal(new VoxelWorld().chunkSize, 16);
+    assert.equal(new VoxelWorld(8).chunkSize, 8);
+    assert.throws(
+      () => new VoxelWorld(10),
+      /chunkSize must be a power of two up to 1024, received 10/
     );
   });
 });

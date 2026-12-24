@@ -5,165 +5,112 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   MISSING_BLOCKSET_ID,
-  BlocksetList
+  BlocksetList,
+  type BlocksetDefinition
 } from "../../../src/document/blocksets/index.ts";
 import { MAX_BLOCKSET_SLOT } from "../../../src/document/blocks/index.ts";
 
 // CONSTANTS
 const kAsset = { id: "a1", kind: "blockset" };
 
+function readSlots(
+  list: BlocksetList
+): [string, number | undefined][] {
+  return Array.from(list, ({ id, slot }) => [id, slot]);
+}
+
 describe("BlocksetList", () => {
-  it("keeps declaration order and the first id as default", () => {
+  it("keeps declaration order, the first id as default", () => {
     const list = new BlocksetList([
+      { id: "", src: "empty", tileSize: 16 },
+      { id: "zero", src: "zero", tileSize: 0 },
       { id: "b", src: "b", tileSize: 16 },
       { id: "a", src: "a", tileSize: 32 },
       { id: "b", src: "dup", tileSize: 8 }
     ]);
-
-    assert.deepEqual([...list].map((def) => def.src), ["b", "a"]);
+    assert.deepEqual(Array.from(list, (def) => def.src), ["b", "a"]);
     assert.equal(list.defaultBlocksetId, "b");
+    assert.equal(new BlocksetList().defaultBlocksetId, null);
   });
 
-  it("returns copies of its definitions", () => {
-    const list = new BlocksetList([{ id: "a", src: "a", tileSize: 16 }]);
-    const [definition] = list.definitions();
-    definition.tileSize = 99;
-
-    assert.equal(list.get("a")?.tileSize, 16);
-  });
-
-  it("rejects duplicates, empty ids and invalid tile sizes", () => {
-    const list = new BlocksetList();
-
-    assert.equal(list.add({ id: "", src: "x", tileSize: 16 }), false);
-    assert.equal(list.add({ id: "a", src: "x", tileSize: 0 }), false);
-    assert.equal(list.add({ id: "a", src: "x", tileSize: 16 }), true);
-    assert.equal(list.add({ id: "a", src: "y", tileSize: 16 }), false);
-    assert.equal(list.size, 1);
-  });
-
-  it("never declares the reserved id", () => {
-    const list = new BlocksetList();
-
-    assert.equal(
-      list.add({ id: MISSING_BLOCKSET_ID, src: "x", tileSize: 16 }),
-      false
-    );
-    assert.equal(list.size, 0);
-  });
-
-  it("declares an asset blockset without a tile size but not a URL one", () => {
-    const list = new BlocksetList();
-
-    assert.equal(list.add({ id: "asset", asset: kAsset }), true);
-    assert.equal(list.add({ id: "url", src: "url.png" }), false);
-    assert.equal(list.get("asset")?.tileSize, undefined);
-  });
-
-  it("gives each blockset the lowest free slot", () => {
-    const list = new BlocksetList([
-      { id: "a", asset: kAsset },
-      { id: "b", src: "b", tileSize: 16, slot: 2 },
-      { id: "c", asset: kAsset }
-    ]);
-
-    assert.deepEqual(
-      list.definitions().map(({ id, slot }) => [id, slot]),
-      [["a", 0], ["b", 2], ["c", 1]]
-    );
-    assert.equal(list.findAvailableSlot(), 3);
-    assert.equal(list.findBySlot(2)?.id, "b");
-    assert.equal(list.findBySlot(3), undefined);
-  });
-
-  it("rejects a taken or invalid slot", () => {
-    const list = new BlocksetList([{ id: "a", asset: kAsset, slot: 1 }]);
-
-    assert.equal(list.add({ id: "b", asset: kAsset, slot: 1 }), false);
-    assert.equal(list.add({ id: "c", asset: kAsset, slot: -1 }), false);
-    assert.equal(list.add({ id: "d", asset: kAsset, slot: MAX_BLOCKSET_SLOT + 1 }), false);
-    assert.equal(list.add({ id: "e", asset: kAsset, slot: 1.5 }), false);
-    assert.equal(list.size, 1);
-  });
-
-  it("reuses the slot of a removed blockset", () => {
-    const list = new BlocksetList([
-      { id: "a", asset: kAsset },
-      { id: "b", asset: kAsset }
-    ]);
-    list.remove("a");
-
-    assert.equal(list.findAvailableSlot(), 0);
-    list.add({ id: "c", asset: kAsset });
-    assert.equal(list.get("c")?.slot, 0);
-  });
-
-  it("skips reserved slots when looking for a free one", () => {
-    const list = new BlocksetList([{ id: "a", asset: kAsset }]);
-
-    assert.equal(list.findAvailableSlot([1, 2]), 3);
-  });
-
-  it("keeps explicit slots on replace when a slotless blockset comes first", () => {
-    const list = new BlocksetList([
-      { id: "a", asset: kAsset },
-      { id: "b", asset: kAsset, slot: 0 }
-    ]);
-
-    assert.deepEqual(
-      [...list].map(({ id, slot }) => [id, slot]),
-      [["a", 1], ["b", 0]]
-    );
-  });
-
-  it("declares a tile size onto an asset blockset while keeping its slot", () => {
-    const list = new BlocksetList([
-      { id: "a", asset: kAsset, slot: 4 }
-    ]);
-
-    assert.equal(list.declare({ id: "a", asset: kAsset, tileSize: 32, slot: 7 }), true);
-    assert.deepEqual(list.get("a"), {
-      id: "a",
-      asset: kAsset,
-      tileSize: 32,
-      slot: 4
-    });
-  });
-
-  it("adds an undeclared blockset on declare and rejects an invalid one", () => {
-    const list = new BlocksetList();
-
-    assert.equal(list.declare({ id: "a", src: "a", tileSize: 16 }), true);
-    assert.equal(list.declare({ id: "a", src: "a", tileSize: 0 }), false);
-    assert.equal(list.get("a")?.tileSize, 16);
-  });
-
-  it("copies the asset reference it stores", () => {
-    const asset = { id: "a1", kind: "blockset" };
+  it("copies the definitions it takes and returns", () => {
+    const asset = { ...kAsset };
     const list = new BlocksetList([{ id: "a", asset, tileSize: 16 }]);
     asset.id = "mutated";
-
-    assert.deepEqual(list.get("a")?.asset, { id: "a1", kind: "blockset" });
+    for (const definition of [list.definitions()[0], list.get("a"), list.findBySlot(0)]) {
+      assert.deepEqual(definition, { id: "a", asset: kAsset, tileSize: 16, slot: 0 });
+      definition.tileSize = 99;
+      assert.ok(definition.asset);
+      definition.asset.id = "mutated";
+    }
+    assert.deepEqual(list.get("a")?.asset, kAsset);
+    assert.equal(list.get("a")?.tileSize, 16);
   });
 
-  it("skips undeclarable definitions on replace", () => {
-    const list = new BlocksetList([
-      { id: "", src: "empty", tileSize: 16 },
-      { id: "zero", src: "zero", tileSize: 0 },
-      { id: "a", src: "a", tileSize: 16 }
-    ]);
+  it("refuses an undeclarable definition, a duplicate or a taken slot", () => {
+    const list = new BlocksetList([{ id: "a", asset: kAsset, slot: 1 }]);
+    const { version } = list;
+    const refused: BlocksetDefinition[] = [
+      { id: "", asset: kAsset },
+      { id: "a", asset: kAsset },
+      { id: MISSING_BLOCKSET_ID, asset: kAsset },
+      { id: "size", src: "x", tileSize: 0 },
+      { id: "url", src: "url.png" },
+      { id: "slot", asset: kAsset, slot: 1 },
+      { id: "slot", asset: kAsset, slot: -1 },
+      { id: "slot", asset: kAsset, slot: MAX_BLOCKSET_SLOT + 1 },
+      { id: "slot", asset: kAsset, slot: 1.5 }
+    ];
+    for (const definition of refused) {
+      assert.equal(list.add(definition), false, JSON.stringify(definition));
+    }
+    assert.deepEqual([list.size, list.version], [1, version]);
+  });
 
-    assert.deepEqual([...list].map(({ id }) => id), ["a"]);
+  it("gives each blockset the lowest slot neither taken nor reserved", () => {
+    const list = new BlocksetList([
+      { id: "a", asset: kAsset },
+      { id: "b", src: "b", tileSize: 16, slot: 0 },
+      { id: "c", asset: kAsset, slot: 3 },
+      { id: "d", asset: kAsset }
+    ]);
+    assert.deepEqual(readSlots(list), [["a", 1], ["b", 0], ["c", 3], ["d", 2]]);
+    assert.equal(list.findAvailableSlot(), 4);
+    assert.equal(list.findAvailableSlot([4, 5]), 6);
+    assert.equal(list.findBySlot(3)?.id, "c");
+    assert.equal(list.findBySlot(4), undefined);
+    list.remove("b");
+    list.add({ id: "e", asset: kAsset });
+    assert.equal(list.get("e")?.slot, 0);
+  });
+
+  it("has no slot left once every one is taken", () => {
+    const list = new BlocksetList(Array.from(
+      { length: MAX_BLOCKSET_SLOT + 1 },
+      (_, index) => {
+        return { id: `b${index}`, asset: kAsset };
+      }
+    ));
+    assert.equal(list.size, MAX_BLOCKSET_SLOT + 1);
+    assert.equal(list.findAvailableSlot(), null);
+    assert.equal(list.add({ id: "extra", asset: kAsset }), false);
+  });
+
+  it("declares over an existing blockset while keeping its slot", () => {
+    const list = new BlocksetList();
+    assert.equal(list.declare({ id: "a", asset: kAsset, slot: 4 }), true);
+    assert.equal(list.declare({ id: "a", asset: kAsset, tileSize: 32, slot: 7 }), true);
+    assert.equal(list.declare({ id: "a", src: "a", tileSize: 0 }), false);
+    assert.deepEqual(list.get("a"), { id: "a", asset: kAsset, tileSize: 32, slot: 4 });
   });
 
   it("bumps its version on every change", () => {
     const list = new BlocksetList();
     const before = list.version;
-    list.add({ id: "a", src: "a", tileSize: 16 });
-    list.remove("a");
-
-    assert.equal(list.version, before + 2);
+    list.add({ id: "a", asset: kAsset });
+    list.declare({ id: "a", asset: kAsset, tileSize: 8 });
+    assert.equal(list.remove("a"), true);
     assert.equal(list.remove("a"), false);
-    assert.equal(list.version, before + 2);
+    assert.equal(list.version, before + 3);
   });
 });

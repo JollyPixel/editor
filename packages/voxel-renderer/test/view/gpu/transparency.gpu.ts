@@ -1,159 +1,127 @@
 // Import Node.js Dependencies
-import assert from "node:assert/strict";
 import { it } from "node:test";
+import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
-  FORCE_WEBGL,
-  openProbePage
+  withProbe,
+  type Probe
 } from "../../helpers/gpu/probePage.ts";
-import type { ProbeOptions } from "./fixtures/transparency.ts";
+import type { TransparencyProbeOptions } from "./fixtures/transparency.ts";
 
-interface ProbeCase {
-  name: string;
-  options: ProbeOptions;
-  expected: number[];
-}
+type Options = Parameters<Probe<TransparencyProbeOptions, number[]>>[0];
+type Expected = number | number[];
+type ProbeCase = [name: string, Options, front: Expected, back?: Expected];
 
-function probeCases(
-  reverse: boolean
-): ProbeCase[] {
-  const cases: ProbeCase[] = [];
-  const settings = {
-    reverse, forceWebGL: FORCE_WEBGL
-  };
-  const suffix = `reverse=${reverse}`;
-  function sample(
-    name: string,
-    options: ProbeOptions,
-    expected: number[]
-  ): void {
-    cases.push({ name: `${name} (${suffix})`, options: { ...settings, ...options }, expected });
-  }
-  sample("front surface", { alpha: 0.5, side: "front" }, [128, 128, 128]);
-  sample("resize shared depth targets", { alpha: 0.5, resize: true }, [192, 192, 192]);
-  sample("recover after draw failure", { alpha: 0.5, failDraw: true }, [192, 192, 192]);
-  sample("both walls", { alpha: 0.5 }, [192, 192, 192]);
-  sample("both walls without blending per attachment", {
-    alpha: 0.5, attachmentBlending: false
-  }, [192, 192, 192]);
-  sample("downstream node reads the composite", {
-    alpha: 0.5, tint: 0.5
-  }, [96, 96, 96]);
-  sample("opaque MRT keeps the composite", {
-    alpha: 0.5, normals: true, samples: 0
-  }, [192, 192, 192]);
-  sample("both walls without multisampling", {
-    alpha: 0.5, samples: 0
-  }, [192, 192, 192]);
-  sample("opaque foreground rejects glass without multisampling", {
-    alpha: 0.5, count: 2, occluder: true, samples: 0
-  }, [0, 255, 0]);
-  sample("clears the glass once it is gone", {
-    alpha: 0.5, side: "front", hideAfterFirstFrame: true
-  }, [0, 0, 0]);
-  sample("low alpha", { alpha: 0.02, side: "front" }, [5, 5, 5]);
-  sample("opaque ignores texture alpha", { alpha: 0.02, mode: "opaque" }, [255, 255, 255]);
-  sample("mask discards uncovered texels", { alpha: 0.02, mode: "mask" }, [0, 0, 0]);
-  for (const cull of [false, true]) {
-    sample(`chunk boundary cull=${cull}`, {
-      alpha: 0.5, startZ: 3, count: 2, cull
-    }, cull ? [192, 192, 192] : [223, 223, 223]);
-    sample(`separated cubes cull=${cull}`, {
-      alpha: 0.5, count: 2, spacing: 2, cull
-    }, [239, 239, 239]);
-  }
-  sample("interior behind mask hole", {
-    alpha: 1, mode: "mask", hole: true
-  }, [255, 255, 255]);
-  for (const cull of [false, true]) {
-    sample(`covered face against an opaque neighbour cull=${cull}`, {
-      alpha: 1, mode: "mask", hole: true, backing: true, cull
-    }, cull ? [0, 255, 0] : [255, 255, 255]);
-  }
-  const flat = { ambient: Math.PI, directional: 0 };
-  const lit = { ambient: 1.3, directional: 2.25 };
-  sample("flat lighting keeps the authored gray", {
-    alpha: 1, side: "front", gray: 188, lights: flat
-  }, [128, 128, 128]);
-  sample("flat lighting blends the authored gray", {
-    alpha: 0.5, side: "front", gray: 188, lights: flat
-  }, [64, 64, 64]);
-  sample("lit gray follows the Lambert factor", {
-    alpha: 1, side: "front", gray: 188, lights: lit
-  }, reverse ? [53, 53, 53] : [91, 91, 91]);
-  sample("opaque foreground rejects glass", {
-    alpha: 0.5, count: 2, occluder: true
-  }, [0, 255, 0]);
-  sample("opaque texels of a blended surface hide the ones behind", {
-    alpha: 1, count: 2, startZ: 3, colored: true, side: "front"
-  }, reverse ? [255, 0, 0] : [0, 0, 255]);
-
-  return cases;
-}
+// CONSTANTS
+const kTolerance = 2;
+const kGreen = [0, 255, 0];
+const kFlat = { ambient: Math.PI, directional: 0 };
+const kLit = { ambient: 1.3, directional: 2.25 };
+const kCases: ProbeCase[] = [
+  ["front surface", { alpha: 0.5, side: "front" }, 128],
+  ["resize shared depth targets", { alpha: 0.5, resize: true }, 192],
+  ["recover after draw failure", { alpha: 0.5, failDraw: true }, 192],
+  ["both walls", { alpha: 0.5 }, 192],
+  ["both walls without blending per attachment", { alpha: 0.5, attachmentBlending: false }, 192],
+  ["downstream node reads the composite", { alpha: 0.5, tint: 0.5 }, 96],
+  ["opaque MRT keeps the composite", { alpha: 0.5, normals: true, samples: 0 }, 192],
+  ["both walls without multisampling", { alpha: 0.5, samples: 0 }, 192],
+  ["opaque foreground rejects glass", { alpha: 0.5, count: 2, occluder: true }, kGreen],
+  ["opaque foreground rejects glass without multisampling", {
+    alpha: 0.5,
+    count: 2,
+    occluder: true,
+    samples: 0
+  }, kGreen],
+  ["clears the glass once it is gone", {
+    alpha: 0.5,
+    side: "front",
+    hideAfterFirstFrame: true
+  }, 0],
+  ["low alpha", { alpha: 0.02, side: "front" }, 5],
+  ["opaque ignores texture alpha", { alpha: 0.02, mode: "opaque" }, 255],
+  ["mask discards uncovered texels", { alpha: 0.02, mode: "mask" }, 0],
+  ["culled chunk boundary", { alpha: 0.5, startZ: 3, count: 2, cull: true }, 192],
+  ["chunk boundary", { alpha: 0.5, startZ: 3, count: 2, cull: false }, 223],
+  ["culled separated cubes", { alpha: 0.5, count: 2, spacing: 2, cull: true }, 239],
+  ["separated cubes", { alpha: 0.5, count: 2, spacing: 2, cull: false }, 239],
+  ["interior behind mask hole", { alpha: 1, mode: "mask", hole: true }, 255],
+  ["culled face against an opaque neighbour", {
+    alpha: 1,
+    mode: "mask",
+    hole: true,
+    backing: true,
+    cull: true
+  }, kGreen],
+  ["face against an opaque neighbour", {
+    alpha: 1,
+    mode: "mask",
+    hole: true,
+    backing: true,
+    cull: false
+  }, 255],
+  ["flat lighting keeps the authored gray", {
+    alpha: 1,
+    side: "front",
+    gray: 188,
+    lights: kFlat
+  }, 128],
+  ["flat lighting blends the authored gray", {
+    alpha: 0.5,
+    side: "front",
+    gray: 188,
+    lights: kFlat
+  }, 64],
+  ["lit gray follows the Lambert factor", {
+    alpha: 1,
+    side: "front",
+    gray: 188,
+    lights: kLit
+  }, 91, 53],
+  ["opaque texels of a blended surface hide the ones behind", {
+    alpha: 1,
+    count: 2,
+    startZ: 3,
+    colored: true,
+    side: "front"
+  }, [0, 0, 255], [255, 0, 0]]
+];
 
 it("composites voxel alpha on the GPU", {
   timeout: 120_000
-}, async() => {
-  const { page, errors, close } = await openProbePage(
-    new URL("./fixtures/transparency.ts", import.meta.url),
-    {
-      reportsConsole: (message) => message.type() === "error" ||
-        message.text().includes("not found on geometry")
-    }
-  );
-  try {
-    const cases: ProbeCase[] = [];
+}, () => withProbe<TransparencyProbeOptions, number[]>(
+  new URL("./fixtures/transparency.ts", import.meta.url),
+  async(render) => {
     for (const reverse of [false, true]) {
-      cases.push(...probeCases(reverse));
-    }
-    const samples = await page.evaluate(async(cases) => {
-      const modulePath = "/probe.js";
-      const { probe }: typeof import("./fixtures/transparency.ts") =
-        await import(modulePath);
-      const result: number[][] = [];
-      for (const testCase of cases) {
-        result.push(await probe(testCase.options));
+      for (const [name, options, front, back = front] of kCases) {
+        const expected = [reverse ? back : front].flat();
+        const pixel = await render({ ...options, reverse });
+        assert.ok(
+          [0, 1, 2].every(
+            (channel) => Math.abs(pixel[channel] - expected[channel % expected.length]) <= kTolerance
+          ),
+          `${name} (reverse=${reverse}): expected ${expected}, received ${pixel}`
+        );
       }
 
-      return result;
-    }, cases);
-    assert.deepEqual(errors, []);
-    for (const [sampleIndex, testCase] of cases.entries()) {
-      for (const [channel, expected] of testCase.expected.entries()) {
-        assert.ok(Math.abs(samples[sampleIndex][channel] - expected) <= 2,
-          `${testCase.name}: expected ${testCase.expected}, received ${samples[sampleIndex]}`);
-      }
+      const layered: Options = {
+        alpha: 0.5,
+        count: 2,
+        startZ: 3,
+        colored: true,
+        side: "front",
+        reverse
+      };
+      const pixel = await render(layered);
+      const reordered = await render({ ...layered, reverseDrawOrder: true });
+      const message = `both colors show whatever the draw order: ${pixel} vs ${reordered}`;
+      assert.ok(pixel[0] > 60 && pixel[1] === 0 && pixel[2] > 60, message);
+      assert.ok(
+        [0, 1, 2].every((channel) => Math.abs(pixel[channel] - reordered[channel]) <= 1),
+        message
+      );
     }
-    const colored = await page.evaluate(async({ forceWebGL }) => {
-      const modulePath = "/probe.js";
-      const { probe }: typeof import("./fixtures/transparency.ts") = await import(modulePath);
-      const result: number[][] = [];
-      for (const reverse of [false, true]) {
-        for (const reverseDrawOrder of [false, true]) {
-          result.push(await probe({
-            alpha: 0.5, count: 2, startZ: 3, colored: true,
-            reverse, reverseDrawOrder, side: "front", forceWebGL
-          }));
-        }
-      }
-
-      return result;
-    }, {
-      forceWebGL: FORCE_WEBGL
-    });
-    assert.deepEqual(errors, []);
-    for (let sampleIndex = 0; sampleIndex < colored.length; sampleIndex += 2) {
-      const pixel = colored[sampleIndex];
-      assert.ok(pixel[0] > 60 && pixel[2] > 60, JSON.stringify(colored));
-      assert.equal(pixel[1], 0);
-      for (const channel of [0, 1, 2]) {
-        assert.ok(Math.abs(pixel[channel] - colored[sampleIndex + 1][channel]) <= 1,
-          `draw order changed color: ${JSON.stringify(colored)}`);
-      }
-    }
-  }
-  finally {
-    await close();
-  }
-});
+  },
+  (message) => message.type() === "error" || message.text().includes("not found on geometry")
+));

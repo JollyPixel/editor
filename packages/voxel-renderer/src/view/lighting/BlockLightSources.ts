@@ -69,12 +69,6 @@ export class BlockLightSources {
     return this.resolveFlags(blockId) & PACKED_LIGHT_MASK;
   }
 
-  isOpaque(
-    blockId: number
-  ): boolean {
-    return (this.resolveFlags(blockId) & LIGHT_OPAQUE) !== 0;
-  }
-
   refresh(): boolean {
     const previous = this.#flags;
     this.#flags = new Map();

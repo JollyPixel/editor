@@ -1,3 +1,6 @@
+// Import Node.js Dependencies
+import type { TestContext } from "node:test";
+
 // Import Third-party Dependencies
 import {
   AssetCatalog,
@@ -7,126 +10,115 @@ import {
 import { ManualFrameSource } from "@jolly-pixel/loop";
 
 // Import Internal Dependencies
-import { RuntimeCore } from "../../src/RuntimeCore.ts";
-import type { FrameRate } from "../../src/loop/FrameRate.ts";
+import {
+  RuntimeCore,
+  type RuntimeCoreOptions
+} from "../../src/RuntimeCore.ts";
 import type {
   RuntimeBackend,
   RuntimeWorld
 } from "../../src/contract/RuntimeBackend.ts";
-import type { RuntimeLogger } from "../../src/contract/RuntimeLogger.ts";
 
 // CONSTANTS
 export const FRAME_MS = 1000 / 60;
+export const MISSED_FRAMES = Array.from(
+  { length: 105 },
+  (_, index) => (index % 3 === 2 ? 2 : 1) * FRAME_MS
+);
 
-export interface CreateRuntimeOptions {
-  loadScene?: () => Promise<void>;
-  logger?: RuntimeLogger;
-  frameRate?: FrameRate;
-  compiles?: FakeCompiles;
-  gpuTime?: () => number | null;
-  bootCapture?: boolean;
+class FakeWorld implements RuntimeWorld {
+  animating = false;
+  exit = false;
+  assetCoordinator = new AssetCoordinator({
+    catalog: new AssetCatalog([]),
+    loaders: new AssetLoaderRegistry()
+  });
+  readonly keys = new Map<string, (event: KeyboardEvent) => void>();
+  readonly input = {
+    wasActive: false,
+    keyboard: {
+      on: (code: string, handler: (event: KeyboardEvent) => void) => this.keys.set(code, handler),
+      off: (code: string) => void this.keys.delete(code)
+    },
+    gamepad: {
+      connectedGamepads: 0,
+      wasActive: false,
+      samples: 0,
+      sample(): void {
+        this.samples++;
+      }
+    }
+  };
+
+  #invalidated: (() => void)[] = [];
+  #updated: (() => void)[] = [];
+
+  tick(): boolean {
+    for (const handler of this.#updated.splice(0)) {
+      handler();
+    }
+
+    return this.exit;
+  }
+
+  invalidate(): void {
+    for (const handler of this.#invalidated) {
+      handler();
+    }
+  }
+
+  on(_type: "invalidate", handler: () => void): void {
+    this.#invalidated.push(handler);
+  }
+
+  once(_type: "afterUpdate", handler: () => void): void {
+    this.#updated.push(handler);
+  }
 }
 
-export class FakeCompiles {
-  pending = 0;
+class FakeBackend implements RuntimeBackend<FakeWorld, string> {
+  readonly world = new FakeWorld();
+  readonly frameSource = new ManualFrameSource();
+  readonly metrics = {
+    metrics: [{ id: "calls", label: "CALLS", sample: () => 12 }]
+  };
+  readonly calls: string[] = [];
+  readonly pixelRatios: number[] = [];
+  pendingCompiles = 0;
+  gpuTime: number | null = null;
+  loadScene: RuntimeBackend<FakeWorld, string>["loadScene"] = () => Promise.resolve();
+  compiled = () => Promise.resolve();
+  adaptPixelRatio = (ratio: number) => void this.pixelRatios.push(ratio);
+  start = () => void this.calls.push("start");
+  stop = () => void this.calls.push("stop");
+  dispose = () => void this.calls.push("dispose");
+}
 
-  #settled = Promise.withResolvers<void>();
+export function mount<TElement extends HTMLElement>(
+  t: TestContext,
+  element: TElement
+): TElement {
+  document.body.append(element);
+  t.after(() => element.remove());
 
-  begin(): void {
-    this.pending = 1;
-  }
-
-  finish(): void {
-    this.pending = 0;
-    this.#settled.resolve();
-  }
-
-  settled(): Promise<void> {
-    return this.#settled.promise;
-  }
+  return element;
 }
 
 export function createRuntime(
-  options: CreateRuntimeOptions = {}
+  t: TestContext,
+  options: RuntimeCoreOptions = {}
 ) {
-  const canvas = document.createElement("canvas");
-  document.body.appendChild(canvas);
-  const source = new ManualFrameSource();
-  const compiles = options.compiles ?? new FakeCompiles();
-  const backend: RuntimeBackend<RuntimeWorld, string> = {
-    world: createWorld(),
-    frameSource: source,
-    metrics: { metrics: [] },
-    adaptPixelRatio: () => undefined,
-    loadScene: options.loadScene ?? (() => Promise.resolve()),
-    get pendingCompiles() {
-      return compiles.pending;
-    },
-    get gpuTime() {
-      return options.gpuTime?.() ?? null;
-    },
-    compiled: () => compiles.settled(),
-    start: () => undefined,
-    stop: () => undefined,
-    dispose: () => undefined
-  };
-  const runtime = new RuntimeCore(canvas, backend, {
-    logger: options.logger,
-    frameRate: options.frameRate,
-    bootCapture: options.bootCapture
-  });
+  const canvas = mount(t, document.createElement("canvas"));
+  canvas.tabIndex = -1;
+  const backend = new FakeBackend();
+  const runtime = new RuntimeCore(canvas, backend, options);
+  t.after(() => runtime.dispose());
 
   return {
+    canvas,
+    backend,
     runtime,
-    source,
-    dispose(): void {
-      runtime.dispose();
-      canvas.remove();
-    }
-  };
-}
-
-function createWorld(): RuntimeWorld {
-  const invalidated = new Set<() => void>();
-  const updated = new Set<() => void>();
-
-  return {
-    animating: false,
-    input: {
-      wasActive: false,
-      keyboard: {
-        on: () => undefined,
-        off: () => undefined
-      },
-      gamepad: {
-        connectedGamepads: 0,
-        wasActive: false,
-        sample: () => undefined
-      }
-    },
-    assetCoordinator: new AssetCoordinator({
-      catalog: new AssetCatalog([]),
-      loaders: new AssetLoaderRegistry()
-    }),
-    tick() {
-      const handlers = [...updated];
-      updated.clear();
-      for (const handler of handlers) {
-        handler();
-      }
-
-      return false;
-    },
-    invalidate() {
-      for (const handler of invalidated) {
-        handler();
-      }
-    },
-    on(_type, handler) {
-      invalidated.add(handler);
-    },
-    once(_type, handler) {
-      updated.add(handler);
-    }
+    world: backend.world,
+    source: backend.frameSource
   };
 }

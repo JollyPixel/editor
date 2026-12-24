@@ -6,114 +6,158 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 
 // Import Internal Dependencies
-import type { BlockDefinition } from "../../../src/document/blocks/index.ts";
 import { Slab } from "../../../src/document/blocks/shape/library/Slab.ts";
+import { FACE } from "../../../src/document/geometry/faceDirection.ts";
+import { VoxelTransform } from "../../../src/document/geometry/index.ts";
 import { makeBlockDef } from "../../helpers/blocks.ts";
 import {
-  type Cell,
-  createCollision,
-  makeChunk,
   makeCollider,
-  measureSurface
+  measureSurface,
+  type Cell,
+  type CollisionScene,
+  type SurfaceMeasure
 } from "../../helpers/physicsCollider.ts";
 
+// CONSTANTS
+const kCube = 1;
+const kGhostCube = 2;
+const kSlabBottom = 3;
+const kSlabTop = 4;
+const kGhostSlabTop = 5;
+const kRamp = 6;
+const kGhostRamp = 7;
+const kUnknown = 99;
+const kFlipped = VoxelTransform.pack({ flipY: true });
+const kBlocks = [
+  makeBlockDef(kCube, "cube"),
+  makeBlockDef(kGhostCube, "cube", { collidable: false }),
+  makeBlockDef(kSlabBottom, "slabBottom"),
+  makeBlockDef(kSlabTop, "slabTop"),
+  makeBlockDef(kGhostSlabTop, "slabTop", { collidable: false }),
+  makeBlockDef(kRamp, "ramp"),
+  makeBlockDef(kGhostRamp, "ramp", { collidable: false })
+];
+const kBox = Array.from(
+  { length: 4 * 2 * 3 },
+  (_, index): Cell => [index % 4, (index >> 2) % 2, index >> 3]
+);
+const kOneCube: CollisionScene = { layers: [[[0, 0, 0]]] };
+
 describe("PhysicsVoxelCollider.rebuildChunk", () => {
-  const kEmptyCases: [string, BlockDefinition[], Cell[][]][] = [
-    ["no chunk", [makeBlockDef(1, "cube")], []],
-    ["an empty chunk", [], [[]]],
-    [
-      "a chunk whose only block is not collidable",
-      [makeBlockDef(1, "cube", { collidable: false })],
-      [[[0, 0, 0]]]
-    ],
-    ["a chunk whose block is not registered", [], [[[0, 0, 0, 99]]]]
-  ];
+  it("creates no body where nothing collides", () => {
+    const { rebuild } = makeCollider(kBlocks);
+    const cases: Record<string, Cell[][]> = {
+      "no chunk": [],
+      "an empty chunk": [[]],
+      "a block that is not collidable": [[[0, 0, 0, kGhostCube]]],
+      "a block that is not registered": [[[0, 0, 0, kUnknown]]]
+    };
+    for (const [name, layers] of Object.entries(cases)) {
+      assert.equal(rebuild("a", { layers }), undefined, name);
+    }
+  });
 
-  for (const [name, blocks, chunks] of kEmptyCases) {
-    it(`creates no body for ${name}`, () => {
-      const { collider, world } = makeCollider(blocks);
+  it("attaches one welded surface without the faces solid blocks press together", () => {
+    const { rebuild } = makeCollider(kBlocks);
+    const cases: [name: string, CollisionScene, Partial<SurfaceMeasure>][] = [
+      ["a cube", { layers: [[[2, 3, 1]]] }, {
+        triangles: 12,
+        vertices: 8,
+        area: 6,
+        volume: 1,
+        min: [2, 3, 1],
+        max: [3, 4, 2]
+      }],
+      ["a box of cubes", { layers: [kBox] }, { volume: 24, area: 52, triangles: 104 }],
+      ["an L-shaped floor", {
+        layers: [[[0, 0, 0], [1, 0, 0], [2, 0, 0], [0, 0, 1], [0, 0, 2]]]
+      }, { volume: 5, vertices: 24 }],
+      ["a cell filled in two layers", {
+        layers: [[[0, 0, 0], [1, 0, 0]], [[1, 0, 0], [2, 0, 0]]]
+      }, { volume: 3, area: 14 }],
+      ["a cube under a layer that does not collide", {
+        layers: [[[0, 0, 0, kGhostCube]], [[0, 0, 0]]]
+      }, { volume: 1 }],
+      ["a ramp and a cube apart", {
+        layers: [[[0, 0, 0, kRamp], [1, 0, 0, kGhostRamp], [2, 0, 0]]]
+      }, { volume: 1.5, min: [0, 0, 0], max: [3, 1, 1] }],
+      ["a flipped slab", { layers: [[[0, 0, 0, kSlabBottom, kFlipped]]] }, {
+        volume: 0.5,
+        min: [0, 0.5, 0],
+        max: [1, 1, 1]
+      }],
+      ["a cube half covered by a slab", {
+        layers: [[[0, 0, 0], [1, 0, 0, kSlabBottom]]]
+      }, { area: 9.5 }],
+      ["a cube beside a filled merged cell", {
+        layers: [[[0, 0, 0], [1, 0, 0, kSlabBottom, 0, kSlabTop]]]
+      }, { volume: 2, area: 10 }],
+      ["the collidable half of a merged cell", {
+        layers: [[[0, 0, 0, kSlabBottom, 0, kGhostSlabTop]]]
+      }, { volume: 0.5, max: [1, 0.5, 1] }],
+      ["a cube of the next chunk", {
+        layers: [[[3, 0, 0]]],
+        neighbours: { [FACE.PosX]: [[0, 0, 0]] }
+      }, { area: 5, max: [4, 1, 1] }],
+      ["a forgotten neighbour", { layers: [[[3, 0, 0]]] }, { area: 6 }],
+      ["a neighbour that does not collide", {
+        layers: [[[0, 0, 0]]],
+        neighbours: { [FACE.NegX]: [[3, 0, 0, kGhostCube]] }
+      }, { area: 6 }],
+      ["a slab of the chunk above", {
+        layers: [[[0, 3, 0]]],
+        neighbours: { [FACE.PosY]: [[0, 0, 0, kSlabBottom]] }
+      }, { area: 5 }],
+      ["a slab of the next chunk", {
+        layers: [[[3, 0, 0]]],
+        neighbours: { [FACE.PosX]: [[0, 0, 0, kSlabBottom]] }
+      }, { area: 6 }]
+    ];
+    for (const [name, scene, expected] of cases) {
+      const surface = measureSurface(rebuild("a", scene));
+      assert.partialDeepStrictEqual(surface, { ...expected, welded: true }, name);
+    }
+  });
 
-      collider.rebuildChunk(
-        "a",
-        createCollision(chunks.map((cells) => makeChunk(cells)))
-      );
+  it("keeps the surface outward for every rotation and mirror", () => {
+    const { rebuild } = makeCollider(kBlocks);
+    for (const blockId of [kRamp, kSlabBottom]) {
+      for (let transform = 0; transform < 32; transform++) {
+        const { volume, welded } = measureSurface(
+          rebuild("a", { layers: [[[0, 0, 0, blockId, transform]]] })
+        );
+        assert.deepEqual([volume, welded], [0.5, true], `block ${blockId}, transform ${transform}`);
+      }
+    }
+  });
 
-      assert.equal(world.rigidBodies.length, 0);
-    });
-  }
-
-  it("attaches one welded trimesh enclosing the cube", () => {
-    const { collider, world } = makeCollider([makeBlockDef(1, "cube")]);
-
-    collider.rebuildChunk("a", createCollision(makeChunk([[2, 3, 1]])));
-
-    assert.equal(world.rigidBodies.length, 1);
-    assert.equal(world.colliderCalls.length, 1);
-    assert.equal(world.colliderCalls[0].parent, world.rigidBodies[0]);
-    assert.deepEqual(measureSurface(world.colliderCalls[0].desc), {
-      triangles: 12,
-      vertices: 8,
-      area: 6,
-      volume: 1,
-      min: [2, 3, 1],
-      max: [3, 4, 2],
-      welded: true
-    });
+  it("never carries cells over from a chunk of another size", () => {
+    const { rebuild } = makeCollider(kBlocks);
+    rebuild("a", { layers: [[[1, 0, 0]]], size: 8 });
+    assert.equal(measureSurface(rebuild("b", kOneCube)).volume, 1);
   });
 
   it("refreshes cached shapes when a registered shape is replaced", () => {
-    const { collider, world, shapeRegistry } = makeCollider([makeBlockDef(1, "cube")]);
-    const chunk = makeChunk([[0, 0, 0]]);
-    collider.rebuildChunk("a", createCollision(chunk));
+    const { rebuild, shapeRegistry } = makeCollider(kBlocks);
+    rebuild("a", kOneCube);
     shapeRegistry.register(new Slab("bottom", "cube"));
-    collider.rebuildChunk("a", createCollision(chunk));
-
-    const colliderCall = world.colliderCalls.at(-1);
-    assert.ok(colliderCall);
-    const surface = measureSurface(colliderCall.desc);
-    assert.equal(surface.volume, 0.5);
-    assert.deepEqual(surface.max, [1, 0.5, 1]);
+    assert.partialDeepStrictEqual(
+      measureSurface(rebuild("a", kOneCube)),
+      { volume: 0.5, max: [1, 0.5, 1] }
+    );
   });
+});
 
-  for (const shapeId of ["ramp", "slabBottom"] as const) {
-    it(`keeps the ${shapeId} surface outward for every rotation and mirror`, () => {
-      const { collider, world } = makeCollider([makeBlockDef(1, shapeId)]);
-      for (let transform = 0; transform < 32; transform++) {
-        collider.rebuildChunk("a", createCollision(makeChunk([[0, 0, 0, 1, transform]])));
-
-        const colliderCall = world.colliderCalls.at(-1);
-        assert.ok(colliderCall);
-        const surface = measureSurface(colliderCall.desc);
-        assert.equal(surface.volume, 0.5, `transform ${transform}`);
-        assert.ok(surface.welded, `transform ${transform}`);
-      }
-    });
-  }
-
-  it("never carries cells over from a previously built chunk", () => {
-    const { collider, world } = makeCollider([makeBlockDef(1, "cube")]);
-
-    collider.rebuildChunk("a", createCollision(makeChunk([[1, 0, 0]], 8)));
-    collider.rebuildChunk("b", createCollision(makeChunk([[0, 0, 0]])));
-
-    assert.equal(world.colliderCalls.length, 2);
-    assert.equal(measureSurface(world.colliderCalls[1].desc).volume, 1);
-  });
+describe("PhysicsVoxelCollider placement", () => {
+  const origin = { x: 16, y: 0, z: 4 };
 
   it("places a fixed body at the collision origin", () => {
-    const { collider, world } = makeCollider([makeBlockDef(1, "cube")]);
-
-    collider.rebuildChunk(
-      "a",
-      createCollision(makeChunk([[0, 0, 0]], 4, [2, 0, 1]), { x: 16, y: 0, z: 4 })
-    );
-
-    assert.equal(world.rigidBodies.length, 1);
-    assert.equal(world.rigidBodies[0].kind, "fixed");
-    assert.deepEqual(world.rigidBodies[0].position, { x: 16, y: 0, z: 4 });
+    const body = makeCollider(kBlocks).rebuild("a", { ...kOneCube, origin });
+    assert.equal(body?.desc.kind, "fixed");
+    assert.deepEqual({ ...body?.desc.position }, origin);
   });
 
-  it("moves, turns and scales the chunk with the map placement", () => {
+  it("moves, turns and scales the chunk with the map", () => {
     const rotation = new THREE.Quaternion().setFromAxisAngle(
       new THREE.Vector3(0, 1, 0),
       Math.PI / 2
@@ -123,40 +167,40 @@ describe("PhysicsVoxelCollider.rebuildChunk", () => {
       rotation,
       new THREE.Vector3(2, 2, 2)
     );
-    const { collider, world } = makeCollider(
-      [makeBlockDef(1, "cube")],
-      placement
-    );
-
-    collider.rebuildChunk(
-      "a",
-      createCollision(makeChunk([[0, 0, 0]]), { x: 16, y: 0, z: 4 })
-    );
-
-    const [body] = world.rigidBodies;
-    assert.deepEqual(
-      Object.values(body.position).map((value) => Math.round(value * 1e6) / 1e6),
-      [11, 1, -35]
-    );
-    assert.ok(
-      new THREE.Quaternion().copy(body.rotation).angleTo(rotation) < 1e-6
-    );
-    const surface = measureSurface(world.colliderCalls[0].desc);
-    assert.deepEqual(surface.max, [2, 2, 2]);
-    assert.equal(surface.volume, 8);
+    const body = makeCollider(kBlocks, placement).rebuild("a", { ...kOneCube, origin });
+    assert.ok(body?.desc.position && body.desc.rotation);
+    const { position } = body.desc;
+    assert.ok(new THREE.Vector3(11, 1, -35).distanceTo(position) < 1e-6);
+    assert.ok(new THREE.Quaternion().copy(body.desc.rotation).angleTo(rotation) < 1e-6);
+    assert.partialDeepStrictEqual(measureSurface(body), { max: [2, 2, 2], volume: 8 });
   });
 
-  it("keeps the surface outward under a mirroring placement", () => {
-    const { collider, world } = makeCollider(
-      [makeBlockDef(1, "ramp")],
-      new THREE.Matrix4().makeScale(-3, 1, 1)
-    );
+  it("keeps the surface outward under a mirroring map", () => {
+    const { rebuild } = makeCollider(kBlocks, new THREE.Matrix4().makeScale(-3, 1, 1));
+    const { min, max, volume } = measureSurface(rebuild("a", { layers: [[[0, 0, 0, kRamp]]] }));
+    assert.deepEqual([min[0], Math.abs(max[0]), volume], [-3, 0, 1.5]);
+  });
+});
 
-    collider.rebuildChunk("a", createCollision(makeChunk([[0, 0, 0]])));
+describe("PhysicsVoxelCollider bodies", () => {
+  it("keeps one body per chunk until it is removed or the collider disposed", () => {
+    const { collider, rebuild, bodies } = makeCollider(kBlocks);
 
-    const surface = measureSurface(world.colliderCalls[0].desc);
-    assert.equal(surface.min[0], -3);
-    assert.equal(Math.abs(surface.max[0]), 0);
-    assert.equal(surface.volume, 1.5);
+    function readRemovals(): number[] {
+      return bodies.map(({ removed }) => removed);
+    }
+
+    rebuild("a", kOneCube);
+    rebuild("a", kOneCube);
+    rebuild("b", kOneCube);
+    assert.deepEqual(readRemovals(), [1, 0, 0]);
+    collider.removeChunk("a");
+    collider.removeChunk("a");
+    collider.removeChunk("unknown");
+    assert.deepEqual(readRemovals(), [1, 1, 0]);
+    rebuild("c", kOneCube);
+    collider.dispose();
+    collider.removeChunk("b");
+    assert.deepEqual(readRemovals(), [1, 1, 1, 1]);
   });
 });

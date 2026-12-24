@@ -14,40 +14,19 @@ import {
 } from "../../../src/document/blocks/index.ts";
 import { MAX_BLOCK_ID } from "../../../src/document/world/index.ts";
 
-describe("AIR_BLOCK_ID", () => {
-  it("is zero", () => {
+describe("BlockId", () => {
+  it("reserves 0 for air", () => {
     assert.equal(AIR_BLOCK_ID, 0);
+    assert.deepEqual([0, 1, -1].map(isAir), [true, false, false]);
   });
-});
 
-describe("isAir", () => {
-  it("holds for the reserved id alone", () => {
-    assert.equal(isAir(AIR_BLOCK_ID), true);
-    assert.equal(isAir(1), false);
-    assert.equal(isAir(-1), false);
-  });
-});
-
-describe("composeBlockId", () => {
-  it("keeps a slot 0 id unchanged", () => {
+  it("composes a slot and a local id a voxel can store, and splits them back", () => {
     assert.equal(composeBlockId(0, 7), 7);
-  });
-
-  it("splits back into the slot and local id", () => {
-    for (const [slot, localId] of [
-      [1, 1],
-      [3, 500],
-      [MAX_BLOCKSET_SLOT, MAX_LOCAL_BLOCK_ID]
-    ]) {
+    for (const [slot, localId] of [[1, 1], [3, 500], [MAX_BLOCKSET_SLOT, MAX_LOCAL_BLOCK_ID]]) {
       const blockId = composeBlockId(slot, localId);
-
-      assert.equal(decodeBlocksetSlot(blockId), slot);
-      assert.equal(decodeLocalBlockId(blockId), localId);
+      assert.ok(blockId <= MAX_BLOCK_ID);
+      assert.deepEqual([decodeBlocksetSlot(blockId), decodeLocalBlockId(blockId)], [slot, localId]);
     }
-  });
-
-  it("never exceeds the id a voxel can store", () => {
-    assert.ok(composeBlockId(MAX_BLOCKSET_SLOT, MAX_LOCAL_BLOCK_ID) <= MAX_BLOCK_ID);
   });
 
   it("rejects a slot or local id out of range", () => {
@@ -59,7 +38,7 @@ describe("composeBlockId", () => {
       [0, MAX_LOCAL_BLOCK_ID + 1],
       [0, 1.5]
     ]) {
-      assert.throws(() => composeBlockId(slot, localId), RangeError);
+      assert.throws(() => composeBlockId(slot, localId), RangeError, `${slot}, ${localId}`);
     }
   });
 });

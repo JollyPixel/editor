@@ -5,8 +5,7 @@ import {
   AssetLoaderRegistry,
   AssetRecord,
   AssetReference,
-  AssetType,
-  type AssetLoader
+  AssetType
 } from "@jolly-pixel/asset";
 
 // Import Internal Dependencies
@@ -16,58 +15,22 @@ import {
 } from "../../../src/systems/environment/EnvironmentFile.ts";
 
 // CONSTANTS
-const kSceneAsset = new AssetType<string>("scene-asset");
+export const SCENE_ASSET = new AssetType<string>("scene-asset");
 
-export class DeferredAssetLoader implements AssetLoader<string> {
-  #deferreds = new Map<string, PromiseWithResolvers<string>>();
-
-  load(
-    record: AssetRecord
-  ): Promise<string> {
-    return this.#deferred(record.id.value).promise;
-  }
-
-  resolve(
-    id: string
-  ): void {
-    this.#deferred(id).resolve(id);
-  }
-
-  reject(
-    id: string,
-    error: Error
-  ): void {
-    this.#deferred(id).reject(error);
-  }
-
-  #deferred(
-    id: string
-  ): PromiseWithResolvers<string> {
-    let deferred = this.#deferreds.get(id);
-    if (deferred === undefined) {
-      deferred = Promise.withResolvers<string>();
-      this.#deferreds.set(id, deferred);
-    }
-
-    return deferred;
-  }
-}
-
-export interface SceneAssets {
-  coordinator: AssetCoordinator;
-  loader: DeferredAssetLoader;
-  reference(id: string): AssetReference<string>;
-}
+export type SceneAssets = ReturnType<typeof createSceneAssets>;
 
 export function createSceneAssets(
-  ids: Iterable<string> = [],
+  ids: readonly string[] = [],
   environments: Readonly<Record<string, EnvironmentFile>> = {}
-): SceneAssets {
-  const loader = new DeferredAssetLoader();
+) {
+  const requested: string[] = [];
+  const pending = new Map(
+    ids.map((id) => [id, Promise.withResolvers<string>()])
+  );
   const catalog = new AssetCatalog([
-    ...Array.from(ids, (id) => new AssetRecord({
+    ...ids.map((id) => new AssetRecord({
       id,
-      kind: kSceneAsset.kind,
+      kind: SCENE_ASSET.kind,
       path: `${id}.bin`
     })),
     ...Object.keys(environments).map((id) => new AssetRecord({
@@ -76,17 +39,23 @@ export function createSceneAssets(
       path: `${id}.environment`
     }))
   ]);
+  const loaders = new AssetLoaderRegistry()
+    .register(SCENE_ASSET, {
+      load: async({ id }) => {
+        requested.push(id.value);
+
+        return await pending.get(id.value)?.promise ?? "";
+      }
+    })
+    .register(ENVIRONMENT_ASSET, {
+      load: async({ id }) => environments[id.value]
+    });
 
   return {
-    coordinator: new AssetCoordinator({
-      catalog,
-      loaders: new AssetLoaderRegistry()
-        .register(kSceneAsset, loader)
-        .register(ENVIRONMENT_ASSET, {
-          load: async(record) => environments[record.id.value]
-        })
-    }),
-    loader,
-    reference: (id) => new AssetReference(id, kSceneAsset)
+    coordinator: new AssetCoordinator({ catalog, loaders }),
+    requested,
+    reference: (id: string) => new AssetReference(id, SCENE_ASSET),
+    resolve: (id: string) => pending.get(id)?.resolve(id),
+    reject: (id: string, error: Error) => pending.get(id)?.reject(error)
   };
 }

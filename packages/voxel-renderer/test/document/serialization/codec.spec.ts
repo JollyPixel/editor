@@ -7,252 +7,205 @@ import {
   decodeVoxelWorld,
   encodeVoxelWorld,
   InvalidVoxelWorldError,
-  parseVoxelWorld,
-  VOXEL_WORLD_VERSION,
-  type VoxelWorldJSON
+  parseVoxelWorld
 } from "../../../src/document/serialization/index.ts";
 import { MAX_BLOCK_ID } from "../../../src/document/world/index.ts";
+import { makeLayerDocument, makeWorldDocument } from "../../helpers/worldDocument.ts";
 
 // CONSTANTS
-const kEmptyWorld: VoxelWorldJSON = {
-  version: VOXEL_WORLD_VERSION,
-  chunkSize: 16,
-  blocksets: [],
-  layers: []
-};
-
-function worldWith(
-  layer: object
-): object {
-  return {
-    ...kEmptyWorld,
-    layers: [layer]
-  };
-}
+const kEmptyWorld = makeWorldDocument();
+const kFullChunk = [4096, 1];
 
 function layerWith(
   fields: object
 ): object {
-  return {
-    id: "l1",
-    name: "Ground",
-    visible: true,
-    rank: "V",
-    palette: [{ block: 1, transform: 0 }],
-    chunks: [],
-    ...fields
-  };
+  return { ...kEmptyWorld, layers: [{ ...makeLayerDocument(), ...fields }] };
+}
+
+function chunksWith(
+  ...chunks: object[]
+): object {
+  return layerWith({
+    chunks: chunks.map((chunk) => {
+      return { at: [0, 0, 0], ...chunk };
+    })
+  });
+}
+
+function partnersWith(
+  partners: unknown
+): object {
+  return chunksWith({ cells: [0], runs: [1, 1], partners });
 }
 
 function templateWith(
   fields: object
 ): object {
-  return {
-    ...kEmptyWorld,
-    templates: [{
-      id: "t1",
-      name: "Steps",
-      pivot: { x: 0, y: 0, z: 0 },
-      chunkSize: 4,
-      palette: [{ block: 1, transform: 0 }],
-      chunks: [{ at: [0, 0, 0], runs: [64, 1] }],
-      ...fields
-    }]
+  const template = {
+    id: "t1",
+    name: "Steps",
+    pivot: { x: 0, y: 0, z: 0 },
+    chunkSize: 4,
+    palette: [{ block: 1, transform: 0 }],
+    chunks: [{ at: [0, 0, 0], runs: [64, 1] }],
+    ...fields
   };
+
+  return { ...kEmptyWorld, templates: [template] };
 }
 
-function chunkWith(
-  chunk: object
-): object {
-  return worldWith(layerWith({ chunks: [chunk] }));
-}
-
-function paletteWith(
-  entry: object
-): object {
-  return worldWith(layerWith({ palette: [entry] }));
-}
-
-function originChunkWith(
-  fields: object
-): object {
-  return chunkWith({ at: [0, 0, 0], ...fields });
+function rejects(
+  cases: Record<string, object[]>,
+  where = ""
+): void {
+  for (const [reason, payloads] of Object.entries(cases)) {
+    for (const payload of payloads) {
+      assert.throws(
+        () => parseVoxelWorld(payload),
+        (error) => error instanceof InvalidVoxelWorldError &&
+          error.message.includes(`${where}${reason}`),
+        reason
+      );
+    }
+  }
 }
 
 describe("parseVoxelWorld", () => {
-  it("returns the document when it is well formed", () => {
-    const document: VoxelWorldJSON = {
-      ...kEmptyWorld,
-      layers: [{
-        id: "l1",
-        name: "Ground",
-        visible: true,
-        rank: "V",
-        palette: [{ block: 1, transform: 0 }],
-        chunks: [
-          { at: [0, 0, 0], runs: [256, 1, 3840, 0] },
-          { at: [-1, 2, 3], cells: [17, 0], runs: [2, 1] }
-        ]
-      }]
-    };
-
-    assert.deepEqual(parseVoxelWorld(structuredClone(document)), document);
+  it("keeps a well formed document", () => {
+    const documents = [
+      templateWith({ properties: { tag: "home" } }),
+      chunksWith(
+        { runs: [256, 1, 3840, 0] },
+        { at: [-1, 2, 3], cells: [17, 0], runs: [2, 1], partners: { cells: [18], runs: [1, 1] } }
+      )
+    ];
+    for (const document of documents) {
+      assert.deepEqual(parseVoxelWorld(structuredClone(document)), document);
+    }
   });
 
-  it("defaults a missing blocksets field to an empty array", () => {
-    const document = parseVoxelWorld({
-      version: VOXEL_WORLD_VERSION,
-      chunkSize: 16,
-      layers: []
-    });
-
-    assert.deepEqual(document.blocksets, []);
-  });
-
-  it("keeps well formed templates", () => {
-    const document = templateWith({});
-
-    assert.deepEqual(parseVoxelWorld(document), document);
-  });
-
-  it("drops an objectLayers field that is not an array", () => {
-    const document = parseVoxelWorld({
-      ...kEmptyWorld,
-      objectLayers: 42
-    });
-
-    assert.equal(document.objectLayers, undefined);
-  });
-
-  it("drops unknown and retired top-level fields", () => {
-    const document = parseVoxelWorld({
-      ...kEmptyWorld,
+  it("defaults blocksets and drops unknown, retired or malformed optional fields", () => {
+    const { blocksets: _blocksets, ...document } = kEmptyWorld;
+    assert.deepEqual(parseVoxelWorld({
+      ...document,
+      objectLayers: 42,
       blocks: [],
       materialGroups: [],
-      defaultTileSize: 32,
-      whatever: "kept out"
-    });
-
-    assert.deepEqual(Object.keys(document), [
-      "version",
-      "chunkSize",
-      "blocksets",
-      "layers"
-    ]);
+      defaultTileSize: 32
+    }), kEmptyWorld);
   });
 
-  const kFullChunk = [4096, 1];
-
-  for (const [index, [reason, payload]] of ([
-    ["payload is not an object", null],
-    ["payload is not an object", 42],
-    ["unsupported version 1", { ...kEmptyWorld, version: 1 }],
-    ["unsupported version 2", {
-      ...kEmptyWorld,
-      version: 2,
-      layers: [{ id: "l1", name: "Ground", visible: true, rank: "V", voxels: {} }]
-    }],
-    ["chunkSize is not a power of two up to 1024", { ...kEmptyWorld, chunkSize: 0 }],
-    ["chunkSize is not a power of two up to 1024", { ...kEmptyWorld, chunkSize: 1.5 }],
-    ["chunkSize is not a power of two up to 1024", { ...kEmptyWorld, chunkSize: 12 }],
-    ["chunkSize is not a power of two up to 1024", { ...kEmptyWorld, chunkSize: "16" }],
-    ["layers is not an array", { version: VOXEL_WORLD_VERSION, chunkSize: 16 }],
-    ["layer 0 is not an object", { ...kEmptyWorld, layers: [null] }],
-    ["layer 0: id is not a string", worldWith({})],
-    ["layer \"l1\": visible is not a boolean", worldWith(layerWith({ visible: "yes" }))],
-    ["layer \"l1\": compositing is not", worldWith(layerWith({ compositing: "multiply" }))],
-    ["layer \"l1\": anchor is not a boolean", worldWith(layerWith({ anchor: "yes" }))],
-    ["layer \"l1\": position is not a coordinate", worldWith(layerWith({
-      position: { x: "1", y: 0, z: 0 }
-    }))],
-    ["layer \"l1\": palette is not an array", worldWith(layerWith({ palette: undefined }))],
-    ["layer \"l1\": chunks is not an array", worldWith(layerWith({
-      chunks: undefined,
-      voxels: {}
-    }))],
-    ["palette entry 0: block 0 is out of range", paletteWith({ block: 0, transform: 0 })],
-    [
-      `palette entry 0: block ${MAX_BLOCK_ID + 1} is out of range`,
-      paletteWith({ block: MAX_BLOCK_ID + 1, transform: 0 })
-    ],
-    ["palette entry 0: transform 256 is out of range", paletteWith({ block: 1, transform: 256 })],
-    ["palette entry 0 has no numeric block", paletteWith({ block: "1", transform: 0 })],
-    ["chunk 0: at is not a chunk coordinate", chunkWith({ at: [1024, 0, 0], runs: kFullChunk })],
-    ["chunk 0: at is not a chunk coordinate", chunkWith({ at: [0, -513, 0], runs: kFullChunk })],
-    ["chunk 0: at is not a chunk coordinate", chunkWith({ at: [0.5, 0, 0], runs: kFullChunk })],
-    [
-      "layer \"l1\": chunk [0,0,0] appears twice",
-      worldWith(layerWith({
-        chunks: [
-          { at: [0, 0, 0], runs: kFullChunk },
-          { at: [0, 0, 0], runs: kFullChunk }
-        ]
-      }))
-    ],
-    ["chunk [0,0,0]: runs is not an array", originChunkWith({})],
-    ["chunk [0,0,0]: runs is not an array", originChunkWith({ runs: [-1, 1] })],
-    ["chunk [0,0,0]: cells is not an array", originChunkWith({ cells: "0", runs: [1, 1] })],
-    ["chunk [0,0,0]: runs has an odd length", originChunkWith({ runs: [4096] })],
-    ["chunk [0,0,0]: run 0 has length 0", originChunkWith({ runs: [0, 1, 4096, 0] })],
-    ["chunk [0,0,0]: run 0 has value 2 past the palette", originChunkWith({ runs: [4096, 2] })],
-    ["chunk [0,0,0]: runs cover 100 cells instead of 4096", originChunkWith({ runs: [100, 1] })],
-    ["chunk [0,0,0]: runs cover more than 4096 cells", originChunkWith({ runs: [5000, 1] })],
-    ["chunk [0,0,0]: run 0 has value 0 outside the palette", originChunkWith({ cells: [0], runs: [1, 0] })],
-    ["chunk [0,0,0]: runs assign 1 cells instead of 2", originChunkWith({ cells: [0, 1], runs: [1, 1] })],
-    ["chunk [0,0,0]: cell 0 lies past 4095", originChunkWith({ cells: [4096], runs: [1, 1] })],
-    ["templates is not an array", { ...kEmptyWorld, templates: {} }],
-    ["template 0 is not an object", { ...kEmptyWorld, templates: [null] }],
-    ["template 0: id is not a string", templateWith({ id: 1 })],
-    ["template \"t1\": pivot is not a coordinate", templateWith({ pivot: undefined })],
-    ["template \"t1\": chunkSize is not a power of two up to 1024", templateWith({ chunkSize: 12 })],
-    [
-      "template \"t1\": chunk [0,0,0]: runs cover more than 64 cells",
-      templateWith({ chunks: [{ at: [0, 0, 0], runs: kFullChunk }] })
-    ]
-  ] as const).entries()) {
-    it(`rejects case ${index} with "${reason}"`, () => {
-      assert.throws(
-        () => parseVoxelWorld(payload),
-        (error: unknown) => error instanceof InvalidVoxelWorldError &&
-          error.message.includes(reason)
-      );
+  it("rejects a malformed world", () => {
+    for (const payload of [null, 42]) {
+      assert.throws(() => parseVoxelWorld(payload), /payload is not an object/);
+    }
+    rejects({
+      "unsupported version 1": [{ ...kEmptyWorld, version: 1 }],
+      "unsupported version 2": [{ ...kEmptyWorld, version: 2 }],
+      "chunkSize is not a power of two up to 1024": [0, 1.5, 12, 2048, "16"].map((chunkSize) => {
+        return { ...kEmptyWorld, chunkSize };
+      }),
+      "layers is not an array": [{ ...kEmptyWorld, layers: undefined }],
+      "layer 0 is not an object": [{ ...kEmptyWorld, layers: [null] }],
+      "templates is not an array": [{ ...kEmptyWorld, templates: {} }],
+      "template 0 is not an object": [{ ...kEmptyWorld, templates: [null] }]
     });
-  }
+  });
+
+  it("rejects a malformed layer, naming it", () => {
+    rejects({ "layer 0: id is not a string": [layerWith({ id: undefined })] });
+    rejects({
+      "name is not a string": [layerWith({ name: 1 })],
+      "visible is not a boolean": [layerWith({ visible: "yes" })],
+      "rank is not a layer rank": [layerWith({ rank: undefined })],
+      "compositing is not": [layerWith({ compositing: "multiply" })],
+      "anchor is not a boolean": [layerWith({ anchor: "yes" })],
+      "position is not a coordinate": [layerWith({ position: { x: "1", y: 0, z: 0 } })],
+      "properties is not an object": [layerWith({ properties: 1 })],
+      "palette is not an array": [layerWith({ palette: undefined })],
+      "palette entry 0 is not an object": [layerWith({ palette: [1] })],
+      "palette entry 0 has no numeric block": [layerWith({ palette: [{ block: "1", transform: 0 }] })],
+      "palette entry 0: block 0 is out of range": [layerWith({ palette: [{ block: 0, transform: 0 }] })],
+      [`palette entry 0: block ${MAX_BLOCK_ID + 1} is out of range`]: [
+        layerWith({ palette: [{ block: MAX_BLOCK_ID + 1, transform: 0 }] })
+      ],
+      "palette entry 0: transform 256 is out of range": [
+        layerWith({ palette: [{ block: 1, transform: 256 }] })
+      ],
+      "chunks is not an array": [layerWith({ chunks: undefined })],
+      "chunk 0 is not an object": [layerWith({ chunks: [1] })]
+    }, "layer \"l1\": ");
+  });
+
+  it("rejects a malformed chunk, naming it", () => {
+    rejects({
+      "chunk 0: at is not a chunk coordinate": [
+        [1024, 0, 0],
+        [0, -513, 0],
+        [0.5, 0, 0],
+        [0, 0]
+      ].map((at) => chunksWith({ at, runs: kFullChunk }))
+    });
+    rejects({
+      " appears twice": [chunksWith({ runs: kFullChunk }, { runs: kFullChunk })],
+      ": runs is not an array": [chunksWith({}), chunksWith({ runs: [-1, 1] })],
+      ": cells is not an array": [chunksWith({ cells: "0", runs: [1, 1] })],
+      ": runs has an odd length": [
+        chunksWith({ runs: [4096] }),
+        chunksWith({ cells: [0], runs: [1] })
+      ],
+      ": run 0 has length 0": [
+        chunksWith({ runs: [0, 1, 4096, 0] }),
+        chunksWith({ cells: [0], runs: [0, 1, 1, 1] })
+      ],
+      ": run 0 has value 2 past the palette": [chunksWith({ runs: [4096, 2] })],
+      ": runs cover 100 cells instead of 4096": [chunksWith({ runs: [100, 1] })],
+      ": runs cover more than 4096 cells": [chunksWith({ runs: [5000, 1] })],
+      ": run 0 has value 0 outside the palette": [chunksWith({ cells: [0], runs: [1, 0] })],
+      ": run 0 has value 2 outside the palette": [chunksWith({ cells: [0], runs: [1, 2] })],
+      ": runs assign 1 cells instead of 2": [chunksWith({ cells: [0, 1], runs: [1, 1] })],
+      ": cell 0 lies past 4095": [chunksWith({ cells: [4096], runs: [1, 1] })],
+      ": partners is not an object": [partnersWith(1)],
+      ": partners.runs is not an array": [partnersWith({})],
+      ": partners.cells is not an array": [partnersWith({ cells: 1, runs: [1, 1] })],
+      " partners: runs has an odd length": [partnersWith({ cells: [0], runs: [1] })],
+      ": cell 1 has a partner but no voxel": [partnersWith({ cells: [1], runs: [1, 1] })]
+    }, "chunk [0,0,0]");
+  });
+
+  it("rejects a malformed template, naming it", () => {
+    rejects({ "template 0: id is not a string": [templateWith({ id: 1 })] });
+    rejects({
+      "name is not a string": [templateWith({ name: 1 })],
+      "pivot is not a coordinate": [templateWith({ pivot: undefined })],
+      "properties is not an object": [templateWith({ properties: 1 })],
+      "chunkSize is not a power of two up to 1024": [templateWith({ chunkSize: 12 })],
+      "chunk [0,0,0]: runs cover more than 64 cells": [
+        templateWith({ chunks: [{ at: [0, 0, 0], runs: kFullChunk }] })
+      ]
+    }, "template \"t1\": ");
+  });
 });
 
 describe("encodeVoxelWorld / decodeVoxelWorld", () => {
-  it("round-trips a document through bytes", () => {
+  it("round-trips a document through bytes, behind a byte order mark and whitespace", () => {
     const bytes = encodeVoxelWorld(kEmptyWorld);
-
     assert.ok(bytes instanceof Uint8Array);
     assert.deepEqual(decodeVoxelWorld(bytes), kEmptyWorld);
-  });
-
-  it("reads JSON behind a byte order mark and whitespace", () => {
-    const text = new TextEncoder().encode(`\n  ${JSON.stringify(kEmptyWorld)}`);
-    const bytes = new Uint8Array([0xEF, 0xBB, 0xBF, ...text]);
-
-    assert.deepEqual(decodeVoxelWorld(bytes), kEmptyWorld);
-  });
-
-  it("rejects bytes that are not a known format", () => {
-    assert.throws(
-      () => decodeVoxelWorld(new TextEncoder().encode("JPVW")),
-      /payload is not a known format/
+    const spaced = new TextEncoder().encode("\n \t\r");
+    assert.deepEqual(
+      decodeVoxelWorld(new Uint8Array([0xEF, 0xBB, 0xBF, ...spaced, ...bytes])),
+      kEmptyWorld
     );
   });
 
-  it("rejects bytes that are not JSON", () => {
-    assert.throws(
-      () => decodeVoxelWorld(new TextEncoder().encode("{ nope")),
-      /payload is not JSON/
-    );
-  });
-
-  it("rejects JSON that is not a voxel document", () => {
-    assert.throws(
-      () => decodeVoxelWorld(new TextEncoder().encode("{}")),
-      /unsupported version/
-    );
+  it("rejects bytes that are not a voxel document", () => {
+    for (const [text, message] of [
+      ["JPVW", /payload is not a known format/],
+      ["{ nope", /payload is not JSON/],
+      ["{}", /unsupported version/]
+    ] as const) {
+      assert.throws(() => decodeVoxelWorld(new TextEncoder().encode(text)), message);
+    }
   });
 });

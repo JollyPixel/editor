@@ -21,6 +21,7 @@ import {
 
 // CONSTANTS
 const kChunkCoords = /-?\d+,-?\d+,-?\d+/;
+const kViews = new Set<VoxelView>();
 
 export type ViewTestOptions =
   & Omit<VoxelDocumentOptions, "blocksets">
@@ -47,8 +48,17 @@ export function createView(
     onCommand,
     logger: viewOptions.logger
   });
+  const view = new VoxelView(document, viewOptions);
+  kViews.add(view);
 
-  return new VoxelView(document, viewOptions);
+  return view;
+}
+
+export function disposeViews(): void {
+  for (const view of kViews) {
+    view.dispose();
+  }
+  kViews.clear();
 }
 
 export function makeView(
@@ -56,6 +66,7 @@ export function makeView(
 ): VoxelView {
   const view = createView({
     chunkSize: CHUNK_SIZE,
+    layers: ["Ground"],
     blocks: [
       makeBlockDef(CUBE_ID, "cube", { name: "Cube" })
     ],
@@ -143,10 +154,4 @@ export function outlinedChunkCoords(
   }
 
   return origins.sort();
-}
-
-export function sortedChunkCoords(
-  objects: Iterable<THREE.Object3D>
-): string[] {
-  return [...objects].map(readChunkCoords).sort();
 }

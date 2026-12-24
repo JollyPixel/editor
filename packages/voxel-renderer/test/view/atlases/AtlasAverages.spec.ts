@@ -10,167 +10,113 @@ import { AtlasAverages } from "../../../src/view/atlases/AtlasAverages.ts";
 import { mockTexture } from "../../helpers/mockTexture.ts";
 
 type Rgba = [r: number, g: number, b: number, a: number];
+type Rect = Parameters<AtlasAverages["average"]>;
 
 // CONSTANTS
 const kTolerance = 1e-6;
 const kRed: Rgba = [255, 0, 0, 255];
 const kBlue: Rgba = [0, 0, 255, 255];
 const kClear: Rgba = [0, 255, 0, 0];
+const kGrey: Rgba = [128, 128, 128, 255];
 
 function textureFromRows(
   rows: Rgba[][],
   flipY = true
 ): THREE.DataTexture {
-  const height = rows.length;
-  const width = rows[0].length;
-  const data = new Uint8Array(width * height * 4);
-  rows.forEach((row, y) => {
-    const imageRow = flipY ? y : height - 1 - y;
-    row.forEach((texel, x) => {
-      data.set(texel, ((imageRow * width) + x) * 4);
-    });
-  });
-
-  const texture = new THREE.DataTexture(data, width, height);
+  const imageRows = flipY ? rows : rows.toReversed();
+  const data = new Uint8Array(imageRows.flat(2));
+  const texture = new THREE.DataTexture(data, rows[0].length, rows.length);
   texture.flipY = flipY;
 
   return texture;
 }
 
+function makeTable(
+  texture: THREE.Texture
+): AtlasAverages {
+  const table = AtlasAverages.fromTexture(texture);
+  assert.ok(table);
+
+  return table;
+}
+
 function assertAverage(
-  actual: number[],
+  table: AtlasAverages,
+  rect: Rect,
   expected: number[]
 ): void {
-  actual.forEach((value, index) => {
+  for (const [index, value] of table.average(...rect).entries()) {
     assert.ok(
       Math.abs(value - expected[index]) < kTolerance,
-      `channel ${index}: ${value} !== ${expected[index]}`
+      `${rect}, channel ${index}: ${value} !== ${expected[index]}`
     );
-  });
+  }
 }
+
 describe("AtlasAverages", () => {
-  it("returns null when the pixels cannot be read", () => {
-    assert.equal(AtlasAverages.fromTexture(mockTexture(16, 16)), null);
-  });
-
-  it("shares one table per source texture", () => {
-    const texture = textureFromRows([[kRed]]);
-
-    const table = AtlasAverages.fromTexture(texture);
-    assert.ok(table);
-    assert.equal(AtlasAverages.fromTexture(texture), table);
-    assert.equal(AtlasAverages.peek(texture), table);
-  });
-
-  it("allocates one extra row and column", () => {
-    const table = AtlasAverages.fromTexture(textureFromRows([
-      [kRed, kRed, kBlue],
-      [kRed, kRed, kBlue]
-    ]));
-    assert.ok(table);
-
-    assert.equal(table.texture.image.width, 4);
-    assert.equal(table.texture.image.height, 3);
-    assert.equal(table.texture.type, THREE.FloatType);
-    assert.equal(table.texture.minFilter, THREE.NearestFilter);
-  });
-
-  it("averages any texel rect", () => {
-    const table = AtlasAverages.fromTexture(textureFromRows([
-      [kRed, kBlue],
-      [kRed, kBlue]
-    ]));
-    assert.ok(table);
-
-    assertAverage(table.average(0, 0, 1, 2), [1, 0, 0, 1]);
-    assertAverage(table.average(1, 0, 2, 2), [0, 0, 1, 1]);
-    assertAverage(table.average(0, 0, 2, 2), [0.5, 0, 0.5, 1]);
-  });
-
-  it("counts rows from the bottom whatever the upload orientation", () => {
-    const rows: Rgba[][] = [
-      [kRed],
-      [kBlue]
-    ];
-
+  it("averages any texel rect, counting rows from the bottom", () => {
     for (const flipY of [true, false]) {
-      const table = AtlasAverages.fromTexture(textureFromRows(rows, flipY));
-      assert.ok(table);
-
-      assertAverage(table.average(0, 0, 1, 1), [0, 0, 1, 1]);
-      assertAverage(table.average(0, 1, 1, 2), [1, 0, 0, 1]);
+      const table = makeTable(textureFromRows([[kRed, kBlue], [kBlue, kBlue]], flipY));
+      assertAverage(table, [0, 0, 1, 1], [0, 0, 1, 1]);
+      assertAverage(table, [0, 1, 1, 2], [1, 0, 0, 1]);
+      assertAverage(table, [0, 0, 2, 2], [0.25, 0, 0.75, 1]);
     }
   });
 
   it("weights colour by alpha and reports coverage", () => {
-    const table = AtlasAverages.fromTexture(textureFromRows([
-      [kRed, kClear]
-    ]));
-    assert.ok(table);
-
-    assertAverage(table.average(0, 0, 2, 1), [1, 0, 0, 0.5]);
+    assertAverage(makeTable(textureFromRows([[kRed, kClear]])), [0, 0, 2, 1], [1, 0, 0, 0.5]);
   });
 
   it("averages sRGB atlases in linear space", () => {
-    const grey: Rgba = [128, 128, 128, 255];
-    const texture = textureFromRows([[grey]]);
+    const texture = textureFromRows([[kGrey]]);
     texture.colorSpace = THREE.SRGBColorSpace;
-
-    const averages = AtlasAverages.fromTexture(texture);
-    assert.ok(averages);
-    const [r] = averages.average(0, 0, 1, 1);
-    const expected = ((128 / 255) + 0.055) / 1.055;
-    assert.ok(Math.abs(r - (expected ** 2.4)) < kTolerance);
+    const linear = (((128 / 255) + 0.055) / 1.055) ** 2.4;
+    assertAverage(makeTable(texture), [0, 0, 1, 1], [linear, linear, linear, 1]);
   });
 
-  it("rebuilds only after the source texture changes", () => {
-    const texture = textureFromRows([[kRed]]);
-    const table = AtlasAverages.fromTexture(texture);
-    assert.ok(table);
-
-    assert.equal(table.refresh(), false);
-
-    assert.ok(texture.image.data);
-    texture.image.data.set(kBlue);
-    texture.needsUpdate = true;
-
-    assert.equal(table.refresh(), true);
-    assertAverage(table.average(0, 0, 1, 1), [0, 0, 1, 1]);
+  it("allocates one extra row and column of float texels", () => {
+    const { texture } = makeTable(textureFromRows([[kRed, kRed, kBlue], [kRed, kRed, kBlue]]));
+    assert.deepEqual([texture.image.width, texture.image.height], [4, 3]);
+    assert.equal(texture.type, THREE.FloatType);
+    assert.equal(texture.minFilter, THREE.NearestFilter);
   });
 
-  it("reallocates the table when the source is resized", () => {
+  it("shares one table per readable texture, released with it", () => {
+    assert.equal(AtlasAverages.fromTexture(mockTexture(16, 16)), null);
     const texture = textureFromRows([[kRed]]);
-    const table = AtlasAverages.fromTexture(texture);
-    assert.ok(table);
+    const table = makeTable(texture);
+    assert.equal(AtlasAverages.fromTexture(texture), table);
+    assert.equal(AtlasAverages.peek(texture), table);
+    let disposed = false;
+    table.texture.addEventListener("dispose", () => {
+      disposed = true;
+    });
+    texture.dispose();
+    assert.equal(disposed, true);
+    assert.equal(AtlasAverages.peek(texture), undefined);
+    assert.notEqual(AtlasAverages.fromTexture(texture), table);
+  });
+
+  it("rebuilds only after its source changes, reallocating when resized", () => {
+    const texture = textureFromRows([[kRed]]);
+    const table = makeTable(texture);
     let disposed = 0;
     table.texture.addEventListener("dispose", () => disposed++);
-
+    assert.equal(table.refresh(), false);
+    texture.image.data?.set(kBlue);
+    texture.needsUpdate = true;
+    assert.equal(table.refresh(), true);
+    assertAverage(table, [0, 0, 1, 1], [0, 0, 1, 1]);
+    assert.equal(disposed, 0);
     texture.image = {
-      data: new Uint8Array([...kBlue, ...kBlue]),
+      data: new Uint8Array([...kRed, ...kRed]),
       width: 2,
       height: 1
     };
     texture.needsUpdate = true;
     table.refresh();
-
     assert.equal(disposed, 1);
     assert.equal(table.texture.image.width, 3);
-    assertAverage(table.average(0, 0, 2, 1), [0, 0, 1, 1]);
-  });
-
-  it("is released with its source texture", () => {
-    const texture = textureFromRows([[kRed]]);
-    const table = AtlasAverages.fromTexture(texture);
-    assert.ok(table);
-    let disposed = false;
-    table.texture.addEventListener("dispose", () => {
-      disposed = true;
-    });
-
-    texture.dispose();
-
-    assert.equal(disposed, true);
-    assert.equal(AtlasAverages.peek(texture), undefined);
-    assert.notEqual(AtlasAverages.fromTexture(texture), table);
+    assertAverage(table, [0, 0, 2, 1], [1, 0, 0, 1]);
   });
 });

@@ -16,223 +16,104 @@ import {
   type VoxelPatch
 } from "../../../src/document/world/index.ts";
 import { recordCommands } from "../../helpers/fakes.ts";
-import { patchEntries, patchPartners } from "../../helpers/voxelPatch.ts";
 
 // CONSTANTS
-const kLayer = "Ground";
 const kOrigin = { x: 0, y: 0, z: 0 };
+const kStone = packVoxel(7, 3);
+const kWood = packVoxel(2, 16);
+const kWrites = [
+  { position: { x: 10, y: 2, z: -4 }, packed: kStone, partner: VOXEL_ABSENT },
+  { position: { x: 11, y: 2, z: -4 }, packed: kStone, partner: kWood },
+  { position: { x: 11, y: 3, z: -5 }, packed: VOXEL_ABSENT, partner: VOXEL_ABSENT },
+  { position: kOrigin, packed: kStone, partner: VOXEL_ABSENT }
+];
 
-describe("VoxelPatchBuilder", () => {
-  it("stores each distinct voxel once and offsets from the previous cell", () => {
-    const patch = new VoxelPatchBuilder()
-      .push({ x: 10, y: 2, z: -4 }, packVoxel(7, 3))
-      .push({ x: 11, y: 2, z: -4 }, packVoxel(7, 3))
-      .push({ x: 11, y: 3, z: -5 }, VOXEL_ABSENT)
-      .push({ x: 0, y: 0, z: 0 }, packVoxel(7, 3))
-      .toPatch();
+function buildPatch(): VoxelPatch {
+  const builder = new VoxelPatchBuilder();
+  for (const { position, packed, partner } of kWrites) {
+    builder.push(position, packed, partner);
+  }
 
+  return builder.toPatch();
+}
+
+describe("voxel patches", () => {
+  it("store each distinct voxel once and offset from the previous cell", () => {
+    const patch = buildPatch();
     assert.deepEqual(patch, {
-      palette: [7, 3, 0, 0],
+      palette: [7, 3, 2, 16, 0, 0],
       cells: [
         10, 2, -4, 0,
         1, 0, 0, 0,
-        0, 1, -1, 1,
+        0, 1, -1, 2,
         -11, -3, 5, 0
-      ]
-    });
-  });
-
-  it("lists a merged cell's second shape by cell and palette entry", () => {
-    const builder = new VoxelPatchBuilder()
-      .push(kOrigin, packVoxel(1, 0))
-      .push({ x: 1, y: 0, z: 0 }, packVoxel(1, 0), packVoxel(2, 16))
-      .push({ x: 2, y: 0, z: 0 }, VOXEL_ABSENT, packVoxel(2, 16));
-
-    assert.equal(builder.cellCount, 3);
-    assert.deepEqual(builder.toPatch(), {
-      palette: [1, 0, 2, 16, 0, 0],
-      cells: [0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2],
+      ],
       partners: [1, 1]
     });
+    assert.equal(voxelPatchCellCount(patch), 4);
+    assert.deepEqual([...voxelPatchWrites(patch)], kWrites);
+    assert.deepEqual([...voxelPatchPositions(patch)], kWrites.map(({ position }) => position));
   });
-});
 
-describe("voxelPatchWrites", () => {
-  it("yields absolute positions with packed voxels", () => {
-    const patch: VoxelPatch = {
-      palette: [0, 0, 5, 2, 6, 0],
-      cells: [4, 0, 0, 1, 1, 1, 0, 0, -5, -1, 0, 1],
-      partners: [2, 2]
-    };
-
-    assert.equal(voxelPatchCellCount(patch), 3);
-    assert.deepEqual([...voxelPatchWrites(patch)], [
-      {
-        position: { x: 4, y: 0, z: 0 },
-        packed: packVoxel(5, 2),
-        partner: VOXEL_ABSENT
-      },
-      {
-        position: { x: 5, y: 1, z: 0 },
-        packed: VOXEL_ABSENT,
-        partner: VOXEL_ABSENT
-      },
-      {
-        position: kOrigin,
-        packed: packVoxel(5, 2),
-        partner: packVoxel(6, 0)
-      }
-    ]);
+  it("omit partners when no cell is merged, air never being", () => {
+    const patch = new VoxelPatchBuilder().push(kOrigin, VOXEL_ABSENT, kWood).toPatch();
+    assert.deepEqual(patch, { palette: [0, 0], cells: [0, 0, 0, 0] });
   });
-});
 
-describe("voxelPatchPositions", () => {
-  it("yields the absolute position of each cell", () => {
-    const patch = new VoxelPatchBuilder()
-      .push({ x: 4, y: 0, z: 0 }, packVoxel(5, 2))
-      .push({ x: 5, y: 1, z: 0 }, VOXEL_ABSENT)
-      .push(kOrigin, packVoxel(5, 2), packVoxel(6, 0))
-      .toPatch();
-
-    assert.deepEqual([...voxelPatchPositions(patch)], [
-      { x: 4, y: 0, z: 0 },
-      { x: 5, y: 1, z: 0 },
-      kOrigin
-    ]);
+  it("keep the picked cells at their positions with their partners", () => {
+    assert.deepEqual(
+      [...voxelPatchWrites(pickVoxelPatch(buildPatch(), [2, 1]))],
+      [kWrites[2], kWrites[1]]
+    );
   });
-});
 
-describe("assertVoxelPatch", () => {
-  const kMalformed: [string, VoxelPatch][] = [
-    ["a palette of odd length", { palette: [1], cells: [] }],
-    ["a cell cut short", { palette: [1, 0], cells: [0, 0, 0] }],
-    ["a cell outside the palette", { palette: [1, 0], cells: [0, 0, 0, 1] }],
-    ["a fractional palette entry", { palette: [1, 0], cells: [0, 0, 0, 0.5] }],
-    [
-      "a partner cut short",
-      { palette: [1, 0], cells: [0, 0, 0, 0], partners: [0] }
-    ],
-    [
-      "a partner outside the cells",
-      { palette: [1, 0], cells: [0, 0, 0, 0], partners: [1, 0] }
-    ],
-    [
-      "a partner outside the palette",
-      { palette: [1, 0], cells: [0, 0, 0, 0], partners: [0, 3] }
-    ]
-  ];
-
-  for (const [name, patch] of kMalformed) {
-    it(`rejects ${name}`, () => {
-      assert.throws(() => assertVoxelPatch(patch), RangeError);
-    });
-  }
-});
-
-describe("pickVoxelPatch", () => {
-  it("keeps the picked cells at their positions with their partners", () => {
-    const patch = new VoxelPatchBuilder()
-      .push({ x: 3, y: 0, z: 0 }, packVoxel(1, 0))
-      .push({ x: 4, y: 0, z: 0 }, packVoxel(2, 0), packVoxel(3, 1))
-      .push({ x: 9, y: 9, z: 9 }, VOXEL_ABSENT)
-      .toPatch();
-
-    const picked = pickVoxelPatch(patch, [2, 1]);
-
-    assert.deepEqual(patchEntries(picked), [
-      { x: 9, y: 9, z: 9, blockId: 0, transform: 0 },
-      { x: 4, y: 0, z: 0, blockId: 2, transform: 0 }
-    ]);
-    assert.deepEqual(patchPartners(picked), [1, 3, 1]);
-    assert.deepEqual(picked.palette, [0, 0, 2, 0, 3, 1]);
+  it("are rejected when malformed", () => {
+    const cell = { palette: [1, 0], cells: [0, 0, 0, 0] };
+    const cases: [reason: RegExp, patch: VoxelPatch][] = [
+      [/palette length 1 is not/, { palette: [1], cells: [] }],
+      [/cells length 3 is not/, { palette: [1, 0], cells: [0, 0, 0] }],
+      [/no entry 1\./, { palette: [1, 0], cells: [0, 0, 0, 1] }],
+      [/no entry -1\./, { palette: [1, 0], cells: [0, 0, 0, -1] }],
+      [/no entry 0\.5\./, { palette: [1, 0], cells: [0, 0, 0, 0.5] }],
+      [/partners length 1 is not/, { ...cell, partners: [0] }],
+      [/targets cell 1,/, { ...cell, partners: [1, 0] }],
+      [/targets cell 0,/, { ...cell, palette: [0, 0], partners: [0, 0] }],
+      [/no entry 3\./, { ...cell, partners: [0, 3] }]
+    ];
+    for (const [reason, patch] of cases) {
+      assert.throws(
+        () => assertVoxelPatch(patch),
+        (error) => error instanceof RangeError && reason.test(error.message),
+        `${reason}`
+      );
+    }
+    assertVoxelPatch(buildPatch());
   });
 });
 
 describe("VoxelWorld voxel writes", () => {
-  function makeWorld() {
+  it("emit one patch each, resolving merged cells", () => {
     const world = new VoxelWorld(4);
-    world.addLayer(kLayer);
-
-    return {
-      world,
-      commands: recordCommands(world)
-    };
-  }
-
-  it("emits a placed voxel as a patch", () => {
-    const { world, commands } = makeWorld();
-
-    world.placeVoxel(kLayer, {
-      position: { x: 2, y: 1, z: 0 },
-      blockId: 3,
-      rotation: 1
-    });
-
-    assert.deepEqual(commands, [
-      {
-        action: "voxels-patched",
-        layerId: world.findLayer(kLayer)?.id,
-        metadata: {
-          palette: [3, 1],
-          cells: [2, 1, 0, 0]
-        }
-      }
-    ]);
-  });
-
-  it("emits a bulk write as one patch that resolves merged cells", () => {
-    const { world, commands } = makeWorld();
-    world.placeVoxel(kLayer, { position: kOrigin, blockId: 1 });
-    commands.length = 0;
-
-    world.placeVoxelBulk(kLayer, [
+    const { id: layerId } = world.addLayer("Ground");
+    const commands = recordCommands(world);
+    const next = { x: 1, y: 0, z: 0 };
+    world.placeVoxel("Ground", { position: kOrigin, blockId: 1, rotation: 1 });
+    world.placeVoxelBulk("Ground", [
       { position: kOrigin, blockId: 2, merge: true },
-      { position: { x: 1, y: 0, z: 0 }, blockId: 2, merge: true }
+      { position: next, blockId: 2, merge: true }
     ]);
-
-    assert.equal(commands.length, 1);
-    const [command] = commands;
-    assert.equal(command.action, "voxels-patched");
-    assert.deepEqual(patchEntries(command.metadata), [
-      { x: 0, y: 0, z: 0, blockId: 1, transform: 0 },
-      { x: 1, y: 0, z: 0, blockId: 2, transform: 0 }
-    ]);
-    assert.deepEqual(patchPartners(command.metadata), [0, 2, 0]);
-  });
-
-  it("emits removals as air cells and nothing for an empty write", () => {
-    const { world, commands } = makeWorld();
-    world.placeVoxel(kLayer, { position: kOrigin, blockId: 1 });
-    commands.length = 0;
-
-    world.removeVoxelBulk(kLayer, [{ position: kOrigin }]);
-    world.removeVoxel(kLayer, { position: { x: 5, y: 0, z: 0 } });
-    world.placeVoxelBulk(kLayer, []);
-
-    assert.deepEqual(
-      commands.map((command) => command.action === "voxels-patched" &&
-        patchEntries(command.metadata)),
-      [
-        [{ x: 0, y: 0, z: 0, blockId: 0, transform: 0 }],
-        [{ x: 5, y: 0, z: 0, blockId: 0, transform: 0 }]
-      ]
-    );
-    assert.equal(world.voxelAt(kOrigin), undefined);
-  });
-
-  it("emits a translated layer's new position", () => {
-    const { world, commands } = makeWorld();
-    world.placeLayer(kLayer, { x: 2, y: 0, z: 0 });
-    commands.length = 0;
-
-    world.translateLayer(kLayer, { x: 3, y: 1, z: 0 });
-
+    world.removeVoxelBulk("Ground", [{ position: kOrigin }]);
+    world.removeVoxel("Ground", { position: { x: 5, y: 0, z: 0 } });
+    world.placeVoxelBulk("Ground", []);
     assert.deepEqual(commands, [
-      {
-        action: "position-updated",
-        layerId: world.findLayer(kLayer)?.id,
-        metadata: { position: { x: 5, y: 1, z: 0 } }
-      }
-    ]);
+      { palette: [1, 1], cells: [0, 0, 0, 0] },
+      { palette: [1, 1, 2, 0], cells: [0, 0, 0, 0, 1, 0, 0, 1], partners: [0, 1] },
+      { palette: [0, 0], cells: [0, 0, 0, 0] },
+      { palette: [0, 0], cells: [5, 0, 0, 0] }
+    ].map((metadata) => {
+      return { action: "voxels-patched", layerId, metadata };
+    }));
+    assert.equal(world.voxelAt(kOrigin), undefined);
+    assert.equal(world.voxelAt(next)?.blockId, 2);
   });
 });

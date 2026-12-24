@@ -1,190 +1,144 @@
 // Import Node.js Dependencies
+import {
+  describe,
+  it,
+  type TestContext
+} from "node:test";
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
 
 // Import Third-party Dependencies
 import * as THREE from "three";
 import { Systems } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
-import { VoxelRenderer } from "../../../src/plugins/engine/VoxelRenderer.ts";
+import {
+  VoxelRenderer,
+  type VoxelRendererOptions
+} from "../../../src/plugins/engine/VoxelRenderer.ts";
 import { VoxelDocument } from "../../../src/document/VoxelDocument.ts";
-import { makeVoxelEntry } from "../../helpers/voxelEntry.ts";
+import { placeCube } from "../../helpers/view.ts";
 import { makeActor } from "../../helpers/engineActor.ts";
 
-describe("VoxelRenderer", () => {
-  it("offers the occupancy of its visible layers as a field", () => {
-    const renderer = new VoxelRenderer(makeActor());
-    const layer = renderer.document.world.addLayer("Banks");
-    layer.writeVoxelAt({ x: -3, y: -1, z: 5 }, makeVoxelEntry(1));
-    layer.writeVoxelAt({ x: -1, y: 33, z: 5 }, makeVoxelEntry(1));
+function makeRenderer(
+  context: TestContext,
+  options?: VoxelRendererOptions,
+  voxelmap?: Systems.JSONObject
+) {
+  const actor = makeActor();
 
+  function setProject(
+    settings: Systems.JSONObject
+  ): void {
+    actor.world.context.runtimeOptions = { voxelmap: settings };
+  }
+
+  if (voxelmap) {
+    setProject(voxelmap);
+  }
+  const renderer = new VoxelRenderer(actor, options);
+  context.after(() => renderer.destroy());
+
+  return { actor, renderer, view: renderer.view, setProject };
+}
+
+describe("VoxelRenderer", () => {
+  it("offers the occupancy of its visible layers as a field", (context) => {
+    const { renderer, view } = makeRenderer(context, { document: { layers: ["Banks"] } });
+    placeCube(view, "Banks", { x: -3, y: -1, z: 5 });
+    placeCube(view, "Banks", { x: -1, y: 33, z: 5 });
     assert.ok(Systems.providesScalarField(renderer));
-    assert.deepEqual(
-      [...renderer.fieldAt(-0.2)?.data ?? []],
-      [0, 0, 0, 0, 255, 0, 0, 0, 0]
-    );
+    assert.deepEqual([...renderer.fieldAt(-0.2)?.data ?? []], [0, 0, 0, 0, 255, 0, 0, 0, 0]);
     assert.equal(renderer.fieldAt(0), null);
     assert.equal(renderer.fieldAt(0, "footprint")?.width, 5);
     assert.equal(renderer.fieldAt(-1, "unknown"), null);
-
-    renderer.view.layerVisibility.override("Banks", false);
+    view.layerVisibility.override("Banks", false);
     assert.equal(renderer.fieldAt(-1), null);
-    renderer.destroy();
   });
 
-  it("runs the view through the actor component lifecycle", (context) => {
+  it("runs the view through the actor component lifecycle", ({ mock }) => {
     const actor = makeActor();
-    actor.node.object3D.position.set(1, 2, 3);
+    const { object3D } = actor.node;
+    object3D.position.set(1, 2, 3);
     const focus = new THREE.Object3D();
     focus.position.set(5, 6, 7);
     focus.updateMatrixWorld(true);
-
     const renderer = new VoxelRenderer(actor, { focus });
-    const init = context.mock.method(renderer.view, "init", () => void 0);
-    const tick = context.mock.method(renderer.view, "tick", () => void 0);
-    const dispose = context.mock.method(
-      renderer.view,
-      "dispose",
-      () => void 0
-    );
-
+    const { view } = renderer;
+    const init = mock.method(view, "init", () => void 0);
+    const tick = mock.method(view, "tick", () => void 0);
+    const dispose = mock.method(view, "dispose", () => void 0);
     renderer.awake();
-    actor.node.object3D.updateMatrixWorld(true);
+    object3D.updateMatrixWorld(true);
     renderer.update(0.25);
-
-    assert.strictEqual(renderer.view.root.parent, actor.node.object3D);
-    assert.strictEqual(init.mock.callCount(), 1);
-    assert.deepStrictEqual(tick.mock.calls[0].arguments, [0.25]);
-    assert.deepStrictEqual(renderer.view.focus, new THREE.Vector3(4, 4, 4));
-
+    assert.equal(view.root.parent, object3D);
+    assert.equal(init.mock.callCount(), 1);
+    assert.deepEqual(tick.mock.calls[0].arguments, [0.25]);
+    assert.deepEqual(view.focus, new THREE.Vector3(4, 4, 4));
     renderer.destroy();
-
-    assert.strictEqual(renderer.view.root.parent, null);
-    assert.strictEqual(dispose.mock.callCount(), 1);
-    assert.strictEqual(actor.components.has(renderer), false);
+    assert.equal(view.root.parent, null);
+    assert.equal(dispose.mock.callCount(), 1);
+    assert.equal(actor.components.has(renderer), false);
   });
 
-  it("prefers an explicit rendering layout over the project setting", () => {
-    const actor = makeActor();
-    actor.world.context.runtimeOptions = {
-      voxelmap: {
-        regions: "xy"
-      }
-    };
-
-    const inherited = new VoxelRenderer(actor);
+  it("follows the project layout unless one is set explicitly", (context) => {
+    const inherited = makeRenderer(context, {}, { regions: "xy" });
     assert.equal(inherited.view.rendering.regions, "xy");
-    actor.world.context.runtimeOptions = {
-      voxelmap: {
-        regions: "y"
-      }
-    };
-    inherited.update(0);
+    inherited.setProject({ regions: "y" });
+    inherited.renderer.update(0);
     assert.equal(inherited.view.rendering.regions, "y");
-    inherited.destroy();
-
-    const explicit = new VoxelRenderer(actor, {
-      rendering: { regions: "off" }
-    });
-    explicit.update(0);
+    const explicit = makeRenderer(context, { rendering: { regions: "off" } }, { regions: "y" });
+    explicit.renderer.update(0);
     assert.equal(explicit.view.rendering.regions, "off");
-    explicit.destroy();
+    const unset = makeRenderer(context);
+    unset.view.rendering.regions = "world";
+    unset.renderer.update(0);
+    assert.equal(unset.view.rendering.regions, "world");
   });
 
-  it("follows the project face limit until one is set on the component", () => {
-    const actor = makeActor();
-    actor.world.context.runtimeOptions = {
-      voxelmap: {
-        singleDrawMaxFaces: 128
-      }
-    };
-
-    const renderer = new VoxelRenderer(actor);
-    assert.equal(renderer.view.rendering.singleDrawMaxFaces, 128);
-
+  it("follows the project face limit until one is set on the component", (context) => {
+    const { renderer, view, setProject } = makeRenderer(context, {}, { singleDrawMaxFaces: 128 });
+    assert.equal(view.rendering.singleDrawMaxFaces, 128);
     renderer.singleDrawMaxFaces = 16;
-    actor.world.context.runtimeOptions = {
-      voxelmap: {
-        singleDrawMaxFaces: 256
-      }
-    };
+    setProject({ singleDrawMaxFaces: 256 });
     renderer.update(0);
-    assert.equal(renderer.view.rendering.singleDrawMaxFaces, 16);
-
+    assert.equal(view.rendering.singleDrawMaxFaces, 16);
     renderer.singleDrawMaxFaces = "project";
-    assert.equal(renderer.view.rendering.singleDrawMaxFaces, 256);
-    renderer.destroy();
-  });
-
-  it("leaves the view's own layout alone when the project sets none", () => {
-    const renderer = new VoxelRenderer(makeActor());
-    renderer.view.rendering.regions = "world";
-    renderer.update(0);
-
-    assert.equal(renderer.view.rendering.regions, "world");
-    renderer.destroy();
+    assert.equal(view.rendering.singleDrawMaxFaces, 256);
   });
 
   it("shades block light as the scene environment asks", (context) => {
-    const actor = makeActor();
-    const renderer = new VoxelRenderer(actor);
-    context.mock.method(renderer.view, "tick", () => void 0);
-
+    const { actor, renderer, view } = makeRenderer(context);
     actor.world.sceneManager.graph.environment = Systems.ENVIRONMENT_PRESETS.night;
     renderer.update(0);
-
-    assert.strictEqual(renderer.view.lighting.blockLightFalloff, "focused");
-    assert.strictEqual(renderer.view.lighting.shadowFill, 1);
-
-    renderer.destroy();
+    assert.equal(view.lighting.blockLightFalloff, "focused");
+    assert.equal(view.lighting.shadowFill, 1);
   });
 
-  it("builds and disposes its own document from the document options", (context) => {
-    const renderer = new VoxelRenderer(makeActor(), {
-      document: { layers: ["Ground"] }
-    });
-    const dispose = context.mock.method(renderer.document, "dispose");
-
-    assert.ok(renderer.document.world.findLayer("Ground"));
-    assert.strictEqual(renderer.view.document, renderer.document);
-
-    renderer.destroy();
-
-    assert.strictEqual(dispose.mock.callCount(), 1);
-  });
-
-  it("draws a given document and leaves it to its owner", (context) => {
-    const document = new VoxelDocument({ layers: ["Ground"] });
-    const dispose = context.mock.method(document, "dispose");
-    const renderer = new VoxelRenderer(makeActor(), { document });
-
-    assert.strictEqual(renderer.document, document);
-    assert.strictEqual(renderer.view.document, document);
-
-    renderer.destroy();
-
-    assert.strictEqual(dispose.mock.callCount(), 0);
+  it("disposes the document it built, not one it was given", ({ mock }) => {
+    const given = new VoxelDocument();
+    for (const document of [{ layers: ["Ground"] }, given]) {
+      const renderer = new VoxelRenderer(makeActor(), { document });
+      const dispose = mock.method(renderer.document, "dispose");
+      assert.equal(renderer.view.document, renderer.document);
+      assert.equal(renderer.document === given, document === given);
+      assert.equal(renderer.document.world.findLayer("Ground") === undefined, document === given);
+      renderer.destroy();
+      assert.equal(dispose.mock.callCount(), document === given ? 0 : 1);
+    }
   });
 
   it("asks the world for frames while the view changes or rebuilds", (context) => {
-    const actor = makeActor();
-    const { world } = actor;
-    const renderer = new VoxelRenderer(actor, {
-      document: { layers: ["Ground"] }
-    });
+    const { actor: { world }, renderer, view } = makeRenderer(context);
     let pendingRebuilds = 0;
-    context.mock.getter(renderer.view, "pendingRebuilds", () => pendingRebuilds);
+    context.mock.getter(view, "pendingRebuilds", () => pendingRebuilds);
     const invalidate = context.mock.fn();
     world.on("invalidate", invalidate);
-    assert.strictEqual(world.animating, false);
-
+    assert.equal(world.animating, false);
     pendingRebuilds = 1;
-    renderer.view.markAllChunksDirty("test");
-    assert.strictEqual(invalidate.mock.callCount(), 1);
-    assert.strictEqual(world.animating, true);
-
+    view.markAllChunksDirty("test");
+    assert.equal(invalidate.mock.callCount(), 1);
+    assert.equal(world.animating, true);
     renderer.destroy();
-    assert.strictEqual(world.animating, false);
+    assert.equal(world.animating, false);
   });
 });

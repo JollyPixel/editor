@@ -61,7 +61,6 @@ interface FocusHintOptions {
 }
 
 interface RuntimeLogger {
-  warn(message: string, meta?: Record<string, unknown>): void;
   step<T>(
     name: string,
     run: () => Promise<T>,

@@ -53,10 +53,6 @@ export class CoarseMeshStore {
     yield* this.#entries;
   }
 
-  get size(): number {
-    return this.#entries.size;
-  }
-
   get version(): number {
     return this.#version;
   }

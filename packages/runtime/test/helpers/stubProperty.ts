@@ -1,28 +1,17 @@
 // Import Node.js Dependencies
-import {
-  after,
-  before
-} from "node:test";
+import type { TestContext } from "node:test";
 
 export function stubProperty(
+  t: TestContext,
   target: object,
   name: PropertyKey,
   value: unknown
 ): void {
-  let original: PropertyDescriptor | undefined;
-
-  before(() => {
-    original = Object.getOwnPropertyDescriptor(target, name);
-    Object.defineProperty(target, name, {
-      configurable: true,
-      value
-    });
-  });
-  after(() => {
-    if (original === undefined) {
-      Reflect.deleteProperty(target, name);
-    }
-    else {
+  const original = Object.getOwnPropertyDescriptor(target, name);
+  Object.defineProperty(target, name, { configurable: true, value });
+  t.after(() => {
+    Reflect.deleteProperty(target, name);
+    if (original !== undefined) {
       Object.defineProperty(target, name, original);
     }
   });

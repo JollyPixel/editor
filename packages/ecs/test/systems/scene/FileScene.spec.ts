@@ -2,292 +2,297 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import type { AssetReference } from "@jolly-pixel/asset";
-
 // Import Internal Dependencies
-import { Actor } from "../../../src/actor/Actor.ts";
-import { ActorComponent } from "../../../src/actor/ActorComponent.ts";
+import {
+  type Actor,
+  Behavior,
+  SignalEvent
+} from "../../../src/index.ts";
+import { HeadlessWorld } from "../../../src/systems/HeadlessWorld.ts";
 import { HeadlessSceneGraph } from "../../../src/systems/scene/HeadlessSceneGraph.ts";
-import type { SceneEnvironment } from "../../../src/systems/scene/SceneGraph.ts";
 import {
   ComponentDefinitions,
   FileScene,
   type ComponentDefinition,
-  type ScenePrefabFile
+  type FileSceneOptions,
+  type SceneActorFile,
+  type SceneConnectionFile,
+  type SceneFile
 } from "../../../src/systems/scene/file/index.ts";
 import {
   ENVIRONMENT_PRESETS,
   type EnvironmentFile
 } from "../../../src/systems/environment/index.ts";
+import { createCaptureLogger } from "../../helpers/captureLogger.ts";
 import {
-  createSceneSetup,
-  type SceneSetupOptions
-} from "../../helpers/scene/sceneSetup.ts";
-import { createSceneAssets } from "../../helpers/scene/sceneAssets.ts";
+  createSceneAssets,
+  SCENE_ASSET
+} from "../../helpers/scene/sceneAssets.ts";
 import {
   createActorFile,
   createComponentFile,
-  createSceneFile,
-  createWarningLogger
+  createPrefabInstance,
+  createPrefabs
 } from "../../helpers/scene/sceneFile.ts";
 
-class ModelComponent extends ActorComponent {
-  readonly model: string | null;
+class Model extends Behavior {
+  model: string | null = null;
+}
 
-  constructor(
-    actor: Actor,
-    options: { model: string | null; }
-  ) {
-    super({ actor, typeName: "Model" });
-    this.model = options.model;
+class Lever extends Behavior {
+  readonly pulled = new SignalEvent<[force: number]>();
+
+  awake() {
+    this.pulled.emit(1);
   }
 }
 
-class EnvironmentProbeGraph extends HeadlessSceneGraph {
-  readonly applied: EnvironmentFile[] = [];
-  disposals = 0;
+class Door extends Behavior {
+  readonly forces: number[] = [];
 
-  override createEnvironment(): SceneEnvironment {
-    return {
-      apply: (file) => {
-        this.applied.push(file);
-      },
-      dispose: () => {
-        this.disposals++;
-      }
-    };
+  open(
+    force: number
+  ) {
+    this.forces.push(force);
   }
 }
 
 // CONSTANTS
 const kDusk: EnvironmentFile = {
   ...ENVIRONMENT_PRESETS.default,
-  sky: { kind: "color", color: "#ff0000" },
-  fog: { kind: "linear", color: "#ffffff", near: 2, far: 40 },
-  glow: { strength: 1, radius: 0.4 }
+  sky: { kind: "color", color: "#ff0000" }
+};
+const kModelDefinition: ComponentDefinition<null, Model, { model: string; }> = {
+  type: "Model",
+  assets: { model: SCENE_ASSET },
+  parse: () => null,
+  create: (actor, _data, { assets }) => Object.assign(actor.addComponentAndGet(Model), {
+    model: assets.resolve("model")
+  })
+};
+const kConnection: SceneConnectionFile = {
+  id: "c1",
+  signal: "pulled",
+  target: "door",
+  method: "open"
 };
 
-function createModelSetup(
-  options: Omit<SceneSetupOptions, "assets"> = {}
+function modelActor(
+  id: string,
+  assetId: string,
+  kind = SCENE_ASSET.kind.value
+): SceneActorFile {
+  return createActorFile(id, {
+    components: [createComponentFile("model", "Model", {}, { model: { id: assetId, kind } })]
+  });
+}
+
+function leverAndDoor(
+  ...connections: SceneConnectionFile[]
+): SceneActorFile[] {
+  return [
+    createActorFile("lever", {
+      components: [{ ...createComponentFile("lever", "Lever"), connections }]
+    }),
+    createActorFile("door", { components: [createComponentFile("door", "Door")] })
+  ];
+}
+
+function createLevel(
+  actors: SceneActorFile[],
+  options: Partial<FileSceneOptions> & { deferred?: boolean; environment?: string; } = {}
 ) {
+  const { deferred = false, environment, ...sceneOptions } = options;
+  const environments: (EnvironmentFile | "disposed")[] = [];
+  class EnvironmentGraph extends HeadlessSceneGraph {
+    override createEnvironment() {
+      return {
+        apply: (applied: EnvironmentFile) => environments.push(applied),
+        dispose: () => environments.push("disposed")
+      };
+    }
+  }
+  const { logger, warnings } = createCaptureLogger();
   const assets = createSceneAssets(["knight", "mage"], { dusk: kDusk });
-  const { type } = assets.reference("knight");
-  const definition: ComponentDefinition<null, ModelComponent, { model: string; }> = {
-    type: "Model",
-    assets: { model: type },
-    parse: () => null,
-    create: (actor, _data, context) => actor.addComponentAndGet(ModelComponent, {
-      model: context.assets.resolve("model")
-    })
-  };
-  const components = new ComponentDefinitions().register(definition);
-  const file = createSceneFile(
-    [
-      createActorFile("hero", {
-        components: [
-          createComponentFile("model", "Model", {}, { model: { id: "knight", kind: type.kind.value } })
-        ]
-      })
-    ],
-    { id: "dusk", kind: "environment" }
-  );
-
-  return { ...createSceneSetup({ ...options, assets }), assets, components, file };
-}
-
-async function loadKeepInstance() {
-  const setup = createModelSetup();
-  const [hero] = setup.file.actors;
-  const prefabs = {
-    find: (sceneId: string) => (sceneId === "keep" ? { actors: [hero] } : null)
-  };
-  const file = createSceneFile([
-    createActorFile("castle", { prefab: { id: "keep", kind: "scene" } })
-  ]);
-  const scene = new FileScene("level", file, {
-    components: setup.components,
-    prefabs
+  assets.resolve("knight");
+  assets.resolve("mage");
+  const world = new HeadlessWorld({
+    logger,
+    graph: new EnvironmentGraph(),
+    assetCoordinator: assets.coordinator
   });
-  const load = setup.sm.loadScene(scene);
-  setup.assets.loader.resolve("knight");
-  await load.done;
-  setup.sm.beginFrame();
-
-  return { ...setup, scene };
-}
-
-function declaredAssets(
-  scene: FileScene
-): AssetReference<unknown>[] {
-  return [...scene.assetsToLoad({ canLoad: () => true })];
-}
-
-describe("Systems.FileScene", () => {
-  test("declares the assets of its components and its environment", () => {
-    const { assets, components, file } = createModelSetup();
-
-    const scene = new FileScene("level", file, { components });
-    const [model, environment] = declaredAssets(scene);
-
-    assert.strictEqual(declaredAssets(scene).length, 2);
-    assert.ok(model.equals(assets.reference("knight")));
-    assert.deepEqual(environment.toJSON(), file.environment);
+  const file: SceneFile = {
+    version: 1,
+    environment: environment === undefined ? null : { id: environment, kind: "environment" },
+    actors
+  };
+  const scene = new FileScene("level", deferred ? async() => file : file, {
+    components: new ComponentDefinitions().register(kModelDefinition, ...[Lever, Door].map((type) => {
+      return {
+        type: type.name,
+        parse: () => null,
+        create: (actor: Actor) => actor.addComponentAndGet(type)
+      };
+    })),
+    ...sceneOptions
   });
 
-  test("loads a deferred file when it prepares, then builds its actors from it", async() => {
-    const { sm, assets, components, file } = createModelSetup();
-    const scene = new FileScene("level", async() => file, { components });
+  return {
+    world,
+    file,
+    scene,
+    assets,
+    warnings,
+    environments,
+    async load() {
+      await world.sceneManager.loadScene(scene).done;
+      world.sceneManager.beginFrame();
+    },
+    find<T extends Behavior>(path: string, type: new (...args: any[]) => T): T {
+      const component = world.sceneManager.findActor(path)?.findComponent(type);
+      assert.ok(component, `${type.name} of "${path}" is not built`);
+
+      return component;
+    }
+  };
+}
+
+describe("FileScene assets", () => {
+  test("loads a deferred file, then its assets and environment, disposed when unloaded", async() => {
+    const { world, file, scene, assets, environments, load, find } = createLevel(
+      [modelActor("hero", "knight")],
+      { deferred: true, environment: "dusk" }
+    );
     assert.throws(() => scene.file, /Scene "level" has not loaded its file yet/);
-
-    const load = sm.loadScene(scene);
-    assets.loader.resolve("knight");
-    await load.done;
-    sm.beginFrame();
-
-    const [hero] = sm.tree.children;
-    assert.strictEqual(scene.file, file);
-    assert.strictEqual(hero.findComponent(ModelComponent)?.model, "knight");
-  });
-
-  test("declares and builds the assets of the scenes its prefabs include", async() => {
-    const { sm, assets, scene } = await loadKeepInstance();
-
-    const [castle] = sm.tree.children;
-    const [hero] = castle.children;
-    assert.ok(declaredAssets(scene).some((reference) => reference.equals(assets.reference("knight"))));
-    assert.strictEqual(hero.findComponent(ModelComponent)?.model, "knight");
-  });
-
-  test("declares and builds the asset an instance override puts in a slot", async() => {
-    const { sm, assets, components, file } = createModelSetup();
-    const kind = assets.reference("mage").type.kind.value;
-    const scene = new FileScene("level", createSceneFile([
-      createActorFile("castle", {
-        prefab: { id: "keep", kind: "scene" },
-        overrides: { components: { model: { assets: { model: { id: "mage", kind } } } } }
-      })
-    ]), {
-      components,
-      prefabs: {
-        find: () => {
-          return { actors: file.actors };
-        }
-      }
-    });
-
-    const load = sm.loadScene(scene);
-    assets.loader.resolve("mage");
-    await load.done;
-    sm.beginFrame();
-
-    const [hero] = sm.tree.children[0].children;
-    assert.ok(declaredAssets(scene).some((reference) => reference.equals(assets.reference("mage"))));
-    assert.strictEqual(hero.findComponent(ModelComponent)?.model, "mage");
-  });
-
-  test("captures a prefab instance as the actors it expanded", async() => {
-    const { scene } = await loadKeepInstance();
-
-    const captured = scene.capture().actors;
-
+    await load();
+    assert.equal(scene.file, file);
     assert.deepEqual(
-      captured.map(({ id, parentId, prefab }) => [id, parentId, prefab]),
+      Array.from(scene.assetsToLoad(assets.coordinator), (reference) => reference.toJSON()),
+      [assets.reference("knight").toJSON(), file.environment]
+    );
+    assert.equal(find("hero", Model).model, "knight");
+    assert.deepEqual(environments, [kDusk]);
+    world.sceneManager.unloadScene(scene);
+    assert.deepEqual(environments, [kDusk, "disposed"]);
+  });
+
+  test("renders the default environment without one, or when it is gone", async() => {
+    for (const environment of [undefined, "ghost"]) {
+      const { environments, load } = createLevel([], { environment });
+      await load();
+      assert.deepEqual(environments, [ENVIRONMENT_PRESETS.default]);
+    }
+  });
+
+  test("loads and builds the assets of its prefabs, with the overrides of each instance", async() => {
+    const mage = { id: "mage", kind: SCENE_ASSET.kind.value };
+    const { scene, assets, load, find } = createLevel([
+      createPrefabInstance("castle", "keep"),
+      createPrefabInstance("tower", "keep", { components: { model: { assets: { model: mage } } } })
+    ], {
+      prefabs: createPrefabs({ keep: [modelActor("hero", "knight")] })
+    });
+    await load();
+    assert.deepEqual(assets.requested, ["knight", "mage"]);
+    assert.equal(find("castle/hero", Model).model, "knight");
+    assert.equal(find("tower/hero", Model).model, "mage");
+    assert.deepEqual(
+      scene.capture().actors.slice(0, 2).map(({ id, parentId, prefab }) => [id, parentId, prefab]),
       [["castle", null, undefined], ["castle/hero", "castle", undefined]]
     );
   });
 
   test("never includes its own scene through a prefab cycle", async() => {
-    const { sm, assets, components, file } = createModelSetup();
-    const level = createSceneFile([
-      ...file.actors,
-      createActorFile("castle", { prefab: { id: "keep", kind: "scene" } })
-    ]);
-    const scenes = new Map<string, ScenePrefabFile>([
-      ["level", level],
-      ["keep", { actors: [createActorFile("back", { prefab: { id: "level", kind: "scene" } })] }]
-    ]);
-    const scene = new FileScene("level", level, {
-      components,
-      prefabs: { find: (sceneId) => scenes.get(sceneId) ?? null },
-      sceneId: "level"
+    const actors = [modelActor("hero", "knight"), createPrefabInstance("castle", "keep")];
+    const { world, scene, assets, load } = createLevel(actors, {
+      sceneId: "level",
+      prefabs: createPrefabs({
+        level: actors,
+        keep: [createPrefabInstance("back", "level")]
+      })
     });
-
-    const load = sm.loadScene(scene);
-    assets.loader.resolve("knight");
-    await load.done;
-    sm.beginFrame();
-
-    const [, castle] = sm.tree.children;
-    const [back] = castle.children;
-    assert.strictEqual(declaredAssets(scene).length, 1);
-    assert.deepEqual(back.children, []);
+    await load();
+    assert.equal([...scene.assetsToLoad(assets.coordinator)].length, 1);
+    assert.deepEqual(world.sceneManager.findActor("castle/back")?.children, []);
   });
 
-  test("builds its actors with loaded assets once activated", async() => {
-    const { sm, assets, components, file } = createModelSetup();
-    const scene = new FileScene("level", file, { components });
-
-    const load = sm.loadScene(scene);
-    sm.beginFrame();
-    assert.strictEqual(sm.tree.children.length, 0);
-
-    assets.loader.resolve("knight");
-    await load.done;
-    sm.beginFrame();
-
-    const [hero] = sm.tree.children;
-    const model = hero.findComponent(ModelComponent);
-    assert.ok(model);
-    assert.strictEqual(sm.tree.children.length, 1);
-    assert.strictEqual(model.actor, hero);
-    assert.strictEqual(model.model, "knight");
+  test("skips a component whose asset is gone or of another kind, and builds the rest", async() => {
+    const { world, warnings, load, find } = createLevel([
+      modelActor("gone", "ghost"),
+      modelActor("other", "mage", "texture"),
+      modelActor("hero", "knight")
+    ]);
+    await load();
+    assert.equal(find("hero", Model).model, "knight");
+    for (const [index, [actor, assetId]] of [["gone", "ghost"], ["other", "mage"]].entries()) {
+      assert.equal(world.sceneManager.findActor(actor)?.hasComponent(Model), false);
+      assert.deepEqual(warnings[index][1], { actor, type: "Model", assetId });
+    }
+    assert.equal(warnings.length, 2);
   });
 
-  for (const [cause, missing] of [
-    ["is gone from the catalog", { id: "ghost", kind: "scene-asset" }],
-    ["is of another kind than its slot", { id: "mage", kind: "texture" }]
-  ] as const) {
-    test(`skips a component whose asset ${cause} and builds the rest`, async() => {
-      const { logger, warnings } = createWarningLogger();
-      const { sm, assets, components, file } = createModelSetup({ logger });
-      const scene = new FileScene("level", createSceneFile([
-        ...file.actors,
-        createActorFile("ghost", {
-          components: [createComponentFile("broken", "Model", {}, { model: missing })]
-        })
-      ]), { components });
+  test("keeps the live persistent actor over the file actor that shares its id", async() => {
+    const { world, load } = createLevel([
+      createActorFile("player", { name: "saved player" }),
+      createActorFile("sword", { parentId: "player" }),
+      createActorFile("rock")
+    ]);
+    const player = world.createActor("player", { persistentId: "player", persistent: true });
+    await load();
+    const { tree } = world.sceneManager;
+    assert.deepEqual(tree.children, [player, tree.findActor("rock")]);
+    assert.deepEqual(player.children, []);
+  });
+});
 
-      const load = sm.loadScene(scene);
-      assets.loader.resolve("knight");
-      await load.done;
-      sm.beginFrame();
+describe("FileScene signals", () => {
+  test("are wired before the actors awake, until their target is destroyed", async() => {
+    const { load, find } = createLevel(leverAndDoor(kConnection));
+    await load();
+    const door = find("door", Door);
+    const { pulled } = find("lever", Lever);
+    pulled.emit(4);
+    door.markDestructionPending();
+    pulled.emit(5);
+    door.destroy();
+    pulled.emit(6);
+    assert.deepEqual(door.forces, [1, 4]);
+  });
 
-      const [hero, ghost] = sm.tree.children;
-      assert.strictEqual(hero.findComponent(ModelComponent)?.model, "knight");
-      assert.strictEqual(ghost.findComponent(ModelComponent), null);
-      assert.deepEqual(warnings().map(([, meta]) => meta), [{
-        actor: "ghost",
-        type: "Model",
-        assetId: missing.id
-      }]);
-    });
-  }
+  test("disconnect after the first emit when once, which a capture keeps", async() => {
+    const once = { ...kConnection, once: true };
+    const { scene, load, find } = createLevel(leverAndDoor(once));
+    await load();
+    find("lever", Lever).pulled.emit(4);
+    assert.deepEqual(find("door", Door).forces, [1]);
+    assert.deepEqual(scene.capture().actors[0].components[0].connections, [once]);
+  });
 
-  test("applies its referenced environment and disposes it when unloaded", async() => {
-    const graph = new EnvironmentProbeGraph();
-    const { sm, assets, components, file } = createModelSetup({ graph });
-    const scene = new FileScene("level", file, { components });
-    const load = sm.loadScene(scene);
-    assets.loader.resolve("knight");
-    await load.done;
-    sm.beginFrame();
+  test("skip a broken connection with a warning, and wire the others", async() => {
+    const { warnings, load, find } = createLevel(leverAndDoor(
+      { ...kConnection, signal: "pushed" },
+      { ...kConnection, target: "ghost" },
+      { ...kConnection, method: "slam" },
+      kConnection
+    ));
+    await load();
+    assert.deepEqual(find("door", Door).forces, [1]);
+    assert.deepEqual(
+      warnings.map(([message]) => message),
+      ["signal not found", "target not built", "method not found"].map(
+        (problem) => `[WARN] [ecs.file-scene] Signal connection skipped: ${problem}`
+      )
+    );
+  });
 
-    assert.deepEqual(graph.applied, [kDusk]);
-    assert.strictEqual(graph.disposals, 0);
-
-    sm.unloadScene(scene);
-
-    assert.strictEqual(graph.disposals, 1);
+  test("stay inside each instance of a prefab", async() => {
+    const { load, find } = createLevel(
+      [createPrefabInstance("east", "keep"), createPrefabInstance("west", "keep")],
+      { prefabs: createPrefabs({ keep: leverAndDoor(kConnection) }) }
+    );
+    await load();
+    find("east/lever", Lever).pulled.emit(4);
+    assert.deepEqual(find("east/door", Door).forces, [1, 4]);
+    assert.deepEqual(find("west/door", Door).forces, [1]);
   });
 });

@@ -6,245 +6,220 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 
 // Import Internal Dependencies
-import { ChunkMaterialCache } from "../../../src/view/shading/ChunkMaterialCache.ts";
-import { BlockSurface } from "../../../src/document/blocks/index.ts";
+import {
+  ChunkMaterialCache,
+  type ChunkMaterialCacheOptions
+} from "../../../src/view/shading/ChunkMaterialCache.ts";
+import {
+  BlockSurface,
+  type BlockSurfaceOptions
+} from "../../../src/document/blocks/index.ts";
 import { ChunkGeometryKey, FaceTemplateTable } from "../../../src/view/meshing/index.ts";
-import { MaterialGroupList } from "../../../src/document/materials/index.ts";
+import {
+  MaterialGroupList,
+  type MaterialGroupJSON
+} from "../../../src/document/materials/index.ts";
 import { BlocksetAtlases } from "../../../src/view/atlases/index.ts";
 import { AtlasAverages } from "../../../src/view/atlases/AtlasAverages.ts";
 import { makeAtlasDef, registerAtlas } from "../../helpers/atlas.ts";
-import { readableTexture } from "../../helpers/mockTexture.ts";
+import { mockTexture, readableTexture } from "../../helpers/mockTexture.ts";
 
 // CONSTANTS
-const kBlend = new BlockSurface({ alphaMode: "blend" });
-
-function createGeometryKey(
-  blocksetId: string,
-  surface = new BlockSurface()
-): ChunkGeometryKey {
-  return new ChunkGeometryKey(blocksetId, surface);
-}
+const kIdleMaterials = 16;
 
 function makeCache(
-  options: Partial<ConstructorParameters<typeof ChunkMaterialCache>[0]> = {}
-): ChunkMaterialCache {
+  options: Partial<ChunkMaterialCacheOptions> = {},
+  groups: MaterialGroupJSON[] = [],
+  normal = mockTexture()
+) {
   const atlases = new BlocksetAtlases();
-  registerAtlas(atlases);
-
-  return new ChunkMaterialCache({
+  const texture = readableTexture();
+  registerAtlas(atlases, makeAtlasDef({ id: "flat" }), mockTexture());
+  atlases.blocksets.add(makeAtlasDef());
+  atlases.registerTexture("atlas", texture, normal);
+  const materialGroups = new MaterialGroupList(groups);
+  const cache = new ChunkMaterialCache({
     atlases,
     faceTemplates: new FaceTemplateTable(),
+    materialGroups,
     ...options
   });
+
+  return {
+    cache,
+    materialGroups,
+    texture,
+    resolve: (surface: BlockSurfaceOptions = {}, far = false, blocksetId = "atlas") => cache.resolve(
+      new ChunkGeometryKey(blocksetId, new BlockSurface(surface)),
+      far
+    )
+  };
 }
 
-describe("ChunkMaterialCache — resolve", () => {
-  it("defaults to a lambert material", () => {
-    const material = makeCache().resolve(createGeometryKey("atlas"));
-    assert.ok(material instanceof THREE.MeshLambertMaterial);
-  });
+function hasRelief(
+  material: THREE.Material
+): boolean {
+  return "normalNode" in material && Boolean(material.normalNode);
+}
 
-  it("builds a standard material when asked", () => {
-    const material = makeCache({ type: "standard" }).resolve(createGeometryKey("atlas"));
-    assert.ok(material instanceof THREE.MeshStandardMaterial);
-  });
+describe("ChunkMaterialCache surfaces", () => {
+  it("shares one material per surface and distance until its blockset is invalidated", () => {
+    const { cache, resolve } = makeCache();
 
-  it("shares one material across calls with the same key", () => {
-    const cache = makeCache();
-    assert.equal(cache.resolve(createGeometryKey("atlas")), cache.resolve(createGeometryKey("atlas")));
-  });
+    function resolveAll(): THREE.Material[] {
+      return [
+        resolve(),
+        resolve({ alphaMode: "blend" }),
+        resolve({}, true),
+        resolve({}, false, "flat")
+      ];
+    }
 
-  it("separates the cutout variant from the plain one", () => {
-    const cache = makeCache();
-    assert.notEqual(
-      cache.resolve(createGeometryKey("atlas")),
-      cache.resolve(createGeometryKey("atlas", kBlend))
-    );
-  });
+    function kept(
+      previous: THREE.Material[]
+    ): boolean[] {
+      return resolveAll().map((material, index) => material === previous[index]);
+    }
 
-  it("renders and casts opaque geometry front-side only, without blending", () => {
-    const material = makeCache().resolve(createGeometryKey("atlas"));
-
-    assert.equal(material.transparent, false);
-    assert.equal(material.depthWrite, !material.transparent);
-    assert.equal(material.side, THREE.FrontSide);
-    assert.equal(material.shadowSide, THREE.FrontSide);
-  });
-
-  it("shows and casts both sides of cutout geometry even when opaque", () => {
-    const material = makeCache().resolve(createGeometryKey("atlas", kBlend));
-
-    assert.equal(material.side, THREE.DoubleSide);
-    assert.equal(material.shadowSide, THREE.DoubleSide);
-  });
-
-  it("blends cutout geometry without writing depth", () => {
-    const material = makeCache().resolve(createGeometryKey("atlas", kBlend));
-
-    assert.equal(material.transparent, true);
-    assert.equal(material.depthWrite, !material.transparent);
-  });
-
-  it("does not apply a global cutoff to opaque geometry", () => {
-    assert.equal(makeCache().resolve(createGeometryKey("atlas")).alphaTest, 0);
-  });
-
-  it("hands each new material to the customizer with its blockset id", () => {
-    const seen: string[] = [];
-    const cache = makeCache({
-      customizer: (_material, blocksetId) => seen.push(blocksetId)
-    });
-
-    cache.resolve(createGeometryKey("atlas"));
-    cache.resolve(createGeometryKey("atlas"));
-
-    assert.deepEqual(seen, ["atlas"]);
-  });
-});
-
-describe("ChunkMaterialCache — material groups", () => {
-  const kGold = new BlockSurface({ materialGroup: "gold" });
-
-  it("gives a defined group a standard material carrying its finish", () => {
-    const materialGroups = new MaterialGroupList([
-      { id: "gold", roughness: 0.2, metalness: 1 }
-    ]);
-    const cache = makeCache({ materialGroups });
-
-    const plain = cache.resolve(createGeometryKey("atlas"));
-    const gold = cache.resolve(createGeometryKey("atlas", kGold));
-
-    assert.ok(plain instanceof THREE.MeshLambertMaterial);
-    assert.ok(gold instanceof THREE.MeshStandardMaterial);
-    assert.equal(gold.roughness, 0.2);
-    assert.equal(gold.metalness, 1);
-  });
-
-  it("keeps the view material for a group the document does not define", () => {
-    const cache = makeCache({ materialGroups: new MaterialGroupList() });
-
-    assert.ok(
-      cache.resolve(createGeometryKey("atlas", kGold)) instanceof THREE.MeshLambertMaterial
-    );
-  });
-
-  it("runs the customizer after the finish", () => {
-    const materialGroups = new MaterialGroupList([
-      { id: "gold", metalness: 1 }
-    ]);
-    const cache = makeCache({
-      materialGroups,
-      customizer: (material) => {
-        if (material instanceof THREE.MeshStandardMaterial) {
-          material.metalness = 0.5;
-        }
-      }
-    });
-
-    const gold = cache.resolve(createGeometryKey("atlas", kGold));
-    assert.ok(gold instanceof THREE.MeshStandardMaterial);
-    assert.equal(gold.metalness, 0.5);
-  });
-
-  it("updates a changed finish in place", () => {
-    const materialGroups = new MaterialGroupList([{ id: "gold" }]);
-    const cache = makeCache({ materialGroups });
-    const gold = cache.resolve(createGeometryKey("atlas", kGold));
-
-    materialGroups.define({ id: "gold", metalness: 1 });
-
-    assert.equal(cache.refreshGroup("gold"), false);
-    assert.equal(cache.resolve(createGeometryKey("atlas", kGold)), gold);
-    assert.ok(gold instanceof THREE.MeshStandardMaterial);
-    assert.equal(gold.metalness, 1);
-  });
-
-  it("evicts the group materials when the group appears or goes", () => {
-    const materialGroups = new MaterialGroupList();
-    const cache = makeCache({ materialGroups });
-    const plain = cache.resolve(createGeometryKey("atlas"));
-    const before = cache.resolve(createGeometryKey("atlas", kGold));
-
-    materialGroups.define({ id: "gold" });
-    assert.equal(cache.refreshGroup("gold"), true);
-    const after = cache.resolve(createGeometryKey("atlas", kGold));
-    assert.notEqual(after, before);
-    assert.ok(after instanceof THREE.MeshStandardMaterial);
-    assert.equal(cache.resolve(createGeometryKey("atlas")), plain);
-
-    materialGroups.remove("gold");
-    assert.equal(cache.refreshGroup("gold"), true);
-    assert.ok(
-      cache.resolve(createGeometryKey("atlas", kGold)) instanceof THREE.MeshLambertMaterial
-    );
-  });
-});
-
-describe("ChunkMaterialCache — invalidate", () => {
-  it("rebuilds the materials of one blockset", () => {
-    const cache = makeCache();
-    const before = cache.resolve(createGeometryKey("atlas"));
-
+    const materials = resolveAll();
+    assert.equal(new Set(materials).size, materials.length);
+    assert.deepEqual(kept(materials), [true, true, true, true]);
     cache.invalidate("atlas");
-
-    assert.notEqual(cache.resolve(createGeometryKey("atlas")), before);
-  });
-
-  it("keeps the materials of other blocksets", () => {
-    const atlases = new BlocksetAtlases();
-    registerAtlas(atlases);
-    registerAtlas(atlases, makeAtlasDef({ id: "other", src: "/other.png" }));
-    const cache = new ChunkMaterialCache({
-      atlases,
-      faceTemplates: new FaceTemplateTable()
-    });
-    const kept = cache.resolve(createGeometryKey("other"));
-
-    cache.invalidate("atlas");
-
-    assert.equal(cache.resolve(createGeometryKey("other")), kept);
-  });
-
-  it("rebuilds every material without a blockset id", () => {
-    const cache = makeCache();
-    const before = cache.resolve(createGeometryKey("atlas"));
-
+    assert.deepEqual(kept(materials), [false, false, false, true]);
+    const rebuilt = resolveAll();
     cache.invalidate();
+    assert.deepEqual(kept(rebuilt), [false, false, false, false]);
+  });
 
-    assert.notEqual(cache.resolve(createGeometryKey("atlas")), before);
+  it("draws opaque and far surfaces with depth, near blended ones without", () => {
+    const { resolve } = makeCache();
+    const cases: [BlockSurfaceOptions, far: boolean, transparent: boolean, side: THREE.Side][] = [
+      [{}, false, false, THREE.FrontSide],
+      [{ alphaMode: "blend" }, false, true, THREE.DoubleSide],
+      [{ alphaMode: "blend" }, true, false, THREE.DoubleSide]
+    ];
+    for (const [surface, far, transparent, side] of cases) {
+      const message = `${JSON.stringify(surface)}, far ${far}`;
+      const material = resolve(surface, far);
+      assert.equal(material.transparent, transparent, message);
+      assert.equal(material.depthWrite, !transparent, message);
+      assert.equal(material.side, side, message);
+      assert.equal(material.shadowSide, side, message);
+    }
+    const opaque = resolve();
+    assert.equal(opaque.alphaTest, 0);
+    assert.equal(opaque.map, null);
+    assert.ok("colorNode" in opaque && opaque.colorNode);
+  });
+
+  it("covers mask materials by alpha only when asked", () => {
+    assert.equal(makeCache().cache.alphaToCoverage, false);
+    for (const alphaToCoverage of [undefined, true]) {
+      const { resolve } = makeCache({ alphaToCoverage });
+      assert.deepEqual(
+        (["mask", "opaque", "blend"] as const).map((alphaMode) => resolve({ alphaMode }).alphaToCoverage),
+        [alphaToCoverage === true, false, false]
+      );
+    }
+  });
+
+  it("averages the tiles of a readable atlas unless switched off", () => {
+    for (const tileAveraging of [undefined, false]) {
+      const { cache, texture, resolve } = makeCache({ tileAveraging });
+      resolve();
+      assert.equal(cache.tileAveraging, tileAveraging ?? true);
+      assert.equal(AtlasAverages.peek(texture) !== undefined, tileAveraging ?? true);
+    }
   });
 });
 
-describe("ChunkMaterialCache — tile averaging", () => {
-  function readableAtlasCache(
-    tileAveraging?: boolean
-  ) {
-    const atlases = new BlocksetAtlases();
-    const texture = readableTexture();
-    registerAtlas(atlases, makeAtlasDef(), texture);
-    const cache = new ChunkMaterialCache({
-      atlases,
-      faceTemplates: new FaceTemplateTable(),
-      tileAveraging
-    });
+describe("ChunkMaterialCache material groups", () => {
+  const gold = { materialGroup: "gold" };
 
-    return { cache, texture };
-  }
-
-  it("builds the average table of a readable atlas by default", () => {
-    const { cache, texture } = readableAtlasCache();
-    assert.equal(cache.tileAveraging, true);
-
-    cache.resolve(createGeometryKey("atlas"));
-
-    assert.ok(AtlasAverages.peek(texture));
+  it("builds the view's material type, or a standard one with a defined group's finish", () => {
+    const { resolve } = makeCache({}, [{ id: "gold", roughness: 0.2, metalness: 1 }]);
+    assert.ok(resolve() instanceof THREE.MeshLambertMaterial);
+    assert.ok(resolve({ materialGroup: "unknown" }) instanceof THREE.MeshLambertMaterial);
+    assert.ok(makeCache({ type: "standard" }).resolve() instanceof THREE.MeshStandardMaterial);
+    const material = resolve(gold);
+    assert.ok(material instanceof THREE.MeshStandardMaterial);
+    assert.deepEqual([material.roughness, material.metalness], [0.2, 1]);
   });
 
-  it("skips the table when averaging is off", () => {
-    const { cache, texture } = readableAtlasCache(false);
+  it("hands each new material to the customizer once, after the finish", () => {
+    const seen: string[] = [];
+    const { resolve } = makeCache({
+      customizer: (material, blocksetId) => {
+        assert.ok(material instanceof THREE.MeshStandardMaterial);
+        seen.push(`${blocksetId} ${material.metalness}`);
+      }
+    }, [{ id: "gold", metalness: 1 }]);
+    resolve(gold);
+    resolve(gold);
+    assert.deepEqual(seen, ["atlas 1"]);
+  });
 
-    cache.resolve(createGeometryKey("atlas"));
+  it("updates a finish in place, evicting materials only when their kind changes", () => {
+    const { cache, materialGroups, resolve } = makeCache();
+    const plain = resolve();
+    const steps: [group: Omit<MaterialGroupJSON, "id"> | null, evicted: boolean, relief: boolean][] = [
+      [{}, true, true],
+      [{ metalness: 1, normalScale: 2 }, false, true],
+      [{ normalScale: 0 }, true, false],
+      [{ normalScale: 1 }, true, true],
+      [null, true, true]
+    ];
+    for (const [group, evicted, relief] of steps) {
+      const message = JSON.stringify(group);
+      const before = resolve(gold);
+      if (group === null) {
+        materialGroups.remove("gold");
+      }
+      else {
+        materialGroups.define({ id: "gold", ...group });
+      }
+      assert.equal(cache.refreshGroup("gold"), evicted, message);
+      const after = resolve(gold);
+      assert.equal(after !== before, evicted, message);
+      assert.equal(hasRelief(after), relief, message);
+      assert.equal(after instanceof THREE.MeshStandardMaterial, group !== null, message);
+      if (after instanceof THREE.MeshStandardMaterial && relief) {
+        assert.equal(after.metalness, group?.metalness ?? 0, message);
+        assert.equal(after.normalScale.x, group?.normalScale ?? 1, message);
+      }
+    }
+    assert.equal(resolve(), plain);
+  });
 
-    assert.equal(AtlasAverages.peek(texture), undefined);
+  it("perturbs normals near the camera only, where the blockset has a normal texture", () => {
+    const { resolve } = makeCache();
+    assert.equal(hasRelief(resolve()), true);
+    assert.equal(hasRelief(resolve({}, true)), false);
+    assert.equal(hasRelief(resolve({}, false, "flat")), false);
+  });
+});
+
+describe("ChunkMaterialCache release", () => {
+  it("disposes the oldest released material past sixteen idle ones", () => {
+    const { cache, resolve } = makeCache();
+    const disposed: THREE.Material[] = [];
+    const materials = Array.from({ length: kIdleMaterials + 3 }, (_, index) => {
+      const material = resolve({ alphaMode: "mask", alphaCutoff: index / 100 });
+      material.addEventListener("dispose", () => disposed.push(material));
+      cache.retain(material);
+
+      return material;
+    });
+    const [reused, shared, oldest] = materials;
+    cache.release(reused);
+    assert.equal(resolve({ alphaMode: "mask", alphaCutoff: 0 }), reused);
+    cache.retain(reused);
+    cache.retain(shared);
+    for (const material of materials.slice(1)) {
+      assert.deepEqual(disposed, []);
+      cache.release(material);
+    }
+    assert.deepEqual(disposed, [oldest]);
+    assert.notEqual(resolve({ alphaMode: "mask", alphaCutoff: 0.02 }), oldest);
   });
 });

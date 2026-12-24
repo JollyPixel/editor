@@ -64,21 +64,20 @@ export function attachRuntimeSession(
     );
   }
 
-  if (settings.renderOnDemand) {
+  const view = canvas.ownerDocument.defaultView;
+  if (settings.renderOnDemand && view !== null) {
     watchPageActivity(
       canvas,
+      view,
       () => loop.invalidate(),
       signal
     );
-    const view = canvas.ownerDocument.defaultView;
-    if (view !== null) {
-      watchGamepadActivity(
-        host.world.input.gamepad,
-        loop,
-        view,
-        signal
-      );
-    }
+    watchGamepadActivity(
+      host.world.input.gamepad,
+      loop,
+      view,
+      signal
+    );
   }
 
   if (settings.suspendWhenHidden) {

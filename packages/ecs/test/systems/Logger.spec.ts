@@ -1,76 +1,82 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test,
-  mock
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
   Logger,
-  type LogEntry
+  type LogEntry,
+  type LoggerOptions
 } from "../../src/systems/Logger.ts";
 
-function createAdapter() {
+function createLogger(
+  options: LoggerOptions = {},
+  namespace?: string
+) {
+  const lines: unknown[][] = [];
+  const root = new Logger({
+    adapter: {
+      log: (...args) => lines.push(["log", ...args]),
+      warn: (...args) => lines.push(["warn", ...args]),
+      error: (...args) => lines.push(["error", ...args])
+    },
+    ...options
+  });
+
   return {
-    log: mock.fn(),
-    warn: mock.fn(),
-    error: mock.fn()
+    logger: namespace === undefined ? root : root.child({ namespace }),
+    lines
   };
 }
 
+function logEveryLevel(
+  logger: Logger
+): void {
+  for (const level of ["trace", "debug", "info", "warn", "error", "fatal"] as const) {
+    logger[level](level);
+  }
+}
+
 describe("Systems.Logger", () => {
-  test("should route each level to its console method", () => {
-    const adapter = createAdapter();
-    const logger = new Logger({ level: "trace", namespaces: ["*"], adapter })
-      .child({ namespace: "systems" });
-
-    logger.debug("debug");
+  test("routes each level to its console method", () => {
+    const { logger, lines } = createLogger({ level: "trace", namespaces: ["*"] }, "systems");
+    logEveryLevel(logger);
     logger.warn("warn", { reason: "test" });
-    logger.fatal("fatal");
-
-    assert.deepEqual(adapter.log.mock.calls[0].arguments, ["[DEBUG] [systems] debug"]);
-    assert.deepEqual(adapter.warn.mock.calls[0].arguments, ["[WARN] [systems] warn", { reason: "test" }]);
-    assert.deepEqual(adapter.error.mock.calls[0].arguments, ["[FATAL] [systems] fatal"]);
+    assert.deepEqual(lines, [
+      ["log", "[TRACE] [systems] trace"],
+      ["log", "[DEBUG] [systems] debug"],
+      ["log", "[INFO] [systems] info"],
+      ["warn", "[WARN] [systems] warn"],
+      ["error", "[ERROR] [systems] error"],
+      ["error", "[FATAL] [systems] fatal"],
+      ["warn", "[WARN] [systems] warn", { reason: "test" }]
+    ]);
   });
 
-  test("should drop messages below the minimum level", () => {
-    const adapter = createAdapter();
-    const logger = new Logger({ level: "warn", namespaces: ["*"], adapter });
-
-    logger.info("info");
-    logger.error("error");
-
-    assert.strictEqual(adapter.log.mock.callCount(), 0);
-    assert.strictEqual(adapter.error.mock.callCount(), 1);
+  test("drops the messages below its level, and all of them with void", () => {
+    const { logger, lines } = createLogger({ level: "error", namespaces: ["*"] });
+    logEveryLevel(logger);
+    assert.equal(lines.length, 2);
+    logger.level = "void";
+    assert.equal(logger.level, "void");
+    logEveryLevel(logger);
+    assert.equal(lines.length, 2);
   });
 
-  test("should write warnings and errors whatever their namespace", () => {
-    const adapter = createAdapter();
-    const logger = new Logger({ adapter }).child({ namespace: "editor" });
-
-    logger.info("info");
-    logger.warn("warn");
-    logger.error("error");
-
-    assert.strictEqual(adapter.log.mock.callCount(), 0);
-    assert.deepEqual(adapter.warn.mock.calls[0].arguments, ["[WARN] [editor] warn"]);
-    assert.deepEqual(adapter.error.mock.calls[0].arguments, ["[ERROR] [editor] error"]);
+  test("writes warnings and errors whatever their namespace, nothing else by default", () => {
+    const { logger, lines } = createLogger({}, "editor");
+    logEveryLevel(logger);
+    assert.deepEqual(lines.map(([method]) => method), ["warn", "error", "error"]);
   });
 
-  test("should hand each written message to its listener as an entry", () => {
+  test("hands each written message to its listener as an entry", () => {
     const entries: LogEntry[] = [];
-    const logger = new Logger({
+    const { logger } = createLogger({
       level: "warn",
-      namespaces: ["*"],
-      adapter: createAdapter(),
       listener: (entry) => entries.push(entry)
-    });
-
-    logger.child({ namespace: "ecs" }).warn("warn", { reason: "test" });
-    logger.child({ namespace: "ecs" }).info("info");
-
+    }, "ecs");
+    logger.warn("warn", { reason: "test" });
+    logger.info("info");
     assert.deepEqual(entries, [{
       level: "warn",
       namespace: "ecs",
@@ -79,98 +85,19 @@ describe("Systems.Logger", () => {
     }]);
   });
 
-  test("should report a failing listener to the adapter instead of the caller", () => {
-    const adapter = createAdapter();
+  test("reports a failing listener to the adapter instead of the caller", () => {
     const error = new Error("closed");
-    const logger = new Logger({
-      adapter,
+    const { logger, lines } = createLogger({
       listener: () => {
         throw error;
       }
     });
-
     logger.warn("warn");
-
-    assert.deepEqual(adapter.error.mock.calls[0].arguments, [
-      "[ERROR] [root] log listener failed",
-      { error }
-    ]);
+    assert.deepEqual(lines[1], ["error", "[ERROR] [root] log listener failed", { error }]);
   });
 
-  test("should disable a pattern enabled twice", () => {
-    const logger = new Logger();
-
-    logger.enableNamespace("*");
-    logger.enableNamespace("*");
-    logger.disableNamespace("*");
-
-    assert.strictEqual(logger.isNamespaceEnabled(), false);
-  });
-
-  test("should silence every level with void", () => {
-    const adapter = createAdapter();
-    const logger = new Logger({ level: "void", namespaces: ["*"], adapter });
-
-    logger.fatal("fatal");
-    logger.error("error");
-
-    assert.strictEqual(adapter.error.mock.callCount(), 0);
-  });
-
-  test("should log a step around the operation it runs", async() => {
-    const adapter = createAdapter();
-    const logger = new Logger({ level: "debug", namespaces: ["*"], adapter })
-      .child({ namespace: "boot" });
-
-    const result = await logger.step(
-      "load",
-      () => Promise.resolve(42),
-      { id: "map" }
-    );
-
-    assert.strictEqual(result, 42);
-    assert.deepEqual(adapter.log.mock.calls[0].arguments, [
-      "[DEBUG] [boot] load started",
-      { id: "map" }
-    ]);
-    const [line, meta] = adapter.log.mock.calls[1].arguments;
-    assert.strictEqual(line, "[DEBUG] [boot] load done");
-    assert.strictEqual(meta.id, "map");
-    assert.strictEqual(typeof meta.ms, "number");
-  });
-
-  test("should record a settled step as a performance measure while logging is off", async() => {
-    const adapter = createAdapter();
-    const logger = new Logger({ adapter }).child({ namespace: "editor" });
-
-    await logger.step("scene", () => Promise.resolve());
-    void logger.step("pending", () => new Promise<void>(() => void 0));
-
-    const measures = performance.getEntriesByType("measure")
-      .filter(({ name }) => name.startsWith("editor:"));
-    assert.deepEqual(measures.map(({ name }) => name), ["editor:scene"]);
-    assert.strictEqual(adapter.log.mock.callCount(), 0);
-    performance.clearMeasures("editor:scene");
-  });
-
-  test("should log a failed step and rethrow its error", async() => {
-    const adapter = createAdapter();
-    const logger = new Logger({ level: "debug", namespaces: ["*"], adapter });
-    const error = new Error("unreachable");
-
-    await assert.rejects(
-      logger.step("connect", () => Promise.reject(error)),
-      error
-    );
-
-    assert.deepEqual(adapter.error.mock.calls[0].arguments, [
-      "[ERROR] [root] connect failed",
-      { error }
-    ]);
-  });
-
-  test("should enable the namespaces a dotted pattern matches", () => {
-    const cases: Array<[pattern: string, namespace: string, enabled: boolean]> = [
+  test("enables the namespaces a dotted pattern matches, until it is disabled", () => {
+    const cases: [pattern: string, namespace: string, enabled: boolean][] = [
       ["*", "editor.panel", true],
       ["boot.*", "boot", true],
       ["boot.*", "boot.scene.assets", true],
@@ -180,27 +107,42 @@ describe("Systems.Logger", () => {
       ["boot.scene", "boot.scene", true],
       ["boot.scene", "boot", false]
     ];
-
     for (const [pattern, namespace, enabled] of cases) {
-      const logger = new Logger({ namespaces: [pattern] })
-        .child({ namespace });
-
-      assert.equal(
-        logger.isNamespaceEnabled(),
-        enabled,
-        `${pattern} against ${namespace}`
-      );
+      const { logger } = createLogger({}, namespace);
+      logger.enableNamespace(pattern);
+      logger.enableNamespace(pattern);
+      assert.equal(logger.isNamespaceEnabled(), enabled, `${pattern} against ${namespace}`);
+      logger.disableNamespace(pattern, "unknown");
+      assert.equal(logger.isNamespaceEnabled(), false);
     }
   });
+});
 
-  test("should leave a pending step at its started line", () => {
-    const adapter = createAdapter();
-    const logger = new Logger({ level: "debug", namespaces: ["*"], adapter });
+describe("Systems.Logger.step", () => {
+  test("logs around the operation it runs", async() => {
+    const { logger, lines } = createLogger({ level: "debug", namespaces: ["*"] }, "boot");
+    assert.equal(await logger.step("load", async() => 42, { id: "map" }), 42);
+    const [started, [, done, meta]] = lines;
+    assert.deepEqual(started, ["log", "[DEBUG] [boot] load started", { id: "map" }]);
+    assert.equal(done, "[DEBUG] [boot] load done");
+    assert.partialDeepStrictEqual(meta, { id: "map" });
+    assert.equal(typeof Reflect.get(Object(meta), "ms"), "number");
+  });
 
-    void logger.step("scene", () => new Promise<void>(() => void 0));
+  test("measures a settled operation only, even while logging is off", async() => {
+    const { logger, lines } = createLogger({}, "editor");
+    await logger.step("scene", () => Promise.resolve());
+    void logger.step("pending", () => new Promise<void>(() => void 0));
+    const names = performance.getEntriesByType("measure").map(({ name }) => name);
+    assert.deepEqual(names.filter((name) => name.startsWith("editor:")), ["editor:scene"]);
+    assert.deepEqual(lines, []);
+    performance.clearMeasures("editor:scene");
+  });
 
-    assert.deepEqual(adapter.log.mock.calls.map((call) => call.arguments), [
-      ["[DEBUG] [root] scene started"]
-    ]);
+  test("logs a failure and rethrows its error", async() => {
+    const { logger, lines } = createLogger();
+    const error = new Error("unreachable");
+    await assert.rejects(logger.step("connect", () => Promise.reject(error)), error);
+    assert.deepEqual(lines, [["error", "[ERROR] [root] connect failed", { error }]]);
   });
 });

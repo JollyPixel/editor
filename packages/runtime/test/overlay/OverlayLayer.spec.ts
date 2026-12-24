@@ -1,197 +1,113 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import {
+  describe,
+  test,
+  type TestContext
+} from "node:test";
 
 // Import Internal Dependencies
-import { OverlayLayer } from "../../src/overlay/OverlayLayer.ts";
-import { stubProperty } from "../helpers/stubProperty.ts";
+import {
+  OverlayLayer,
+  type OverlayLayerOptions
+} from "../../src/overlay/OverlayLayer.ts";
+import { mount } from "../helpers/createRuntime.ts";
+import { fakeObservers } from "../helpers/fakeObservers.ts";
 
-// CONSTANTS
-const kObservers: Array<FakeResizeObserver> = [];
+function createLayer(
+  t: TestContext,
+  options?: OverlayLayerOptions
+) {
+  const canvas = mount(t, document.createElement("canvas"));
+  const layer = new OverlayLayer(canvas, options);
+  t.after(() => layer.dispose());
 
-class FakeResizeObserver {
-  observing = false;
-
-  constructor() {
-    kObservers.push(this);
-  }
-
-  observe(): void {
-    this.observing = true;
-  }
-
-  disconnect(): void {
-    this.observing = false;
-  }
+  return { canvas, layer };
 }
 
 describe("OverlayLayer", () => {
-  stubProperty(window, "ResizeObserver", FakeResizeObserver);
-  test("fills a container element without tracking", () => {
-    const container = document.createElement("div");
-    const canvas = createCanvas(container);
-    const observerCount = kObservers.length;
-
-    const layer = new OverlayLayer(canvas, {
-      container
-    });
-
-    try {
-      assert.strictEqual(layer.element.parentElement, container);
-      assert.strictEqual(layer.element.style.position, "absolute");
-      assert.strictEqual(layer.element.style.top, "0px");
-      assert.strictEqual(layer.element.style.right, "0px");
-      assert.strictEqual(layer.element.style.bottom, "0px");
-      assert.strictEqual(layer.element.style.left, "0px");
-      assert.strictEqual(kObservers.length, observerCount);
-    }
-    finally {
-      layer.dispose();
-      container.remove();
-    }
-  });
-
-  test("resolves a container selector", () => {
-    const container = document.createElement("section");
+  test("fills a container given as an element or a selector, without tracking", (t) => {
+    const observers = fakeObservers(t, window, "ResizeObserver");
+    const container = mount(t, document.createElement("section"));
     container.id = "viewport";
-    const canvas = createCanvas(container);
 
-    const layer = new OverlayLayer(canvas, {
-      container: "#viewport"
-    });
+    for (const target of [container, "#viewport"]) {
+      const { layer } = createLayer(t, { container: target });
+      const { position, top, right, bottom, left } = layer.element.style;
 
-    try {
-      assert.strictEqual(layer.element.parentElement, container);
+      assert.equal(layer.element.parentElement, container);
+      assert.deepEqual([position, top, right, bottom, left], ["absolute", "0px", "0px", "0px", "0px"]);
     }
-    finally {
-      layer.dispose();
-      container.remove();
-    }
+    assert.equal(observers.size, 0);
+    assert.throws(() => createLayer(t, { container: "#missing" }), /"#missing" was found/);
   });
 
-  test("rejects a selector that matches nothing", () => {
-    const canvas = createCanvas();
+  test("tracks the canvas rectangle until disposed", (t) => {
+    const observers = fakeObservers(t, window, "ResizeObserver");
+    const { canvas, layer } = createLayer(t);
+    const { style } = layer.element;
+    assert.equal(style.position, "fixed");
+    assert.equal(style.pointerEvents, "none");
 
-    try {
-      assert.throws(
-        () => new OverlayLayer(canvas, {
-          container: "#missing"
-        }),
-        {
-          message: "No element matching the selector " +
-            "\"#missing\" was found."
-        }
-      );
-    }
-    finally {
-      canvas.remove();
-    }
-  });
-
-  test("anchors mounted content inside a slot", () => {
-    const canvas = createCanvas();
-    const layer = new OverlayLayer(canvas);
-    const content = document.createElement("span");
-
-    try {
-      const mounted = layer.mount(content, {
-        position: "bottom-right",
-        inset: 16,
-        interactive: true
-      });
-      const slot = content.parentElement;
-      assert.ok(slot);
-      assert.strictEqual(slot.parentElement, layer.element);
-      assert.strictEqual(slot.style.position, "absolute");
-      assert.strictEqual(slot.style.right, "16px");
-      assert.strictEqual(slot.style.bottom, "16px");
-      assert.strictEqual(slot.style.top, "");
-      assert.strictEqual(slot.style.left, "");
-      assert.strictEqual(slot.style.pointerEvents, "auto");
-      assert.strictEqual(slot.style.maxWidth, "calc(100% - 32px)");
-
-      mounted.dispose();
-      assert.strictEqual(slot.isConnected, false);
-      assert.strictEqual(layer.element.childElementCount, 0);
-    }
-    finally {
-      layer.dispose();
-      canvas.remove();
-    }
-  });
-
-  test("defaults mounted content to a passive top-left slot", () => {
-    const canvas = createCanvas();
-    const layer = new OverlayLayer(canvas);
-    const content = document.createElement("span");
-
-    try {
-      layer.mount(content);
-      const slot = content.parentElement;
-      assert.ok(slot);
-      assert.strictEqual(slot.style.top, "8px");
-      assert.strictEqual(slot.style.left, "8px");
-      assert.strictEqual(slot.style.pointerEvents, "none");
-    }
-    finally {
-      layer.dispose();
-      canvas.remove();
-    }
-  });
-
-  test("stops tracking and detaches once disposed", () => {
-    const canvas = createCanvas();
-    let calls = 0;
-    canvas.getBoundingClientRect = () => {
-      calls++;
-
-      return createRect(0, 0, 100, 100);
-    };
-
-    const layer = new OverlayLayer(canvas);
-    const observer = kObservers.at(-1);
-    layer.dispose();
-    const callsAfterDispose = calls;
-
+    let x = 0;
+    canvas.getBoundingClientRect = () => new DOMRect(++x, 20, 300, 40);
+    const [observer] = observers;
+    observer.notify();
+    assert.deepEqual(
+      [style.left, style.top, style.width, style.height],
+      ["1px", "20px", "300px", "40px"]
+    );
     window.dispatchEvent(new window.Event("resize"));
-    window.dispatchEvent(new window.Event("scroll"));
+    assert.equal(style.left, "2px");
+    canvas.dispatchEvent(new window.Event("scroll"));
+    assert.equal(style.left, "3px");
 
-    assert.strictEqual(layer.element.isConnected, false);
-    assert.strictEqual(observer?.observing, false);
-    assert.strictEqual(calls, callsAfterDispose);
+    layer.dispose();
+    window.dispatchEvent(new window.Event("resize"));
+    canvas.dispatchEvent(new window.Event("scroll"));
+    assert.equal(x, 3);
+    assert.equal(observers.size, 0);
+    assert.equal(layer.element.isConnected, false);
+  });
 
-    canvas.remove();
+  test("mounts content in a passive top-left slot by default", (t) => {
+    const { layer } = createLayer(t);
+    const content = document.createElement("span");
+    const mounted = layer.mount(content);
+    const slot = content.parentElement;
+    assert.ok(slot);
+
+    assert.equal(slot.parentElement, layer.element);
+    const { position, top, left, pointerEvents, maxWidth, maxHeight } = slot.style;
+    assert.deepEqual([position, top, left, pointerEvents], ["absolute", "8px", "8px", "none"]);
+    assert.deepEqual([maxWidth, maxHeight], ["calc(100% - 16px)", "calc(100% - 16px)"]);
+
+    mounted.dispose();
+    assert.equal(layer.element.childElementCount, 0);
+  });
+
+  test("anchors an interactive slot to every position", (t) => {
+    const { layer } = createLayer(t);
+
+    for (const [position, ...expected] of [
+      ["top-left", "12px", "", "", "12px", ""],
+      ["top-center", "12px", "", "", "50%", "translate(-50%, 0)"],
+      ["top-right", "12px", "12px", "", "", ""],
+      ["middle-left", "50%", "", "", "12px", "translate(0, -50%)"],
+      ["center", "50%", "", "", "50%", "translate(-50%, -50%)"],
+      ["middle-right", "50%", "12px", "", "", "translate(0, -50%)"],
+      ["bottom-left", "", "", "12px", "12px", ""],
+      ["bottom-center", "", "", "12px", "50%", "translate(-50%, 0)"],
+      ["bottom-right", "", "12px", "12px", "", ""]
+    ] as const) {
+      const content = document.createElement("span");
+      layer.mount(content, { position, inset: 12, interactive: true });
+      const slot = content.parentElement;
+      assert.ok(slot);
+
+      const { top, right, bottom, left, transform, pointerEvents } = slot.style;
+      assert.deepEqual([top, right, bottom, left, transform], expected, position);
+      assert.equal(pointerEvents, "auto");
+    }
   });
 });
-
-function createCanvas(
-  parent: HTMLElement = document.body
-): HTMLCanvasElement {
-  if (parent !== document.body && !parent.isConnected) {
-    document.body.appendChild(parent);
-  }
-
-  const canvas = document.createElement("canvas");
-  parent.appendChild(canvas);
-
-  return canvas;
-}
-
-function createRect(
-  x: number,
-  y: number,
-  width: number,
-  height: number
-): DOMRect {
-  return {
-    x,
-    y,
-    width,
-    height,
-    top: y,
-    left: x,
-    right: x + width,
-    bottom: y + height,
-    toJSON: () => null
-  };
-}

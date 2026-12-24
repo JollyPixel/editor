@@ -1,18 +1,15 @@
-// Import Node.js Dependencies
-import { mock } from "node:test";
-
 // Import Third-party Dependencies
 import type { AssetReferenceData } from "@jolly-pixel/asset";
 
 // Import Internal Dependencies
-import { Logger } from "../../../src/systems/Logger.ts";
 import type {
   JSONObject,
   SceneActorFile,
-  EnvironmentReferenceData,
   SceneComponentFile,
-  SceneFile
-} from "../../../src/systems/scene/file/SceneFile.ts";
+  ScenePrefabFile,
+  ScenePrefabs,
+  SceneTemplateFile
+} from "../../../src/systems/scene/file/index.ts";
 
 export function createActorFile(
   id: string,
@@ -23,14 +20,33 @@ export function createActorFile(
     name: id,
     parentId: null,
     visible: true,
-    transform: {
-      position: { x: 0, y: 0, z: 0 },
-      rotation: { x: 0, y: 0, z: 0 },
-      scale: { x: 1, y: 1, z: 1 }
-    },
+    transform: transformAt(0, 0, 0),
     components: [],
     ...overrides
   };
+}
+
+export function transformAt(
+  x: number,
+  y: number,
+  z: number
+): SceneActorFile["transform"] {
+  return {
+    position: { x, y, z },
+    rotation: { x: 0, y: 0, z: 0 },
+    scale: { x: 1, y: 1, z: 1 }
+  };
+}
+
+export function createPrefabInstance(
+  id: string,
+  sceneId: string,
+  overrides?: SceneActorFile["overrides"]
+): SceneActorFile {
+  return createActorFile(id, {
+    prefab: { id: sceneId, kind: "scene" },
+    overrides
+  });
 }
 
 export function createComponentFile(
@@ -39,40 +55,30 @@ export function createComponentFile(
   data: JSONObject = {},
   assets: Record<string, AssetReferenceData | null> = {}
 ): SceneComponentFile {
+  return { id, type, data, assets };
+}
+
+export function createTemplateFile(
+  id: string,
+  content: Partial<SceneTemplateFile> = {}
+): SceneTemplateFile {
   return {
     id,
-    type,
-    data,
-    assets
+    name: id,
+    components: [],
+    actors: [],
+    ...content
   };
 }
 
-export function createSceneFile(
-  actors: SceneActorFile[],
-  environment: EnvironmentReferenceData | null = null
-): SceneFile {
+export function createPrefabs(
+  scenes: Readonly<Record<string, SceneActorFile[] | ScenePrefabFile>>
+): ScenePrefabs {
   return {
-    version: 1,
-    environment,
-    actors
-  };
-}
+    find: (sceneId) => {
+      const scene = scenes[sceneId] ?? null;
 
-export function createWarningLogger() {
-  const adapter = {
-    log: mock.fn(),
-    warn: mock.fn(),
-    error: mock.fn()
-  };
-  const logger = new Logger({
-    level: "warn",
-    namespaces: ["*"],
-    adapter
-  });
-
-  return {
-    logger,
-    warnings: () => adapter.warn.mock.calls.map((call) => call.arguments),
-    errors: () => adapter.error.mock.calls.map((call) => call.arguments)
+      return Array.isArray(scene) ? { actors: scene } : scene;
+    }
   };
 }

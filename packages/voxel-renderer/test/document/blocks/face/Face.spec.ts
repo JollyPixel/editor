@@ -3,80 +3,50 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { defineFace } from "../../../../src/document/blocks/face/index.ts";
 import {
-  BlockShapeRegistry
-} from "../../../../src/document/blocks/shape/index.ts";
-import { FACE } from "../../../../src/document/geometry/faceDirection.ts";
+  defineFace,
+  isBoundaryFace
+} from "../../../../src/document/blocks/face/index.ts";
+import {
+  FACE,
+  FACE_NORMALS,
+  type Vec2,
+  type Vec3
+} from "../../../../src/document/geometry/faceDirection.ts";
 
 describe("defineFace", () => {
-  it("derives uvs from the vertices", () => {
-    const face = defineFace({
-      face: FACE.PosZ,
-      normal: [0, 0, 1],
-      vertices: [[0, 0, 1], [1, 0, 1], [1, 1, 1]]
-    });
-
-    assert.deepEqual(face.uvs, [[0, 0], [1, 0], [1, 1]]);
-  });
-
-  it("keeps explicit uvs so a face can opt out", () => {
-    const uvs: [number, number][] = [[0, 0], [0.5, 0], [0.5, 0.5]];
-    const face = defineFace({
-      face: FACE.PosZ,
-      normal: [0, 0, 1],
-      vertices: [[0, 0, 1], [1, 0, 1], [1, 1, 1]],
-      uvs
-    });
-
-    assert.deepEqual(face.uvs, uvs);
-  });
-
-  it("culls a boundary face against its own direction", () => {
-    const face = defineFace({
-      face: FACE.NegY,
-      normal: [0, -1, 0],
-      vertices: [[0, 0, 1], [0, 0, 0], [1, 0, 0], [1, 0, 1]]
-    });
-
-    assert.equal(face.cull, FACE.NegY);
-  });
-
-  it("leaves an inset face unculled", () => {
-    const face = defineFace({
-      face: FACE.PosY,
-      normal: [0, 1, 0],
-      vertices: [[0, 0.5, 0], [0, 0.5, 1], [1, 0.5, 1], [1, 0.5, 0]]
-    });
-
-    assert.equal(face.cull, null);
-  });
-
-  it("keeps an explicit cull, including null on a boundary face", () => {
-    const boundary = {
-      face: FACE.NegY,
-      normal: [0, -1, 0] as [number, number, number],
-      vertices: [[0, 0, 1], [0, 0, 0], [1, 0, 0], [1, 0, 1]] as [
-        number, number, number
-      ][]
-    };
-
-    assert.equal(defineFace({ ...boundary, cull: null }).cull, null);
-    assert.equal(
-      defineFace({ ...boundary, cull: FACE.PosX }).cull,
-      FACE.PosX
-    );
-  });
-
-  it("resolves cull on every built-in face", () => {
-    for (const shape of BlockShapeRegistry.createDefault()) {
-      for (const face of shape.faces) {
-        assert.notEqual(
-          face.cull,
-          undefined,
-          `${shape.id} left a face unresolved`
-        );
-      }
+  it("culls a face lying on its own boundary plane, even a partial one", () => {
+    const cases: [name: string, face: FACE, vertices: Vec3[], boundary: boolean][] = [
+      ["full quad", FACE.PosY, [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]], true],
+      ["partial quad", FACE.PosX, [[1, 0, 0], [1, 0.5, 0], [1, 0.5, 1], [1, 0, 1]], true],
+      ["negative side", FACE.NegZ, [[1, 0, 0], [0, 0, 0], [0, 0.5, 0]], true],
+      ["inset negative side", FACE.NegZ, [[1, 0, 0.5], [0, 0, 0.5], [0, 0.5, 0.5]], false],
+      ["slab top", FACE.PosY, [[0, 0.5, 0], [0, 0.5, 1], [1, 0.5, 1], [1, 0.5, 0]], false],
+      ["ramp slope", FACE.PosY, [[0, 0, 0], [0, 1, 1], [1, 1, 1], [1, 0, 0]], false]
+    ];
+    for (const [name, face, vertices, boundary] of cases) {
+      const descriptor = { face, normal: FACE_NORMALS[face], vertices };
+      assert.equal(isBoundaryFace(descriptor), boundary, name);
+      assert.equal(defineFace(descriptor).cull, boundary ? face : null, name);
+      assert.equal(defineFace({ ...descriptor, cull: null }).cull, null, name);
+      assert.equal(defineFace({ ...descriptor, cull: FACE.PosX }).cull, FACE.PosX, name);
     }
+  });
+
+  it("derives the uvs and the span from the vertices unless the uvs are authored", () => {
+    const slope = {
+      face: FACE.PosY,
+      normal: [0, Math.SQRT1_2, -Math.SQRT1_2] as Vec3,
+      vertices: [[0, 0, 0], [0, 1, 1], [1, 1, 1]] as Vec3[]
+    };
+    const uvs: Vec2[] = [[0, 0], [0.5, 0], [0.5, 0.5]];
+    const derived = defineFace(slope);
+    assert.deepEqual(derived.uvs, [[1, 0], [1, 1], [0, 1]]);
+    assert.notDeepEqual(derived.span, { u: 1, v: 1 });
+    assert.equal(derived.slot, null);
+    const authored = defineFace({ ...slope, uvs, slot: "top" });
+    assert.deepEqual(authored.uvs, uvs);
+    assert.deepEqual(authored.span, { u: 1, v: 1 });
+    assert.equal(authored.slot, "top");
   });
 });

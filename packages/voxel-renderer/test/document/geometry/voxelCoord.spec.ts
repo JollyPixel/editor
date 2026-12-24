@@ -5,107 +5,43 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import { floorVoxelPosition, resolveSurfaceCell } from "../../../src/document/geometry/index.ts";
 
-// CONSTANTS
-const kSqrt2Over2 = Math.SQRT2 / 2;
+type Coord = [number, number, number];
+
+function toCoord(
+  [x, y, z]: Coord
+) {
+  return Object.freeze({ x, y, z });
+}
 
 describe("floorVoxelPosition", () => {
-  it("keeps a point already on a cell corner", () => {
-    assert.deepEqual(
-      floorVoxelPosition({ x: 3, y: 1, z: 4 }),
-      { x: 3, y: 1, z: 4 }
-    );
-  });
-
-  it("takes the cell a point falls inside", () => {
-    assert.deepEqual(
-      floorVoxelPosition({ x: 3.2, y: 1.9, z: 4.7 }),
-      { x: 3, y: 1, z: 4 }
-    );
-  });
-
-  it("walks away from zero on negative coordinates", () => {
-    assert.deepEqual(
-      floorVoxelPosition({ x: -0.2, y: -1.5, z: -33 }),
-      { x: -1, y: -2, z: -33 }
-    );
+  it("takes the cell a point falls inside, away from zero on negative coordinates", () => {
+    const cases: [point: Coord, cell: Coord][] = [
+      [[3, 1, 4], [3, 1, 4]],
+      [[3.2, 1.9, 4.7], [3, 1, 4]],
+      [[-0.2, -1.5, -33], [-1, -2, -33]]
+    ];
+    for (const [point, cell] of cases) {
+      assert.deepEqual(floorVoxelPosition(toCoord(point)), toCoord(cell), String(point));
+    }
   });
 });
 
 describe("resolveSurfaceCell", () => {
-  const point = { x: 3.2, y: 1, z: 4.7 };
-  const up = { x: 0, y: 1, z: 0 };
-
-  it("takes the free cell in front of the surface", () => {
-    assert.deepEqual(
-      resolveSurfaceCell(point, up, "front"),
-      { x: 3, y: 1, z: 4 }
-    );
-  });
-
-  it("takes the cell the surface belongs to on the back side", () => {
-    assert.deepEqual(
-      resolveSurfaceCell(point, up, "back"),
-      { x: 3, y: 0, z: 4 }
-    );
-  });
-
-  it("defaults to the front side", () => {
-    assert.deepEqual(
-      resolveSurfaceCell(point, up),
-      resolveSurfaceCell(point, up, "front")
-    );
-  });
-
-  it("steps along whichever axis the normal points down", () => {
-    const face = { x: 5, y: 2.5, z: 2.5 };
-
-    assert.deepEqual(
-      resolveSurfaceCell(face, { x: 1, y: 0, z: 0 }, "front"),
-      { x: 5, y: 2, z: 2 }
-    );
-    assert.deepEqual(
-      resolveSurfaceCell(face, { x: 1, y: 0, z: 0 }, "back"),
-      { x: 4, y: 2, z: 2 }
-    );
-  });
-
-  it("resolves a ramp slope hit to the ramp cell, whatever the height", () => {
-    const slope = { x: 0, y: kSqrt2Over2, z: -kSqrt2Over2 };
-
-    assert.deepEqual(
-      resolveSurfaceCell({ x: 3.5, y: 2.3, z: 4.7 }, slope, "back"),
-      { x: 3, y: 2, z: 4 }
-    );
-    assert.deepEqual(
-      resolveSurfaceCell({ x: 3.5, y: 2.9, z: 4.1 }, slope, "back"),
-      { x: 3, y: 2, z: 4 }
-    );
-  });
-
-  it("stacks on top of a ramp slope rather than inside it", () => {
-    const slope = { x: 0, y: kSqrt2Over2, z: -kSqrt2Over2 };
-
-    assert.deepEqual(
-      resolveSurfaceCell({ x: 3.5, y: 2.3, z: 4.7 }, slope, "front"),
-      { x: 3, y: 3, z: 4 }
-    );
-  });
-
-  it("steps one cell at most, however slanted the normal is", () => {
-    const normal = { x: 0.6, y: 0.5, z: 0.62 };
-
-    assert.deepEqual(
-      resolveSurfaceCell({ x: 1.5, y: 1.5, z: 1.5 }, normal),
-      { x: 1, y: 1, z: 2 }
-    );
-  });
-
-  it("leaves the point and normal it reads untouched", () => {
-    const readPoint = { x: 3.2, y: 1, z: 4.7 };
-    const readNormal = { x: 0, y: 1, z: 0 };
-    resolveSurfaceCell(readPoint, readNormal, "back");
-
-    assert.deepEqual(readPoint, { x: 3.2, y: 1, z: 4.7 });
-    assert.deepEqual(readNormal, { x: 0, y: 1, z: 0 });
+  it("takes the free cell in front of the surface and the solid one behind it", () => {
+    const slope: Coord = [0, Math.SQRT1_2, -Math.SQRT1_2];
+    const cases: [name: string, point: Coord, normal: Coord, front: Coord, back: Coord][] = [
+      ["top", [3.2, 1, 4.7], [0, 1, 0], [3, 1, 4], [3, 0, 4]],
+      ["side", [5, 2.5, 2.5], [1, 0, 0], [5, 2, 2], [4, 2, 2]],
+      ["low on a ramp", [3.5, 2.3, 4.7], slope, [3, 3, 4], [3, 2, 4]],
+      ["high on a ramp", [3.5, 2.9, 4.1], slope, [3, 3, 4], [3, 2, 4]],
+      ["on a ramp facing sideways", [3.5, 2.3, 4.7], [Math.SQRT1_2, Math.SQRT1_2, 0], [3, 3, 4], [3, 2, 4]],
+      ["slanted, one step at most", [1.5, 1.5, 1.5], [0.6, 0.5, 0.62], [1, 1, 2], [1, 1, 1]]
+    ];
+    for (const [name, point, normal, front, back] of cases) {
+      const hit = [toCoord(point), toCoord(normal)] as const;
+      assert.deepEqual(resolveSurfaceCell(...hit), toCoord(front), `${name}, default side`);
+      assert.deepEqual(resolveSurfaceCell(...hit, "front"), toCoord(front), name);
+      assert.deepEqual(resolveSurfaceCell(...hit, "back"), toCoord(back), name);
+    }
   });
 });

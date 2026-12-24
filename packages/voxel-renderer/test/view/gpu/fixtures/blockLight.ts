@@ -6,9 +6,14 @@ import {
 } from "three/tsl";
 
 // Import Internal Dependencies
-import { renderFrames } from "./renderFrames.ts";
-import { createView } from "../../../helpers/view.ts";
 import type { BlockLightFalloff } from "../../../../src/index.ts";
+import { makeBlockDef } from "../../../helpers/blocks.ts";
+import { createView, placeCube } from "../../../helpers/view.ts";
+import {
+  drawTiles,
+  ProbeStage,
+  topCamera
+} from "./ProbeStage.ts";
 
 // CONSTANTS
 const kTileTexels = 16;
@@ -20,39 +25,17 @@ const kOccluder = { x: 3, y: 2, z: 0 };
 
 export interface BlockLightProbeOptions {
   forceWebGL: boolean;
-  material: "lambert" | "standard";
-  strength: number;
+  material?: "lambert" | "standard";
+  strength?: number;
   output?: "color" | "emissive";
   falloff?: BlockLightFalloff;
   floorMetalness?: number;
-  /**
-   * Adds a sun and a block that shades floor cells 1 and 2.
-   */
   shadowFill?: number;
 }
 
 export interface BlockLightProbe {
-  emitter: [number, number, number];
+  emitter: number[];
   floor: number[];
-}
-
-async function atlasImage(): Promise<HTMLImageElement> {
-  const canvas = document.createElement("canvas");
-  canvas.width = kTileTexels * 2;
-  canvas.height = kTileTexels;
-  const context = canvas.getContext("2d");
-  if (context === null) {
-    throw new Error("The fixture canvas has no 2D context.");
-  }
-  context.fillStyle = "#ffffff";
-  context.fillRect(0, 0, kTileTexels, kTileTexels);
-  context.fillStyle = "#ff0000";
-  context.fillRect(kTileTexels, 0, kTileTexels, kTileTexels);
-  const image = new Image();
-  image.src = canvas.toDataURL();
-  await image.decode();
-
-  return image;
 }
 
 function sunOver(
@@ -76,123 +59,73 @@ function sunOver(
   return sun;
 }
 
-function cellOffset(
-  cell: number,
-  width: number,
-  height: number
-): number {
-  const row = Math.floor(height / 2);
-
-  return ((row * width) + (cell * kCellPixels) + (kCellPixels / 2)) * 4;
-}
-
-export async function renderBlockLightScene(
+export async function renderProbe(
   options: BlockLightProbeOptions
 ): Promise<BlockLightProbe> {
+  const { forceWebGL, material = "lambert", strength = 1, floorMetalness, shadowFill } = options;
   const width = kFloorLength * kCellPixels;
-  const height = kCellPixels;
-  const renderer = new THREE.WebGPURenderer({
-    forceWebGL: options.forceWebGL,
-    antialias: false
-  });
-  renderer.setSize(width, height);
-  await renderer.init();
-  renderer.toneMapping = THREE.NoToneMapping;
-  const target = new THREE.RenderTarget(width, height);
-  renderer.setRenderTarget(target);
+  const stage = await ProbeStage.open({ forceWebGL, width, height: kCellPixels });
   if (options.output === "emissive") {
-    target.texture.name = "output";
-    renderer.setMRT(mrt({ output: emissive }));
+    stage.target.texture.name = "output";
+    stage.renderer.setMRT(mrt({ output: emissive }));
   }
-
+  const sunlit = shadowFill !== undefined;
   const view = createView({
     chunkSize: 8,
+    layers: ["ground"],
     blocks: [
-      {
-        id: kFloorId,
-        name: "floor",
-        shapeId: "cube",
-        defaultTexture: { blocksetId: "atlas", col: 0, row: 0 },
-        materialGroup: options.floorMetalness === undefined ? undefined : "floor"
-      },
-      {
-        id: kGlowId,
-        name: "glow",
-        shapeId: "cube",
-        defaultTexture: { blocksetId: "atlas", col: 1, row: 0 },
+      makeBlockDef(kFloorId, "cube", {
+        materialGroup: floorMetalness === undefined ? undefined : "floor"
+      }),
+      makeBlockDef(kGlowId, "cube", {
+        defaultTexture: { col: 1, row: 0 },
         materialGroup: "glow"
-      }
+      })
     ],
     materialGroups: [
       { id: "glow", emissive: "#ffffff", lightLevel: 15 },
-      { id: "floor", metalness: options.floorMetalness ?? 0, roughness: 0.85 }
+      { id: "floor", metalness: floorMetalness ?? 0, roughness: 0.85 }
     ],
-    rendering: { material: options.material },
+    rendering: { material },
     lighting: {
-      blockLight: options.strength,
+      blockLight: strength,
       blockLightFalloff: options.falloff,
-      shadowFill: options.shadowFill,
-      castShadow: options.shadowFill !== undefined,
-      receiveShadow: options.shadowFill !== undefined
+      shadowFill,
+      castShadow: sunlit,
+      receiveShadow: sunlit
     }
   });
   view.loadBlockset(
     { id: "atlas", src: "", tileSize: kTileTexels },
-    new THREE.Texture(await atlasImage())
+    await drawTiles(kTileTexels, ["#ffffff", "#ff0000"])
   );
-  view.atlases.requireLoadedAtlas("atlas").texture.needsUpdate = true;
-  const layer = view.document.world.addLayer("ground");
   for (let x = 0; x < kFloorLength; x++) {
-    layer.writeVoxelAt({ x, y: 0, z: 0 }, { blockId: kFloorId, transform: 0 });
+    placeCube(view, "ground", { x, y: 0, z: 0 }, kFloorId);
   }
-  layer.writeVoxelAt({ x: 0, y: 1, z: 0 }, { blockId: kGlowId, transform: 0 });
-  if (options.shadowFill !== undefined) {
-    layer.writeVoxelAt(kOccluder, { blockId: kFloorId, transform: 0 });
+  placeCube(view, "ground", { x: 0, y: 1, z: 0 }, kGlowId);
+  stage.scene.add(view.root);
+  if (sunlit) {
+    placeCube(view, "ground", kOccluder, kFloorId);
+    stage.renderer.shadowMap.enabled = true;
+    stage.scene.add(sunOver(kOccluder));
   }
   view.flush();
 
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x000000);
-  scene.add(view.root);
-  if (options.shadowFill !== undefined) {
-    renderer.shadowMap.enabled = true;
-    scene.add(sunOver(kOccluder));
-  }
-  const camera = new THREE.OrthographicCamera(
-    -kFloorLength / 2,
-    kFloorLength / 2,
-    0.5,
-    -0.5,
-    0.1,
-    100
-  );
-  camera.up.set(0, 0, -1);
-  camera.position.set(kFloorLength / 2, 10, 0.5);
-  camera.lookAt(kFloorLength / 2, 0, 0.5);
-  camera.updateMatrixWorld();
-
   try {
-    await renderFrames(renderer, 2, () => renderer.render(scene, camera));
-    const pixels = await renderer.readRenderTargetPixelsAsync(
-      target,
-      0,
-      0,
-      width,
-      height
-    ) as Uint8Array;
-    const emitter = cellOffset(0, width, height);
+    const pixels = await stage.renderPixels(topCamera(kFloorLength, 1));
+    const centers = Array.from({ length: kFloorLength }, (_, cell) => {
+      const offset = ((width + (2 * cell) + 1) * kCellPixels / 2) * 4;
+
+      return pixels.slice(offset, offset + 3);
+    });
 
     return {
-      emitter: [pixels[emitter], pixels[emitter + 1], pixels[emitter + 2]],
-      floor: Array.from(
-        { length: kFloorLength },
-        (_, cell) => pixels[cellOffset(cell, width, height)]
-      )
+      emitter: centers[0],
+      floor: centers.map(([red]) => red)
     };
   }
   finally {
     view.dispose();
-    target.dispose();
-    renderer.dispose();
+    stage.dispose();
   }
 }

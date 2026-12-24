@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
-  type VoxelChunk,
   type VoxelLayer,
   VoxelWorld
 } from "../../src/document/world/index.ts";
@@ -31,9 +30,6 @@ import {
   STAIR_ID
 } from "./ids.ts";
 
-// CONSTANTS
-const kLayer = "test";
-
 export type Vec3Tuple = [number, number, number];
 
 export interface MeshFixture {
@@ -60,20 +56,16 @@ export function makeMeshFixture(
     blocks = [],
     blendGroups = []
   } = options;
-
   const world = new VoxelWorld(chunkSize);
-  const layer = world.addLayer(kLayer);
-
+  const layer = world.addLayer("test");
   const blockRegistry = new BlockRegistry([
-    makeBlockDef(CUBE_ID, "cube", { name: "Cube" }),
-    makeBlockDef(RAMP_ID, "ramp", { name: "Ramp" }),
-    makeBlockDef(STAIR_ID, "stair", { name: "Stair" }),
+    makeBlockDef(CUBE_ID, "cube"),
+    makeBlockDef(RAMP_ID, "ramp"),
+    makeBlockDef(STAIR_ID, "stair"),
     ...blocks
   ]);
-
   const atlases = new BlocksetAtlases();
   registerAtlas(atlases);
-
   const builder = new VoxelMeshBuilder({
     world,
     blockRegistry,
@@ -97,77 +89,21 @@ export function place(
 }
 
 export function buildChunk(
-  fixture: MeshFixture,
+  { layer, builder }: MeshFixture,
   chunkCoords: Vec3Tuple = [0, 0, 0]
 ): Map<ChunkGeometryKey, PulledChunkGeometry> {
-  const { layer, builder } = fixture;
   const chunk = layer.chunkAt(...chunkCoords);
-
-  return chunk ? builder.buildChunkGeometries([{ layer, chunk }]) : new Map();
-}
-
-function countVertices(
-  geometries: ReadonlyMap<ChunkGeometryKey, PulledChunkGeometry>
-): number {
-  let total = 0;
-  for (const geometry of geometries.values()) {
-    total += geometry.faceCount * 4;
-  }
-
-  return total;
-}
-
-function countLayerVertices(
-  fixture: MeshFixture,
-  layer: VoxelLayer
-): number {
-  const chunk = layer.chunkAt(0, 0, 0);
-
-  return chunk
-    ? countVertices(fixture.builder.buildChunkGeometries([{ layer, chunk }]))
-    : 0;
-}
-
-export function countChunkVertices(
-  fixture: MeshFixture
-): number {
-  return countLayerVertices(fixture, fixture.layer);
-}
-
-export function getChunk(
-  fixture: MeshFixture,
-  chunkCoords: Vec3Tuple = [0, 0, 0]
-): VoxelChunk {
-  const chunk = fixture.layer.chunkAt(...chunkCoords);
   assert.ok(chunk);
 
-  return chunk;
-}
-
-export function buildGeometries(
-  fixture: MeshFixture,
-  chunkCoords: Vec3Tuple = [0, 0, 0]
-): Map<ChunkGeometryKey, PulledChunkGeometry> {
-  const geometries = buildChunk(fixture, chunkCoords);
-  assert.ok(geometries.size > 0);
-
-  return geometries;
-}
-
-export function geometryAlphaModes(
-  fixture: MeshFixture
-): string[] {
-  return Array.from(
-    buildGeometries(fixture).keys(),
-    (key) => key.surface.alphaMode
-  );
+  return builder.buildChunkGeometries([{ layer, chunk }]);
 }
 
 export function firstGeometry(
   fixture: MeshFixture,
-  chunkCoords: Vec3Tuple = [0, 0, 0]
+  chunkCoords?: Vec3Tuple
 ): PulledChunkGeometry {
-  const [geometry] = buildGeometries(fixture, chunkCoords).values();
+  const [geometry] = buildChunk(fixture, chunkCoords).values();
+  assert.ok(geometry);
 
   return geometry;
 }
