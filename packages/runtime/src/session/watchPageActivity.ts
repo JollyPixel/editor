@@ -19,11 +19,10 @@ const kWindowEvents = [
 
 export function watchPageActivity(
   canvas: HTMLCanvasElement,
+  view: Window & typeof globalThis,
   onActivity: () => void,
   signal: AbortSignal
 ): void {
-  const document = canvas.ownerDocument;
-  const view = document.defaultView;
   const options = {
     capture: true,
     passive: true,
@@ -31,16 +30,12 @@ export function watchPageActivity(
   };
 
   for (const type of kDocumentEvents) {
-    document.addEventListener(
+    canvas.ownerDocument.addEventListener(
       type,
       onActivity,
       options
     );
   }
-  if (view === null) {
-    return;
-  }
-
   for (const type of kWindowEvents) {
     view.addEventListener(
       type,
@@ -63,10 +58,6 @@ function watchPixelRatio(
   onActivity: () => void,
   signal: AbortSignal
 ): void {
-  if (signal.aborted) {
-    return;
-  }
-
   const query = view.matchMedia(
     `(resolution: ${view.devicePixelRatio}dppx)`
   );

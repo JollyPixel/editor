@@ -86,21 +86,23 @@ describe("Profiler", () => {
     assert.deepEqual(recorded.map((capture) => capture.samples.length), [2]);
   });
 
-  test("downloads a recording as a trace named after the page by default", async(t) => {
-    stubProperty(t, document, "title", "My game");
-    const blobs: Blob[] = [];
-    t.mock.method(URL, "createObjectURL", (blob: Blob) => {
-      blobs.push(blob);
+  for (const [title, processName] of [["My game", "My game"], ["", "JollyPixel"]]) {
+    test(`downloads a recording as a "${processName}" trace from a page titled "${title}"`, async(t) => {
+      stubProperty(t, document, "title", title);
+      const blobs: Blob[] = [];
+      t.mock.method(URL, "createObjectURL", (blob: Blob) => {
+        blobs.push(blob);
 
-      return "about:blank";
+        return "about:blank";
+      });
+      t.mock.method(HTMLAnchorElement.prototype, "click", () => undefined);
+      const { button } = await mountProfiler(t);
+      button.click();
+      button.click();
+
+      assert.ok((await blobs[0].text()).includes(processName));
     });
-    t.mock.method(HTMLAnchorElement.prototype, "click", () => undefined);
-    const { button } = await mountProfiler(t);
-    button.click();
-    button.click();
-
-    assert.match(await blobs[0].text(), /My game/);
-  });
+  }
 
   test("follows a recording started elsewhere, and leaves it running once disposed", async(t) => {
     const changes: boolean[] = [];

@@ -31,7 +31,7 @@ function createEntries(
   return {
     observers,
     emit(type: string, ...entries: unknown[]): void {
-      const observer = [...observers].find(({ options }) => options.type === type);
+      const observer = [...observers].find(({ options }) => Reflect.get(options, "type") === type);
       assert.ok(observer, `no ${type} observer`);
       observer.notify(...entries);
     }

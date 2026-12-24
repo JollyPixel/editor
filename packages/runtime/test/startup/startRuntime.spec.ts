@@ -62,7 +62,6 @@ describe("startRuntime", () => {
     const steps: unknown[] = [];
     const { runtime, backend, source, canvas, container } = createLoad(t, {
       logger: {
-        warn: () => undefined,
         async step(
           name,
           run,

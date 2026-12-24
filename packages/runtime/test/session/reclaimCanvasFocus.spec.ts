@@ -36,6 +36,8 @@ describe("reclaimCanvasFocus", () => {
       const { canvas, runtime } = createRuntime(t, { focusCanvas: "viewport" });
       const page = mount(t, document.createElement("div"));
       runtime.start();
+      canvas.dispatchEvent(new window.Event("pointerenter"));
+      assert.equal(document.activeElement, canvas);
 
       for (const markup of markups) {
         page.innerHTML = markup;

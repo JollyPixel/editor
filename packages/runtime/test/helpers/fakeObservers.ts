@@ -5,7 +5,7 @@ import type { TestContext } from "node:test";
 import { stubProperty } from "./stubProperty.ts";
 
 export interface FakeObserver {
-  readonly options: Record<string, unknown>;
+  readonly options: object;
   notify(...entries: unknown[]): void;
 }
 
@@ -27,7 +27,7 @@ export function fakeObservers(
       this.#callback = callback;
     }
 
-    observe(options: Record<string, unknown>): void {
+    observe(options: object): void {
       this.#active = {
         options,
         notify: (...entries) => this.#callback(

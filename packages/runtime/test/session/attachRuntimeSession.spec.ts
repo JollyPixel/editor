@@ -126,6 +126,27 @@ describe("attachRuntimeSession", () => {
     });
   }
 
+  test("renderOnDemand follows the size of the canvas parent, or of a detached canvas", (t) => {
+    const { canvas, runtime } = createRuntime(t, { renderOnDemand: true });
+    const resizes = fakeObservers(t, window, "ResizeObserver");
+    for (const expected of [document.body, canvas]) {
+      runtime.start();
+      assert.deepEqual([...resizes].map(({ options }) => options === expected), [true]);
+      runtime.stop();
+      canvas.remove();
+    }
+  });
+
+  test("renderOnDemand starts in a document without a window", (t) => {
+    const { canvas, runtime } = createRuntime(t, { renderOnDemand: true });
+    document.implementation.createHTMLDocument().body.append(canvas);
+    const wake = t.mock.method(runtime.loop, "invalidate");
+    runtime.start();
+
+    canvas.dispatchEvent(new window.Event("keydown", { bubbles: true }));
+    assert.equal(wake.mock.callCount(), 0);
+  });
+
   test("suspendWhenHidden follows the canvas visibility from the first frame on", async(t) => {
     const observers = fakeObservers(t, globalThis, "IntersectionObserver");
     const { runtime, source } = createRuntime(t, { suspendWhenHidden: true });
