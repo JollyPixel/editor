@@ -60,10 +60,13 @@ describe("soundAssetKind", () => {
     const name = "InvalidAssetFileError";
 
     for (const [content, message] of [
-      ["not a sound", /not a supported audio file/],
-      ["OggS but not a page", /no audio track/]
+      [Buffer.from("not a sound"), /not a supported audio file/],
+      [Buffer.from("fLaC"), /not a supported audio file/],
+      [wave.with(20, 0x99), /not a supported audio file/],
+      [Buffer.from("OggS but not a page"), /no audio track/],
+      [wave.slice(0, 44), /no audio samples/]
     ] as const) {
-      await assert.rejects(convert(".mp3", new TextEncoder().encode(content)), { name, message });
+      await assert.rejects(convert(".mp3", content), { name, message });
     }
     assert.throws(
       () => kHandler.load(kHandler.create("sound-1"), wave),

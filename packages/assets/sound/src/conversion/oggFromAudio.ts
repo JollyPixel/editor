@@ -1,6 +1,5 @@
 // Import Third-party Dependencies
 import { InvalidAssetFileError } from "@jolly-pixel/asset-server";
-import type * as Mediabunny from "mediabunny";
 
 // Import Internal Dependencies
 import { registerOpusEncoder } from "#opus-encoder";
@@ -18,8 +17,7 @@ export async function oggContentFromAudio(
     Input,
     OggOutputFormat,
     Output,
-    QUALITY_MEDIUM,
-    UnsupportedInputFormatError
+    QUALITY_MEDIUM
   }] = await Promise.all([
     import("mediabunny"),
     registerOpusEncoder().catch((error: unknown) => {
@@ -31,38 +29,34 @@ export async function oggContentFromAudio(
     source: new BufferSource(content),
     formats: ALL_FORMATS
   });
+  try {
+    await input.getTracks();
+  }
+  catch (error) {
+    throw new InvalidAssetFileError(
+      SOUND_KIND,
+      "content is not a supported audio file",
+      { cause: error }
+    );
+  }
+
   const target = new BufferTarget();
   const output = new Output({
     format: new OggOutputFormat(),
     target
   });
-
-  let conversion: Mediabunny.Conversion;
-  try {
-    conversion = await Conversion.init({
-      input,
-      output,
-      tracks: "primary",
-      video: {
-        discard: true
-      },
-      audio: {
-        codec: "opus",
-        quality: QUALITY_MEDIUM
-      }
-    });
-  }
-  catch (error) {
-    if (error instanceof UnsupportedInputFormatError) {
-      throw new InvalidAssetFileError(
-        SOUND_KIND,
-        "content is not a supported audio file",
-        { cause: error }
-      );
+  const conversion = await Conversion.init({
+    input,
+    output,
+    tracks: "primary",
+    video: {
+      discard: true
+    },
+    audio: {
+      codec: "opus",
+      quality: QUALITY_MEDIUM
     }
-
-    throw error;
-  }
+  });
 
   if (!conversion.isValid) {
     const encodable = conversion.discardedTracks.every(
@@ -81,6 +75,13 @@ export async function oggContentFromAudio(
   await conversion.execute();
   if (target.buffer === null) {
     throw new Error("The Ogg conversion finished without an output buffer.");
+  }
+
+  if (target.buffer.byteLength === 0) {
+    throw new InvalidAssetFileError(
+      SOUND_KIND,
+      "content has no audio samples"
+    );
   }
 
   return new Uint8Array(target.buffer);
