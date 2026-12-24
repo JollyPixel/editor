@@ -4,6 +4,7 @@ import {
   test
 } from "node:test";
 import assert from "node:assert/strict";
+import { setTimeout } from "node:timers/promises";
 
 // Import Internal Dependencies
 import {
@@ -11,160 +12,90 @@ import {
   Teardown
 } from "#src/index.ts";
 
-describe("Teardown", () => {
-  test("runs the deferred steps last first, past a failing one", () => {
-    const teardown = new Teardown();
-    const order: string[] = [];
-    const failure = new Error("listener removal failed");
-    teardown.defer(() => order.push("lease"));
-    teardown.defer(() => {
-      throw failure;
-    });
-    teardown.defer(() => order.push("binding"));
+function failWith(
+  message: string
+): () => never {
+  return () => {
+    throw new Error(message);
+  };
+}
 
-    assert.throws(() => teardown.run(), failure);
+for (const Subject of [Teardown, AsyncTeardown]) {
+  describe(Subject.name, () => {
+    test("runs each step once, last first, past a failing one", async() => {
+      const teardown = new Subject();
+      const order: string[] = [];
+      teardown.defer(() => order.push("lease"));
+      teardown.defer(failWith("removal failed"));
+      teardown.defer(() => order.push("binding"));
 
-    assert.deepEqual(order, ["binding", "lease"]);
-  });
+      await assert.rejects(async() => teardown.run(), new Error("removal failed"));
+      await teardown.run();
 
-  test("reports several failures in run order", () => {
-    const teardown = new Teardown();
-    const first = new Error("first deferred");
-    const last = new Error("last deferred");
-    teardown.defer(() => {
-      throw first;
-    });
-    teardown.defer(() => {
-      throw last;
+      assert.deepEqual(order, ["binding", "lease"]);
     });
 
-    assert.throws(
-      () => teardown.run(),
-      (thrown: unknown) => {
-        assert.ok(thrown instanceof AggregateError);
-        assert.deepEqual(thrown.errors, [last, first]);
+    test("reports several failures in run order", async() => {
+      const teardown = new Subject();
+      teardown.defer(failWith("first deferred"));
+      teardown.defer(failWith("last deferred"));
 
-        return true;
-      }
-    );
-  });
-
-  test("runs each step once", () => {
-    const teardown = new Teardown();
-    let runs = 0;
-    teardown.defer(() => runs++);
-
-    teardown.run();
-    teardown.run();
-
-    assert.strictEqual(runs, 1);
-  });
-
-  test("runs a step deferred after it has run at once", () => {
-    const teardown = new Teardown();
-    teardown.run();
-    let runs = 0;
-
-    teardown.defer(() => runs++);
-    teardown.run();
-
-    assert.strictEqual(runs, 1);
-  });
-
-  test("aborts the signal before the first step runs", () => {
-    const teardown = new Teardown();
-    const { signal } = teardown;
-    let abortedDuringStep = false;
-    teardown.defer(() => {
-      abortedDuringStep = signal.aborted;
+      await assert.rejects(async() => teardown.run(), {
+        name: "AggregateError",
+        message: "Teardown failed.",
+        errors: [new Error("last deferred"), new Error("first deferred")]
+      });
     });
 
-    teardown.run();
+    test("unwind reports the error, then the step failures", async() => {
+      const teardown = new Subject();
+      const error = new Error("mount failed");
+      teardown.defer(failWith("removal failed"));
 
-    assert.strictEqual(abortedDuringStep, true);
-  });
-
-  test("hands out an aborted signal once it has run", () => {
-    const teardown = new Teardown();
-
-    teardown.run();
-
-    assert.strictEqual(teardown.signal.aborted, true);
-  });
-
-  test("unwind reports the error first, then the step failures", () => {
-    const teardown = new Teardown();
-    const error = new Error("mount failed");
-    const failure = new Error("listener removal failed");
-    teardown.defer(() => {
-      throw failure;
+      await assert.rejects(async() => teardown.unwind(error), {
+        name: "AggregateError",
+        message: "mount failed",
+        errors: [error, new Error("removal failed")]
+      });
+      await assert.rejects(async() => teardown.unwind(error), error);
     });
-
-    assert.throws(
-      () => teardown.unwind(error),
-      (thrown: unknown) => {
-        assert.ok(thrown instanceof AggregateError);
-        assert.strictEqual(thrown.message, error.message);
-        assert.deepEqual(thrown.errors, [error, failure]);
-
-        return true;
-      }
-    );
   });
+}
+
+test("Teardown aborts its signal before the first step runs", () => {
+  const teardown = new Teardown();
+  const { signal } = teardown;
+  const aborted: boolean[] = [];
+  teardown.defer(() => aborted.push(signal.aborted));
+
+  teardown.run();
+
+  assert.deepEqual(aborted, [true]);
 });
 
-describe("AsyncTeardown", () => {
-  test("runs the deferred steps last first, past a failing one", async() => {
-    const teardown = new AsyncTeardown();
-    const order: string[] = [];
-    const failure = new Error("watcher close failed");
-    teardown.defer(() => order.push("projector"));
-    teardown.defer(() => {
-      throw failure;
-    });
-    teardown.defer(async() => order.push("catalog"));
+test("Teardown runs a late step at once and hands out an aborted signal", () => {
+  const teardown = new Teardown();
+  teardown.run();
+  let runs = 0;
 
-    await assert.rejects(teardown.run(), failure);
+  teardown.defer(() => runs++);
+  assert.equal(runs, 1);
+  teardown.run();
 
-    assert.deepEqual(order, ["catalog", "projector"]);
+  assert.equal(runs, 1);
+  assert.equal(teardown.signal.aborted, true);
+});
+
+test("AsyncTeardown waits for a step before running the next", async() => {
+  const teardown = new AsyncTeardown();
+  const order: string[] = [];
+  teardown.defer(() => order.push("projector"));
+  teardown.defer(async() => {
+    await setTimeout(1);
+    order.push("catalog");
   });
 
-  test("runs each step once", async() => {
-    const teardown = new AsyncTeardown();
-    let runs = 0;
-    teardown.defer(() => runs++);
+  await teardown.run();
 
-    await teardown.run();
-    await teardown.run();
-
-    assert.strictEqual(runs, 1);
-  });
-
-  test("unwind rethrows the error when every step succeeds", async() => {
-    const teardown = new AsyncTeardown();
-    const error = new Error("folders unavailable");
-    teardown.defer(() => undefined);
-
-    await assert.rejects(teardown.unwind(error), error);
-  });
-
-  test("unwind reports the error first, then the step failures", async() => {
-    const teardown = new AsyncTeardown();
-    const error = new Error("folders unavailable");
-    const failure = new Error("watcher close failed");
-    teardown.defer(() => {
-      throw failure;
-    });
-
-    await assert.rejects(
-      teardown.unwind(error),
-      (thrown: unknown) => {
-        assert.ok(thrown instanceof AggregateError);
-        assert.strictEqual(thrown.message, error.message);
-        assert.deepEqual(thrown.errors, [error, failure]);
-
-        return true;
-      }
-    );
-  });
+  assert.deepEqual(order, ["catalog", "projector"]);
 });
