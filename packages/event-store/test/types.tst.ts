@@ -8,12 +8,6 @@ import {
 // Import Internal Dependencies
 import * as EventStore from "#src/index.ts";
 
-// CONSTANTS
-const kActor: EventStore.Actor = {
-  type: "user",
-  id: "alice"
-};
-
 type SpriteMap = {
   "sprite.created": { path: string; size: number; };
   "sprite.renamed": { from: string; to: string; };
@@ -23,125 +17,71 @@ type TextureMap = {
   "texture.created": { path: string; };
 };
 
+// CONSTANTS
+const kTarget = {
+  assetType: "sprite",
+  assetId: "a1",
+  actor: { type: "user", id: "alice" }
+} as const;
+
 const typed = EventStore.persistence.memory<SpriteMap>();
 const schemaless = EventStore.persistence.memory();
 
-describe("schema-mapped append", () => {
-  test("accepts a payload matching its event type", () => {
-    expect(typed.writer.append).type.toBeCallableWith({
-      assetType: "sprite",
-      assetId: "a1",
-      eventType: "sprite.created",
-      eventData: {
-        path: "a.png",
-        size: 12
-      },
-      actor: kActor
-    });
-  });
+describe("append", () => {
+  test("takes only the payload its schema map gives the event type", () => {
+    const { append } = typed.writer;
 
-  test("rejects a payload the event type does not describe", () => {
-    expect(typed.writer.append).type.not.toBeCallableWith({
-      assetType: "sprite",
-      assetId: "a1",
+    expect(append).type.toBeCallableWith({
+      ...kTarget,
       eventType: "sprite.created",
-      eventData: {
-        path: "a.png"
-      },
-      actor: kActor
+      eventData: { path: "a.png", size: 12 }
     });
-  });
-
-  test("rejects a payload belonging to another event type", () => {
-    expect(typed.writer.append).type.not.toBeCallableWith({
-      assetType: "sprite",
-      assetId: "a1",
+    expect(append).type.not.toBeCallableWith({
+      ...kTarget,
+      eventType: "sprite.created",
+      eventData: { path: "a.png" }
+    });
+    expect(append).type.not.toBeCallableWith({
+      ...kTarget,
       eventType: "sprite.renamed",
-      eventData: {
-        path: "a.png",
-        size: 12
-      },
-      actor: kActor
+      eventData: { path: "a.png", size: 12 }
     });
-  });
-
-  test("rejects an event type outside the map", () => {
-    expect(typed.writer.append).type.not.toBeCallableWith({
-      assetType: "sprite",
-      assetId: "a1",
+    expect(append).type.not.toBeCallableWith({
+      ...kTarget,
       eventType: "sprite.deleted",
-      eventData: {},
-      actor: kActor
+      eventData: {}
     });
   });
 
-  test("a schemaless store accepts any event type and payload", () => {
+  test("takes any event type and payload without a schema map", () => {
     expect(schemaless.writer.append).type.toBeCallableWith({
-      assetType: "sprite",
-      assetId: "a1",
+      ...kTarget,
       eventType: "anything.at.all",
-      eventData: {
-        whatever: true
-      },
-      actor: kActor
+      eventData: { whatever: true }
     });
   });
 });
 
-describe("variance", () => {
-  test("a typed store stands in for a schemaless one", () => {
-    expect(typed).type.toBeAssignableTo<EventStore.EventStore>();
-  });
-
-  test("a schemaless store stands in for a typed one", () => {
-    expect(schemaless).type.toBeAssignableTo<
-      EventStore.TypedEventStore<SpriteMap>
-    >();
-  });
-
-  test("a store carrying another map does not", () => {
-    expect(typed).type.not.toBeAssignableTo<
-      EventStore.TypedEventStore<TextureMap>
-    >();
-  });
+test("a typed and a schemaless store stand in for each other, not for another map", () => {
+  expect(typed).type.toBeAssignableTo<EventStore.EventStore>();
+  expect(schemaless).type.toBeAssignableTo<EventStore.TypedEventStore<SpriteMap>>();
+  expect(typed).type.not.toBeAssignableTo<EventStore.TypedEventStore<TextureMap>>();
 });
 
-describe("reads", () => {
-  test("hand back events whose payload stays unknown", async() => {
-    const [event] = await typed.reader.list("a1");
+test("reads hand back events a guard has to narrow", async() => {
+  const [event] = await typed.reader.list("a1");
 
-    expect(event.eventData).type.toBe<unknown>();
-    expect(event.eventData).type.not.toBeAssignableTo<
-      { path: string; }
-    >();
-  });
-
-  test("a guard is what narrows a stored event", async() => {
-    const [event] = await typed.reader.list("a1");
-
-    expect<EventStore.TypedEvent<SpriteMap>>()
-      .type.toBeAssignableTo<EventStore.Event>();
-    expect(event).type.not.toBeAssignableTo<
-      EventStore.TypedEvent<SpriteMap>
-    >();
-  });
+  expect(event.eventData).type.toBe<unknown>();
+  expect<EventStore.TypedEvent<SpriteMap>>().type.toBeAssignableTo<EventStore.Event>();
+  expect(event).type.not.toBeAssignableTo<EventStore.TypedEvent<SpriteMap>>();
 });
 
-describe("subscribe", () => {
-  test("takes the same prefix filter as the reader", () => {
-    expect(typed.subscribe).type.toBeCallableWith(
-      () => void 0,
-      { eventTypePrefix: "sprite." }
-    );
-    expect(typed.subscribe).type.not.toBeCallableWith(
-      () => void 0,
-      { eventTypePrefix: 12 }
-    );
-  });
+test("subscribe takes a prefix filter, and a listener of untyped events", () => {
+  const { subscribe } = typed;
 
-  test("does not narrow its listener to the schema map", () => {
-    expect(typed.subscribe).type.not.toBeCallableWith(
-      (event: EventStore.TypedEvent<SpriteMap>) => void event.eventData
-    );
-  });
+  expect(subscribe).type.toBeCallableWith(() => void 0, { eventTypePrefix: "sprite." });
+  expect(subscribe).type.not.toBeCallableWith(() => void 0, { eventTypePrefix: 12 });
+  expect(subscribe).type.not.toBeCallableWith(
+    (event: EventStore.TypedEvent<SpriteMap>) => void event.eventData
+  );
 });

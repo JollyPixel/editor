@@ -6,20 +6,12 @@ export const USER_ACTOR: EventStore.Actor = {
   type: "user",
   id: "alice"
 };
-export const SYSTEM_ACTOR: EventStore.Actor = {
-  type: "system",
-  source: "fs-watcher"
-};
+export const CHECKPOINTS = ["asset.created", "asset.updated"];
 
-export const backends: {
-  name: string;
-  create(): Promise<EventStore.EventStore>;
-}[] = [
+export const backends = [
   {
     name: "memory",
-    create: () => Promise.resolve(
-      EventStore.persistence.memory()
-    )
+    create: async() => EventStore.persistence.memory()
   },
   {
     name: "sqlite",
@@ -33,62 +25,52 @@ export const backends: {
   }
 ];
 
-export async function append(
-  store: EventStore.EventStore,
+export function appendInput(
   assetId: string,
   eventData: unknown = {},
-  eventType = "pixel-set"
-): Promise<EventStore.Event> {
-  return (await store.writer.append({
+  eventType = "stroke"
+): EventStore.AppendInput {
+  return {
     assetType: "texture",
     assetId,
     eventType,
     eventData,
     actor: USER_ACTOR
-  })).unwrap();
+  };
 }
 
-export async function tag(
+export async function append(
   store: EventStore.EventStore,
+  ...input: Parameters<typeof appendInput>
+): Promise<EventStore.Event> {
+  return (await store.writer.append(appendInput(...input))).unwrap();
+}
+
+export async function seed(
+  store: EventStore.EventStore,
+  ...events: [assetId: string, eventType: string][]
+): Promise<void> {
+  for (const [assetId, eventType] of events) {
+    await append(store, assetId, {}, eventType);
+  }
+}
+
+export function tagInput(
   assetId: string,
   name: string,
   eventVersion = 1
-): Promise<EventStore.EventTag> {
-  return (await store.tags.create({
+): EventStore.EventTagInput {
+  return {
     assetId,
     name,
     eventVersion,
     actor: USER_ACTOR
-  })).unwrap();
+  };
 }
 
-export async function seed(
-  store: EventStore.EventStore
-): Promise<void> {
-  await append(
-    store,
-    "a1",
-    { path: "a.png" },
-    "asset.created"
-  );
-  (await store.writer.append({
-    assetType: "texture",
-    assetId: "a2",
-    eventType: "asset.created",
-    eventData: { path: "b.png" },
-    actor: SYSTEM_ACTOR
-  })).unwrap();
-
-  await append(
-    store,
-    "a1",
-    { x: 1 },
-    "pixelart.stroke.applied"
-  );
-  await append(
-    store,
-    "a2",
-    { path: "b.png" },
-    "asset.updated"
-  );
+export async function tag(
+  store: EventStore.EventStore,
+  ...input: Parameters<typeof tagInput>
+): Promise<EventStore.EventTag> {
+  return (await store.tags.create(tagInput(...input))).unwrap();
 }
