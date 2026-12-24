@@ -1,262 +1,227 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test,
-  beforeEach
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { GameLoop, ManualFrameSource } from "../src/index.ts";
-import { record } from "./helpers/recorder.ts";
+import {
+  GameLoop,
+  ManualFrameSource,
+  type FrameSchedule,
+  type GameLoopCallbacks,
+  type GameLoopOptions
+} from "../src/index.ts";
+import { scenarios } from "../fixtures/scenarios.ts";
+import { replay } from "./helpers/tapes.ts";
+
+function record() {
+  const frames: FrameSchedule[] = [];
+  const calls: unknown[][] = [];
+  const callbacks: GameLoopCallbacks = {
+    frame: (schedule, now) => {
+      frames.push(schedule);
+      calls.push(["frame", schedule, now]);
+    },
+    fixedUpdate: (...args) => calls.push(["fixedUpdate", ...args]),
+    update: (...args) => calls.push(["update", ...args])
+  };
+
+  return { frames, calls, callbacks };
+}
+
+function harness(
+  options: GameLoopOptions = {}
+) {
+  const source = new ManualFrameSource();
+  const loop = new GameLoop({ source, ...options });
+  const events: unknown[][] = [];
+  for (const name of ["start", "stop", "pause", "panic", "clamp"] as const) {
+    loop.on(name, (...payload: unknown[]) => events.push([name, ...payload]));
+  }
+
+  return { source, loop, events, ...record() };
+}
 
 describe("Loop.GameLoop", () => {
-  let source: ManualFrameSource;
-  let loop: GameLoop;
+  test("runs frame, then each fixed step, then update on rendered frames", () => {
+    for (const { name, options, deltas } of Object.values(scenarios)) {
+      const { source, loop, calls, callbacks } = harness(options);
+      let now = 0;
+      const expected = replay(deltas, options).schedules.flatMap((schedule, index) => {
+        now += deltas[index];
+        const { steps, fixedDelta, render, renderDelta, alpha } = schedule;
 
-  beforeEach(() => {
-    source = new ManualFrameSource();
-    loop = new GameLoop({ source });
+        return [
+          ["frame", schedule, now],
+          ...Array.from({ length: steps }, (_, step) => ["fixedUpdate", fixedDelta, step]),
+          ...(render ? [["update", renderDelta, alpha]] : [])
+        ];
+      });
+
+      loop.start(callbacks);
+      calls.length = 0;
+      source.run(deltas);
+
+      assert.deepEqual(calls, expected, name);
+    }
+  });
+
+  test("keeps its callbacks over a stop/start cycle unless replaced", () => {
+    const { source, loop, frames, callbacks } = harness();
+    const replacement = record();
+
+    loop.start(callbacks).stop().start();
+    source.step(16);
+    assert.equal(frames.length, 3);
+
+    loop.stop().start(replacement.callbacks);
+    source.step(16);
+    assert.equal(frames.length, 3);
+    assert.equal(replacement.frames.length, 2);
   });
 
   describe("lifecycle", () => {
-    test("start() and stop() drive the source and emit", () => {
-      const events: string[] = [];
-      loop.on("start", () => events.push("start"));
-      loop.on("stop", () => events.push("stop"));
-
-      assert.strictEqual(loop.running, false);
-      loop.start();
-      assert.strictEqual(loop.running, true);
-      assert.strictEqual(source.running, true);
-
-      loop.stop();
-      assert.strictEqual(loop.running, false);
-      assert.strictEqual(source.running, false);
-      assert.deepStrictEqual(events, ["start", "stop"]);
-    });
-
-    test("start() twice throws, stop() twice is silent", () => {
-      let stops = 0;
-      loop.on("stop", () => {
-        stops++;
-      });
+    test("start() and stop() drive the source and emit once", () => {
+      const { source, loop, events } = harness();
+      assert.equal(loop.source, source);
+      assert.equal(loop.running, false);
 
       loop.start();
       assert.throws(() => loop.start(), /already running/);
+      assert.deepEqual([loop.running, source.running], [true, true]);
 
-      loop.stop();
-      loop.stop();
-      assert.strictEqual(stops, 1);
+      loop.stop().stop();
+      assert.deepEqual([loop.running, source.running], [false, false]);
+      assert.deepEqual(events, [["start"], ["stop"]]);
     });
 
     test("start() resets the scheduler", () => {
+      const { source, loop } = harness();
       loop.start();
       source.step(200);
       assert.ok(loop.scheduler.time > 0);
 
-      loop.stop();
-      loop.start();
+      loop.stop().start();
 
-      assert.strictEqual(loop.scheduler.time, 0);
-      assert.strictEqual(loop.scheduler.elapsed, 0);
-      assert.strictEqual(loop.scheduler.frameCount, 1);
+      const { time, elapsed, frameCount } = loop.scheduler;
+      assert.deepEqual([time, elapsed, frameCount], [0, 0, 1]);
+    });
+
+    test("stop() clears the paused state", () => {
+      const { loop } = harness();
+
+      loop.start().pause().stop();
+
+      assert.equal(loop.paused, false);
+      assert.equal(loop.scheduler.timeScale, 1);
     });
   });
 
   describe("pause", () => {
-    test("holds simulation time while rendering continues", () => {
-      const { recorder, callbacks } = record();
-      const states: boolean[] = [];
-      loop.on("pause", ({ paused }) => states.push(paused));
-
+    test("renders without simulating, and never replays the paused time", () => {
+      const { source, loop, frames, events, callbacks } = harness();
       loop.start(callbacks);
       source.step(16);
-      const simulated = loop.scheduler.time;
+      events.length = 0;
 
-      loop.pause();
-      source.run([16, 16, 16]);
+      loop.pause().pause();
+      source.run([16, 5000, 5000]);
+      assert.equal(loop.paused, true);
+      assert.ok(frames.slice(2).every(({ steps, render }) => steps === 0 && render));
 
-      assert.strictEqual(loop.paused, true);
-      assert.strictEqual(loop.scheduler.time, simulated);
-      assert.ok(
-        recorder.frames.slice(2).every(({ render }) => render)
-      );
-      assert.ok(
-        recorder.frames.slice(2).every(({ steps }) => steps === 0)
-      );
-
-      loop.resume();
-      source.step(20);
-
-      assert.ok(loop.scheduler.time > simulated);
-      assert.deepStrictEqual(states, [true, false]);
-    });
-
-    test("resuming does not replay the paused time", () => {
-      loop.start();
+      loop.resume().resume();
       source.step(16);
-      loop.pause();
-      source.run([5000, 5000]);
-      loop.resume();
-      source.step(16);
-
-      assert.ok(loop.scheduler.droppedTime === 0);
-      assert.ok(loop.scheduler.elapsed < 40);
+      assert.equal(loop.paused, false);
+      assert.equal(frames.at(-1)?.steps, 1);
+      assert.equal(loop.scheduler.elapsed, 32);
+      assert.equal(loop.scheduler.droppedTime, 0);
+      assert.deepEqual(
+        events.filter(([name]) => name === "pause"),
+        [["pause", { paused: true }], ["pause", { paused: false }]]
+      );
     });
 
     test("timeScale set while paused applies on resume", () => {
-      loop.start();
-      loop.pause();
-      loop.timeScale = 0.5;
+      const { loop } = harness();
+      loop.start().pause();
 
-      assert.strictEqual(loop.timeScale, 0.5);
-      assert.strictEqual(loop.scheduler.timeScale, 0);
+      loop.timeScale = 0.5;
+      assert.deepEqual([loop.timeScale, loop.scheduler.timeScale], [0.5, 0]);
 
       loop.resume();
-      assert.strictEqual(loop.scheduler.timeScale, 0.5);
+      assert.equal(loop.scheduler.timeScale, 0.5);
     });
+  });
 
-    test("stop() clears the paused state", () => {
-      loop.start();
-      loop.pause();
-      loop.stop();
+  test("a rejected timeScale leaves the current one untouched", () => {
+    const { loop } = harness();
+    loop.timeScale = 2;
 
-      assert.strictEqual(loop.paused, false);
-      assert.strictEqual(loop.scheduler.timeScale, 1);
-    });
+    assert.throws(() => {
+      loop.timeScale = -1;
+    }, RangeError);
+
+    assert.deepEqual([loop.timeScale, loop.scheduler.timeScale], [2, 2]);
   });
 
   describe("step()", () => {
-    test("runs the requested steps and one render while paused", () => {
-      const { recorder, callbacks } = record();
-      loop.start(callbacks);
-      loop.pause();
-      source.step(16);
-      const simulated = loop.scheduler.time;
+    test("runs the requested steps on the next frame only, one by default, while paused", () => {
+      const { source, loop, frames, callbacks } = harness({ maxFps: 30 });
+      loop.start(callbacks).pause();
 
       loop.step(2);
-      source.step(16);
-
-      const frame = recorder.frames.at(-1);
-      assert.ok(frame);
-      assert.strictEqual(frame.steps, 2);
-      assert.strictEqual(frame.render, true);
-      assert.strictEqual(frame.frameDelta, 2 * frame.fixedDelta);
-      assert.deepStrictEqual(
-        recorder.fixedUpdate.map(([, stepIndex]) => stepIndex),
-        [0, 1]
-      );
-      assert.strictEqual(
-        loop.scheduler.time,
-        simulated + (2 * frame.fixedDelta)
-      );
-      assert.strictEqual(loop.paused, true);
-    });
-
-    test("does not repeat on the following frames", () => {
-      const { recorder, callbacks } = record();
-      loop.start(callbacks);
-      loop.pause();
-
+      source.run([4, 4]);
       loop.step();
-      source.run([16, 16, 16]);
+      source.run([4, 4]);
 
-      assert.deepStrictEqual(
-        recorder.frames.map(({ steps }) => steps),
-        [0, 1, 0, 0]
+      assert.deepEqual(frames.map(({ steps }) => steps), [0, 2, 0, 1, 0]);
+      assert.deepEqual(
+        frames.map(({ render }) => render),
+        [true, true, false, true, false]
       );
+      assert.equal(loop.paused, true);
     });
 
     test("wakes a sleeping loop", () => {
-      const sleepy = new GameLoop({
-        source,
+      const { loop, frames, callbacks } = harness({
         keepAlive: () => false,
         trailingRenders: 0
       });
-      const { recorder, callbacks } = record();
-      sleepy.start(callbacks);
-      sleepy.pause();
-      assert.strictEqual(sleepy.sleeping, true);
+      loop.start(callbacks).pause();
+      assert.equal(loop.sleeping, true);
 
-      sleepy.step();
+      loop.step();
 
-      assert.strictEqual(recorder.fixedUpdate.length, 1);
-      assert.strictEqual(sleepy.sleeping, true);
+      assert.equal(frames.at(-1)?.steps, 1);
+      assert.equal(loop.sleeping, true);
     });
 
     test("does nothing while stopped", () => {
-      const { recorder, callbacks } = record();
+      const { source, loop, frames, callbacks } = harness({ timeScale: 0 });
+      loop.start(callbacks).stop();
+
       loop.step(3);
-      loop.start(callbacks);
-      loop.pause();
+      assert.equal(source.running, false);
+      loop.scheduler.advance(0);
 
-      source.step(16);
-
-      assert.strictEqual(recorder.fixedUpdate.length, 0);
+      assert.equal(loop.scheduler.time, 0);
+      assert.equal(frames.length, 1);
     });
   });
 
-  describe("events", () => {
-    test("panic carries the dropped time", () => {
-      const panics: { droppedMs: number; steps: number; }[] = [];
-      loop.on("panic", (payload) => panics.push(payload));
+  test("emits panic with the dropped time and clamp with both deltas, independently", () => {
+    const { source, loop, events } = harness();
+    loop.start();
+    events.length = 0;
 
-      loop.start();
-      source.step(200);
+    source.step(200);
+    const { droppedTime } = loop.scheduler;
+    loop.scheduler.maxStepsPerFrame = 100;
+    source.step(5000);
 
-      assert.strictEqual(panics.length, 1);
-      assert.strictEqual(panics[0].steps, 5);
-      assert.ok(panics[0].droppedMs > 100);
-    });
-
-    test("clamp fires on a clamped frame, panic does not follow by itself", () => {
-      const events: string[] = [];
-      const clamps: { rawDelta: number; frameDelta: number; }[] = [];
-      loop.scheduler.maxStepsPerFrame = 100;
-      loop.on("clamp", (payload) => {
-        events.push("clamp");
-        clamps.push(payload);
-      });
-      loop.on("panic", () => events.push("panic"));
-
-      loop.start();
-      source.step(5000);
-
-      assert.deepStrictEqual(events, ["clamp"]);
-      assert.deepStrictEqual(
-        clamps,
-        [
-          { rawDelta: 5000, frameDelta: 250 }
-        ]
-      );
-    });
-  });
-
-  describe("configuration", () => {
-    test("scheduler options are forwarded from the constructor", () => {
-      const configured = new GameLoop({
-        source: new ManualFrameSource(),
-        fixedFps: 120,
-        maxFps: 30
-      });
-
-      assert.strictEqual(
-        configured.scheduler.fixedDelta,
-        1000 / 120
-      );
-      assert.strictEqual(configured.scheduler.maxFps, 30);
-      assert.strictEqual(configured.timeScale, 1);
-    });
-
-    test("a rejected timeScale leaves the mirror untouched", () => {
-      loop.timeScale = 2;
-      assert.throws(() => {
-        loop.timeScale = -1;
-      }, RangeError);
-
-      assert.strictEqual(loop.timeScale, 2);
-      assert.strictEqual(loop.scheduler.timeScale, 2);
-    });
+    assert.ok(droppedTime > 100);
+    assert.deepEqual(events, [
+      ["panic", { droppedMs: droppedTime, steps: 5 }],
+      ["clamp", { rawDelta: 5000, frameDelta: 250 }]
+    ]);
   });
 });
