@@ -39,7 +39,7 @@ export function requireSlug(
   slug: string
 ): void {
   if (!PROJECT_SLUG_PATTERN.test(slug)) {
-    throw unusableSlug(slug);
+    throw new ProjectFolderError(`"${slug}" cannot name a project`);
   }
 }
 
@@ -48,12 +48,8 @@ export function projectRoot(
   slug: string
 ): string {
   requireSlug(slug);
-  const root = path.join(parent, slug);
-  if (path.relative(parent, root).startsWith("..")) {
-    throw unusableSlug(slug);
-  }
 
-  return root;
+  return path.join(parent, slug);
 }
 
 export async function requireFreeFolder(
@@ -82,10 +78,4 @@ export function folderTaken(
   cause?: unknown
 ): ProjectFolderError {
   return new ProjectFolderError(`a folder is already named "${slug}"`, cause);
-}
-
-function unusableSlug(
-  slug: string
-): ProjectFolderError {
-  return new ProjectFolderError(`"${slug}" cannot name a project`);
 }

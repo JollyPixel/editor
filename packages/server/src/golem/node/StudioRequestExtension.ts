@@ -98,7 +98,7 @@ export class StudioRequestExtension extends Extension<StudioRequestCommand> {
     this.#shells.delete(clientId);
     for (const [id, pending] of this.#pending) {
       if (pending.shellClientId === clientId) {
-        this.#settle(id, "The studio closed before it answered.", null);
+        this.#settle(id, pending, "The studio closed before it answered.", null);
       }
       else if (pending.golemClientId === clientId) {
         clearTimeout(pending.timer);
@@ -156,16 +156,22 @@ export class StudioRequestExtension extends Extension<StudioRequestCommand> {
 
     const id = String(this.#nextId++);
     const timeoutMs = this.#timeoutMs ?? studioRequestTimeoutMs(command.body);
-    this.#pending.set(id, {
+    const pending: PendingRequest = {
       room,
       golemClientId: clientId,
       golemRequestId: command.requestId,
       shellClientId,
       timer: setTimeout(
-        () => this.#settle(id, `The studio did not answer within ${timeoutMs / 1_000} s.`, null),
+        () => this.#settle(
+          id,
+          pending,
+          `The studio did not answer within ${timeoutMs / 1_000} s.`,
+          null
+        ),
         timeoutMs
       )
-    });
+    };
+    this.#pending.set(id, pending);
     room.sendTo(shellClientId, {
       type: STUDIO_REQUEST_ASKED,
       requestId: id,
@@ -179,20 +185,16 @@ export class StudioRequestExtension extends Extension<StudioRequestCommand> {
   ): void {
     const pending = this.#pending.get(command.requestId);
     if (pending?.shellClientId === clientId) {
-      this.#settle(command.requestId, command.error, command.result);
+      this.#settle(command.requestId, pending, command.error, command.result);
     }
   }
 
   #settle(
     id: string,
+    pending: PendingRequest,
     error: string | null,
     result: unknown
   ): void {
-    const pending = this.#pending.get(id);
-    if (pending === undefined) {
-      return;
-    }
-
     clearTimeout(pending.timer);
     this.#pending.delete(id);
     pending.room.sendTo(pending.golemClientId, {
