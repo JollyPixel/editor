@@ -1,48 +1,45 @@
 // Import Node.js Dependencies
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  describe,
-  test
-} from "node:test";
 
 // Import Internal Dependencies
 import {
   describeRefusal,
-  describeSkippedStep
-} from "../../src/index.ts";
+  describeSkippedStep,
+  type HistoryRefusal
+} from "#src/index.ts";
 
-describe("describeSkippedStep", () => {
-  test("names the skipped step and why it was refused", () => {
-    assert.equal(
-      describeSkippedStep({ label: "Paint", refused: { reason: "peer", clientId: "alice" } }),
-      "Skipped \"Paint\": a peer changed it since"
-    );
-    assert.equal(
-      describeSkippedStep(
-        { label: null, refused: { reason: "changed" } },
-        { changed: "its voxels moved or changed since" }
-      ),
-      "Skipped a step: its voxels moved or changed since"
-    );
-  });
-});
+// CONSTANTS
+const kWording = {
+  changed: "its voxels moved since",
+  closed: "its animation set is closed",
+  peerName: (clientId: string) => (clientId === "alice" ? "Alice" : undefined)
+};
 
-describe("describeRefusal", () => {
-  test("names a known peer and falls back for an unknown or anonymous one", () => {
-    const wording = {
-      peerName: (clientId: string) => (clientId === "alice" ? "Alice" : undefined)
-    };
+describe("refusal messages", () => {
+  test("describeRefusal words each reason, by default and with an editor's wording", () => {
+    const cases: [HistoryRefusal, string, string][] = [
+      [{ reason: "peer", clientId: "alice" }, "a peer changed it since", "Alice changed it since"],
+      [{ reason: "peer", clientId: "bob" }, "a peer changed it since", "a peer changed it since"],
+      [{ reason: "peer", clientId: null }, "it was changed since", "it was changed since"],
+      [{ reason: "changed" }, "it was changed since", kWording.changed],
+      [{ reason: "server" }, "the server refused it", "the server refused it"],
+      [{ reason: "closed", documentId: "set" }, "it is gone", kWording.closed],
+      [{ reason: "gone" }, "it is gone", "it is gone"]
+    ];
 
-    assert.equal(describeRefusal({ reason: "peer", clientId: "alice" }, wording), "Alice changed it since");
-    assert.equal(describeRefusal({ reason: "peer", clientId: "bob" }, wording), "a peer changed it since");
-    assert.equal(describeRefusal({ reason: "peer", clientId: null }, wording), "it was changed since");
+    for (const [refusal, byDefault, worded] of cases) {
+      assert.deepEqual([describeRefusal(refusal), describeRefusal(refusal, kWording)], [byDefault, worded]);
+    }
   });
 
-  test("words a closed document as gone unless told otherwise", () => {
-    const closed = { reason: "closed", documentId: "set" } as const;
-    const wording = { closed: "its animation set is closed" };
+  test("describeSkippedStep names the step when it has a label", () => {
+    const refused = { reason: "changed" } as const;
 
-    assert.equal(describeRefusal(closed), "it is gone");
-    assert.equal(describeRefusal(closed, wording), wording.closed);
+    assert.equal(describeSkippedStep({ label: "Paint", refused }), "Skipped \"Paint\": it was changed since");
+    assert.equal(
+      describeSkippedStep({ label: null, refused }, kWording),
+      "Skipped a step: its voxels moved since"
+    );
   });
 });

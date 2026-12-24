@@ -1,6 +1,5 @@
 // Import Node.js Dependencies
-import fs from "node:fs/promises";
-import os from "node:os";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
@@ -11,37 +10,34 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
-  insertAccount,
-  name
-} from "../helpers/accounts.ts";
-import { AccountEntity } from "#src/account/AccountEntity.ts";
-import { SecretToken } from "#src/auth/SecretToken.ts";
+  RealmHarness,
+  cookieHeaders,
+  createDatabase,
+  credentials
+} from "../helpers/RealmHarness.ts";
+import { tempFolder } from "../helpers/tempFolder.ts";
 import {
   REALM_TABLES,
   SQL_SCHEMA
 } from "#src/store/schema.ts";
-import { SqliteDatabase } from "#src/store/SqliteDatabase.ts";
-import { AccountsDatabase } from "#src/node.ts";
-
-describe("AccountsDatabase.open", () => {
-  test("persists accounts and sessions to a file", async(t) => {
-    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "accounts-"));
-    t.after(() => fs.rm(directory, { recursive: true, force: true }));
-    const location = path.join(directory, "state", "accounts.db");
-    const token = SecretToken.mint();
-
-    const written = await AccountsDatabase.open(location);
-    const alice = insertAccount(written, AccountEntity.claim(name("Alice")));
-    written.sessions.open(token, alice.id, Number.MAX_SAFE_INTEGER);
-    written.close();
-
-    using reopened = await AccountsDatabase.open(location);
-    assert.deepEqual(reopened.accounts.byId(alice.id), alice);
-    assert.equal(reopened.sessions.owner(token), alice.id);
-  });
-});
+import {
+  Accounts,
+  DEFAULT_SESSION_TTL_MS
+} from "#src/node.ts";
 
 describe("AccountsDatabase", () => {
+  test("persists accounts and sessions to a file", async(t) => {
+    const location = path.join(await tempFolder(t), "state", "accounts.db");
+
+    const written = await Accounts.open({ location });
+    const alice = await written.createOwner(credentials("Alice"));
+    const { cookie } = written.openSession(alice.id, false);
+    written[Symbol.dispose]();
+
+    using reopened = await Accounts.open({ location });
+    assert.deepEqual(reopened.signedIn(cookieHeaders(cookie)), alice);
+  });
+
   test("forgets a realm from every table that names one", () => {
     using db = new DatabaseSync(":memory:");
     db.exec(SQL_SCHEMA);
@@ -53,23 +49,63 @@ describe("AccountsDatabase", () => {
        ORDER BY tables.name`
     ).all();
 
-    assert.deepEqual(tables.map(({ name: table }) => table), [...REALM_TABLES]);
+    assert.deepEqual(tables.map(({ name }) => name), [...REALM_TABLES]);
   });
 
   test("refuses a database written with an older schema, and reopens its own", () => {
-    using db = new SqliteDatabase(
-      new DatabaseSync(":memory:")
-    );
-    db.exec("CREATE TABLE users (id TEXT PRIMARY KEY, role TEXT NOT NULL)");
+    using sqlite = new DatabaseSync(":memory:");
+    sqlite.exec("CREATE TABLE users (id TEXT PRIMARY KEY, role TEXT NOT NULL)");
 
-    assert.throws(
-      () => new AccountsDatabase(db),
-      /schema version 0 .* delete it/
-    );
-    db.exec("DROP TABLE users");
-    const created = new AccountsDatabase(db);
-    insertAccount(created, AccountEntity.claim(name("Alice")));
+    assert.throws(() => createDatabase(sqlite), /schema version 0 .* delete it/);
+    sqlite.exec("DROP TABLE users");
+    using database = createDatabase(sqlite);
+    using _h = new RealmHarness(["Alice"], { database });
 
-    assert.equal(new AccountsDatabase(db).accounts.size, 1);
+    assert.equal(createDatabase(sqlite).accounts.size, 1);
+  });
+
+  test("purges the expired sessions and invitations when another one is created", (t) => {
+    t.mock.timers.enable({ apis: ["Date"] });
+    using sqlite = new DatabaseSync(":memory:");
+    using h = new RealmHarness(["Alice"], { database: createDatabase(sqlite) });
+    const [alice] = h.ids;
+    const accounts = new Accounts({ database: h.database });
+
+    for (const [table, create] of [
+      ["sessions", () => accounts.openSession(alice, false)],
+      ["invitations", () => h.realm.invitations.create(alice, { role: "member" })]
+    ] as const) {
+      create();
+      create();
+      assert.equal(sqlite.prepare(`SELECT * FROM ${table}`).all().length, 2, table);
+      t.mock.timers.tick(DEFAULT_SESSION_TTL_MS);
+      create();
+      assert.equal(sqlite.prepare(`SELECT * FROM ${table}`).all().length, 1, table);
+    }
+  });
+
+  test("stores the digest of a session, an agent token and an invitation, never their value", () => {
+    using sqlite = new DatabaseSync(":memory:");
+    using h = new RealmHarness(["Alice"], { database: createDatabase(sqlite) });
+    const [alice] = h.ids;
+    const { cookie = "" } = cookieHeaders(
+      new Accounts({ database: h.database }).openSession(alice, false).cookie
+    );
+
+    for (const [table, value] of [
+      ["sessions", cookie.split("=")[1]],
+      ["agent_tokens", h.realm.agentTokens.create({ ownerId: alice }).value],
+      ["invitations", h.realm.invitations.create(alice, { role: "member" }).token]
+    ]) {
+      const [row, ...others] = sqlite.prepare(`SELECT * FROM ${table}`).all();
+
+      assert.equal(others.length, 0, table);
+      assert.deepEqual(
+        Buffer.from(row.token_hash as Uint8Array),
+        createHash("sha256").update(value).digest(),
+        table
+      );
+      assert.ok(!Object.values(row).some((column) => String(column).includes(value)), table);
+    }
   });
 });

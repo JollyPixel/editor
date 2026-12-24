@@ -1,5 +1,4 @@
 // Import Node.js Dependencies
-import { randomUUID } from "node:crypto";
 import path from "node:path";
 import {
   describe,
@@ -7,144 +6,74 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import {
-  PackageResolver,
-  ProjectFile,
-  ProjectKinds
-} from "@jolly-pixel/asset-server/node";
-
 // Import Internal Dependencies
-import { EditorPackages } from "#src/editors/node/EditorPackages.ts";
 import {
   openProjectRealm,
   openServerAccounts
 } from "#src/accounts/node/openServerAccounts.ts";
-import { Project } from "#src/project/node/Project.ts";
+import { voxelMapProject } from "#src/testing.ts";
 
 // CONSTANTS
-const kAccessRequests = {
-  access: {
-    join: "request"
-  }
-};
-const kProjectId = randomUUID();
-const kDigest = "p".repeat(43);
-const kRequester = {
-  address: "203.0.113.7",
-  secure: false,
-  headers: {}
-};
-
-function project(
-  root: string,
-  document: Record<string, unknown> = {}
-): Project {
-  return new Project(
-    new ProjectFile(root, {
-      ...document,
-      id: kProjectId,
-      version: 1
-    }),
-    new EditorPackages([]),
-    new ProjectKinds([], new PackageResolver(root))
-  );
-}
-
-describe("openProjectRealm", () => {
-  test("takes the roles and the default role of the project", async() => {
-    using accounts = await openServerAccounts(
-      path.resolve("/studio"),
-      { inMemory: true }
-    );
-    const realm = openProjectRealm(accounts, project(path.resolve("/studio")));
-
-    assert.deepEqual([...realm.roles], ["admin", "member", "spectator"]);
-    assert.equal(realm.roles.defaultRole, "spectator");
-  });
-
-  test("lets the host override the role of new accounts", async() => {
-    using accounts = await openServerAccounts(
-      path.resolve("/studio"),
-      { inMemory: true }
-    );
-    const realm = openProjectRealm(
-      accounts,
-      project(path.resolve("/studio")),
-      { defaultRole: "member" }
-    );
-
-    assert.deepEqual([...realm.roles], ["admin", "member", "spectator"]);
-    assert.equal(realm.roles.defaultRole, "member");
-  });
-
-  test("holds later registrations for approval when the project takes access requests", async() => {
-    const studio = project(path.resolve("/studio"), kAccessRequests);
-    using accounts = await openServerAccounts(studio.file.root, { inMemory: true });
-    const realm = openProjectRealm(accounts, studio);
-
-    const owner = await realm.register({
-      username: "Alice",
-      password: kDigest
-    }, kRequester);
-    const requester = await realm.register({
-      username: "Bob",
-      password: kDigest
-    }, kRequester);
-
-    assert.equal(realm.joinMode, "request");
-    assert.deepEqual(
-      [owner.status, requester.status],
-      ["active", "pending"]
-    );
-  });
-});
+const kRoot = path.resolve("/studio");
 
 describe("openServerAccounts", () => {
+  test("opens a realm with the project's roles and join mode, unless the host overrides them", async() => {
+    using accounts = await openServerAccounts(kRoot, { inMemory: true });
+    const project = voxelMapProject(kRoot, "dist");
+
+    const realm = openProjectRealm(accounts, project);
+    const statuses: string[] = [];
+    for (const username of ["Alice", "Bob"]) {
+      const registration = await realm.register({
+        username,
+        password: "p".repeat(43)
+      }, {
+        address: "203.0.113.7",
+        secure: false,
+        headers: {}
+      });
+      statuses.push(registration.status);
+    }
+
+    assert.deepEqual([...realm.roles], ["admin", "member", "spectator"]);
+    assert.deepEqual([realm.roles.defaultRole, realm.joinMode], ["spectator", "request"]);
+    assert.deepEqual(statuses, ["active", "pending"]);
+
+    const overridden = openProjectRealm(accounts, voxelMapProject(kRoot, "dist"), {
+      defaultRole: "member",
+      join: "invite"
+    });
+
+    assert.deepEqual([...overridden.roles], ["admin", "member", "spectator"]);
+    assert.deepEqual([overridden.roles.defaultRole, overridden.joinMode], ["member", "invite"]);
+  });
+
   test("warns that registration is open while no master password is set", async() => {
     const warnings: string[] = [];
-    const logger = {
-      warn: (message: string) => warnings.push(message)
-    };
 
-    using _open = await openServerAccounts(
-      path.resolve("/studio"),
-      {
+    for (const masterPassword of ["", "open sesame"]) {
+      using _accounts = await openServerAccounts(kRoot, {
         inMemory: true,
-        masterPassword: "",
-        logger
-      }
-    );
+        masterPassword,
+        logger: {
+          warn: (message) => warnings.push(message)
+        }
+      });
+    }
+
     assert.equal(warnings.length, 1);
     assert.match(warnings[0], /JOLLY_MASTER_PASSWORD is not set/);
-
-    using _guarded = await openServerAccounts(
-      path.resolve("/studio"),
-      {
-        inMemory: true,
-        masterPassword: "open sesame",
-        logger
-      }
-    );
-    assert.equal(warnings.length, 1);
   });
 
   test("names the session cookie after the server state folder", async() => {
-    using first = await openServerAccounts(
-      path.resolve("/studio/a"),
-      { inMemory: true }
-    );
-    using again = await openServerAccounts(
-      path.resolve("/studio/a"),
-      { inMemory: true }
-    );
-    using other = await openServerAccounts(
-      path.resolve("/studio/b"),
-      { inMemory: true }
-    );
+    const names: string[] = [];
+    for (const folder of ["a", "a", "b"]) {
+      using accounts = await openServerAccounts(path.join(kRoot, folder), { inMemory: true });
+      names.push(accounts.cookie.name);
+    }
 
-    assert.match(first.cookie.name, /^jolly_session_[0-9a-f]{12}$/);
-    assert.equal(first.cookie.name, again.cookie.name);
-    assert.notEqual(first.cookie.name, other.cookie.name);
+    assert.match(names[0], /^jolly_session_[0-9a-f]{12}$/);
+    assert.equal(names[0], names[1]);
+    assert.notEqual(names[0], names[2]);
   });
 });

@@ -8,40 +8,28 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import { is } from "#src/index.ts";
 
-describe("is.object", () => {
-  test("accepts arrays and class instances but not null", () => {
+describe("is", () => {
+  test("object accepts arrays and class instances but not null", () => {
     assert.equal(is.object([]), true);
     assert.equal(is.object(new Map()), true);
     assert.equal(is.object(null), false);
     assert.equal(is.object("text"), false);
   });
-});
 
-describe("is.plainObject", () => {
-  test("accepts object literals and null-prototype objects", () => {
+  test("plainObject accepts object literals and null-prototype objects only", () => {
     assert.equal(is.plainObject({ x: 1 }), true);
     assert.equal(is.plainObject(Object.create(null)), true);
-    assert.equal(is.plainObject(JSON.parse("{\"v\":1}")), true);
+    for (const value of [null, undefined, [], new Date(), "{}"]) {
+      assert.equal(is.plainObject(value), false, JSON.stringify(value));
+    }
   });
 
-  for (const [label, value] of [
-    ["null", null],
-    ["an array", []],
-    ["a class instance", new Date()],
-    ["a string", "{}"]
-  ] as const) {
-    test(`rejects ${label}`, () => {
-      assert.equal(is.plainObject(value), false);
-    });
-  }
-});
+  test("member accepts listed values only", () => {
+    const modes = ["light", "dark", "auto"];
 
-describe("is.member", () => {
-  const kModes = ["light", "dark", "auto"] as const;
-
-  test("accepts listed values only", () => {
-    assert.equal(is.member("dark", kModes), true);
-    assert.equal(is.member("Dark", kModes), false);
-    assert.equal(is.member(null, kModes), false);
+    assert.equal(is.member("dark", modes), true);
+    assert.equal(is.member("Dark", modes), false);
+    assert.equal(is.member(null, modes), false);
+    assert.equal(is.member("1", [1]), false);
   });
 });

@@ -9,20 +9,17 @@ import assert from "node:assert/strict";
 import { withTimeout } from "#src/index.ts";
 
 describe("withTimeout", () => {
-  test("resolves with the promise value when it settles in time", async() => {
+  test("resolves with the value in time, leaving no timer behind", async() => {
     assert.equal(
       await withTimeout(Promise.resolve("ready"), 1_000, "too slow"),
       "ready"
     );
+    assert.equal(process.getActiveResourcesInfo().includes("Timeout"), false);
   });
 
   test("rejects with the message when the timeout fires first", async(t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
-    const pending = withTimeout(
-      new Promise<void>(() => void 0),
-      100,
-      "too slow"
-    );
+    const pending = withTimeout(Promise.race([]), 100, "too slow");
 
     t.mock.timers.tick(100);
 

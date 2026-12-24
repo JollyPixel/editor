@@ -74,7 +74,7 @@ export class GameLoop extends Emitter<GameLoopEvents> {
   #trailingRenders: number;
   #idleDelay: number;
   #owedRenders = 0;
-  #activeAt: number | null = null;
+  #activeAt = Infinity;
   #sleeping = false;
 
   constructor(
@@ -243,7 +243,7 @@ export class GameLoop extends Emitter<GameLoopEvents> {
 
   #oweRenders(): void {
     this.#owedRenders = this.#trailingRenders + 1;
-    this.#activeAt = null;
+    this.#activeAt = Infinity;
   }
 
   #sleepWhenIdle(
@@ -261,7 +261,7 @@ export class GameLoop extends Emitter<GameLoopEvents> {
 
     if (
       this.#owedRenders > 0 ||
-      now - (this.#activeAt ?? now) < this.#idleDelay
+      now - this.#activeAt < this.#idleDelay
     ) {
       return;
     }
@@ -274,7 +274,7 @@ export class GameLoop extends Emitter<GameLoopEvents> {
   readonly #onFrame = (
     now: number
   ): void => {
-    this.#activeAt ??= now;
+    this.#activeAt = Math.min(this.#activeAt, now);
     const schedule = this.scheduler.advance(now);
     if (schedule.render) {
       this.#owedRenders--;

@@ -7,11 +7,11 @@ import type {
 
 export type StackSide = "undo" | "redo";
 
-interface StackPosition {
-  readonly side: StackSide;
-  readonly opposite: StackSide;
-  readonly index: number;
-}
+// CONSTANTS
+const kOpposite: Record<StackSide, StackSide> = {
+  undo: "redo",
+  redo: "undo"
+};
 
 export class ScopeStacks<
   TScope extends string
@@ -60,23 +60,26 @@ export class ScopeStacks<
   * newestFirst(
     side: StackSide
   ): IterableIterator<HistoryStep<TScope>> {
-    yield* this.#stacks[side].toReversed();
+    for (const step of this.#stacks[side].toReversed()) {
+      if (this.#stacks[side].includes(step)) {
+        yield step;
+      }
+    }
   }
 
   cross(
     step: HistoryStep<TScope>,
+    side: StackSide,
     replay: (file: (replayed: HistoryStep<TScope>) => void) => boolean
   ): boolean {
-    const taken = this.#take(step);
-    if (taken === null) {
-      return false;
-    }
+    const index = this.#stacks[side].indexOf(step);
+    this.#stacks[side].splice(index, 1);
 
     const crossed = replay(
-      (replayed) => this.#push(taken.opposite, replayed)
+      (replayed) => this.#push(kOpposite[side], replayed)
     );
     if (!crossed) {
-      this.#stacks[taken.side].splice(taken.index, 0, step);
+      this.#stacks[side].splice(index, 0, step);
     }
 
     return crossed;
@@ -86,14 +89,27 @@ export class ScopeStacks<
     replayed: HistoryStep<TScope>,
     source: HistoryStep<TScope>
   ): boolean {
-    const taken = this.#take(replayed);
-    if (taken === null) {
-      return false;
+    for (const side of ["undo", "redo"] as const) {
+      const index = this.#stacks[side].indexOf(replayed);
+      if (index !== -1) {
+        this.#stacks[side].splice(index, 1);
+        this.#push(kOpposite[side], source);
+
+        return true;
+      }
     }
 
-    this.#push(taken.opposite, source);
+    return false;
+  }
 
-    return true;
+  discard(): void {
+    for (const step of this) {
+      step.discard();
+    }
+    this.#stacks = {
+      undo: [],
+      redo: []
+    };
   }
 
   * [Symbol.iterator](): IterableIterator<HistoryStep<TScope>> {
@@ -110,24 +126,5 @@ export class ScopeStacks<
     if (stack.length > this.#limit) {
       stack.shift();
     }
-  }
-
-  #take(
-    step: HistoryStep<TScope>
-  ): StackPosition | null {
-    for (const [side, opposite] of [["undo", "redo"], ["redo", "undo"]] as const) {
-      const index = this.#stacks[side].indexOf(step);
-      if (index !== -1) {
-        this.#stacks[side].splice(index, 1);
-
-        return {
-          side,
-          opposite,
-          index
-        };
-      }
-    }
-
-    return null;
   }
 }

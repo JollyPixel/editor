@@ -5,27 +5,31 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import { prehashPassword, Username } from "@jolly-pixel/accounts";
-
 // Import Internal Dependencies
-import { serveBackend } from "../../helpers/serverBackend.ts";
+import {
+  assertFailure,
+  sendJson
+} from "../../helpers/requests.ts";
+import {
+  serveBackend,
+  type TestBackend
+} from "../../helpers/serverBackend.ts";
 
-async function postLogin(
-  url: URL,
+// CONSTANTS
+const kRetryAfter = /^[1-9]\d*$/;
+
+function login(
+  server: TestBackend,
   username: string,
   forwardedFor: string
 ): Promise<Response> {
-  return fetch(url, {
-    method: "POST",
+  return sendJson(server.browser(), new URL("login", server.accountsUrl), {
+    username,
+    password: "x".repeat(43)
+  }, {
     headers: {
-      "content-type": "application/json",
       "x-forwarded-for": forwardedFor
-    },
-    body: JSON.stringify({
-      username,
-      password: await prehashPassword(Username.parse(username), "wrong horse")
-    })
+    }
   });
 }
 
@@ -36,49 +40,34 @@ describe("accountsRoutes throttle", () => {
         attempts: 2
       }
     });
-    const { client } = server.browser();
-    await client.register("Alice", "correct horse");
-    const url = new URL("login", server.accountsUrl);
+    await server.signedIn("Alice");
 
     for (let attempt = 0; attempt < 2; attempt++) {
-      assert.equal((await postLogin(url, "Alice", "10.0.0.1")).status, 401);
+      await assertFailure(await login(server, "Alice", "10.0.0.1"), 401, "invalid-credentials");
     }
-    const throttled = await postLogin(url, "Alice", "10.0.0.1");
+    const throttled = await login(server, "Alice", "10.0.0.1");
 
-    assert.equal(throttled.status, 429);
-    assert.equal((await throttled.json()).code, "throttled");
-    assert.match(throttled.headers.get("retry-after") ?? "", /^[1-9]\d*$/);
+    assert.match(throttled.headers.get("retry-after") ?? "", kRetryAfter);
+    await assertFailure(throttled, 429, "throttled");
   });
 
-  test("keys the address throttle on the socket, not on X-Forwarded-For", async() => {
-    await using server = await serveBackend({
-      throttle: {
-        attempts: 1
-      }
-    });
-    const { client } = server.browser();
-    await client.register("Alice", "correct horse");
-    await server.browser().client.register("Bob", "correct horse");
-    const url = new URL("login", server.accountsUrl);
+  test("keys the address throttle on X-Forwarded-For only behind a trusted proxy", async() => {
+    for (const [trustProxy, status] of [
+      [undefined, 429],
+      [["127.0.0.1"], 401]
+    ] as const) {
+      await using server = await serveBackend({
+        throttle: {
+          attempts: 1
+        },
+        trustProxy: trustProxy && [...trustProxy]
+      });
+      await server.signedIn("Alice");
+      await server.signedIn("Bob");
 
-    assert.equal((await postLogin(url, "Alice", "10.0.0.1")).status, 401);
-    assert.equal((await postLogin(url, "Bob", "10.0.0.2")).status, 429);
-  });
-
-  test("keys the address throttle on X-Forwarded-For from a trusted proxy", async() => {
-    await using server = await serveBackend({
-      throttle: {
-        attempts: 1
-      },
-      trustProxy: ["127.0.0.1"]
-    });
-    const { client } = server.browser();
-    await client.register("Alice", "correct horse");
-    await server.browser().client.register("Bob", "correct horse");
-    const url = new URL("login", server.accountsUrl);
-
-    assert.equal((await postLogin(url, "Alice", "10.0.0.1")).status, 401);
-    assert.equal((await postLogin(url, "Bob", "10.0.0.2")).status, 401);
+      assert.equal((await login(server, "Alice", "10.0.0.1")).status, 401);
+      assert.equal((await login(server, "Bob", "10.0.0.2")).status, status);
+    }
   });
 
   test("caps requests per address before authenticating them", async() => {
@@ -88,12 +77,11 @@ describe("accountsRoutes throttle", () => {
     const url = new URL("me", server.accountsUrl);
 
     for (let request = 0; request < 2; request++) {
-      assert.equal((await fetch(url)).status, 401);
+      await assertFailure(await fetch(url), 401, "unauthenticated");
     }
     const capped = await fetch(url);
 
-    assert.equal(capped.status, 429);
-    assert.equal((await capped.json()).code, "throttled");
-    assert.match(capped.headers.get("retry-after") ?? "", /^[1-9]\d*$/);
+    assert.match(capped.headers.get("retry-after") ?? "", kRetryAfter);
+    await assertFailure(capped, 429, "throttled");
   });
 });

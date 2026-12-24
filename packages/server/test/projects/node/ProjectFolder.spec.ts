@@ -1,123 +1,76 @@
 // Import Node.js Dependencies
+import fs from "node:fs/promises";
 import {
-  after,
   describe,
   test
 } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs/promises";
-import path from "node:path";
-
-// Import Third-party Dependencies
-import { PROJECT_FILE_PATH } from "@jolly-pixel/asset-server";
 
 // Import Internal Dependencies
-import { ProjectFolder } from "#src/projects/node/ProjectFolder.ts";
 import { ProjectFolderError } from "#src/projects/node/errors/ProjectFolderError.ts";
 import { UnknownProjectError } from "#src/projects/node/errors/UnknownProjectError.ts";
-import {
-  createTempDir,
-  removeTempDir
-} from "../../helpers/tempDir.ts";
+import { ProjectFolder } from "#src/projects/node/ProjectFolder.ts";
+import { TempFolder } from "../../helpers/tempFolder.ts";
 
-// CONSTANTS
-const kRoots: string[] = [];
-
-async function projectsFolder(
-  ...slugs: string[]
-): Promise<string> {
-  const folder = await createTempDir("project-folder-");
-  kRoots.push(folder);
-  for (const slug of slugs) {
-    await writeProject(folder, slug);
-  }
-
-  return folder;
-}
-
-async function writeProject(
-  folder: string,
-  slug: string
-): Promise<void> {
-  const file = path.join(folder, slug, PROJECT_FILE_PATH);
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file, JSON.stringify({ version: 1 }));
+async function slugs(
+  projects: ProjectFolder
+): Promise<string[]> {
+  return (await projects.list()).map(({ slug }) => slug);
 }
 
 describe("ProjectFolder", () => {
-  after(async() => {
-    await Promise.all(kRoots.map((root) => removeTempDir(root)));
+  test("resolves the project folders it holds, even added later, and nothing else", async() => {
+    await using folder = await TempFolder.create();
+    const castle = await folder.writeProject("castle");
+    await fs.mkdir(folder.join("notes"));
+    const projects = new ProjectFolder(folder.path);
+
+    for (const slug of ["forest", "notes", "..", "castle/..", "CASTLE"]) {
+      assert.equal(await projects.resolve(slug), null, slug);
+    }
+    assert.equal(await projects.resolve("castle"), castle);
+    assert.deepEqual(await slugs(projects), ["castle"]);
+
+    const forest = await folder.writeProject("forest");
+    assert.equal(await projects.resolve("forest"), forest);
+    assert.deepEqual(await slugs(projects), ["castle", "forest"]);
   });
 
-  test("resolves a project folder added after it started", async() => {
-    const folder = await projectsFolder("castle");
-    const projects = new ProjectFolder(folder);
-    assert.equal(await projects.resolve("forest"), null);
+  test("renames and creates project folders, but never under a taken or unusable name", async() => {
+    await using folder = await TempFolder.create();
+    await folder.writeProject("castle");
+    await folder.writeProject("forest");
+    const projects = new ProjectFolder(folder.path);
 
-    await writeProject(folder, "forest");
+    assert.equal(await projects.rename("castle", "fortress"), folder.join("fortress"));
 
-    assert.equal(await projects.resolve("forest"), path.join(folder, "forest"));
-    assert.deepEqual(
-      (await projects.list()).map((entry) => entry.slug),
-      ["castle", "forest"]
-    );
-  });
-
-  test("skips folders without a project file, slugs leaving the folder and other cases", async() => {
-    const folder = await projectsFolder("castle");
-    await fs.mkdir(path.join(folder, "notes"));
-    const projects = new ProjectFolder(folder);
-
-    assert.equal(await projects.resolve("notes"), null);
-    assert.equal(await projects.resolve(".."), null);
-    assert.equal(await projects.resolve("castle/.."), null);
-    assert.equal(await projects.resolve("CASTLE"), null);
-    assert.deepEqual(
-      (await projects.list()).map((entry) => entry.slug),
-      ["castle"]
-    );
-  });
-
-  test("renames a project folder, refusing a taken name or one that cannot name a project", async() => {
-    const folder = await projectsFolder("castle", "forest");
-    const projects = new ProjectFolder(folder);
-
-    const renamed = await projects.rename("castle", "fortress");
-
-    assert.equal(renamed, path.join(folder, "fortress"));
-    assert.deepEqual(
-      (await projects.list()).map((entry) => entry.slug),
-      ["forest", "fortress"]
-    );
-    await assert.rejects(projects.rename("forest", "fortress"), ProjectFolderError);
-    await assert.rejects(projects.rename("forest", "../moon"), ProjectFolderError);
+    for (const slug of ["fortress", "../moon"]) {
+      await assert.rejects(projects.rename("forest", slug), ProjectFolderError, slug);
+      await assert.rejects(
+        projects.create(slug, () => assert.fail("nothing is created")),
+        ProjectFolderError,
+        slug
+      );
+    }
     await assert.rejects(projects.rename("castle", "moon"), UnknownProjectError);
+    assert.deepEqual(await slugs(projects), ["forest", "fortress"]);
   });
 
-  test("removes a project into its archives, with an end date", async() => {
-    const folder = await projectsFolder("castle", "forest");
-    const projects = new ProjectFolder(folder);
+  test("removes a project into its archives with an end date, or discards it", async() => {
+    await using folder = await TempFolder.create();
+    await folder.writeProject("castle");
+    await folder.writeProject("forest");
+    const projects = new ProjectFolder(folder.path);
 
     await projects.remove("castle");
+    await projects.discard("forest");
 
-    assert.deepEqual(
-      (await projects.list()).map((entry) => entry.slug),
-      ["forest"]
-    );
-    const [archive] = await projects.archives.list();
-    assert.equal(archive.slug, "castle");
-    assert.notEqual(archive.expiresAt, null);
+    assert.deepEqual(await slugs(projects), []);
+    await assert.rejects(fs.access(folder.join("forest")));
+    const archives = await projects.archives.list();
+    assert.deepEqual(archives.map(({ slug }) => slug), ["castle"]);
+    assert.notEqual(archives[0].expiresAt, null);
     await assert.rejects(projects.remove("castle"), UnknownProjectError);
-  });
-
-  test("discards a project without archiving it", async() => {
-    const folder = await projectsFolder("castle");
-    const projects = new ProjectFolder(folder);
-
-    await projects.discard("castle");
-
-    await assert.rejects(fs.access(path.join(folder, "castle")));
-    assert.deepEqual(await projects.archives.list(), []);
-    await assert.rejects(projects.discard("castle"), UnknownProjectError);
+    await assert.rejects(projects.discard("forest"), UnknownProjectError);
   });
 });

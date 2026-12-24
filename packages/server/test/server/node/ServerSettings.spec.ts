@@ -1,21 +1,23 @@
 // Import Node.js Dependencies
+import path from "node:path";
 import {
   describe,
   test
 } from "node:test";
 import assert from "node:assert/strict";
-import path from "node:path";
 
 // Import Internal Dependencies
 import {
   DEFAULT_HOST,
   DEFAULT_PORT,
   DEFAULT_PROJECT_DIR,
-  ServerSettings
+  ServerSettings,
+  type ServerSettingsData
 } from "#src/server/node/ServerSettings.ts";
 
 // CONSTANTS
 const kBase = path.resolve("/studio");
+const kSecret = "s".repeat(32);
 
 describe("ServerSettings", () => {
   test("defaults to a loopback server that trusts no proxy and compresses its sockets", () => {
@@ -24,138 +26,75 @@ describe("ServerSettings", () => {
       JOLLY_TRUST_PROXY: " "
     });
 
-    assert.equal(settings.port, DEFAULT_PORT);
-    assert.equal(settings.host, DEFAULT_HOST);
-    assert.deepEqual(settings.allowedHosts, []);
-    assert.equal(settings.trustProxy, false);
-    assert.equal(settings.compression, true);
+    assert.deepEqual({ ...settings }, {
+      port: DEFAULT_PORT,
+      host: DEFAULT_HOST,
+      allowedHosts: [],
+      trustProxy: false,
+      compression: true,
+      masterPassword: undefined,
+      trustedSignInSecret: undefined
+    });
   });
 
-  test("turns socket compression off with JOLLY_SOCKET_COMPRESSION=false", () => {
-    const settings = ServerSettings.parse({
-      JOLLY_SOCKET_COMPRESSION: "false"
-    });
+  test("reads each variable, refusing the values it cannot use", () => {
+    for (const [name, value, expected] of [
+      ["PORT", "8080", { port: 8080 }],
+      ["HOST", "0.0.0.0", { host: "0.0.0.0" }],
+      ["JOLLY_ALLOWED_HOSTS", "a.example, ,b.example", { allowedHosts: ["a.example", "b.example"] }],
+      ["JOLLY_SOCKET_COMPRESSION", "false", { compression: false }],
+      ["JOLLY_TRUST_PROXY", "true", { trustProxy: true }],
+      ["JOLLY_TRUST_PROXY", "false", { trustProxy: false }],
+      ["JOLLY_TRUST_PROXY", "loopback", { trustProxy: ["loopback"] }],
+      ["JOLLY_TRUST_PROXY", "127.0.0.1, 10.0.0.0/8", { trustProxy: ["127.0.0.1", "10.0.0.0/8"] }],
+      ["JOLLY_MASTER_PASSWORD", "open sesame", { masterPassword: "open sesame" }],
+      ["JOLLY_TRUSTED_SIGN_IN_SECRET", kSecret, { trustedSignInSecret: kSecret }]
+    ] satisfies [string, string, Partial<ServerSettingsData>][]) {
+      assert.deepEqual({ ...ServerSettings.parse({ [name]: value }) }, {
+        ...ServerSettings.parse({}),
+        ...expected
+      }, `${name}=${value}`);
+    }
 
-    assert.equal(settings.compression, false);
-  });
-
-  test("reads the port, the host and the allowed hosts", () => {
-    const settings = ServerSettings.parse({
-      PORT: "8080",
-      HOST: "0.0.0.0",
-      JOLLY_ALLOWED_HOSTS: "studio.example.com, ,play.example.com"
-    });
-
-    assert.equal(settings.port, 8080);
-    assert.equal(settings.host, "0.0.0.0");
-    assert.deepEqual(
-      settings.allowedHosts,
-      ["studio.example.com", "play.example.com"]
-    );
-  });
-
-  for (const [value, expected] of [
-    ["true", true],
-    ["false", false],
-    ["loopback", ["loopback"]],
-    ["127.0.0.1, 10.0.0.0/8", ["127.0.0.1", "10.0.0.0/8"]]
-  ] as const) {
-    test(`reads JOLLY_TRUST_PROXY="${value}"`, () => {
-      const settings = ServerSettings.parse({
-        JOLLY_TRUST_PROXY: value
-      });
-
-      assert.deepEqual(settings.trustProxy, expected);
-    });
-  }
-
-  test("defaults the project root to the project folder of the base", () => {
-    for (const env of [{}, { JOLLY_PROJECT: "  " }]) {
-      assert.strictEqual(
-        ServerSettings.parse(env).projectRoot(kBase),
-        path.join(kBase, DEFAULT_PROJECT_DIR)
-      );
+    for (const [env, message] of [
+      [{ PORT: "70000" }, /PORT/],
+      [{ JOLLY_TRUSTED_SIGN_IN_SECRET: kSecret.slice(1) }, /JOLLY_TRUSTED_SIGN_IN_SECRET/],
+      [{ JOLLY_PROJECT: "castle", JOLLY_PROJECTS: "games" }, /not both/]
+    ] as const) {
+      assert.throws(() => ServerSettings.parse(env), message);
     }
   });
 
-  test("resolves JOLLY_PROJECT against the base", () => {
-    const absolute = path.resolve("/games/demo");
+  test("mounts the single project of JOLLY_PROJECT, resolved against the base, at the root", () => {
+    for (const [project, root] of [
+      [undefined, path.join(kBase, DEFAULT_PROJECT_DIR)],
+      ["  ", path.join(kBase, DEFAULT_PROJECT_DIR)],
+      ["../game", path.resolve(kBase, "../game")],
+      [path.resolve("/games/demo"), path.resolve("/games/demo")]
+    ] as const) {
+      const settings = ServerSettings.parse({ JOLLY_PROJECT: project });
+      const { mount, state } = settings.hosting(kBase);
 
-    assert.strictEqual(
-      ServerSettings.parse({ JOLLY_PROJECT: "../game" }).projectRoot(kBase),
-      path.resolve(kBase, "../game")
-    );
-    assert.strictEqual(
-      ServerSettings.parse({ JOLLY_PROJECT: absolute }).projectRoot(kBase),
-      absolute
-    );
+      assert.equal(settings.hostsFolder, false);
+      assert.equal(settings.projectRoot(kBase), root);
+      assert.equal(state, path.join(root, ".jollypixel"));
+      assert.deepEqual(mount.locate("/api/"), {
+        slug: path.basename(root),
+        pathname: "/api/"
+      });
+    }
   });
 
   test("hosts the projects of JOLLY_PROJECTS under their slugs, its state beside them", () => {
-    const hosting = ServerSettings.parse({
-      JOLLY_PROJECTS: "games"
-    }).hosting(kBase);
+    const settings = ServerSettings.parse({ JOLLY_PROJECTS: "games" });
+    const { mount, state } = settings.hosting(kBase);
 
-    assert.equal(hosting.state, path.join(kBase, "games", ".jollypixel"));
-    assert.deepEqual(hosting.mount.locate("/p/castle/api/"), {
+    assert.equal(settings.hostsFolder, true);
+    assert.equal(state, path.join(kBase, "games", ".jollypixel"));
+    assert.deepEqual(mount.locate("/p/castle/api/"), {
       slug: "castle",
       pathname: "/api/"
     });
-    assert.equal(hosting.mount.locate("/api/projects"), null);
-  });
-
-  test("mounts the single project of JOLLY_PROJECT at the root", () => {
-    const hosting = ServerSettings.parse({
-      JOLLY_PROJECT: "castle"
-    }).hosting(kBase);
-
-    assert.equal(hosting.state, path.join(kBase, "castle", ".jollypixel"));
-    assert.deepEqual(hosting.mount.locate("/api/"), {
-      slug: "castle",
-      pathname: "/api/"
-    });
-  });
-
-  test("refuses JOLLY_PROJECTS together with JOLLY_PROJECT", () => {
-    assert.throws(
-      () => ServerSettings.parse({
-        JOLLY_PROJECT: "castle",
-        JOLLY_PROJECTS: "games"
-      }),
-      /not both/
-    );
-  });
-
-  test("reads the master password", () => {
-    assert.equal(ServerSettings.parse({}).masterPassword, undefined);
-    assert.equal(
-      ServerSettings.parse({
-        JOLLY_MASTER_PASSWORD: "open sesame"
-      }).masterPassword,
-      "open sesame"
-    );
-  });
-
-  test("reads the trusted sign-in secret and refuses a short one", () => {
-    assert.equal(ServerSettings.parse({}).trustedSignInSecret, undefined);
-    assert.equal(
-      ServerSettings.parse({
-        JOLLY_TRUSTED_SIGN_IN_SECRET: "s".repeat(32)
-      }).trustedSignInSecret,
-      "s".repeat(32)
-    );
-    assert.throws(
-      () => ServerSettings.parse({
-        JOLLY_TRUSTED_SIGN_IN_SECRET: "s".repeat(31)
-      }),
-      /JOLLY_TRUSTED_SIGN_IN_SECRET/
-    );
-  });
-
-  test("rejects a port that is not a TCP port", () => {
-    assert.throws(
-      () => ServerSettings.parse({ PORT: "70000" }),
-      /PORT/
-    );
+    assert.equal(mount.locate("/api/projects"), null);
   });
 });

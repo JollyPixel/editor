@@ -6,247 +6,146 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import {
-  ADMIN_ROLE,
-  type AccountsRequestError
-} from "@jolly-pixel/accounts";
+import { ADMIN_ROLE } from "@jolly-pixel/accounts";
 
 // Import Internal Dependencies
-import { requestStatus } from "../../helpers/rawRequest.ts";
 import { PASSED_ON_STATUS } from "#src/testing.ts";
+import {
+  assertFailure,
+  requestStatus,
+  sendJson
+} from "../../helpers/requests.ts";
 import { serveBackend } from "../../helpers/serverBackend.ts";
 
 // CONSTANTS
-const kDigest = "p".repeat(43);
 const kSecret = "open sesame";
-
-function postJson(
-  url: URL,
-  body: string,
-  headers: Record<string, string> = {}
-): Promise<Response> {
-  return fetch(url, {
-    method: "POST",
-    headers: {
-      ...headers,
-      "content-type": "application/json"
-    },
-    body
-  });
-}
-
-function registerOverHttps(
-  url: URL
-): Promise<Response> {
-  return postJson(
-    new URL("register", url),
-    JSON.stringify({
-      username: "Alice",
-      password: kDigest
-    }),
-    {
-      "x-forwarded-proto": "https"
-    }
-  );
-}
+const kCredentials = {
+  username: "Alice",
+  password: "p".repeat(43)
+};
 
 describe("accountsRoutes", () => {
-  test("keeps the session in an HttpOnly cookie, never in the body", async() => {
-    await using server = await serveBackend();
+  test("keeps the session in an HttpOnly cookie, Secure only behind a trusted https proxy", async() => {
+    for (const [trustProxy, flags] of [
+      [false, "HttpOnly; SameSite=Strict"],
+      [true, "HttpOnly; Secure; SameSite=Strict"]
+    ] as const) {
+      await using server = await serveBackend({ trustProxy });
 
-    const response = await postJson(
-      new URL("register", server.accountsUrl),
-      JSON.stringify({
-        username: "Alice",
-        password: kDigest
-      })
-    );
+      const response = await sendJson(
+        server.browser(),
+        new URL("register", server.accountsUrl),
+        kCredentials,
+        {
+          headers: {
+            "x-forwarded-proto": "https"
+          }
+        }
+      );
 
-    assert.equal(response.status, 201);
-    assert.equal(response.headers.get("cache-control"), "no-store");
-    assert.deepEqual(Object.keys(await response.json()), ["account"]);
-    assert.match(
-      response.headers.get("set-cookie") ?? "",
-      /^jolly_session_[\da-f]{12}=[\w-]{43}; Max-Age=\d+; Path=\/; HttpOnly; SameSite=Strict$/
-    );
+      assert.equal(response.status, 201);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      assert.deepEqual(Object.keys(await response.json()), ["account"]);
+      assert.match(
+        response.headers.get("set-cookie") ?? "",
+        new RegExp(`^jolly_session_[\\da-f]{12}=[\\w-]{43}; Max-Age=\\d+; Path=/; ${flags}$`)
+      );
+    }
   });
 
-  test("marks the session cookie Secure when a trusted proxy forwards https", async() => {
-    await using server = await serveBackend({
-      trustProxy: true
-    });
-
-    const response = await registerOverHttps(server.accountsUrl);
-
-    assert.equal(response.status, 201);
-    assert.match(response.headers.get("set-cookie") ?? "", /; Secure(;|$)/);
-  });
-
-  test("ignores X-Forwarded-Proto from a peer it does not trust", async() => {
+  test("registers, closes its session and logs in again", async() => {
     await using server = await serveBackend();
+    const { client, cookies, account } = await server.signedIn("Alice");
 
-    const response = await registerOverHttps(server.accountsUrl);
-
-    assert.equal(response.status, 201);
-    assert.doesNotMatch(response.headers.get("set-cookie") ?? "", /Secure/);
-  });
-
-  test("registers, resolves and closes a session", async() => {
-    await using server = await serveBackend();
-    const { client, cookies } = server.browser();
-
-    const result = await client.register("Alice", "correct horse");
-    assert.ok(result.status === "active");
-
-    assert.equal(result.account.username, "Alice");
-    assert.equal(result.account.role, ADMIN_ROLE);
-    assert.deepEqual(await client.me(), result.account);
+    assert.deepEqual([account.username, account.role], ["Alice", ADMIN_ROLE]);
+    assert.deepEqual(await client.me(), account);
 
     await client.logout();
     assert.equal(cookies.size, 0);
     assert.equal(await client.me(), null);
-  });
 
-  test("logs in with the password the account registered with", async() => {
-    await using server = await serveBackend();
-    const registered = await server.browser().client.register("Alice", "correct horse");
-    assert.ok(registered.status === "active");
-    const { client } = server.browser();
-
-    assert.deepEqual(await client.login("ALICE", "correct horse"), registered.account);
-    assert.deepEqual(await client.me(), registered.account);
-    await assert.rejects(
-      client.login("Alice", "wrong horse"),
-      (error: AccountsRequestError) => error.status === 401 &&
-        error.code === "invalid-credentials"
-    );
-  });
-
-  test("refuses a taken username", async() => {
-    await using server = await serveBackend();
-    await server.browser().client.register("Alice", "correct horse");
-
-    await assert.rejects(
-      server.browser().client.register("alice", "battery staple"),
-      (error: AccountsRequestError) => error.status === 409 &&
-        error.code === "username-taken"
-    );
-  });
-
-  test("sends the master password with a registration and answers its refusals", async() => {
-    await using server = await serveBackend({
-      masterPassword: kSecret
+    await assert.rejects(client.login("Alice", "wrong horse"), {
+      status: 401,
+      code: "invalid-credentials"
     });
-    const { client } = server.browser();
-
-    await assert.rejects(
-      client.register("Alice", "correct horse"),
-      (error: AccountsRequestError) => error.status === 403 &&
-        error.code === "master-password-required"
-    );
-    await assert.rejects(
-      client.register("Alice", "correct horse", {
-        masterPassword: "guess"
-      }),
-      (error: AccountsRequestError) => error.status === 403 &&
-        error.code === "invalid-master-password"
-    );
-    const alice = await client.register("Alice", "correct horse", {
-      masterPassword: kSecret
+    assert.deepEqual(await client.login("ALICE", "correct horse"), account);
+    assert.deepEqual(await client.me(), account);
+    await assert.rejects(client.register("alice", "battery staple"), {
+      status: 409,
+      code: "username-taken"
     });
-
-    assert.equal(alice.status, "active");
   });
 
-  test("signs a pending account in server-wide while the project refuses it", async() => {
+  test("claims the server with its master password, then leaves access requests pending", async() => {
     await using server = await serveBackend({
       masterPassword: kSecret,
       join: "request"
     });
-    await server.browser().client.register("Alice", "correct horse", {
-      masterPassword: kSecret
-    });
+    const owner = server.browser().client;
     const { client, cookies } = server.browser();
+
+    await assert.rejects(owner.register("Alice", "correct horse"), {
+      status: 403,
+      code: "master-password-required"
+    });
+    await assert.rejects(owner.register("Alice", "correct horse", { masterPassword: "guess" }), {
+      status: 403,
+      code: "invalid-master-password"
+    });
+    const alice = await owner.register("Alice", "correct horse", { masterPassword: kSecret });
+    assert.equal(alice.status, "active");
 
     assert.deepEqual(await client.register("Bob", "correct horse"), {
       status: "pending"
     });
     assert.equal(cookies.size, 1);
-    await assert.rejects(
-      client.login("Bob", "correct horse"),
-      (error: AccountsRequestError) => error.status === 403 &&
-        error.code === "account-pending"
-    );
-    await assert.rejects(
-      client.me(),
-      (error: AccountsRequestError) => error.status === 403 &&
-        error.code === "account-pending"
-    );
+    for (const request of [() => client.login("Bob", "correct horse"), () => client.me()]) {
+      await assert.rejects(request, {
+        status: 403,
+        code: "account-pending"
+      });
+    }
   });
 
   test("refuses a request from another origin", async() => {
     await using server = await serveBackend();
-    const { client, fetch: browserFetch } = server.browser();
-    await client.register("Alice", "correct horse");
+    const alice = await server.signedIn();
 
-    const response = await browserFetch(new URL("me", server.accountsUrl), {
-      headers: {
-        origin: "http://evil.example"
-      }
-    });
-
-    assert.equal(response.status, 403);
-    assert.equal((await response.json()).code, "cross-origin");
-  });
-
-  test("refuses a password that is not a pre-hashed digest", async() => {
-    await using server = await serveBackend();
-
-    const response = await postJson(
-      new URL("register", server.accountsUrl),
-      JSON.stringify({
-        username: "Alice",
-        password: "correct horse"
-      })
+    await assertFailure(
+      await alice.fetch(new URL("me", server.accountsUrl), {
+        headers: {
+          origin: "http://evil.example"
+        }
+      }),
+      403,
+      "cross-origin"
     );
-
-    assert.equal(response.status, 400);
-    assert.equal((await response.json()).code, "invalid-password");
   });
 
-  test("refuses a body without the credentials shape", async() => {
+  test("refuses credentials of another shape, prototype keys included", async() => {
     await using server = await serveBackend();
+    const credentials = JSON.stringify(kCredentials).slice(1, -1);
 
-    for (const route of ["register", "login"]) {
-      const response = await postJson(
+    for (const [route, body, code] of [
+      ["register", { ...kCredentials, password: "correct horse" }, "invalid-password"],
+      ["register", { username: "Alice" }, "invalid-request"],
+      ["login", { username: "Alice" }, "invalid-request"],
+      ["register", `{ ${credentials}, "__proto__": { "role": "admin" } }`, "invalid-request"],
+      [
+        "register",
+        `{ ${credentials}, "constructor": { "prototype": { "role": "admin" } } }`,
+        "invalid-request"
+      ]
+    ] as const) {
+      const response = await sendJson(
+        server.browser(),
         new URL(route, server.accountsUrl),
-        JSON.stringify({
-          username: "Alice"
-        })
+        body
       );
 
-      assert.equal(response.status, 400);
-      assert.equal((await response.json()).code, "invalid-request");
+      await assertFailure(response, 400, code, `${route} ${JSON.stringify(body)}`);
     }
-  });
-
-  test("refuses a body carrying prototype keys", async() => {
-    await using server = await serveBackend();
-    const credentials = `"username": "Alice", "password": "${kDigest}"`;
-
-    for (const pollution of [
-      `"__proto__": { "role": "admin" }`,
-      `"constructor": { "prototype": { "role": "admin" } }`
-    ]) {
-      const response = await postJson(
-        new URL("register", server.accountsUrl),
-        `{ ${credentials}, ${pollution} }`
-      );
-
-      assert.equal(response.status, 400);
-      assert.equal((await response.json()).code, "invalid-request");
-    }
-    assert.equal(await server.browser().client.me(), null);
+    assert.equal((await server.signedIn("Alice")).account.role, ADMIN_ROLE);
   });
 
   test("refuses a body over 4 KiB, with or without a length", async() => {
@@ -256,15 +155,13 @@ describe("accountsRoutes", () => {
       padding: "x".repeat(5_000)
     });
 
-    const response = await postJson(url, large);
-
-    assert.equal(response.status, 413);
-    assert.equal((await response.json()).code, "payload-too-large");
+    await assertFailure(await sendJson(server.browser(), url, large), 413, "payload-too-large");
     assert.equal(
       await requestStatus(url, {
         method: "POST",
         headers: {
-          "content-type": "application/json"
+          "content-type": "application/json",
+          "transfer-encoding": "chunked"
         },
         body: large
       }),
@@ -275,10 +172,7 @@ describe("accountsRoutes", () => {
   test("answers an unknown API route with not-found and passes other paths on", async() => {
     await using server = await serveBackend();
 
-    const unknown = await fetch(new URL("unknown", server.accountsUrl));
-
-    assert.equal(unknown.status, 404);
-    assert.equal((await unknown.json()).code, "not-found");
+    await assertFailure(await fetch(new URL("unknown", server.accountsUrl)), 404, "not-found");
     assert.equal((await fetch(new URL("/elsewhere", server.url))).status, PASSED_ON_STATUS);
   });
 });

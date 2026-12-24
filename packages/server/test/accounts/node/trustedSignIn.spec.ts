@@ -12,282 +12,221 @@ import {
 } from "@jolly-pixel/accounts";
 
 // Import Internal Dependencies
-import type { ServedBackend } from "#src/testing.ts";
-import type { TrustedSignInReply } from "#src/accounts/api.ts";
+import { INVITATIONS_URL_PATH } from "#src/invitations/api.ts";
 import {
-  INVITATIONS_URL_PATH,
-  createdInvitationReplySchema
-} from "#src/invitations/api.ts";
-import { serveBackend } from "../../helpers/serverBackend.ts";
+  assertFailure,
+  sendJson
+} from "../../helpers/requests.ts";
+import {
+  serveBackend,
+  type SignedInBrowser,
+  type TestBackend
+} from "../../helpers/serverBackend.ts";
 
 // CONSTANTS
 const kSecret = "s".repeat(32);
-const kOwner = "Alice";
+const kNewBob = {
+  username: "Bob",
+  create: true
+};
 
-interface TrustedServer extends ServedBackend {
-  signIn(body: unknown, headers?: Record<string, string>): Promise<Response>;
-  invite(role: string, email?: string): Promise<string>;
+function trustedServer(
+  join: JoinMode = "open",
+  trustProxy = false
+): Promise<TestBackend> {
+  return serveBackend({
+    join,
+    trustProxy,
+    trustedSignInSecret: kSecret
+  });
 }
 
-async function trustedServer(
-  join: JoinMode = "open",
-  options: { claimed?: boolean; trustProxy?: boolean; } = {}
-): Promise<TrustedServer> {
-  const server = await serveBackend({
-    join,
-    trustedSignInSecret: kSecret,
-    trustProxy: options.trustProxy
-  });
-  const owner = server.browser();
-  if (options.claimed ?? true) {
-    await owner.client.register(kOwner, "correct horse");
-  }
-
-  return Object.assign(server, {
-    signIn: (body: unknown, headers: Record<string, string> = {}) => fetch(
-      new URL("trusted", server.accountsUrl),
-      {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${kSecret}`,
-          "content-type": "application/json",
-          ...headers
-        },
-        body: JSON.stringify(body)
-      }
-    ),
-    invite: async(role: string, email?: string) => {
-      const response = await owner.fetch(new URL(INVITATIONS_URL_PATH, server.url), {
-        method: "POST",
-        headers: {
-          "content-type": "application/json"
-        },
-        body: JSON.stringify({ role, email })
-      });
-      assert.equal(response.status, 201);
-
-      return createdInvitationReplySchema.parse(await response.json()).token;
+function signIn(
+  server: TestBackend,
+  body: unknown,
+  headers: Record<string, string> = {}
+): Promise<Response> {
+  return sendJson(server.browser(), new URL("trusted", server.accountsUrl), body, {
+    headers: {
+      authorization: `Bearer ${kSecret}`,
+      ...headers
     }
   });
 }
 
-async function me(
-  server: ServedBackend,
-  response: Response
+async function invite(
+  server: TestBackend,
+  owner: SignedInBrowser,
+  invitation: { role: string; email?: string; }
+): Promise<string> {
+  const response = await sendJson(owner, new URL(INVITATIONS_URL_PATH, server.url), invitation);
+  assert.equal(response.status, 201);
+
+  return (await response.json()).token;
+}
+
+function me(
+  server: TestBackend,
+  signedIn: Response
 ): Promise<Response> {
   return fetch(new URL("me", server.accountsUrl), {
     headers: {
-      cookie: (response.headers.get("set-cookie") ?? "").split(";")[0]
+      cookie: (signedIn.headers.get("set-cookie") ?? "").split(";")[0]
     }
   });
 }
 
 describe("trusted sign-in", () => {
-  test("does not exist without a secret", async() => {
-    await using server = await serveBackend();
-    await server.browser().client.register(kOwner, "correct horse");
+  test("exists only with a long enough secret, which every request carries", async() => {
+    await assert.rejects(serveBackend({ trustedSignInSecret: "short" }), TypeError);
 
-    const response = await fetch(new URL("trusted", server.accountsUrl), {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${kSecret}`,
-        "content-type": "application/json"
-      },
-      body: JSON.stringify({ username: "Bob", create: true })
-    });
+    await using closed = await serveBackend();
+    await closed.signedIn("Alice");
+    await assertFailure(await signIn(closed, kNewBob), 404, "not-found");
 
-    assert.equal(response.status, 404);
-  });
-
-  test("refuses a missing or wrong secret", async() => {
     await using server = await trustedServer();
-
+    await server.signedIn("Alice");
     for (const authorization of ["", `Bearer ${"x".repeat(32)}`, kSecret]) {
-      const response = await server.signIn(
-        { username: "Bob", create: true },
-        { authorization }
+      await assertFailure(
+        await signIn(server, kNewBob, { authorization }),
+        401,
+        "unauthenticated",
+        authorization
       );
-
-      assert.equal(response.status, 401);
-      assert.equal((await response.json()).code, "unauthenticated");
     }
   });
 
-  test("creates an account, joins an open project and opens its session", async() => {
-    await using server = await trustedServer("open");
+  test("creates an account in an open project, then signs it in again", async() => {
+    await using server = await trustedServer("open", true);
+    await server.signedIn("Alice");
 
-    const response = await server.signIn({ username: "Bob", create: true });
-    const reply = await response.json() as TrustedSignInReply;
+    const created = await signIn(server, kNewBob, { "x-forwarded-proto": "https" });
 
-    assert.equal(response.status, 201);
-    assert.deepEqual(
-      [reply.status, reply.created, reply.account.username, "role" in reply.account && reply.account.role],
-      ["active", true, "Bob", "member"]
-    );
+    assert.equal(created.status, 201);
+    assert.partialDeepStrictEqual(await created.json(), {
+      status: "active",
+      created: true,
+      account: {
+        username: "Bob",
+        role: "member"
+      }
+    });
     assert.match(
-      response.headers.get("set-cookie") ?? "",
-      /^jolly_session_[\da-f]{12}=[\w-]{43}; Max-Age=\d+; Path=\/; HttpOnly; SameSite=Strict$/
+      created.headers.get("set-cookie") ?? "",
+      /^jolly_session_[\da-f]{12}=[\w-]{43}; Max-Age=\d+; Path=\/; HttpOnly; Secure; SameSite=Strict$/
     );
-    const signedIn = await me(server, response);
-    assert.equal(signedIn.status, 200);
-    assert.equal((await signedIn.json()).account.username, "Bob");
+    assert.equal((await (await me(server, created)).json()).account.username, "Bob");
+
+    const again = await signIn(server, { username: "bob" });
+
+    assert.equal(again.status, 200);
+    assert.doesNotMatch(again.headers.get("set-cookie") ?? "Secure", /Secure/);
+    assert.partialDeepStrictEqual(await again.json(), {
+      created: false,
+      account: {
+        username: "Bob"
+      }
+    });
   });
 
-  test("signs an existing account in again, without creating it", async() => {
-    await using server = await trustedServer("open");
-    await server.signIn({ username: "Bob", create: true });
+  test("refuses taken names, password accounts, unknown ones and unknown fields", async() => {
+    await using server = await trustedServer();
+    await assertFailure(await signIn(server, kNewBob), 409, "refused", "unclaimed server");
+    await server.signedIn("Alice");
+    await server.signedIn("Dave");
+    await signIn(server, kNewBob);
 
-    const response = await server.signIn({ username: "bob" });
-    const reply = await response.json() as TrustedSignInReply;
+    for (const [body, status, code] of [
+      [{ username: "bob", create: true }, 409, "username-taken"],
+      [{ username: "Alice", create: true }, 409, "username-taken"],
+      [{ username: "ALICE" }, 403, "refused"],
+      [{ username: "Dave" }, 403, "refused"],
+      [{ username: "Carol", create: true, role: ADMIN_ROLE }, 400, "invalid-request"],
+      [{ username: "Carol" }, 404, "not-found"]
+    ] as const) {
+      const response = await signIn(server, body);
 
-    assert.equal(response.status, 200);
-    assert.deepEqual([reply.created, reply.account.username], [false, "Bob"]);
-  });
-
-  test("refuses to create an account whose name is taken, in any case", async() => {
-    await using server = await trustedServer("open");
-    await server.signIn({ username: "Bob", create: true });
-
-    for (const username of ["bob", kOwner]) {
-      const response = await server.signIn({ username, create: true });
-
-      assert.equal(response.status, 409);
-      assert.equal((await response.json()).code, "username-taken");
       assert.equal(response.headers.get("set-cookie"), null);
+      await assertFailure(response, status, code, JSON.stringify(body));
     }
   });
 
-  test("answers 404 for an unknown account unless asked to create it", async() => {
-    await using server = await trustedServer("open");
-
-    const response = await server.signIn({ username: "Bob" });
-
-    assert.equal(response.status, 404);
-    assert.equal((await response.json()).code, "not-found");
-  });
-
-  test("leaves a request-only project's new member pending, session opened", async() => {
+  test("leaves a request-only project's new member pending until an invitation approves it", async() => {
     await using server = await trustedServer("request");
+    const owner = await server.signedIn("Alice");
 
-    const response = await server.signIn({ username: "Bob", create: true });
-    const reply = await response.json() as TrustedSignInReply;
+    const requested = await signIn(server, kNewBob);
 
-    assert.equal(response.status, 202);
-    assert.deepEqual([reply.status, reply.created], ["pending", true]);
-    const signedIn = await me(server, response);
-    assert.equal(signedIn.status, 403);
-    assert.equal((await signedIn.json()).code, "account-pending");
-  });
-
-  test("refuses an invite-only project without an invitation, creating nothing", async() => {
-    await using server = await trustedServer("invite");
-
-    const refused = await server.signIn({ username: "Bob", create: true });
-
-    assert.equal(refused.status, 403);
-    assert.equal((await refused.json()).code, "invitation-required");
-    assert.equal((await server.signIn({ username: "Bob" })).status, 404);
-  });
-
-  test("applies an invitation's role in an invite-only project, once", async() => {
-    await using server = await trustedServer("invite");
-    const token = await server.invite("spectator");
-
-    const response = await server.signIn({
-      username: "Bob",
-      create: true,
-      invitation: { token }
+    assert.equal(requested.status, 202);
+    assert.partialDeepStrictEqual(await requested.json(), {
+      status: "pending",
+      created: true
     });
-    const reply = await response.json() as TrustedSignInReply;
+    await assertFailure(await me(server, requested), 403, "account-pending");
 
-    assert.equal(response.status, 201);
-    assert.deepEqual(
-      [reply.status, "role" in reply.account && reply.account.role],
-      ["active", "spectator"]
-    );
-    assert.equal((await me(server, response)).status, 200);
-    const spent = await server.signIn({ username: "Carol", create: true, invitation: { token } });
-    assert.equal(spent.status, 404);
-    assert.equal((await spent.json()).code, "invitation-not-found");
-    assert.equal((await server.signIn({ username: "Carol" })).status, 404);
-  });
-
-  test("approves a pending request with the invitation's role", async() => {
-    await using server = await trustedServer("request");
-    await server.signIn({ username: "Bob", create: true });
-
-    const response = await server.signIn({
+    const approved = await signIn(server, {
       username: "Bob",
-      invitation: { token: await server.invite("member") }
+      invitation: {
+        token: await invite(server, owner, { role: "member" })
+      }
     });
-    const reply = await response.json() as TrustedSignInReply;
 
-    assert.equal(response.status, 200);
-    assert.deepEqual(
-      [reply.status, "role" in reply.account && reply.account.role],
-      ["active", "member"]
-    );
+    assert.equal(approved.status, 200);
+    assert.partialDeepStrictEqual(await approved.json(), {
+      status: "active",
+      account: {
+        role: "member"
+      }
+    });
   });
 
-  test("lets an email-bound invitation through only with its verified address", async() => {
+  test("creates an account in an invite-only project only from an unspent invitation", async() => {
     await using server = await trustedServer("invite");
-    const token = await server.invite("member", "carol@example.org");
+    const owner = await server.signedIn("Alice");
+    const open = await invite(server, owner, { role: "spectator" });
+    const bound = await invite(server, owner, {
+      role: "member",
+      email: "carol@example.org"
+    });
 
-    for (const emails of [undefined, ["dave@example.org"]]) {
-      const refused = await server.signIn({ username: "Carol", create: true, invitation: { token, emails } });
+    await assertFailure(await signIn(server, kNewBob), 403, "invitation-required");
+    await assertFailure(await signIn(server, { username: "Bob" }), 404, "not-found");
 
-      assert.equal(refused.status, 403);
-      assert.equal((await refused.json()).code, "invitation-refused");
+    const joined = await signIn(server, {
+      ...kNewBob,
+      invitation: {
+        token: open
+      }
+    });
+    assert.equal(joined.status, 201);
+    assert.partialDeepStrictEqual(await joined.json(), {
+      status: "active",
+      account: {
+        role: "spectator"
+      }
+    });
+    assert.equal((await me(server, joined)).status, 200);
+
+    for (const [invitation, status, code] of [
+      [{ token: open }, 404, "invitation-not-found"],
+      [{ token: bound }, 403, "invitation-refused"],
+      [{ token: bound, emails: ["dave@example.org"] }, 403, "invitation-refused"]
+    ] as const) {
+      await assertFailure(
+        await signIn(server, { username: "Carol", create: true, invitation }),
+        status,
+        code
+      );
+      await assertFailure(await signIn(server, { username: "Carol" }), 404, "not-found");
     }
-    assert.equal((await server.signIn({ username: "Carol" })).status, 404);
-
-    const response = await server.signIn({
+    const verified = await signIn(server, {
       username: "Carol",
       create: true,
-      invitation: { token, emails: ["Carol@Example.org"] }
+      invitation: {
+        token: bound,
+        emails: ["Carol@Example.org"]
+      }
     });
-    assert.equal(response.status, 201);
-  });
-
-  test("never signs in an account that has a password, the owner's included", async() => {
-    await using server = await trustedServer("open");
-    await server.browser().client.register("Bob", "correct horse");
-
-    for (const username of [kOwner.toUpperCase(), "Bob"]) {
-      const response = await server.signIn({ username });
-
-      assert.equal(response.status, 403, username);
-      assert.equal((await response.json()).code, "refused");
-      assert.equal(response.headers.get("set-cookie"), null);
-    }
-  });
-
-  test("refuses to create the first account of an unclaimed server", async() => {
-    await using server = await trustedServer("open", { claimed: false });
-
-    const response = await server.signIn({ username: "Bob", create: true });
-
-    assert.equal(response.status, 409);
-    assert.equal((await response.json()).code, "refused");
-  });
-
-  test("refuses a field it does not know, such as a role outside an invitation", async() => {
-    await using server = await trustedServer("open");
-
-    const response = await server.signIn({ username: "Bob", create: true, role: ADMIN_ROLE });
-
-    assert.equal(response.status, 400);
-    assert.equal((await server.signIn({ username: "Bob" })).status, 404);
-  });
-
-  test("marks the cookie Secure when the trusted host forwards https", async() => {
-    await using server = await trustedServer("open", { trustProxy: true });
-
-    const response = await server.signIn(
-      { username: "Bob", create: true },
-      { "x-forwarded-proto": "https" }
-    );
-
-    assert.match(response.headers.get("set-cookie") ?? "", /; Secure(;|$)/);
+    assert.equal(verified.status, 201);
   });
 });

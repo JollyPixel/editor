@@ -44,10 +44,12 @@ export class AccountEntity implements AccountEntityFields {
     this.owner = fields.owner;
   }
 
-  assertOwner(): void {
+  assertOwner(
+    change: string
+  ): void {
     if (!this.owner) {
       throw new AccountChangeRefusedError(
-        "only the owner transfers ownership"
+        `only the owner ${change}`
       );
     }
   }

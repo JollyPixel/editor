@@ -6,135 +6,83 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import {
-  AVATAR_MAX_BYTES,
-  AccountsRequestError,
-  type Member,
-  type RegistrationResult
-} from "@jolly-pixel/accounts";
+import { AVATAR_MAX_BYTES } from "@jolly-pixel/accounts";
 
 // Import Internal Dependencies
-import { AVATAR_PNG as kPng } from "../../helpers/avatarPng.ts";
-import { requestStatus } from "../../helpers/rawRequest.ts";
+import { AVATAR_PNG } from "../../helpers/avatarPng.ts";
+import {
+  assertFailure,
+  requestStatus
+} from "../../helpers/requests.ts";
 import { serveBackend } from "../../helpers/serverBackend.ts";
 
-function activeAccount(
-  result: RegistrationResult
-): Member {
-  assert.ok(result.status === "active");
-
-  return result.account;
-}
-
 describe("accountsRoutes avatars", () => {
-  test("replaces the avatar of the signed-in account and serves it", async() => {
+  test("serves an uploaded avatar, immutable under its hash and revalidated otherwise", async() => {
     await using server = await serveBackend();
-    const { client } = server.browser();
-    await client.register("Alice", "correct horse");
+    const { client, account: { id } } = await server.signedIn();
+    const url = new URL(`${id}/avatar`, server.accountsUrl);
+    await assertFailure(await fetch(url), 404, "not-found");
 
     const account = await client.replaceAvatar(
-      new Blob([kPng], { type: "image/png" })
+      new Blob([AVATAR_PNG], { type: "image/png" })
     );
-    const response = await fetch(new URL(account.avatar ?? "", server.url));
-
-    assert.match(
-      account.avatar ?? "",
-      new RegExp(`^/api/accounts/${account.id}/avatar\\?v=[0-9a-f]{16}$`)
-    );
+    const avatar = account.avatar ?? "";
+    assert.match(avatar, new RegExp(`^/api/accounts/${id}/avatar\\?v=[0-9a-f]{16}$`));
     assert.deepEqual(await client.me(), account);
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get("content-type"), "image/webp");
-    assert.equal(response.headers.get("cache-control"), "public, max-age=31536000, immutable");
-    assert.equal(response.headers.get("cross-origin-resource-policy"), "same-origin");
-    assert.equal(response.headers.get("x-content-type-options"), "nosniff");
-    assert.ok((await response.arrayBuffer()).byteLength > 0);
-  });
 
-  test("revalidates an avatar requested without its current hash", async() => {
-    await using server = await serveBackend();
-    const { client } = server.browser();
-    await client.register("Alice", "correct horse");
-    const account = await client.replaceAvatar(new Blob([kPng]));
+    const current = await fetch(new URL(avatar, server.url));
+    assert.equal(current.status, 200);
+    assert.equal(current.headers.get("content-type"), "image/webp");
+    assert.equal(current.headers.get("cache-control"), "public, max-age=31536000, immutable");
+    assert.equal(current.headers.get("cross-origin-resource-policy"), "same-origin");
+    assert.equal(current.headers.get("x-content-type-options"), "nosniff");
+    assert.ok((await current.arrayBuffer()).byteLength > 0);
 
-    const response = await fetch(new URL(`${account.id}/avatar?v=stale`, server.accountsUrl));
+    const stale = await fetch(new URL("?v=stale", url));
+    const etag = stale.headers.get("etag") ?? "";
+    assert.equal(stale.status, 200);
+    assert.equal(stale.headers.get("cache-control"), "no-cache");
+    assert.match(etag, /^"[0-9a-f]{16}"$/);
 
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get("cache-control"), "no-cache");
-    assert.match(response.headers.get("etag") ?? "", /^"[0-9a-f]{16}"$/);
-  });
-
-  test("answers 304 to an avatar the browser already holds", async() => {
-    await using server = await serveBackend();
-    const { client } = server.browser();
-    await client.register("Alice", "correct horse");
-    const account = await client.replaceAvatar(new Blob([kPng]));
-    const url = new URL(`${account.id}/avatar`, server.accountsUrl);
-    const etag = (await fetch(url)).headers.get("etag") ?? "";
-
-    const response = await fetch(url, {
+    const held = await fetch(url, {
       headers: {
         "if-none-match": etag
       }
     });
-
-    assert.equal(response.status, 304);
-    assert.equal(response.headers.get("cache-control"), "no-cache");
-    assert.equal(await response.text(), "");
+    assert.equal(held.status, 304);
+    assert.equal(held.headers.get("cache-control"), "no-cache");
+    assert.equal(await held.text(), "");
   });
 
-  test("answers not-found for an account without an avatar", async() => {
+  test("refuses an upload without a session, not an image or over the size limit", async() => {
     await using server = await serveBackend();
-    const account = activeAccount(
-      await server.browser().client.register("Alice", "correct horse")
-    );
-
-    const response = await fetch(new URL(`${account.id}/avatar`, server.accountsUrl));
-
-    assert.equal(response.status, 404);
-    assert.equal((await response.json()).code, "not-found");
-  });
-
-  test("refuses an upload without a session", async() => {
-    await using server = await serveBackend();
-
-    const response = await fetch(new URL("avatar", server.accountsUrl), {
-      method: "PUT",
-      body: kPng
-    });
-
-    assert.equal(response.status, 401);
-    assert.equal((await response.json()).code, "unauthenticated");
-  });
-
-  test("refuses an upload that is not an image", async() => {
-    await using server = await serveBackend();
-    const { client } = server.browser();
-    await client.register("Alice", "correct horse");
-
-    await assert.rejects(
-      client.replaceAvatar(new Blob(["not an image"])),
-      (error) => error instanceof AccountsRequestError &&
-        error.status === 422 &&
-        error.code === "invalid-avatar"
-    );
-  });
-
-  test("refuses an upload over the size limit", async() => {
-    await using server = await serveBackend();
-    const { client, cookies } = server.browser();
-    await client.register("Alice", "correct horse");
+    const { client, cookies } = await server.signedIn();
+    const url = new URL("avatar", server.accountsUrl);
     const [[name, value]] = cookies;
     const oversized = new Uint8Array(AVATAR_MAX_BYTES + 1);
 
-    const status = await requestStatus(new URL("avatar", server.accountsUrl), {
-      method: "PUT",
-      headers: {
-        cookie: `${name}=${value}`,
-        "content-length": String(oversized.byteLength)
-      },
-      body: oversized
+    await assertFailure(
+      await fetch(url, {
+        method: "PUT",
+        body: AVATAR_PNG
+      }),
+      401,
+      "unauthenticated"
+    );
+    await assert.rejects(client.replaceAvatar(new Blob(["not an image"])), {
+      status: 422,
+      code: "invalid-avatar"
     });
-
-    assert.equal(status, 413);
+    assert.equal(
+      await requestStatus(url, {
+        method: "PUT",
+        headers: {
+          cookie: `${name}=${value}`,
+          "content-length": String(oversized.byteLength)
+        },
+        body: oversized
+      }),
+      413
+    );
   });
 });

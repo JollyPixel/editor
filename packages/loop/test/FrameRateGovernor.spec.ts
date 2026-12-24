@@ -9,191 +9,179 @@ import {
   type FrameRateGovernorOptions,
   type FrameSchedulerOptions
 } from "../src/index.ts";
+import {
+  assertClose,
+  FRAME_60,
+  steadyDeltas
+} from "./helpers/tapes.ts";
 
 // CONSTANTS
-const kFrame = 1000 / 60;
-const kFrameTolerance = 2 * kFrame;
+const kMissing = steadyDeltas({ durationMs: 2300, missEvery: 3 });
+const kSteady = steadyDeltas({ durationMs: 3000 });
+const kMissing30Hz = steadyDeltas({
+  durationMs: 6000,
+  period: 2 * FRAME_60,
+  missEvery: 3
+});
 
-interface Change {
-  at: number;
-  halved: boolean;
-  maxFps: number;
+interface GovernorCase {
+  name: string;
+  options?: FrameRateGovernorOptions & Pick<FrameSchedulerOptions, "maxFps">;
+  deltas: number[];
+  halvedTo: number | null;
 }
 
-function frames(
-  durationMs: number,
-  missEvery = 0
-): number[] {
-  const deltas: number[] = [];
-  let elapsed = 0;
-  while (elapsed < durationMs) {
-    const missed = missEvery > 0 && (deltas.length + 1) % missEvery === 0;
-    const delta = missed ? 2 * kFrame : kFrame;
-    deltas.push(delta);
-    elapsed += delta;
+const kCases: GovernorCase[] = [
+  { name: "halves when a quarter of rendered frames miss", deltas: kMissing, halvedTo: 30 },
+  {
+    name: "halves a 30 Hz frame rate when minFps allows it",
+    options: { minFps: 15 },
+    deltas: [...kSteady, ...kMissing30Hz],
+    halvedTo: 15
+  },
+  {
+    name: "halves sooner with a shorter window",
+    options: { window: 500 },
+    deltas: kMissing.slice(0, 40),
+    halvedTo: 30
+  },
+  {
+    name: "keeps the rate through an isolated hitch",
+    deltas: [...kSteady.slice(0, 60), 200, ...kSteady],
+    halvedTo: null
+  },
+  {
+    name: "keeps the rate when fewer frames miss than missRatio",
+    options: { missRatio: 0.5 },
+    deltas: kMissing,
+    halvedTo: null
+  },
+  {
+    name: "keeps a cap already at half the refresh rate",
+    options: { maxFps: 30 },
+    deltas: Array.from({ length: 300 }, (_, index) => (index % 4 === 3 ? 4 : 1) * FRAME_60),
+    halvedTo: null
+  },
+  {
+    name: "keeps a 30 Hz frame rate above minFps",
+    deltas: [...kSteady, ...kMissing30Hz],
+    halvedTo: null
   }
-
-  return deltas;
-}
+];
 
 function harness(
-  options: FrameRateGovernorOptions = {},
-  schedulerOptions: FrameSchedulerOptions = {}
+  { maxFps, ...options }: NonNullable<GovernorCase["options"]> = {}
 ) {
-  const scheduler = new FrameScheduler(schedulerOptions);
+  const scheduler = new FrameScheduler({ maxFps });
   const governor = new FrameRateGovernor(scheduler, options);
-  const changes: Change[] = [];
+  const changes: [halved: boolean, maxFps: number][] = [];
+  const delays: number[] = [];
+  let halvedAt = 0;
   let now = 0;
-
-  governor.on("change", (payload) => changes.push({ at: now, ...payload }));
-  governor.observe(scheduler.advance(now));
-
-  function play(
-    deltas: number[]
-  ): void {
-    for (const delta of deltas) {
-      now += delta;
-      governor.observe(scheduler.advance(now));
+  governor.on("change", (change) => {
+    changes.push([change.halved, Math.round(change.maxFps)]);
+    if (change.halved) {
+      halvedAt = now;
     }
-  }
+    else {
+      delays.push(now - halvedAt);
+    }
+    assert.equal(scheduler.maxFps, change.maxFps);
+    assert.equal(governor.halved, change.halved);
+  });
+  governor.observe(scheduler.advance(now));
 
   return {
     scheduler,
     governor,
     changes,
-    play
+    play(...deltas: number[]) {
+      for (const delta of deltas) {
+        now += delta;
+        governor.observe(scheduler.advance(now));
+      }
+    },
+    assertRetryDelays(...expected: number[]) {
+      assert.equal(delays.length, expected.length);
+      for (const [index, delay] of expected.entries()) {
+        assertClose(delays[index], delay, 2 * FRAME_60);
+      }
+    }
   };
 }
 
 describe("Loop.FrameRateGovernor", () => {
-  test("halves the render rate when a quarter of rendered frames miss", () => {
-    const { scheduler, governor, changes, play } = harness();
+  for (const { name, options, deltas, halvedTo } of kCases) {
+    test(name, () => {
+      const { scheduler, governor, changes, play } = harness(options);
 
-    play(frames(2300, 3));
+      play(...deltas);
 
-    assert.strictEqual(governor.halved, true);
-    assert.strictEqual(changes.length, 1);
-    assert.strictEqual(changes[0].halved, true);
-    assert.ok(Math.abs(changes[0].maxFps - 30) < 0.1);
-    assert.strictEqual(scheduler.maxFps, changes[0].maxFps);
-  });
+      assert.deepEqual(changes, halvedTo === null ? [] : [[true, halvedTo]]);
+      assert.equal(governor.halved, halvedTo !== null);
+      assert.equal(Math.round(scheduler.maxFps), halvedTo ?? options?.maxFps ?? Infinity);
+    });
+  }
 
-  test("keeps the full rate through an isolated hitch", () => {
-    const { governor, changes, play } = harness();
+  test("retries the replaced cap after retryDelay", () => {
+    const { changes, play, assertRetryDelays } = harness({ maxFps: 144 });
 
-    play([
-      ...frames(1000),
-      200,
-      ...frames(3000)
-    ]);
+    play(...kMissing, ...kSteady, ...kSteady);
 
-    assert.strictEqual(governor.halved, false);
-    assert.deepStrictEqual(changes, []);
-  });
-
-  test("retries the full rate after retryDelay", () => {
-    const { scheduler, changes, play } = harness({}, { maxFps: 144 });
-
-    play(frames(2300, 3));
-    play(frames(6000));
-
-    assert.deepStrictEqual(
-      changes.map(({ halved, maxFps }) => [halved, Math.round(maxFps)]),
-      [[true, 30], [false, 144]]
-    );
-    assert.ok(Math.abs(changes[1].at - changes[0].at - 5000) <= kFrameTolerance);
-    assert.strictEqual(scheduler.maxFps, 144);
+    assert.deepEqual(changes, [[true, 30], [false, 144]]);
+    assertRetryDelays(5000);
   });
 
   test("each failed retry doubles the wait up to maxRetryDelay", () => {
-    const { changes, play } = harness({
-      retryDelay: 2000,
-      maxRetryDelay: 5000
-    });
+    const { play, assertRetryDelays } = harness({ retryDelay: 2000, maxRetryDelay: 5000 });
 
-    play(frames(20_000, 3));
+    play(...steadyDeltas({ durationMs: 20_000, missEvery: 3 }));
 
-    const waits = [0, 2, 4].map((index) => changes[index + 1].at - changes[index].at);
-    assert.deepStrictEqual(
-      changes.slice(0, 6).map(({ halved }) => halved),
-      [true, false, true, false, true, false]
-    );
-    for (const [index, expected] of [2000, 4000, 5000].entries()) {
-      assert.ok(
-        Math.abs(waits[index] - expected) <= kFrameTolerance,
-        `wait ${index} was ${waits[index]}ms`
-      );
-    }
+    assertRetryDelays(2000, 4000, 5000);
   });
 
   test("a retry that holds the full rate resets the wait", () => {
-    const { changes, play } = harness({ retryDelay: 2000 });
+    const { play, assertRetryDelays } = harness({ retryDelay: 2000 });
 
-    play(frames(2300, 3));
-    play(frames(4500));
-    play(frames(4300, 3));
-    play(frames(2500));
+    play(...steadyDeltas({ durationMs: 9000, missEvery: 3 }), ...kSteady, ...kSteady);
+    play(...steadyDeltas({ durationMs: 4300, missEvery: 3 }), ...kSteady);
 
-    assert.deepStrictEqual(
-      changes.map(({ halved }) => halved),
-      [true, false, true, false]
-    );
-    assert.ok(Math.abs(changes[3].at - changes[2].at - 2000) <= kFrameTolerance);
+    assertRetryDelays(2000, 4000, 2000);
   });
 
-  test("leaves a cap already at half the refresh rate alone", () => {
-    const { scheduler, changes, play } = harness({}, { maxFps: 30 });
-
-    play(frames(6000, 2));
-
-    assert.deepStrictEqual(changes, []);
-    assert.strictEqual(scheduler.maxFps, 30);
-  });
-
-  test("never halves below minFps when frames are throttled to 30 Hz", () => {
-    const { scheduler, changes, play } = harness();
-
-    play(frames(3000));
-    play(frames(20_000, 3).map((delta) => 2 * delta));
-
-    assert.deepStrictEqual(changes, []);
-    assert.strictEqual(scheduler.maxFps, Infinity);
-  });
-
-  test("halves a 30 Hz frame rate when minFps allows it", () => {
-    const { changes, play } = harness({ minFps: 15 });
-
-    play(frames(3000));
-    play(frames(6000, 3).map((delta) => 2 * delta));
-
-    assert.ok(changes.length > 0);
-    assert.ok(Math.abs(changes[0].maxFps - 15) < 0.1);
-  });
-
-  test("reset() restores the cap it replaced", () => {
-    const { scheduler, governor, play } = harness({}, { maxFps: 144 });
-    play(frames(2300, 3));
+  test("reset() restores the cap it replaced and the initial wait", () => {
+    const { scheduler, governor, play, assertRetryDelays } = harness({
+      maxFps: 144,
+      retryDelay: 1000
+    });
+    play(...steadyDeltas({ durationMs: 6000, missEvery: 3 }));
+    assert.equal(governor.halved, true);
 
     governor.reset();
 
-    assert.strictEqual(governor.halved, false);
-    assert.strictEqual(scheduler.maxFps, 144);
+    assert.equal(governor.halved, false);
+    assert.equal(scheduler.maxFps, 144);
+    play(...kMissing, ...kSteady.slice(0, 60));
+    assertRetryDelays(1000, 1000);
   });
 
   test("rejects out of range options", () => {
     const scheduler = new FrameScheduler();
+    const invalid: [FrameRateGovernorOptions, RegExp][] = [
+      [{ missRatio: 0 }, /^missRatio must be/],
+      [{ missRatio: 1.5 }, /^missRatio must be/],
+      [{ window: 0 }, /^window must be/],
+      [{ retryDelay: Infinity }, /^retryDelay must be/],
+      [{ maxRetryDelay: Infinity }, /^maxRetryDelay must be/],
+      [{ minFps: 0 }, /^minFps must be/],
+      [{ retryDelay: 5000, maxRetryDelay: 1000 }, /^maxRetryDelay must be >= retryDelay/]
+    ];
 
-    assert.throws(() => new FrameRateGovernor(scheduler, { missRatio: 0 }), RangeError);
-    assert.throws(() => new FrameRateGovernor(scheduler, { missRatio: 1.5 }), RangeError);
-    assert.throws(() => new FrameRateGovernor(scheduler, { window: 0 }), RangeError);
-    assert.throws(() => new FrameRateGovernor(scheduler, { retryDelay: Infinity }), RangeError);
-    assert.throws(() => new FrameRateGovernor(scheduler, { minFps: 0 }), RangeError);
-    assert.throws(
-      () => new FrameRateGovernor(scheduler, {
-        retryDelay: 5000,
-        maxRetryDelay: 1000
-      }),
-      RangeError
-    );
+    for (const [options, message] of invalid) {
+      assert.throws(
+        () => new FrameRateGovernor(scheduler, options),
+        { name: "RangeError", message }
+      );
+    }
   });
 });

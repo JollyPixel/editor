@@ -1,229 +1,300 @@
 // Import Node.js Dependencies
 import { randomUUID } from "node:crypto";
 import {
-  after,
-  before,
   describe,
   test
 } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { ACCOUNTS_URL_PATH } from "@jolly-pixel/accounts";
-import { readAssetArchive } from "@jolly-pixel/asset-server";
+import {
+  ASSET_ARCHIVE_MANIFEST_PATH,
+  ASSET_ARCHIVE_VERSION,
+  readAssetArchive,
+  type AssetArchive
+} from "@jolly-pixel/asset-server";
+import {
+  strToU8,
+  zipSync
+} from "fflate";
 
 // Import Internal Dependencies
-import {
-  PROJECT_URL_PATH,
-  projectSettingsReplySchema,
-  type ProjectSettingsReply
-} from "#src/project/api.ts";
+import { PROJECT_URL_PATH } from "#src/project/api.ts";
 import { PROJECT_MANIFEST_FILE } from "#src/project/ProjectManifest.ts";
 import { DEFAULT_PHYSICS } from "#src/project/ProjectSections.ts";
-import { PROJECTS_URL_PATH } from "#src/projects/api.ts";
-import { browser } from "#src/testing.ts";
-import { testSeed } from "../../helpers/testProject.ts";
+import type { ProjectsReply } from "#src/projects/api.ts";
 import {
-  FOLDER_PASSWORD,
-  FolderServers,
-  listProjects,
-  postJson,
-  type ServerBrowser
-} from "../../helpers/folderServer.ts";
+  HostedServer,
+  MAP_EDITOR
+} from "../../helpers/HostedServer.ts";
+import {
+  assertFailure,
+  sendJson
+} from "../../helpers/requests.ts";
 
 // CONSTANTS
-const kMoonPhysics = {
+const kSpectator = {
+  status: "active",
+  role: "spectator"
+};
+const kPhysics = {
   ...DEFAULT_PHYSICS,
-  gravity: {
-    x: 0,
-    y: -1.62,
-    z: 0
-  }
+  engine: "box3d"
 };
 
-describe("JollyServer project management", () => {
-  let servers: FolderServers;
+function memberships(
+  { projects }: ProjectsReply
+): unknown[] {
+  return projects.map(({ slug, membership }) => [slug, membership]);
+}
 
-  before(async() => {
-    servers = await FolderServers.create();
+function assetIds(
+  { assets }: AssetArchive
+): string[] {
+  return assets.map((asset) => asset.id).sort();
+}
+
+function projectArchive(
+  project: object
+): Uint8Array<ArrayBuffer> {
+  return zipSync({
+    [ASSET_ARCHIVE_MANIFEST_PATH]: strToU8(JSON.stringify({
+      version: ASSET_ARCHIVE_VERSION,
+      assets: [],
+      missing: [],
+      project
+    }))
   });
+}
 
-  after(async() => {
-    await servers.remove();
-  });
-
-  test("marks on the projects page the projects that cannot open, for the owner and members", async() => {
-    const castleId = randomUUID();
-    await using server = await servers.open({
-      castle: "open",
-      copy: "open",
-      terrain: "open"
-    }, {
-      ids: {
-        castle: castleId,
-        copy: castleId
-      },
-      editors: {
-        terrain: "terrain"
+describe("JollyServer projects", () => {
+  test("lists each account's projects and lets the owner alone create one", async() => {
+    await using server = await HostedServer.open({
+      projects: {
+        castle: {},
+        forest: { access: { join: "request" } }
       }
     });
-    const url = await server.listen(0, "127.0.0.1");
-    const castleAccounts = new URL(`p/castle${ACCOUNTS_URL_PATH}`, url);
-    const alice = browser(castleAccounts);
-    await alice.client.register("Alice", FOLDER_PASSWORD);
-    const bob = browser(castleAccounts);
-    await bob.client.register("Bob", FOLDER_PASSWORD);
-    const projectsUrl = new URL(`.${PROJECTS_URL_PATH}`, url);
+    const alice = await server.signedIn("Alice");
+    const bob = await server.signedIn("Bob");
+    await bob.at("forest").join();
 
-    const owned = await listProjects(alice, projectsUrl);
-    const listed = await listProjects(bob, projectsUrl);
-    const terrain = await fetch(new URL("p/terrain/", url));
+    assert.equal((await sendJson(alice, server.projectsUrl, { slug: "moon" })).status, 201);
+    await assertFailure(await sendJson(bob, server.projectsUrl, { slug: "sun" }), 403, "refused");
 
-    assert.deepEqual(owned.map((project) => project.unavailable), [
-      null,
-      "the project \"copy\" has the same id as the project \"castle\"",
-      "the studio build lacks the editors terrain"
+    const access = {
+      listed: false,
+      description: ""
+    };
+    const moon = await fetch(server.projectUrl(`/${PROJECT_MANIFEST_FILE}`, "moon"));
+    assert.equal(moon.status, 200);
+    assert.deepEqual(
+      (await server.listed(alice)).projects.map(({ slug }) => slug),
+      ["castle", "forest", "moon"]
+    );
+    assert.deepEqual((await server.listed(bob)).projects, [
+      {
+        slug: "castle",
+        unavailable: null,
+        membership: kSpectator,
+        access: { ...access, join: "open" }
+      },
+      {
+        slug: "forest",
+        unavailable: null,
+        membership: { status: "pending" },
+        access: { ...access, join: "request" }
+      }
     ]);
-    assert.deepEqual(listed.map((project) => [project.slug, project.unavailable]), [
-      ["castle", null],
-      ["copy", "the project \"copy\" has the same id as the project \"castle\""]
-    ]);
-    assert.equal(terrain.status, 503);
   });
 
-  test("lets only the owner rename and delete projects, keeping a renamed project's members", async() => {
-    await using server = await servers.open({
-      castle: "open",
-      forest: "open"
+  test("shows a visitor the listed projects newcomers can join, then its request", async() => {
+    const forest = {
+      join: "request",
+      listed: true,
+      description: "A shared forest"
+    };
+    await using server = await HostedServer.open({
+      projects: {
+        castle: {},
+        forest: { access: forest },
+        keep: { access: { join: "invite", listed: true } },
+        cave: { access: { join: "request", description: "A hidden cave" } },
+        draft: { id: undefined }
+      }
     });
-    const url = await server.listen(0, "127.0.0.1");
-    const castleAccounts = new URL(`p/castle${ACCOUNTS_URL_PATH}`, url);
-    const alice = browser(castleAccounts);
-    await alice.client.register("Alice", FOLDER_PASSWORD);
-    const bob = browser(castleAccounts);
-    await bob.client.register("Bob", FOLDER_PASSWORD);
-    const projectsUrl = new URL(`.${PROJECTS_URL_PATH}`, url);
+    await server.signedIn("Alice");
 
-    const refused = await bob.fetch(new URL("forest", projectsUrl), { method: "DELETE" });
-    const renamed = await postJson(alice, new URL("castle/rename", projectsUrl), { slug: "fortress" });
-    const taken = await postJson(alice, new URL("fortress/rename", projectsUrl), { slug: "forest" });
-    const removed = await alice.fetch(new URL("forest", projectsUrl), { method: "DELETE" });
-    const oldPage = await fetch(new URL("p/castle/", url));
-    const manifest = await fetch(new URL(`p/fortress/${PROJECT_MANIFEST_FILE}`, url));
+    const { account, projects } = await server.listed();
+    const bob = await server.signedIn("Bob", "forest");
 
-    assert.deepEqual(
-      [refused.status, renamed.status, taken.status, removed.status],
-      [403, 204, 409, 204]
-    );
-    assert.deepEqual(
-      (await listProjects(alice, projectsUrl)).map((project) => project.slug),
-      ["fortress"]
-    );
-    assert.deepEqual(
-      (await listProjects(bob, projectsUrl)).map(
-        (project) => [project.slug, project.membership]
-      ),
-      [[
-        "fortress",
-        {
-          status: "active",
-          role: "spectator"
-        }
-      ]]
-    );
-    assert.equal(oldPage.status, 404);
-    assert.equal(manifest.status, 200);
+    assert.equal(account, null);
+    assert.deepEqual(projects, [
+      {
+        slug: "forest",
+        unavailable: null,
+        membership: null,
+        access: forest
+      }
+    ]);
+    const requested = await server.listed(bob);
+    assert.equal(requested.account?.username, "Bob");
+    assert.deepEqual(memberships(requested), [["forest", { status: "pending" }]]);
   });
 
-  test("imports an archive as a new project holding only the archive's assets and settings", async() => {
-    const seed = await testSeed();
-    let archive: Uint8Array<ArrayBuffer>;
-    {
-      await using source = await servers.open({ castle: "open" });
-      const url = await source.listen(0, "127.0.0.1");
-      const owner = browser(new URL(`p/castle${ACCOUNTS_URL_PATH}`, url));
-      await owner.client.register("Alice", FOLDER_PASSWORD);
-      const settingsUrl = new URL(`p/castle${PROJECT_URL_PATH}settings`, url);
-      const { revision } = await readSettings(owner, settingsUrl);
-      const replaced = await owner.fetch(settingsUrl, {
-        method: "PUT",
-        headers: {
-          "content-type": "application/json"
-        },
-        body: JSON.stringify({
-          revision,
-          sections: {
-            physics: kMoonPhysics
+  test("marks the projects that cannot open, for the owner and members", async() => {
+    const id = randomUUID();
+    await using server = await HostedServer.open({
+      projects: {
+        castle: { id },
+        copy: { id },
+        terrain: { editors: [MAP_EDITOR, "./terrain"] }
+      },
+      files: {
+        "projects/terrain/terrain/package.json": {
+          jollypixel: {
+            editor: {
+              name: "terrain",
+              kinds: ["terrain"]
+            }
           }
-        })
-      });
-      assert.equal(replaced.status, 200);
-      const exported = await owner.fetch(new URL(`p/castle${PROJECT_URL_PATH}archive`, url));
-      archive = new Uint8Array(await exported.arrayBuffer());
-    }
-    const { "models/model.voxelmodel.json": model } = seed;
-    assert.ok(model !== undefined && typeof model !== "function");
-    await using server = await servers.open({ castle: "open" }, {
-      seed: {
-        "extra/model.voxelmodel.json": {
-          ...model,
-          id: "model-extra"
         }
       }
     });
-    const url = await server.listen(0, "127.0.0.1");
-    const alice = browser(new URL(`p/castle${ACCOUNTS_URL_PATH}`, url));
-    await alice.client.register("Alice", FOLDER_PASSWORD);
-    const importUrl = new URL(`.${PROJECTS_URL_PATH}restored/import`, url);
+    const alice = await server.signedIn("Alice");
+    const bob = await server.signedIn("Bob");
 
-    const imported = await alice.fetch(importUrl, {
-      method: "POST",
-      headers: {
-        "content-type": "application/zip"
-      },
-      body: archive
+    const marked = [
+      ["castle", null],
+      ["copy", "the project \"copy\" has the same id as the project \"castle\""],
+      ["terrain", "the studio build lacks the editors terrain"]
+    ];
+    for (const [account, expected] of [[alice, marked], [bob, marked.slice(0, 2)]] as const) {
+      const { projects } = await server.listed(account);
+
+      assert.deepEqual(projects.map(({ slug, unavailable }) => [slug, unavailable]), expected);
+    }
+    assert.equal((await fetch(server.projectUrl("/", "terrain"))).status, 503);
+  });
+
+  test("keeps the members of a renamed project, and archives a deleted one with an end date", async() => {
+    await using server = await HostedServer.open({ projects: { castle: {}, forest: {} } });
+    const alice = await server.signedIn("Alice");
+    const bob = await server.signedIn("Bob");
+    const { projectsUrl } = server;
+
+    const renamed = await sendJson(alice, new URL("castle/rename", projectsUrl), { slug: "keep" });
+    const taken = await sendJson(alice, new URL("keep/rename", projectsUrl), { slug: "forest" });
+    const removed = await alice.fetch(new URL("forest", projectsUrl), { method: "DELETE" });
+
+    assert.deepEqual([renamed.status, taken.status, removed.status], [204, 409, 204]);
+    assert.deepEqual(memberships(await server.listed(bob)), [["keep", kSpectator]]);
+    const { projects, archives } = await server.listed(alice);
+    assert.deepEqual(projects.map(({ slug }) => slug), ["keep"]);
+    assert.deepEqual(archives.map(({ slug }) => slug), ["forest"]);
+    assert.notEqual(archives[0].expiresAt, null);
+    assert.equal((await fetch(server.projectUrl("/"))).status, 404);
+    assert.equal((await fetch(server.projectUrl("/", "keep"))).status, 200);
+  });
+
+  test("archives a project, downloads it and restores it with its members and assets", async() => {
+    await using server = await HostedServer.open({
+      projects: { castle: {}, forest: {} },
+      inMemory: false
     });
-    const invalid = await alice.fetch(new URL(`.${PROJECTS_URL_PATH}broken/import`, url), {
-      method: "POST",
-      headers: {
-        "content-type": "application/zip"
-      },
-      body: new Uint8Array([1, 2, 3])
-    });
-    const restored = await alice.fetch(new URL(`p/restored${PROJECT_URL_PATH}archive`, url));
+    const alice = await server.signedIn("Alice");
+    const bob = await server.signedIn("Bob");
+    const { projectsUrl } = server;
+    const assets = assetIds(await server.archive(alice));
+    assert.ok(assets.length > 0);
 
-    const settings = await readSettings(
-      alice,
-      new URL(`p/restored${PROJECT_URL_PATH}settings`, url)
-    );
+    const archived = await sendJson(alice, new URL("castle/archive", projectsUrl), {});
 
-    assert.deepEqual([imported.status, invalid.status], [201, 400]);
-    assert.deepEqual(
-      archiveAssetIds(new Uint8Array(await restored.arrayBuffer())),
-      archiveAssetIds(archive)
-    );
-    assert.deepEqual(settings.physics, kMoonPhysics);
-    assert.deepEqual(
-      (await listProjects(alice, new URL(`.${PROJECTS_URL_PATH}`, url))).map((project) => project.slug),
-      ["castle", "restored"]
-    );
+    assert.equal(archived.status, 204);
+    const { projects, archives } = await server.listed(alice);
+    assert.deepEqual(projects.map(({ slug }) => slug), ["forest"]);
+    assert.deepEqual(archives.map(({ slug, expiresAt }) => [slug, expiresAt]), [["castle", null]]);
+    assert.equal((await fetch(server.projectUrl("/"))).status, 404);
+
+    const archiveUrl = new URL(`archives/${archives[0].id}/`, projectsUrl);
+    const download = await alice.fetch(new URL("download", archiveUrl));
+    assert.equal(download.status, 200);
+    assert.match(download.headers.get("content-disposition") ?? "", /castle\.zip/);
+    const downloaded = readAssetArchive(new Uint8Array(await download.arrayBuffer())).unwrap();
+    assert.deepEqual(assetIds(downloaded), assets);
+
+    for (const [slug, status] of [["forest", 409], ["keep", 204]] as const) {
+      const restored = await sendJson(alice, new URL("restore", archiveUrl), { slug });
+
+      assert.equal(restored.status, status, slug);
+    }
+    assert.deepEqual((await server.listed(alice)).archives, []);
+    assert.deepEqual(memberships(await server.listed(bob)), [["keep", kSpectator]]);
+    assert.deepEqual(assetIds(await server.archive(alice, "keep")), assets);
+  });
+
+  test("lets the owner alone manage projects and see the archived ones", async() => {
+    await using server = await HostedServer.open({ projects: { castle: {}, forest: {} } });
+    const alice = await server.signedIn("Alice");
+    const bob = await server.signedIn("Bob");
+    const { projectsUrl } = server;
+    await sendJson(alice, new URL("forest/archive", projectsUrl), {});
+    const { archives } = await server.listed(alice);
+    const archive = `archives/${archives[0].id}`;
+
+    for (const [method, path, body] of [
+      ["DELETE", "castle"],
+      ["POST", "castle/rename", { slug: "keep" }],
+      ["POST", "castle/archive", {}],
+      ["POST", `${archive}/restore`, { slug: "forest" }],
+      ["GET", `${archive}/download`],
+      ["DELETE", archive]
+    ] as const) {
+      const url = new URL(path, projectsUrl);
+      const response = body === undefined ?
+        await bob.fetch(url, { method }) :
+        await sendJson(bob, url, body);
+
+      await assertFailure(response, 403, "refused");
+    }
+    assert.deepEqual((await server.listed(bob)).archives, []);
+    assert.deepEqual((await server.listed(alice)).archives, archives);
+    const unknown = new URL(`archives/${randomUUID()}`, projectsUrl);
+    await assertFailure(await alice.fetch(unknown, { method: "DELETE" }), 404, "not-found");
+  });
+
+  test("imports an archive as a project holding only its assets and settings, else keeps none", async() => {
+    await using server = await HostedServer.open({ projects: { castle: { physics: kPhysics } } });
+    const alice = await server.signedIn("Alice");
+    const exported = await alice.fetch(server.projectUrl(`${PROJECT_URL_PATH}archive`));
+
+    for (const [slug, body, status] of [
+      ["restored", await exported.arrayBuffer(), 201],
+      ["empty", projectArchive({ version: 1, sections: { physics: kPhysics } }), 201],
+      ["broken", new Uint8Array([1, 2, 3]), 400],
+      ["invalid", projectArchive({ version: 0 }), 400]
+    ] as const) {
+      const imported = await alice.fetch(new URL(`${slug}/import`, server.projectsUrl), {
+        method: "POST",
+        headers: {
+          "content-type": "application/zip"
+        },
+        body
+      });
+
+      assert.equal(imported.status, status, slug);
+    }
+
+    const { projects, archives } = await server.listed(alice);
+    assert.deepEqual(projects.map(({ slug }) => slug), ["castle", "empty", "restored"]);
+    assert.deepEqual(archives, []);
+    const assets = assetIds(await server.archive(alice));
+    assert.ok(assets.length > 0);
+    for (const [slug, expected] of [["restored", assets], ["empty", []]] as const) {
+      const sections = await alice.fetch(server.projectUrl(`${PROJECT_URL_PATH}sections`, slug));
+
+      assert.deepEqual(assetIds(await server.archive(alice, slug)), expected, slug);
+      assert.deepEqual((await sections.json()).physics, kPhysics, slug);
+    }
   });
 });
-
-async function readSettings(
-  account: ServerBrowser,
-  url: URL
-): Promise<ProjectSettingsReply> {
-  const response = await account.fetch(url);
-  assert.equal(response.status, 200);
-
-  return projectSettingsReplySchema.parse(await response.json());
-}
-
-function archiveAssetIds(
-  bytes: Uint8Array
-): string[] {
-  return readAssetArchive(bytes).unwrap().assets
-    .map((asset) => asset.id)
-    .sort();
-}

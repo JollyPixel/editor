@@ -14,28 +14,14 @@ import * as EventStore from "@jolly-pixel/event-store";
 
 // Import Internal Dependencies
 import type { GameSettings } from "#src/game/GameManifest.ts";
-import {
-  DEFAULT_LOOP,
-  DEFAULT_PHYSICS
-} from "#src/project/ProjectSections.ts";
+import { ProjectGame } from "#src/game/node/ProjectGame.ts";
 import {
   DEFAULT_ACCESS,
   ProjectAccess
 } from "#src/project/node/ProjectAccess.ts";
 
 // CONSTANTS
-const kActor: EventStore.Actor = {
-  type: "user",
-  id: "alice"
-};
-
-export const DEFAULT_GAME_SETTINGS: GameSettings = {
-  physics: DEFAULT_PHYSICS,
-  loop: DEFAULT_LOOP,
-  runtimeOptions: {}
-};
-
-export const MOON_SETTINGS: GameSettings = {
+export const GAME_SETTINGS: GameSettings = {
   physics: {
     engine: "rapier",
     gravity: {
@@ -75,24 +61,16 @@ export const GAME_ACCESS = ProjectAccess.from({
       "*.$join": "write",
       "*": "read"
     }
-  },
-  join: "open"
+  }
 }, "project.json");
 
-export function uses(
-  ...references: AssetReferenceData[]
-): string {
-  return JSON.stringify({ uses: references });
-}
-
 function usingKind(
-  kind: string,
-  extension: string
+  kind: string
 ): AssetKindHandler<BinaryAssetState> {
   return {
     ...binaryAssetKind,
     kind,
-    extensions: { [extension]: "application/json" },
+    extensions: { [`.${kind}.json`]: "application/json" },
     dependencies: (state) => (state.bytes.byteLength === 0 ?
       [] :
       JSON.parse(new TextDecoder().decode(state.bytes)).uses ?? [])
@@ -129,57 +107,86 @@ export function gameAccount(
   };
 }
 
-export interface GameProject extends AsyncDisposable {
+export class GameProject implements AsyncDisposable {
+  static async open(): Promise<GameProject> {
+    const eventStore = EventStore.persistence.memory();
+    const backend = await createAssetBackend({
+      source: new MemoryAssetSource(),
+      eventStore,
+      handlers: [
+        textureAssetKind(),
+        usingKind("scene"),
+        usingKind("blockset"),
+        {
+          ...usingKind("figure"),
+          build: {
+            build: (_state, content) => Promise.resolve(content),
+            dependencies: () => []
+          }
+        },
+        {
+          ...usingKind("voxelmap"),
+          build: undefined
+        },
+        {
+          ...binaryAssetKind,
+          kind: "model",
+          extensions: { ".obj": "model/obj" }
+        },
+        scriptKind()
+      ],
+      reconcile: {
+        watch: false
+      }
+    });
+
+    return new GameProject(backend, eventStore);
+  }
+
   readonly backend: AssetBackend;
-  create(path: string, content: string): Promise<string>;
-}
+  readonly game: ProjectGame;
+  #eventStore: EventStore.EventStore;
 
-export async function gameProject(): Promise<GameProject> {
-  const eventStore = EventStore.persistence.memory();
-  const backend = await createAssetBackend({
-    source: new MemoryAssetSource(),
-    eventStore,
-    handlers: [
-      textureAssetKind(),
-      usingKind("scene", ".scene.json"),
-      usingKind("blockset", ".blockset.json"),
-      {
-        ...usingKind("figure", ".figure.json"),
-        build: {
-          build: (_state, content) => Promise.resolve(content),
-          dependencies: () => []
-        }
+  constructor(
+    backend: AssetBackend,
+    eventStore: EventStore.EventStore
+  ) {
+    this.backend = backend;
+    this.#eventStore = eventStore;
+    this.game = new ProjectGame({
+      project: {
+        access: GAME_ACCESS,
+        ...GAME_SETTINGS
       },
-      {
-        ...usingKind("voxelmap", ".voxelmap.json"),
-        build: undefined
-      },
-      {
-        ...binaryAssetKind,
-        kind: "model",
-        extensions: { ".obj": "model/obj" }
-      },
-      scriptKind()
-    ],
-    reconcile: {
-      watch: false
-    }
-  });
+      backend
+    });
+  }
 
-  return {
-    backend,
-    async create(path, content) {
-      const created = await backend.writer.create({
-        path,
-        data: new TextEncoder().encode(content),
-        actor: kActor
-      });
+  async create(
+    path: string,
+    content = "{}"
+  ): Promise<string> {
+    const created = await this.backend.writer.create({
+      path,
+      data: new TextEncoder().encode(content),
+      actor: {
+        type: "user",
+        id: "alice"
+      }
+    });
 
-      return created.unwrap().assetId;
-    },
-    async [Symbol.asyncDispose]() {
-      await backend.close();
-      eventStore.close();
-    }
-  };
+    return created.unwrap().assetId;
+  }
+
+  createUsing(
+    path: string,
+    ...uses: AssetReferenceData[]
+  ): Promise<string> {
+    return this.create(path, JSON.stringify({ uses }));
+  }
+
+  async [Symbol.asyncDispose](): Promise<void> {
+    await this.backend.close();
+    this.#eventStore.close();
+  }
 }

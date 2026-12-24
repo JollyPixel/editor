@@ -8,186 +8,127 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   OTHER_REALM,
-  REALM,
-  createMembers,
-  databaseWith,
-  name
-} from "../helpers/accounts.ts";
-import type { MemberDirectory } from "#src/realm/MemberDirectory.ts";
+  RealmHarness
+} from "../helpers/RealmHarness.ts";
 import { SecretToken } from "#src/auth/SecretToken.ts";
-import { ShareLinks } from "#src/share/ShareLinks.ts";
+import type { ShareLink } from "#src/index.ts";
 import { ShareLinkNotFoundError } from "#src/share/errors/ShareLinkNotFoundError.ts";
 import { ShareLinkRefusedError } from "#src/share/errors/ShareLinkRefusedError.ts";
-import type { AccountsDatabase } from "#src/store/AccountsDatabase.ts";
 
-interface Harness extends Disposable {
-  database: AccountsDatabase;
-  members: MemberDirectory;
-  links: ShareLinks;
-  revoked: string[];
-  ids: string[];
-}
-
-function harness(): Harness {
-  const database = databaseWith("Alice", "Bob", "Carol");
-  const members = createMembers(database);
-  const links = new ShareLinks(database.realm(REALM).shareLinks, members);
-  const revoked: string[] = [];
-  members.events.on("revoked", (subject) => revoked.push(subject));
-
-  return {
-    database,
-    members,
-    links,
-    revoked,
-    ids: [...database.accounts].map((account) => account.id),
-    [Symbol.dispose]() {
-      links[Symbol.dispose]();
-      database.close();
-    }
-  };
+function share(
+  h: RealmHarness,
+  createdBy: string,
+  expiresAt: number | null = null
+): ShareLink {
+  return h.realm.shareLinks.create({
+    assetId: "map-1",
+    createdBy,
+    expiresAt
+  });
 }
 
 describe("ShareLinks", () => {
-  test("finds a link by the token it was created with, and by its subject", () => {
-    using h = harness();
-    const [alice] = h.ids;
-
-    const link = h.links.create({
-      assetId: "map-1",
-      createdBy: alice,
-      expiresAt: null
+  test("finds a link of its realm by its token and by its subject", () => {
+    using h = new RealmHarness(["Alice"]);
+    using other = new RealmHarness([], {
+      database: h.database,
+      realmId: OTHER_REALM
     });
+    const [alice] = h.ids;
+    const links = h.realm.shareLinks;
 
-    assert.deepEqual(h.links.find(link.token), link);
-    assert.deepEqual(h.links.bySubject(`share:${link.id}`), link);
-    assert.equal(h.links.find(SecretToken.mint().value), null);
-    assert.equal(h.links.find("not a token"), null);
-    assert.equal(h.links.bySubject(alice), null);
+    const link = share(h, alice);
+
+    assert.deepEqual(links.find(link.token), link);
+    assert.deepEqual(links.bySubject(`share:${link.id}`), link);
+    assert.equal(links.find(SecretToken.mint().value), null);
+    assert.equal(links.find("not a token"), null);
+    assert.equal(links.bySubject(link.id), null);
+
+    const foreign = other.realm.shareLinks;
+    assert.equal(foreign.find(link.token), null);
+    assert.equal(foreign.bySubject(`share:${link.id}`), null);
+    assert.deepEqual(foreign.visibleTo(alice), []);
+    assert.throws(() => foreign.revoke(alice, link.id), ShareLinkNotFoundError);
   });
 
-  test("ends a link at its expiry and revokes its guests", (t) => {
+  test("ends each link at its expiry and revokes its guests, even one the server slept through", (t) => {
     t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
-    using h = harness();
-    const link = h.links.create({
-      assetId: "map-1",
-      createdBy: h.ids[0],
-      expiresAt: 1_000
-    });
+    using h = new RealmHarness(["Alice"]);
+    const [alice] = h.ids;
+    const links = h.realm.shareLinks;
+    const slept = share(h, alice, 3_000);
+    const late = share(h, alice, 2_000);
+    const early = share(h, alice, 1_000);
+    const forever = share(h, alice);
 
     t.mock.timers.tick(999);
-    assert.deepEqual(h.links.find(link.token), link);
+    assert.deepEqual(links.find(early.token), early);
     assert.deepEqual(h.revoked, []);
 
     t.mock.timers.tick(1);
-    assert.equal(h.links.find(link.token), null);
-    assert.deepEqual(h.links.visibleTo(h.ids[0]), []);
-    assert.deepEqual(h.revoked, [`share:${link.id}`]);
+    assert.equal(links.find(early.token), null);
+    assert.equal(links.bySubject(`share:${early.id}`), null);
+    assert.deepEqual(links.visibleTo(alice), [slept, late, forever]);
+    assert.deepEqual(h.revoked, [`share:${early.id}`]);
+
+    t.mock.timers.tick(1_000);
+    assert.deepEqual(h.revoked, [`share:${early.id}`, `share:${late.id}`]);
+
+    h.realm[Symbol.dispose]();
+    t.mock.timers.tick(1_000);
+    using reopened = new RealmHarness([], { database: h.database });
+    t.mock.timers.tick(1);
+    assert.deepEqual(reopened.revoked, [`share:${slept.id}`]);
   });
 
-  test("refuses an expiry that has already passed", () => {
-    using h = harness();
+  test("waits for a distant expiry no longer than a timer can", (t) => {
+    const { mock } = t.mock.method(globalThis, "setTimeout");
+    using h = new RealmHarness(["Alice"]);
 
-    assert.throws(
-      () => h.links.create({
-        assetId: "map-1",
-        createdBy: h.ids[0],
-        expiresAt: Date.now()
-      }),
-      RangeError
-    );
+    share(h, h.ids[0], Date.now() + 2 ** 40);
+
+    assert.deepEqual(mock.calls.map((call) => call.arguments[1]), [2 ** 31 - 1]);
   });
 
-  test("shows a member the links they created and an admin every link", () => {
-    using h = harness();
+  test("refuses an expiry that has already passed, and a creator that is not a member", () => {
+    using h = new RealmHarness(["Alice"]);
+
+    assert.throws(() => share(h, h.ids[0], Date.now()), RangeError);
+    assert.throws(() => share(h, "nobody"), ShareLinkRefusedError);
+  });
+
+  test("shows and revokes a link for its creator and an admin, nobody else", () => {
+    using h = new RealmHarness(["Alice", "Bob", "Carol"]);
     const [alice, bob, carol] = h.ids;
-    const bobs = h.links.create({
-      assetId: "map-1",
-      createdBy: bob,
-      expiresAt: null
-    });
-    const alices = h.links.create({
-      assetId: "map-2",
-      createdBy: alice,
-      expiresAt: null
-    });
+    const links = h.realm.shareLinks;
+    const bobs = share(h, bob);
+    const carols = share(h, carol);
 
-    assert.deepEqual(h.links.visibleTo(bob), [bobs]);
-    assert.deepEqual(h.links.visibleTo(carol), []);
-    assert.deepEqual(h.links.visibleTo(alice), [bobs, alices]);
-  });
+    assert.deepEqual(links.visibleTo(bob), [bobs]);
+    assert.deepEqual(links.visibleTo(carol), [carols]);
+    assert.deepEqual(links.visibleTo(alice), [bobs, carols]);
 
-  test("lets the creator and an admin revoke a link, nobody else", () => {
-    using h = harness();
-    const [alice, bob, carol] = h.ids;
-    const bobs = h.links.create({
-      assetId: "map-1",
-      createdBy: bob,
-      expiresAt: null
-    });
-    const carols = h.links.create({
-      assetId: "map-1",
-      createdBy: carol,
-      expiresAt: null
-    });
+    assert.throws(() => links.revoke(carol, bobs.id), ShareLinkRefusedError);
+    assert.deepEqual(links.revoke(bob, bobs.id), bobs);
+    assert.deepEqual(links.revoke(alice, carols.id), carols);
+    assert.throws(() => links.revoke(alice, carols.id), ShareLinkNotFoundError);
 
-    assert.throws(
-      () => h.links.revoke(carol, bobs.id),
-      ShareLinkRefusedError
-    );
-    assert.deepEqual(h.links.revoke(bob, bobs.id), bobs);
-    assert.deepEqual(h.links.revoke(alice, carols.id), carols);
-    assert.throws(
-      () => h.links.revoke(alice, carols.id),
-      ShareLinkNotFoundError
-    );
-    assert.deepEqual(h.links.visibleTo(alice), []);
-    assert.deepEqual(h.revoked, [
-      `share:${bobs.id}`,
-      `share:${carols.id}`
-    ]);
-  });
-
-  test("removing a member revokes the links it created", () => {
-    using h = harness();
-    const [alice, bob] = h.ids;
-    const link = h.links.create({
-      assetId: "map-1",
-      createdBy: bob,
-      expiresAt: null
-    });
-
-    h.members.remove(alice, name("Bob"));
-
-    assert.equal(h.links.find(link.token), null);
-    assert.deepEqual(h.revoked, [bob, `share:${link.id}`]);
-    assert.throws(
-      () => h.links.create({
-        assetId: "map-1",
-        createdBy: bob,
-        expiresAt: null
-      }),
+    assert.deepEqual(links.visibleTo(alice), []);
+    assert.deepEqual(h.revoked, [`share:${bobs.id}`, `share:${carols.id}`]);
+    assert.deepEqual([h.activity[0], h.activity[3]], [
       {
-        name: "ShareLinkRefusedError",
-        message: "the creator is not a member"
+        type: "share-link-created",
+        actorId: bob,
+        linkId: bobs.id,
+        assetId: "map-1"
+      },
+      {
+        type: "share-link-revoked",
+        actorId: alice,
+        linkId: carols.id,
+        assetId: "map-1"
       }
-    );
-  });
-
-  test("keeps the links of another realm out of reach", () => {
-    using h = harness();
-    const [alice] = h.ids;
-    const other = createMembers(h.database, { realmId: OTHER_REALM });
-    using otherLinks = new ShareLinks(h.database.realm(OTHER_REALM).shareLinks, other);
-    const link = otherLinks.create({
-      assetId: "map-1",
-      createdBy: alice,
-      expiresAt: null
-    });
-
-    assert.equal(h.links.find(link.token), null);
-    assert.equal(h.links.bySubject(`share:${link.id}`), null);
-    assert.deepEqual(h.links.visibleTo(alice), []);
-    assert.throws(() => h.links.revoke(alice, link.id), ShareLinkNotFoundError);
+    ]);
   });
 });

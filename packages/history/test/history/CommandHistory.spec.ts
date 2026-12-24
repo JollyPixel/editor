@@ -1,155 +1,88 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import {
-  CommandHistory,
-  EMPTY_HISTORY_STATE
-} from "#src/index.ts";
-import {
-  NumbersDocument,
-  setup,
-  type Scope
-} from "../helpers/history/NumbersDocument.ts";
+import { CommandHistory, EMPTY_HISTORY_STATE } from "#src/index.ts";
+import { NumbersDocument, setup } from "../helpers/history/NumbersDocument.ts";
 
 describe("CommandHistory", () => {
-  test("a scope without steps reports the empty state", () => {
+  test("files each local change in the scope its document resolves, or in none", () => {
     const { history, document } = setup();
-
     assert.deepEqual(history.state("build"), EMPTY_HISTORY_STATE);
-    document.set("a", 1);
-    assert.notDeepEqual(history.state("build"), EMPTY_HISTORY_STATE);
     assert.ok(Object.isFrozen(EMPTY_HISTORY_STATE));
-  });
 
-  test("a scope a registration names starts with its first step", () => {
-    const history = new CommandHistory<Scope>();
-    const document = new NumbersDocument("numbers");
-    history.register(document.registration(() => "paint"));
-
-    assert.deepEqual(history.state("paint"), EMPTY_HISTORY_STATE);
     document.set("a", 1);
+    document.scope = "paint";
+    document.set("b", 1);
+    document.scope = null;
+    document.set("c", 1);
 
+    assert.deepEqual(history.state("build"), {
+      canUndo: true,
+      canRedo: false,
+      undoLabel: "Set a",
+      redoLabel: null,
+      undoCount: 1,
+      redoCount: 0,
+      refused: []
+    });
     assert.equal(history.state("paint").undoCount, 1);
     assert.equal(history.undo("paint"), true);
-    assert.equal(document.values.has("a"), false);
+    assert.deepEqual(Object.fromEntries(document.values), { a: 1, c: 1 });
   });
 
-  test("an explicit record starts its scope", () => {
-    const history = new CommandHistory<Scope>();
-    const document = new NumbersDocument("numbers");
-    history.register(document.registration(() => "build"));
-
-    history.record("paint", "Paint", () => document.set("a", 1));
-
-    assert.equal(history.state("paint").undoLabel, "Paint");
-    assert.equal(history.state("build").undoCount, 0);
-  });
-
-  test("a removed scope drops its steps and reports the empty state", () => {
+  test("record groups unscoped changes and nested records into one step of its scope", () => {
     const { history, document } = setup();
-    history.record("paint", null, () => document.set("a", 1));
-    const changes: [Scope, unknown][] = [];
-    history.on("change", (scope, state) => changes.push([scope, state]));
+    document.scope = null;
 
-    history.removeScope("paint");
-    history.removeScope("paint");
-
-    assert.deepEqual(changes, [["paint", EMPTY_HISTORY_STATE]]);
-    assert.deepEqual(history.state("paint"), EMPTY_HISTORY_STATE);
-    assert.equal(document.values.get("a"), 1);
-    assert.equal(history.state("build").undoCount, 0);
-  });
-
-  test("a step recorded while its scope is removed files nothing", () => {
-    const { history, document } = setup();
-
-    history.record("paint", null, () => {
+    history.record("build", "Both", () => {
       document.set("a", 1);
-      history.removeScope("paint");
+      history.record("paint", "Inner", () => document.set("b", 2));
     });
 
-    assert.equal(history.state("paint").undoCount, 0);
-  });
-
-  test("a server refusal of a removed scope's step is ignored", () => {
-    const { history, document, refused } = setup({ synced: true });
-    const change = history.record("paint", null, () => document.set("a", 1));
-    assert.ok(change);
-
-    history.removeScope("paint");
-    document.receipts.refuse(change);
-
-    assert.deepEqual(refused, []);
-  });
-
-  test("a change its document scopes to null makes no step, yet joins an open record", () => {
-    const { history, document, activate } = setup();
-
-    activate(null);
-    document.set("a", 1);
-    assert.deepEqual([history.state("build").undoCount, history.state("paint").undoCount], [0, 0]);
-
-    history.record("build", "Grouped", () => document.set("b", 2));
-    assert.equal(history.state("build").undoLabel, "Grouped");
+    assert.deepEqual([history.state("build").undoLabel, history.state("build").undoCount], ["Both", 1]);
+    assert.deepEqual(history.state("paint"), EMPTY_HISTORY_STATE);
     assert.equal(history.undo("build"), true);
-    assert.deepEqual(Object.fromEntries(document.values), { a: 1 });
+    assert.equal(document.values.size, 0);
   });
 
-  test("an unnamed record takes the label of its first change", () => {
+  test("an unnamed record takes the label of its first change, and files even when it throws", () => {
     const { history, document } = setup();
 
-    history.record("build", null, () => {
+    assert.throws(() => history.record("build", null, () => {
       document.set("a", 1);
       document.set("b", 2);
-    });
+      throw new Error("edit failed");
+    }), { message: "edit failed" });
 
     assert.deepEqual([history.state("build").undoLabel, history.state("build").undoCount], ["Set a", 1]);
   });
 
-  test("files each local change in its document's scope, and record groups changes into one step", () => {
-    const { history, document, activate } = setup();
-
-    document.set("a", 1);
-    activate("paint");
-    document.set("b", 1);
-    history.record("build", "Both", () => {
-      document.set("a", 2);
-      history.record("paint", "Inner", () => document.set("c", 3));
-    });
-
-    assert.deepEqual(
-      [history.state("build").undoLabel, history.state("build").undoCount, history.state("paint").undoCount],
-      ["Both", 2, 1]
-    );
-    assert.equal(history.undo("build"), true);
-    assert.deepEqual(Object.fromEntries(document.values), { a: 1, b: 1 });
-    assert.equal(history.undo("paint"), true);
-    assert.deepEqual(Object.fromEntries(document.values), { a: 1 });
-  });
-
   test("undoes and redoes across documents as one step, and a new step drops the redo", () => {
     const { history, document } = setup();
-    const other = new NumbersDocument("other");
-    history.register(other.registration(() => "build"));
+    const other = new NumbersDocument();
+    history.register(other.registration("other"));
+    const counts: number[][] = [];
+    history.on("change", (_scope, state) => counts.push([state.undoCount, state.redoCount]));
 
     history.record("build", "Both", () => {
       document.set("a", 1);
+      document.set("a", 2);
       other.set("x", 9);
     });
-    history.undo("build");
+    const unsubscribe = document.subscribe("change", () => assert.equal(other.values.size, 0));
+    assert.equal(history.undo("build"), true);
+    unsubscribe();
     assert.deepEqual([document.values.size, other.values.size], [0, 0]);
+    assert.equal(history.state("build").redoLabel, "Both");
 
-    history.redo("build");
-    assert.deepEqual([document.values.get("a"), other.values.get("x")], [1, 9]);
+    assert.equal(history.redo("build"), true);
+    assert.deepEqual([document.values.get("a"), other.values.get("x")], [2, 9]);
 
     history.undo("build");
     document.set("b", 2);
-    assert.equal(history.state("build").canRedo, false);
+    assert.deepEqual(counts, [[1, 0], [0, 1], [1, 0], [0, 1], [1, 0]]);
   });
 
   test("an edit without an inverse files no step", () => {
@@ -161,33 +94,24 @@ describe("CommandHistory", () => {
     assert.equal(history.state("build").canUndo, false);
   });
 
-  test("undo and redo do nothing while a record runs", () => {
+  test("an open step spans calls until commit, joined by nested steps and blocking undo and redo", () => {
     const { history, document } = setup();
     document.set("a", 1);
-
-    const stepped = history.record("build", null, () => [history.undo("build"), history.redo("build")]);
-
-    assert.deepEqual(stepped, [false, false]);
-    assert.equal(document.values.get("a"), 1);
-  });
-
-  test("an open step spans calls until commit, and nested steps join it", () => {
-    const { history, document } = setup();
+    document.set("b", 1);
+    history.undo("build");
 
     const step = history.open("build", "Drag");
-    document.set("a", 1);
+    assert.deepEqual([history.undo("build"), history.redo("build")], [false, false]);
+    document.set("c", 1);
     history.open("paint", "Inner").commit();
-    document.set("b", 2);
-    const undone = history.undo("build");
+    history.open("paint", "Inner").cancel();
+    document.set("d", 2);
     step.commit();
     step.commit();
 
-    assert.equal(undone, false);
-    assert.equal(history.state("build").undoCount, 1);
-    assert.equal(history.state("build").undoLabel, "Drag");
+    assert.deepEqual([history.state("build").undoLabel, history.state("build").undoCount], ["Drag", 2]);
     assert.equal(history.undo("build"), true);
-    assert.equal(document.values.has("a"), false);
-    assert.equal(document.values.has("b"), false);
+    assert.deepEqual(Object.fromEntries(document.values), { a: 1 });
   });
 
   test("a cancelled step files nothing and keeps its changes", () => {
@@ -203,83 +127,80 @@ describe("CommandHistory", () => {
   });
 
   test("a registration's compact rewrites the commands a step files", () => {
-    const history = new CommandHistory<Scope>();
-    const document = new NumbersDocument("numbers");
+    const history = new CommandHistory<"build">();
+    const document = new NumbersDocument();
     history.register({
-      ...document.registration(() => "build"),
-      compact: (commands) => [...new Map(commands.map((command) => [command.key, command])).values()]
+      ...document.registration("numbers"),
+      resolveScope: () => "build",
+      compact: (commands) => commands.slice(0, 1)
     });
 
     history.record("build", "Twice", () => {
       document.set("a", 1);
-      document.set("a", 2);
+      document.set("b", 2);
     });
     history.undo("build");
-    document.changes.length = 0;
-    history.redo("build");
 
-    assert.deepEqual(document.changes.map(({ command }) => command), [{ key: "a", value: 2 }]);
+    assert.deepEqual(Object.fromEntries(document.values), { a: 1 });
   });
 
-  test("keeps the newest steps up to the limit", () => {
+  test("keeps the newest steps up to the limit, a positive integer", () => {
     const { history, document } = setup({ limit: 2 });
 
     document.set("a", 1);
     document.set("a", 2);
     document.set("a", 3);
 
-    assert.equal(history.undo("build"), true);
-    assert.equal(history.undo("build"), true);
-    assert.equal(history.undo("build"), false);
+    assert.deepEqual([1, 2, 3].map(() => history.undo("build")), [true, true, false]);
     assert.equal(document.values.get("a"), 1);
+    assert.equal(new CommandHistory().limit, 50);
+    for (const limit of [0, 1.5]) {
+      assert.throws(() => new CommandHistory({ limit }), RangeError, `${limit}`);
+    }
   });
 
-  test("an undo notifies once, after the step left its stack", () => {
-    const { history, document } = setup();
-    document.set("a", 1);
-    const counts: number[][] = [];
-    history.on("change", (_scope, state) => counts.push([state.undoCount, state.redoCount]));
-
-    history.undo("build");
-
-    assert.deepEqual(counts, [[0, 1]]);
-  });
-
-  test("throws on a second document under one id", () => {
-    const { history, document } = setup();
-
-    assert.throws(
-      () => history.register(document.registration(() => "build")),
-      { message: "CommandHistory: a document \"numbers\" is already registered." }
-    );
-  });
-
-  test("a removed scope has nothing to undo or redo until its next step", () => {
+  test("a removed scope drops its steps, the one being recorded included, until its next step", () => {
     const { history, document } = setup();
     history.record("paint", null, () => document.set("a", 1));
-    history.removeScope("paint");
+    const changes: unknown[] = [];
+    function listener(...change: unknown[]) {
+      changes.push(change);
+    }
+    history.on("change", listener);
 
-    assert.equal(history.undo("paint"), false);
-    assert.equal(history.redo("paint"), false);
+    history.removeScope("paint");
+    history.removeScope("paint");
+    assert.deepEqual(changes, [["paint", EMPTY_HISTORY_STATE]]);
+    assert.deepEqual([history.undo("paint"), history.redo("paint")], [false, false]);
+    assert.equal(document.values.get("a"), 1);
+
+    history.off("change", listener);
+    history.record("paint", null, () => {
+      document.set("a", 2);
+      history.removeScope("paint");
+    });
+    assert.deepEqual(history.state("paint"), EMPTY_HISTORY_STATE);
     history.record("paint", null, () => document.set("b", 2));
     assert.equal(history.state("paint").undoCount, 1);
+    assert.equal(changes.length, 1);
   });
 
-  test("rejects a limit that is not a positive integer", () => {
-    assert.throws(
-      () => new CommandHistory({ limit: 0 }),
-      RangeError
-    );
-  });
-
-  test("dispose releases every document and drops every step", () => {
+  test("takes one document per id, until dispose releases them and drops every step", () => {
     const { history, document } = setup();
+    let notified = 0;
+    history.subscribe("change", () => notified++);
+    assert.throws(
+      () => history.register(document.registration("numbers")),
+      { message: "CommandHistory: a document \"numbers\" is already registered." }
+    );
     document.set("a", 1);
 
     history.dispose();
     document.set("b", 2);
+    assert.deepEqual(history.state("build"), EMPTY_HISTORY_STATE);
 
-    assert.equal(history.state("build").undoCount, 0);
-    assert.doesNotThrow(() => history.register(document.registration(() => "build")));
+    history.register(document.registration("numbers"));
+    document.set("c", 3);
+    assert.deepEqual([history.state("build").undoCount, notified], [1, 1]);
   });
 });

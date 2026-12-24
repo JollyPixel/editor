@@ -12,27 +12,24 @@ import {
 } from "#src/index.ts";
 
 describe("Username.parse", () => {
-  test("keeps the display casing and keys on the lowercase form", () => {
-    const username = Username.parse("  Alice.B-2  ");
+  test("keeps the display casing and keys on the folded lowercase form", () => {
+    for (const [input, value, key] of [
+      ["  Alice.B-2  ", "Alice.B-2", "alice.b-2"],
+      ["Ａｌｉｃｅ", "Alice", "alice"],
+      ["Élodie", "Élodie", "élodie"],
+      ["x".repeat(32), "x".repeat(32), "x".repeat(32)]
+    ]) {
+      const username = Username.parse(input);
 
-    assert.equal(username.value, "Alice.B-2");
-    assert.equal(username.key, "alice.b-2");
+      assert.deepEqual([username.value, username.key], [value, key]);
+      assert.equal(`${username}`, value);
+      assert.equal(JSON.stringify(username), JSON.stringify(value));
+    }
   });
 
-  test("folds compatibility characters before comparing", () => {
-    assert.equal(Username.parse("Ａｌｉｃｅ").key, "alice");
+  test("refuses a wrong length, a leading symbol and other characters", () => {
+    for (const input of ["a", "x".repeat(33), "-alice", "al ice", "alice!"]) {
+      assert.throws(() => Username.parse(input), InvalidUsernameError, input);
+    }
   });
-
-  test("accepts letters beyond ASCII", () => {
-    assert.equal(Username.parse("Élodie").key, "élodie");
-  });
-
-  for (const input of ["a", "x".repeat(33), "-alice", "al ice", "alice!"]) {
-    test(`refuses ${JSON.stringify(input)}`, () => {
-      assert.throws(
-        () => Username.parse(input),
-        InvalidUsernameError
-      );
-    });
-  }
 });

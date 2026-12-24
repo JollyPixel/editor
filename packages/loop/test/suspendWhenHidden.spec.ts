@@ -1,8 +1,9 @@
 // Import Node.js Dependencies
 import {
+  afterEach,
+  beforeEach,
   describe,
-  test,
-  type TestContext
+  test
 } from "node:test";
 import assert from "node:assert/strict";
 
@@ -16,140 +17,112 @@ import {
 // CONSTANTS
 const kTarget = Object.create(null) as Element;
 
-interface IntersectionEntry {
-  isIntersecting: boolean;
+class FakeObserver {
+  static active = new Map<string, FakeObserver>();
+
+  readonly notify: (entries: unknown[]) => void;
+
+  constructor(
+    notify: (entries: unknown[]) => void
+  ) {
+    this.notify = notify;
+  }
+
+  observe(
+    target: Element
+  ): void {
+    assert.equal(target, kTarget);
+    FakeObserver.active.set(this.constructor.name, this);
+  }
+
+  disconnect(): void {
+    FakeObserver.active.delete(this.constructor.name);
+  }
 }
 
-interface ResizeEntry {
-  contentRect: {
-    width: number;
-    height: number;
-  };
+function show(
+  ...states: boolean[]
+): void {
+  FakeObserver.active.get("IntersectionObserver")?.notify(
+    states.map((isIntersecting) => {
+      return { isIntersecting };
+    })
+  );
 }
 
-interface ObserverSlot<TEntry> {
-  notify: (entries: TEntry[]) => void;
-  disconnected: boolean;
-}
-
-function observerSlot<TEntry>(): ObserverSlot<TEntry> {
-  return {
-    notify: () => undefined,
-    disconnected: false
-  };
-}
-
-function fakeObserver<TEntry>(
-  slot: ObserverSlot<TEntry>
-) {
-  return class {
-    readonly observe = () => undefined;
-
-    constructor(
-      callback: (entries: TEntry[]) => void
-    ) {
-      slot.notify = callback;
-    }
-
-    disconnect(): void {
-      slot.disconnected = true;
-    }
-  };
-}
-
-function stubVisibility(
-  context: TestContext
-) {
-  const intersection = observerSlot<IntersectionEntry>();
-  const size = observerSlot<ResizeEntry>();
-
-  const original = {
-    IntersectionObserver: globalThis.IntersectionObserver,
-    ResizeObserver: globalThis.ResizeObserver
-  };
-  Object.assign(globalThis, {
-    IntersectionObserver: fakeObserver(intersection),
-    ResizeObserver: fakeObserver(size)
-  });
-  context.after(() => {
-    Object.assign(globalThis, original);
-  });
-
-  return {
-    show: (visible: boolean) => intersection.notify([{ isIntersecting: visible }]),
-    resize: (width: number, height: number) => size.notify([{ contentRect: { width, height } }]),
-    get disconnected() {
-      return intersection.disconnected && size.disconnected;
-    }
-  };
+function resize(
+  width: number,
+  height: number
+): void {
+  FakeObserver.active.get("ResizeObserver")?.notify([
+    { contentRect: { width, height } }
+  ]);
 }
 
 describe("Loop.suspendWhenHidden", () => {
-  test("stops the loop while hidden and restarts it once visible", (context) => {
-    const source = new ManualFrameSource();
-    const loop = new GameLoop({ source });
-    const visibility = stubVisibility(context);
-    const session = new AbortController();
-    loop.start({});
+  const { IntersectionObserver, ResizeObserver } = globalThis;
+  let loop: GameLoop;
+  let session: AbortController;
 
+  beforeEach(() => {
+    Object.assign(globalThis, {
+      IntersectionObserver: class IntersectionObserver extends FakeObserver {},
+      ResizeObserver: class ResizeObserver extends FakeObserver {}
+    });
+    loop = new GameLoop({ source: new ManualFrameSource() });
+    session = new AbortController();
     suspendWhenHidden(loop, kTarget, session.signal);
-    visibility.show(false);
-    assert.equal(loop.running, false);
-    assert.equal(source.running, false);
+  });
 
-    visibility.show(true);
-    assert.equal(loop.running, true);
-    assert.equal(source.running, true);
-
+  afterEach(() => {
     session.abort();
-    assert.equal(visibility.disconnected, true);
+    Object.assign(globalThis, { IntersectionObserver, ResizeObserver });
   });
 
-  test("stops the loop while the target has no size, as in a hidden frame", (context) => {
-    const loop = new GameLoop({ source: new ManualFrameSource() });
-    const visibility = stubVisibility(context);
-    loop.start({});
-
-    suspendWhenHidden(loop, kTarget, new AbortController().signal);
-    visibility.show(true);
-    visibility.resize(0, 0);
-    assert.equal(loop.running, false);
-
-    visibility.resize(640, 480);
-    assert.equal(loop.running, true);
-  });
-
-  test("never starts a loop that was stopped by its owner", (context) => {
-    const loop = new GameLoop({ source: new ManualFrameSource() });
-    const visibility = stubVisibility(context);
-
-    suspendWhenHidden(loop, kTarget, new AbortController().signal);
-    visibility.show(true);
-
-    assert.equal(loop.running, false);
-  });
-
-  test("leaves a loop restarted by its owner while hidden alone", (context) => {
-    const loop = new GameLoop({ source: new ManualFrameSource() });
-    const visibility = stubVisibility(context);
-    loop.start({});
-
-    suspendWhenHidden(loop, kTarget, new AbortController().signal);
-    visibility.show(false);
+  test("runs the loop only while the target is on screen and has a size", () => {
     loop.start();
 
-    assert.doesNotThrow(() => visibility.show(true));
+    show(true, false);
+    assert.equal(loop.running, false);
+    show(false, true);
     assert.equal(loop.running, true);
+
+    for (const [width, height] of [[0, 480], [640, 0]]) {
+      resize(width, height);
+      assert.equal(loop.running, false, `${width}x${height}`);
+      show(true);
+      assert.equal(loop.running, false, `${width}x${height}, on screen`);
+      resize(640, 480);
+      assert.equal(loop.running, true);
+    }
   });
 
-  test("stops tracking loop restarts once aborted", (context) => {
-    const loop = new GameLoop({ source: new ManualFrameSource() });
-    stubVisibility(context);
-    const session = new AbortController();
+  test("never starts a loop that was stopped by its owner", () => {
+    show(false);
+    show(true);
 
-    suspendWhenHidden(loop, kTarget, session.signal);
+    assert.equal(loop.running, false);
+  });
+
+  test("leaves a loop restarted by its owner while hidden alone", () => {
+    loop.start();
+    show(false);
+    loop.start();
+    show(true);
+    assert.equal(loop.running, true);
+
+    loop.stop();
+    show(true);
+    assert.equal(loop.running, false);
+  });
+
+  test("stops observing the target and the loop once aborted", () => {
+    assert.equal(FakeObserver.active.size, 2);
+    assert.equal(loop.listenerCount("start"), 1);
+
     session.abort();
 
+    assert.equal(FakeObserver.active.size, 0);
     assert.equal(loop.listenerCount("start"), 0);
   });
 });

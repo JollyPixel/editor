@@ -240,9 +240,7 @@ export class CommandHistory<
     }
 
     this.#scopes.delete(scope);
-    for (const step of stacks) {
-      step.discard();
-    }
+    stacks.discard();
     this.#events.emit("change", scope, EMPTY_HISTORY_STATE);
   }
 
@@ -381,7 +379,7 @@ export class CommandHistory<
       const blocked = step.info ?? this.#blocker(step);
       if (
         blocked === null &&
-        stacks.cross(step, (file) => this.#replay(step, stacks, file))
+        stacks.cross(step, from, (file) => this.#replay(step, stacks, file))
       ) {
         this.#notify(scope);
 
@@ -479,13 +477,13 @@ export class CommandHistory<
     change: AnyChange,
     version: number | undefined
   ): void {
-    this.#takeOwner(change)?.basis.confirm(change, version);
+    this.#owners.get(change)?.basis.confirm(change, version);
   }
 
   #onRefused(
     change: AnyChange
   ): void {
-    const owner = this.#takeOwner(change);
+    const owner = this.#owners.get(change);
     if (owner?.basis.refuse(change) === true) {
       this.#reject(owner.step, { reason: "server" });
     }
@@ -514,15 +512,6 @@ export class CommandHistory<
       this.#refuse(source, refusal);
       this.#notify(replayed.scope);
     }
-  }
-
-  #takeOwner(
-    change: AnyChange
-  ): Owner<TScope> | undefined {
-    const owner = this.#owners.get(change);
-    this.#owners.delete(change);
-
-    return owner;
   }
 
   #notify(

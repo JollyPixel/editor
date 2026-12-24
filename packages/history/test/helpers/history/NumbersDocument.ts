@@ -7,6 +7,7 @@ import {
   CommandHistory,
   KeyedGuard,
   type CommandChange,
+  type HistoryKeys,
   type HistoryRegistration,
   type HistoryStepInfo
 } from "#src/index.ts";
@@ -21,21 +22,25 @@ interface SetCommand {
 type SetChange = CommandChange<SetCommand, number | undefined>;
 
 export class NumbersDocument extends CommandDocument<SetCommand, Record<string, number>, number | undefined> {
-  readonly id: string;
   readonly values: Map<string, number>;
   readonly locked: Set<string>;
-  readonly bases: (number | undefined)[] = [];
   readonly changes: SetChange[] = [];
+  readonly keys: HistoryKeys<SetCommand, unknown> = {
+    written: ({ command }) => [command.key, command.key.replace(/\/.*/, "")],
+    guard: (commands) => new KeyedGuard(commands.map(({ key }) => {
+      return { key, read: () => this.values.get(key) };
+    }))
+  };
+  scope: Scope | null = "build";
 
-  constructor(
-    id: string,
-    options: { synced?: boolean; } = {}
-  ) {
+  constructor() {
     const values = new Map<string, number>();
     const locked = new Set<string>();
     super({
       accepts: ({ key }) => !locked.has(key),
-      placeable: (command) => command,
+      placeable: ({ key, value }) => {
+        return { key: key === "taken" ? "free" : key, value };
+      },
       apply: ({ key, value }) => {
         if (value === undefined) {
           values.delete(key);
@@ -52,98 +57,60 @@ export class NumbersDocument extends CommandDocument<SetCommand, Record<string, 
       },
       captureImage: ({ key }) => values.get(key),
       invert: ({ key }) => (key === "cursor" ? [] : [{ key, value: values.get(key) }]),
-      restored: () => Object.fromEntries(values)
+      restored: (images) => {
+        return { restored: images.length };
+      }
     });
-    this.id = id;
     this.values = values;
     this.locked = locked;
-    if (options.synced === true) {
-      this.receipts.attach();
-    }
     this.subscribe("change", (change) => this.changes.push(change));
   }
 
   set(
     key: string,
-    value: number | undefined
-  ): SetChange | null {
-    if (!this.commit({ key, value })) {
-      return null;
-    }
+    value: number
+  ): SetChange {
+    assert.ok(this.commit({ key, value }), `"${key}" is locked`);
     const change = this.changes.at(-1);
     assert.ok(change);
 
     return change;
   }
 
-  peer(
-    key: string,
-    value: number,
-    clientId: string
-  ): void {
-    this.applyRemote({ key, value }, clientId);
-  }
-
-  echo(
-    key: string,
-    value: number
-  ): void {
-    this.replayPending({ key, value });
-  }
-
-  override applyStep(
-    command: SetCommand,
-    basis: number | undefined
-  ): SetChange | null {
-    this.bases.push(basis);
-
-    return super.applyStep(command, basis);
-  }
-
   registration(
-    resolveScope: () => Scope | null
+    id: string
   ): HistoryRegistration<Scope, SetCommand, number | undefined> {
     return {
-      id: this.id,
+      id,
       document: this,
-      keys: {
-        written: ({ command }) => [command.key, ...ancestorKeys(command.key)],
-        guard: (commands) => new KeyedGuard(commands.map(({ key }) => {
-          return { key, read: () => this.values.get(key) };
-        }))
-      },
-      resolveScope,
+      keys: this.keys,
+      resolveScope: () => this.scope,
       label: ({ command }) => `Set ${command.key}`
     };
   }
 }
 
-function ancestorKeys(
-  key: string
-): string[] {
-  const parts = key.split("/");
-
-  return parts.slice(1).map((_, index) => parts.slice(0, index + 1).join("/"));
-}
-
 export function setup(
   options: { synced?: boolean; limit?: number; } = {}
 ) {
-  let active: Scope | null = "build";
   const history = new CommandHistory<Scope>({
     limit: options.limit
   });
-  const document = new NumbersDocument("numbers", options);
-  history.register(document.registration(() => active));
+  const document = new NumbersDocument();
+  if (options.synced === true) {
+    document.receipts.attach();
+  }
+  const unregister = history.register(document.registration("numbers"));
   const refused: HistoryStepInfo[] = [];
+  const skipped: HistoryStepInfo[] = [];
   history.on("refused", (_scope, step) => refused.push(step));
+  history.on("skipped", (_scope, step) => skipped.push(step));
 
   return {
     history,
     document,
     refused,
-    activate: (scope: Scope | null) => {
-      active = scope;
-    }
+    skipped,
+    unregister
   };
 }

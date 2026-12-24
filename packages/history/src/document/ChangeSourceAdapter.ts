@@ -113,7 +113,6 @@ export class ChangeSourceAdapter<
     for (const release of this.#releases.splice(0)) {
       release();
     }
-    this.#events.removeAllListeners();
   }
 
   #commandChange(

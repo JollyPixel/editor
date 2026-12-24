@@ -1,6 +1,7 @@
 // Import Internal Dependencies
 import type { FrameSchedule } from "./FrameSchedule.ts";
 import {
+  lockPeriod,
   RefreshPeriod,
   wholeRatio
 } from "./RefreshPeriod.ts";
@@ -215,9 +216,6 @@ export class FrameScheduler {
   reset(): void {
     this.#lastNow = null;
     this.#accumulator = 0;
-    this.#renderAccumulator = 0;
-    this.#pendingRenderDelta = 0;
-    this.#pendingUnscaledRenderDelta = 0;
     this.#time = 0;
     this.#elapsed = 0;
     this.#droppedTime = 0;
@@ -276,7 +274,7 @@ export class FrameScheduler {
           Math.abs(rawDelta - (periods * measured)) <= this.#snapTolerance;
         if (onBeat) {
           snapped = true;
-          lockedPeriod = this.#refreshPeriod.lockTo(this.#fixedDelta);
+          lockedPeriod = lockPeriod(measured, this.#fixedDelta);
           wallDelta = periods * (lockedPeriod ?? measured);
         }
       }
@@ -351,10 +349,6 @@ export class FrameScheduler {
     lockedPeriod: number
   ): void {
     const scaledPeriod = lockedPeriod * this.#timeScale;
-    if (scaledPeriod === 0) {
-      return;
-    }
-
     const unit = Math.min(scaledPeriod, this.#fixedDelta);
     const fits = wholeRatio(
       Math.max(scaledPeriod, this.#fixedDelta),

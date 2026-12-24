@@ -9,8 +9,9 @@ import {
   type GameLoopOptions
 } from "../src/index.ts";
 
-function setup(
-  options: GameLoopOptions = {}
+function startLoop(
+  options: GameLoopOptions = {},
+  onFrame: (loop: GameLoop) => void = () => undefined
 ) {
   const source = new ManualFrameSource();
   const loop = new GameLoop({
@@ -23,6 +24,13 @@ function setup(
   const events: string[] = [];
   loop.on("wake", () => events.push("wake"));
   loop.on("sleep", () => events.push("sleep"));
+  loop.start({
+    frame: (_schedule, now) => {
+      frames.push(now);
+      onFrame(loop);
+    },
+    update: (renderDelta) => renders.push(renderDelta)
+  });
 
   return {
     source,
@@ -30,112 +38,64 @@ function setup(
     frames,
     renders,
     events,
-    start(
-      onFrame: () => void = () => undefined
-    ) {
-      loop.start({
-        frame: (_schedule, now) => {
-          frames.push(now);
-          onFrame();
-        },
-        update: (frameDeltaMs) => renders.push(frameDeltaMs)
-      });
+    stepWhileRunning(count: number, deltaMs = 16) {
+      for (let index = 0; index < count && source.running; index++) {
+        source.step(deltaMs);
+      }
     }
   };
 }
 
-function stepWhileRunning(
-  source: ManualFrameSource,
-  count: number,
-  deltaMs = 16
-): number {
-  let stepped = 0;
-  while (stepped < count && source.running) {
-    source.step(deltaMs);
-    stepped++;
-  }
-
-  return stepped;
-}
-
 describe("Loop.GameLoop on demand", () => {
-  test("rejects a negative or fractional trailingRenders", () => {
-    assert.throws(
-      () => new GameLoop({ trailingRenders: -1 }),
-      RangeError
-    );
-    assert.throws(
-      () => new GameLoop({ trailingRenders: 1.5 }),
-      RangeError
-    );
-  });
+  test("rejects out of range trailingRenders and idleDelay", () => {
+    const invalid: [GameLoopOptions, string][] = [
+      [{ trailingRenders: -1 }, "trailingRenders must be an integer >= 0, got -1"],
+      [{ trailingRenders: 1.5 }, "trailingRenders must be an integer >= 0, got 1.5"],
+      [{ idleDelay: -1 }, "idleDelay must be a finite number >= 0, got -1"],
+      [{ idleDelay: Infinity }, "idleDelay must be a finite number >= 0, got Infinity"]
+    ];
 
-  test("rejects a negative or non-finite idleDelay", () => {
-    assert.throws(
-      () => new GameLoop({ idleDelay: -1 }),
-      RangeError
-    );
-    assert.throws(
-      () => new GameLoop({ idleDelay: Number.POSITIVE_INFINITY }),
-      RangeError
-    );
+    for (const [options, message] of invalid) {
+      assert.throws(() => new GameLoop(options), { name: "RangeError", message });
+    }
   });
 
   test("never sleeps without a keepAlive option", () => {
-    const source = new ManualFrameSource();
-    const loop = new GameLoop({ source });
-    loop.start();
+    const { loop, frames, stepWhileRunning } = startLoop({ keepAlive: undefined });
 
-    assert.equal(stepWhileRunning(source, 20), 20);
+    stepWhileRunning(20);
+
+    assert.equal(frames.length, 21);
     assert.equal(loop.sleeping, false);
   });
 
-  test("sleeps after the first render and its trailing renders", () => {
-    const { source, loop, frames, events, start } = setup();
-    start();
+  test("sleeps after the first render and two trailing renders", () => {
+    const { source, loop, frames, events, stepWhileRunning } = startLoop();
 
-    stepWhileRunning(source, 10);
+    stepWhileRunning(10);
 
-    assert.equal(frames.length, 3);
-    assert.equal(loop.sleeping, true);
-    assert.equal(loop.running, true);
-    assert.equal(source.running, false);
+    assert.deepEqual(frames, [0, 16, 32]);
+    assert.deepEqual([loop.sleeping, loop.running, source.running], [true, true, false]);
     assert.deepEqual(events, ["sleep"]);
   });
 
-  test("keeps rendering for idleDelay after the last activity", () => {
-    const { source, loop, frames, events, start } = setup({
-      trailingRenders: 0,
-      idleDelay: 100
-    });
-    start();
+  test("stays awake for idleDelay after the last invalidation", () => {
+    const options = { trailingRenders: 0, idleDelay: 100 };
+    const idle = startLoop(options);
+    const invalidated = startLoop(options);
 
-    stepWhileRunning(source, 20);
+    idle.stepWhileRunning(20);
+    invalidated.stepWhileRunning(4);
+    invalidated.loop.invalidate();
+    invalidated.stepWhileRunning(20);
 
-    assert.equal(frames.at(-1), 112);
-    assert.equal(loop.sleeping, true);
-    assert.deepEqual(events, ["sleep"]);
-  });
-
-  test("an invalidation during idleDelay restarts it", () => {
-    const { source, loop, frames, start } = setup({
-      trailingRenders: 0,
-      idleDelay: 100
-    });
-    start();
-    stepWhileRunning(source, 4);
-
-    loop.invalidate();
-    stepWhileRunning(source, 20);
-
-    assert.equal(frames.at(-1), 192);
+    assert.equal(idle.frames.at(-1), 112);
+    assert.equal(invalidated.frames.at(-1), 192);
+    assert.deepEqual(invalidated.events, ["sleep"]);
   });
 
   test("invalidate() wakes a sleeping loop without the idle gap", () => {
-    const { source, loop, renders, events, start } = setup({
-      trailingRenders: 0
-    });
-    start();
+    const { source, loop, renders, events } = startLoop({ trailingRenders: 0 });
     assert.equal(loop.sleeping, true);
 
     source.clock.advance(60_000);
@@ -148,88 +108,78 @@ describe("Loop.GameLoop on demand", () => {
 
   test("an invalidation during a frame grants one more render", () => {
     let pending = 2;
-    const { source, loop, frames, start } = setup({ trailingRenders: 0 });
-    start(() => {
-      if (pending > 0) {
-        pending--;
+    const { frames, stepWhileRunning } = startLoop({ trailingRenders: 0 }, (loop) => {
+      if (pending-- > 0) {
         loop.invalidate();
       }
     });
 
-    stepWhileRunning(source, 10);
+    stepWhileRunning(10);
 
     assert.equal(frames.length, 3);
   });
 
-  test("keepAlive holds frames until it returns false", () => {
+  test("keepAlive holds frames, then leaves the trailing renders", () => {
     let alive = true;
-    const { source, loop, frames, start } = setup({
+    const { loop, frames, stepWhileRunning } = startLoop({
       trailingRenders: 1,
       keepAlive: () => alive
     });
-    start();
 
-    assert.equal(stepWhileRunning(source, 20), 20);
-
+    stepWhileRunning(20);
+    assert.equal(frames.length, 21);
     alive = false;
-    const before = frames.length;
-    stepWhileRunning(source, 20);
+    stepWhileRunning(20);
 
-    assert.equal(frames.length - before, 2);
+    assert.equal(frames.length, 23);
     assert.equal(loop.sleeping, true);
   });
 
   test("counts rendered frames, so a maxFps cap keeps stepping", () => {
     let alive = true;
-    const { source, loop, frames, renders, start } = setup({
+    const { loop, frames, renders, stepWhileRunning } = startLoop({
       trailingRenders: 0,
       maxFps: 10,
       keepAlive: () => alive
     });
-    start();
-    source.step(4);
+    stepWhileRunning(1, 4);
     alive = false;
-    const framesBefore = frames.length;
-    const rendersBefore = renders.length;
 
-    stepWhileRunning(source, 100, 4);
+    stepWhileRunning(100, 4);
 
-    assert.equal(renders.length - rendersBefore, 1);
-    assert.ok(frames.length - framesBefore > 1);
+    assert.equal(renders.length, 2);
+    assert.ok(frames.length > 3);
     assert.equal(loop.sleeping, true);
   });
 
-  test("stop() halts the loop and invalidate() does not wake it", () => {
-    const { source, loop, frames, events, start } = setup();
-    start();
-    loop.stop();
+  test("invalidate() does not wake a stopped loop, asleep or not", () => {
+    for (const trailingRenders of [0, 2]) {
+      const { source, loop, frames, events } = startLoop({ trailingRenders });
+      loop.stop();
+      events.length = 0;
 
-    loop.invalidate();
+      loop.invalidate();
 
-    assert.equal(loop.sleeping, false);
-    assert.equal(source.running, false);
-    assert.equal(frames.length, 1);
-    assert.deepEqual(events, []);
+      assert.deepEqual([loop.sleeping, source.running], [false, false]);
+      assert.equal(frames.length, 1);
+      assert.deepEqual(events, []);
+    }
   });
 
   test("stop() from inside a frame does not emit sleep", () => {
-    const { source, loop, events, start } = setup({ trailingRenders: 0 });
-    start(() => loop.stop());
+    const { source, events } = startLoop({ trailingRenders: 0 }, (loop) => loop.stop());
 
     assert.equal(source.running, false);
     assert.deepEqual(events, []);
   });
 
   test("start() after sleeping owes its renders again", () => {
-    const { source, loop, start } = setup({ trailingRenders: 1 });
-    start();
-    source.step(16);
+    const { source, loop, stepWhileRunning } = startLoop({ trailingRenders: 1 });
+    stepWhileRunning(1);
     assert.equal(loop.sleeping, true);
 
-    loop.stop();
-    loop.start();
+    loop.stop().start();
 
-    assert.equal(loop.sleeping, false);
-    assert.equal(source.running, true);
+    assert.deepEqual([loop.sleeping, source.running], [false, true]);
   });
 });

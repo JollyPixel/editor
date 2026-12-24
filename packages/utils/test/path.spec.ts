@@ -1,14 +1,11 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { fileExtension } from "#src/index.ts";
 
-describe("fileExtension", () => {
+test("fileExtension reads the lowercase extension of the file name", () => {
   for (const [path, expected] of [
     ["hero.png", ".png"],
     ["Hero.PNG", ".png"],
@@ -16,9 +13,7 @@ describe("fileExtension", () => {
     ["v1.2/readme", ""],
     ["noextension", ""],
     [".gitignore", ""]
-  ] as const) {
-    test(`${path} -> "${expected}"`, () => {
-      assert.equal(fileExtension(path), expected);
-    });
+  ]) {
+    assert.equal(fileExtension(path), expected, path);
   }
 });

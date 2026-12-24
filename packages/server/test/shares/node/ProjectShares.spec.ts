@@ -6,132 +6,108 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { AssetRoom } from "@jolly-pixel/asset";
-import type { PeerIdentity } from "@jolly-pixel/network";
+import {
+  AccountRoles,
+  Accounts
+} from "@jolly-pixel/accounts/node";
+import { AssetKind } from "@jolly-pixel/asset";
 
 // Import Internal Dependencies
-import { UnknownAssetError } from "#src/project/errors/UnknownAssetError.ts";
 import {
   DEFAULT_ACCESS,
   ProjectAccess
 } from "#src/project/node/ProjectAccess.ts";
+import { ProjectShares } from "#src/shares/node/ProjectShares.ts";
 import { ShareLifetime } from "#src/shares/ShareLifetime.ts";
-import type { ProjectShares } from "#src/shares/node/ProjectShares.ts";
-import {
-  guestUpgrade,
-  shareAccounts,
-  type ShareAccounts
-} from "../../helpers/shares.ts";
 
-interface SharesHarness extends ShareAccounts {
-  linkId: string;
-  member: PeerIdentity;
-  guest(): PeerIdentity;
-}
+// CONSTANTS
+const kClosures = new Map([
+  ["map-1", new Set(["map-1", "blockset-1"])],
+  ["map-2", new Set(["map-2"])]
+]);
+const kRooms = [
+  "asset-catalog-view",
+  "voxelmap:map-1",
+  "blockset:blockset-1",
+  "voxelmap:map-2",
+  "asset-catalog",
+  "accounts"
+];
 
-async function sharesHarness(): Promise<SharesHarness> {
-  const setup = await shareAccounts({
-    "map-1": ["map-1", "blockset-1"]
-  });
-  const link = setup.realm.shareLinks.create({
-    assetId: "map-1",
-    createdBy: setup.owner.id,
-    expiresAt: null
-  });
-
-  return {
-    ...setup,
-    linkId: link.id,
-    member: {
-      subject: setup.owner.id,
-      role: "member"
-    },
-    guest() {
-      const identity = setup.realm.authenticate(guestUpgrade(link.token));
-      assert.ok(identity !== null);
-
-      return identity;
-    }
-  };
-}
-
-function admitted(
-  shares: ProjectShares,
-  identity: PeerIdentity
-): string[] {
-  const rooms = [
-    "asset-catalog-view",
-    new AssetRoom("voxelmap", "map-1").toString(),
-    new AssetRoom("blockset", "blockset-1").toString(),
-    new AssetRoom("voxelmap", "map-2").toString(),
-    "asset-catalog",
-    "accounts"
-  ];
-
-  return rooms.filter((room) => shares.admits(identity, room));
-}
-
-describe("ProjectShares.create", () => {
-  test("refuses an asset the creator's role cannot open", async() => {
-    using setup = await shareAccounts(
-      {
-        "map-1": ["map-1"],
-        "map-2": ["map-2"]
-      },
-      ProjectAccess.from({
-        ...DEFAULT_ACCESS,
-        defaultRole: "member",
-        roles: {
-          member: {
-            "voxelmap:map-2.*": "void",
-            "*": "write"
-          }
-        },
-        join: "request"
-      }, "project.json")
-    );
+describe("ProjectShares", () => {
+  test("creates links to the assets the creator's role opens, admitting guests to their closure", async() => {
+    using accounts = await Accounts.open({});
+    const realm = accounts.realm("project", {
+      roles: new AccountRoles({
+        roles: ["member"],
+        defaultRole: "member"
+      })
+    });
+    const registration = await realm.register({
+      username: "Alice",
+      password: "p".repeat(43)
+    }, {
+      address: "203.0.113.7",
+      secure: false,
+      headers: {}
+    });
+    assert.ok(registration.status === "active");
     const member = {
-      ...setup.owner,
+      ...registration.account,
       role: "member"
     };
+    const records = new Set(kClosures.keys());
+    const shares = new ProjectShares({
+      realm,
+      project: {
+        access: ProjectAccess.from({
+          ...DEFAULT_ACCESS,
+          defaultRole: "member",
+          roles: {
+            member: {
+              "voxelmap:map-2.*": "void",
+              "*": "write"
+            }
+          }
+        }, "project.json")
+      },
+      catalog: {
+        record: (assetId) => (records.has(assetId) ?
+          { kind: new AssetKind("voxelmap") } :
+          undefined),
+        reachableFrom: (assetId) => kClosures.get(assetId) ?? new Set()
+      }
+    });
     const lifetime = new ShareLifetime("1d");
 
-    assert.equal(
-      setup.shares.create(member, "map-1", lifetime).assetId,
-      "map-1"
-    );
-    assert.throws(
-      () => setup.shares.create(member, "map-2", lifetime),
-      UnknownAssetError
-    );
-  });
-});
+    for (const assetId of ["map-2", "missing"]) {
+      assert.throws(() => shares.create(member, assetId, lifetime), {
+        name: "UnknownAssetError"
+      }, assetId);
+    }
+    const link = shares.create(member, "map-1", lifetime);
+    const guest = realm.authenticate({
+      clientId: "guest",
+      url: "/ws-sync",
+      headers: {},
+      defaultRole: "member",
+      credential: link.token
+    }) ?? assert.fail();
+    const identity = {
+      subject: member.id,
+      role: "member"
+    };
 
-describe("ProjectShares.admits", () => {
-  test("admits a guest to the catalog view and the rooms of its closure only", async() => {
-    using harness = await sharesHarness();
+    assert.equal(shares.scope(guest), "map-1");
+    assert.deepEqual(kRooms.filter((room) => shares.admits(guest, room)), kRooms.slice(0, 3));
+    assert.equal(shares.scope(identity), null);
+    assert.ok(kRooms.every((room) => shares.admits(identity, room)));
 
-    assert.deepEqual(admitted(harness.shares, harness.guest()), [
-      "asset-catalog-view",
-      "voxelmap:map-1",
-      "blockset:blockset-1"
-    ]);
-    assert.equal(harness.shares.scope(harness.guest()), "map-1");
-  });
+    assert.deepEqual(shares.opened(link.token), { assetId: "map-1", kind: "voxelmap" });
+    records.delete("map-1");
+    assert.equal(shares.opened(link.token), null);
 
-  test("leaves signed-in accounts to the rights table", async() => {
-    using harness = await sharesHarness();
-
-    assert.equal(admitted(harness.shares, harness.member).length, 6);
-    assert.equal(harness.shares.scope(harness.member), null);
-  });
-
-  test("admits nothing once the link is revoked", async() => {
-    using harness = await sharesHarness();
-    const guest = harness.guest();
-
-    harness.realm.shareLinks.revoke(harness.owner.id, harness.linkId);
-
-    assert.deepEqual(admitted(harness.shares, guest), []);
+    shares.revoke(member, link.id);
+    assert.deepEqual(kRooms.filter((room) => shares.admits(guest, room)), []);
   });
 });
