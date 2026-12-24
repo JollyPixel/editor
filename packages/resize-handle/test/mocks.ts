@@ -7,121 +7,78 @@ import {
 // Import Third-party Dependencies
 import { Window } from "happy-dom";
 
+// Import Internal Dependencies
+import type {
+  CornerResizeHandle,
+  ResizeHandle
+} from "../src/index.ts";
+
 // CONSTANTS
 const kWindow = new Window();
 
 before(() => {
-  const win = kWindow as unknown as Record<string, unknown>;
+  const { document, HTMLDivElement, KeyboardEvent, MouseEvent, PointerEvent } = kWindow;
 
-  globalThis.document = kWindow.document as unknown as Document;
-  globalThis.HTMLDivElement = win.HTMLDivElement as typeof HTMLDivElement;
-  globalThis.KeyboardEvent = win.KeyboardEvent as typeof KeyboardEvent;
-  globalThis.MouseEvent = win.MouseEvent as typeof MouseEvent;
-  globalThis.PointerEvent = win.PointerEvent as typeof PointerEvent;
+  Object.assign(globalThis, { document, HTMLDivElement, KeyboardEvent, MouseEvent, PointerEvent });
 });
 
 afterEach(() => {
   document.body.innerHTML = "";
-  document.documentElement.classList.remove(
-    "handle-dragging",
-    "vertical",
-    "horizontal",
-    "nwse",
-    "nesw"
-  );
+  document.documentElement.className = "";
 });
 
-export function makeContainer(): HTMLElement {
-  const div = document.createElement("div");
-  document.body.appendChild(div);
+export function makeTarget(): HTMLElement {
+  const container = document.createElement("div");
+  const target = document.createElement("div");
+  container.append(target);
+  document.body.append(container);
+  mockSize(target, 200, 150);
 
-  return div;
+  return target;
 }
 
-export function makeTarget(
-  container: HTMLElement,
-  width = 200,
-  height = 150
-): HTMLElement {
-  const div = document.createElement("div");
-  container.appendChild(div);
-  mockBoundingRect(div, width, height);
-
-  return div;
-}
-
-export function mockBoundingRect(
+export function mockSize(
   element: Element,
   width: number,
   height: number
 ): void {
-  const rect = {
-    left: 0,
-    top: 0,
-    right: width,
-    bottom: height,
-    width,
-    height
-  } as unknown as DOMRect;
-  element.getBoundingClientRect = () => rect;
+  element.getBoundingClientRect = () => {
+    const rect = { width, height };
+
+    return rect as DOMRect;
+  };
 }
 
-export function installPointerCaptureMock(
-  element: HTMLElement
-): { captured: number | null; } {
-  const state: { captured: number | null; } = {
-    captured: null
+export function track(
+  handle: ResizeHandle | CornerResizeHandle
+): { events: string[]; captured: Set<number>; } {
+  const events: string[] = [];
+  for (const name of ["dragStart", "drag", "dragEnd"]) {
+    handle.addEventListener(name, () => events.push(name));
+  }
+
+  const captured = new Set<number>();
+  handle.handleElt.setPointerCapture = (id) => {
+    captured.add(id);
   };
-  element.setPointerCapture = (id: number) => {
-    state.captured = id;
-  };
-  element.releasePointerCapture = () => {
-    state.captured = null;
+  handle.handleElt.releasePointerCapture = (id) => {
+    captured.delete(id);
   };
 
-  return state;
+  return { events, captured };
 }
 
-export function firePointerEvent(
-  element: HTMLElement,
+export function firePointer(
+  handle: ResizeHandle | CornerResizeHandle,
   type: string,
   init?: PointerEventInit
 ): PointerEvent {
   const event = new PointerEvent(type, {
-    bubbles: true,
-    ...init
-  });
-  element.dispatchEvent(event);
-
-  return event;
-}
-
-export function fireMouseEvent(
-  element: HTMLElement,
-  type: string,
-  init?: MouseEventInit
-): MouseEvent {
-  const event = new MouseEvent(type, {
-    bubbles: true,
-    ...init
-  });
-  element.dispatchEvent(event);
-
-  return event;
-}
-
-export function fireKeyboardEvent(
-  element: HTMLElement,
-  key: string,
-  init?: KeyboardEventInit
-): KeyboardEvent {
-  const event = new KeyboardEvent("keydown", {
-    bubbles: true,
     cancelable: true,
-    key,
+    pointerId: 7,
     ...init
   });
-  element.dispatchEvent(event);
+  handle.handleElt.dispatchEvent(event);
 
   return event;
 }
