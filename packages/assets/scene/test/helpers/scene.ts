@@ -1,58 +1,67 @@
 // Import Third-party Dependencies
-import type { NetworkCommandHeader } from "@jolly-pixel/network";
+import { CommandHistory } from "@jolly-pixel/history";
 
 // Import Internal Dependencies
-import { SceneTransform } from "#src/model/SceneTransform.ts";
 import {
+  SceneDocument,
+  sceneHistoryRegistration,
+  SceneTransform,
   SceneTree,
+  type SceneFile,
   type SceneTreeOptions
-} from "#src/model/tree/SceneTree.ts";
-import type { SceneFile } from "#src/asset/scene.ts";
+} from "#src/index.ts";
 import type {
-  AssetReferenceJSON,
   JSONObject,
-  SceneEnvironmentJSON,
   SceneCommand,
   SceneComponentJSON,
+  SceneEnvironmentJSON,
   SceneFolderJSON,
   SceneNodeJSON,
   ScenePlainActorJSON,
-  SceneSnapshot,
-  SceneTemplateJSON
+  SceneTemplateJSON,
+  SceneTransformJSON
 } from "#src/model/types.ts";
-import type { SceneNetworkCommand } from "#src/network/types.ts";
 
-let seq = 0;
+// CONSTANTS
+export const HISTORY_SCOPE = "scene";
+export const HOUSE = { id: "house", kind: "scene" };
+export const LIBRARY = { id: "library", kind: "scene" };
+export const COOKIE = { id: "texture-1", kind: "pixelart" };
+export const DUSK = { id: "dusk", kind: "environment" } as const;
+export const ANCHOR = { component: "mesh", key: "object:spawn" };
+export const CONNECTION = { signal: "toggled", target: "mesh", method: "show" };
 
-export function actor(
-  id: string,
-  overrides: Partial<ScenePlainActorJSON> = {}
-): ScenePlainActorJSON {
+export function at(
+  x: number
+): SceneTransformJSON {
+  return SceneTransform.create({ position: { x, y: 0, z: 0 } });
+}
+
+function placed(
+  id: string
+) {
   return {
     id,
     name: id,
     parentId: null,
     visible: true,
-    transform: SceneTransform.create(),
-    components: [],
-    ...overrides
+    transform: at(0),
+    components: []
   };
+}
+
+export function actor(
+  id: string,
+  overrides: Partial<ScenePlainActorJSON> = {}
+): ScenePlainActorJSON {
+  return { ...placed(id), ...overrides };
 }
 
 export function template(
   id: string,
   overrides: Partial<Omit<SceneTemplateJSON, "kind">> = {}
 ): SceneTemplateJSON {
-  return {
-    kind: "template",
-    id,
-    name: id,
-    parentId: null,
-    visible: true,
-    transform: SceneTransform.create(),
-    components: [],
-    ...overrides
-  };
+  return { kind: "template", ...placed(id), ...overrides };
 }
 
 export function folder(
@@ -72,7 +81,7 @@ export function folder(
 export function component(
   id: string,
   data: JSONObject = {},
-  assets: Record<string, AssetReferenceJSON | null> = {}
+  assets: SceneComponentJSON["assets"] = {}
 ): SceneComponentJSON {
   return {
     id,
@@ -82,58 +91,31 @@ export function component(
   };
 }
 
-export function snapshot(
-  nodes: SceneNodeJSON[],
-  environment: SceneEnvironmentJSON = null
-): SceneSnapshot {
+export function bind(
+  source: string
+) {
+  return { component: source, output: "slice" };
+}
+
+export function added(
+  ...nodes: SceneNodeJSON[]
+): Extract<SceneCommand, { action: "node-added"; }> {
+  return { action: "node-added", nodes };
+}
+
+export function moved(
+  id: string,
+  parentId: string | null
+) {
   return {
-    environment,
-    nodes
-  };
+    action: "node-moved",
+    id,
+    parentId,
+    transform: at(0)
+  } as const;
 }
 
-export function sceneFile(
-  nodes: SceneNodeJSON[],
-  environment: SceneEnvironmentJSON = null
-): SceneFile {
-  return {
-    version: 3,
-    ...snapshot(nodes, environment)
-  };
-}
-
-export function loadedTree(
-  nodes: SceneNodeJSON[],
-  options: SceneTreeOptions = {}
-): SceneTree {
-  const tree = new SceneTree(options);
-  tree.load(snapshot(nodes));
-
-  return tree;
-}
-
-export function treeIds(
-  tree: { nodeIds(): Iterable<string>; }
-): string[] {
-  return [...tree.nodeIds()];
-}
-
-export function networkCommand<T extends SceneCommand>(
-  command: T,
-  overrides: Partial<NetworkCommandHeader> = {}
-): T & SceneNetworkCommand {
-  seq++;
-
-  return {
-    ...command,
-    clientId: "client-A",
-    seq,
-    timestamp: 1000 + seq,
-    ...overrides
-  } as T & SceneNetworkCommand;
-}
-
-export function sampleActors(): ScenePlainActorJSON[] {
+export function sampleNodes(): SceneNodeJSON[] {
   return [
     actor("A", {
       components: [
@@ -142,6 +124,69 @@ export function sampleActors(): ScenePlainActorJSON[] {
       ]
     }),
     actor("B", { parentId: "A" }),
-    actor("C")
+    folder("H", { parentId: "A" }),
+    actor("E", {
+      parentId: "H",
+      components: [{
+        ...component("switch"),
+        connections: [
+          { ...CONNECTION, id: "inner", target: "light" },
+          { ...CONNECTION, id: "outer", target: "bark" }
+        ],
+        bindings: { banks: bind("mesh"), foam: bind("bark"), shore: bind("P/room/yard"), none: null }
+      }]
+    }),
+    actor("P", {
+      parentId: "A",
+      prefab: HOUSE,
+      anchor: ANCHOR,
+      overrides: {
+        actors: { door: { name: "Old door" } },
+        components: { pool: { data: { depth: 2 }, bindings: { banks: bind("mesh") } } }
+      }
+    }),
+    actor("C", { layers: 0b100 }),
+    folder("F", { locked: true, render: { batch: true } }),
+    folder("G", { parentId: "F", visible: false }),
+    actor("D", { parentId: "G" }),
+    template("T", { exported: true, transform: at(5), components: [component("T-light")] }),
+    actor("trunk", { parentId: "T", components: [component("bark")] }),
+    folder("props", { parentId: "trunk" }),
+    actor("cone", { parentId: "props" }),
+    template("U"),
+    actor("I", { template: { id: "T" } }),
+    actor("R", { template: { id: "rock", scene: LIBRARY } })
   ];
+}
+
+export function sceneFile(
+  nodes: SceneNodeJSON[] = sampleNodes(),
+  environment: SceneEnvironmentJSON = null
+): SceneFile {
+  return { version: 3, environment, nodes };
+}
+
+export function loadedTree(
+  nodes?: SceneNodeJSON[],
+  options?: SceneTreeOptions
+): SceneTree {
+  const tree = new SceneTree(options);
+  tree.load(sceneFile(nodes));
+
+  return tree;
+}
+
+export function ids(
+  nodes: Iterable<{ readonly id: string; }>
+): string[] {
+  return Array.from(nodes, ({ id }) => id);
+}
+
+export function historyScene() {
+  const document = new SceneDocument();
+  document.load(sceneFile());
+  const history = new CommandHistory<typeof HISTORY_SCOPE>();
+  history.register(sceneHistoryRegistration(document, { scope: HISTORY_SCOPE }));
+
+  return { document, history };
 }

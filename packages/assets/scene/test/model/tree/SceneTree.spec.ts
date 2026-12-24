@@ -7,289 +7,268 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
-  COMPONENT_DATA_MAX_LENGTH,
   isSceneActor,
   SceneTransform
 } from "#src/index.ts";
 import type { SceneCommand } from "#src/model/types.ts";
 import {
   actor,
+  added,
+  ANCHOR,
+  at,
+  bind,
   component,
+  COOKIE,
+  DUSK,
+  folder,
+  ids,
+  LIBRARY,
   loadedTree,
-  sampleActors,
-  treeIds
+  moved,
+  template
 } from "../../helpers/scene.ts";
 
-// CONSTANTS
-const kTransform = SceneTransform.create();
-const kOversized = { text: "x".repeat(COMPONENT_DATA_MAX_LENGTH) };
-const kOtherScene = { id: "scene-2", kind: "scene" };
-
-describe("SceneTree.accepts", () => {
-  const cases: [string, SceneCommand, boolean][] = [
-    ["a subtree under an actor before its child", {
-      action: "node-added",
-      nodes: [actor("D", { parentId: "A" }), actor("E", { parentId: "D" })],
-      beforeId: "B"
-    }, true],
-    ["an actor whose id exists", {
-      action: "node-added",
-      nodes: [actor("B")]
-    }, false],
-    ["a subtree whose descendant hangs outside it", {
-      action: "node-added",
-      nodes: [actor("D"), actor("E", { parentId: "C" })]
-    }, false],
-    ["an instance of another scene", {
-      action: "node-added",
-      nodes: [actor("D", { prefab: kOtherScene })]
-    }, true],
-    ["an instance of the scene itself", {
-      action: "node-added",
-      nodes: [actor("D", { prefab: { id: "scene-1", kind: "scene" } })]
-    }, false],
-    ["a prefab that is not a scene", {
-      action: "node-added",
-      nodes: [actor("D", { prefab: { id: "map-1", kind: "voxelmap" } })]
-    }, false],
-    ["an instance with components", {
-      action: "node-added",
-      nodes: [actor("D", { prefab: kOtherScene, components: [component("c")] })]
-    }, false],
-    ["a subtree with a child under its instance", {
-      action: "node-added",
-      nodes: [actor("D", { prefab: kOtherScene }), actor("E", { parentId: "D" })]
-    }, false],
-    ["an actor placed before an actor of another parent", {
-      action: "node-added",
-      nodes: [actor("D")],
-      beforeId: "B"
-    }, false],
-    ["a component with data over the size limit", {
-      action: "component-added",
-      actorId: "C",
-      component: component("big", kOversized)
-    }, false],
-    ["a move under its own descendant", {
-      action: "node-moved",
-      id: "A",
-      parentId: "B",
-      transform: kTransform
-    }, false],
-    ["a move under an unknown actor", {
-      action: "node-moved",
-      id: "C",
-      parentId: "missing",
-      transform: kTransform
-    }, false],
-    ["a move to the root before a root actor", {
-      action: "node-moved",
-      id: "B",
-      parentId: null,
-      transform: kTransform,
-      beforeId: "C"
-    }, true],
-    ["a move before an actor of another parent", {
-      action: "node-moved",
-      id: "C",
-      parentId: null,
-      transform: kTransform,
-      beforeId: "B"
-    }, false],
-    ["a component id already used", {
-      action: "component-added",
-      actorId: "C",
-      component: component("light")
-    }, false],
-    ["a component removal naming another actor", {
-      action: "component-removed",
-      actorId: "B",
-      id: "light"
-    }, false],
-    ["a component change with no field", {
-      action: "component-changed",
-      id: "light",
-      data: {}
-    }, false],
-    ["a component change that sets and unsets one field", {
-      action: "component-changed",
-      id: "light",
-      data: { intensity: 2 },
-      unset: ["intensity"]
-    }, false],
-    ["a component change growing data over the size limit", {
-      action: "component-changed",
-      id: "light",
-      data: kOversized
-    }, false]
-  ];
-
-  for (const [name, command, expected] of cases) {
-    test(`${expected ? "accepts" : "refuses"} ${name}`, () => {
-      assert.equal(loadedTree(sampleActors(), { sceneId: "scene-1" }).accepts(command), expected);
-    });
-  }
-});
-
 describe("SceneTree.apply", () => {
-  test("lands an added subtree before its sibling, in tree order", () => {
-    const tree = loadedTree(sampleActors());
+  test("writes what each command names, and leaves no field for a default", () => {
+    const tree = loadedTree();
+    const scale = { x: 2, y: 2, z: 2 };
+    const [light] = tree.actor("A")?.components ?? [];
+    const cases: [SceneCommand, read: () => unknown, expected: unknown][] = [
+      [{ action: "node-renamed", id: "F", name: "Props" }, () => tree.node("F")?.name, "Props"],
+      [{ action: "node-visibility", id: "B", visible: false }, () => tree.node("B")?.visible, false],
+      [{ action: "actor-layers-changed", id: "B", layers: 0b110 }, () => tree.actor("B")?.layers, 0b110],
+      [
+        { action: "actor-layers-changed", id: "B", layers: 1 },
+        () => tree.actor("B"),
+        actor("B", { parentId: "A", visible: false })
+      ],
+      [
+        { action: "node-render-changed", id: "H", render: { static: true } },
+        () => tree.node("H")?.render,
+        { static: true }
+      ],
+      [
+        { action: "node-render-changed", id: "H", render: {} },
+        () => tree.node("H"),
+        folder("H", { parentId: "A" })
+      ],
+      [{ action: "template-exported", id: "U", exported: true }, () => tree.template("U")?.exported, true],
+      [{ action: "template-exported", id: "U", exported: false }, () => tree.template("U"), template("U")],
+      [{ action: "node-lock-changed", id: "U", locked: true }, () => tree.template("U")?.locked, true],
+      [{ action: "node-lock-changed", id: "U", locked: false }, () => tree.template("U"), template("U")],
+      [
+        { action: "actor-transformed", id: "C", transform: { scale } },
+        () => tree.actor("C")?.transform,
+        SceneTransform.create({ scale })
+      ],
+      [{ action: "environment-changed", environment: DUSK }, () => tree.environment, DUSK],
+      [
+        { action: "component-bindings-changed", id: "switch", bindings: { banks: null } },
+        () => tree.component("switch")?.bindings,
+        { foam: bind("bark"), shore: bind("P/room/yard") }
+      ],
+      [
+        { action: "component-bindings-changed", id: "light", bindings: { foam: null } },
+        () => tree.component("light"),
+        light
+      ],
+      [
+        { action: "component-changed", id: "light", data: { shadow: { bias: 1 } }, unset: ["color"] },
+        () => tree.component("light")?.data,
+        { intensity: 1, shadow: { bias: 1 } }
+      ],
+      [
+        { action: "component-assets-changed", id: "light", assets: { map: COOKIE } },
+        () => tree.component("light")?.assets,
+        { cookie: null, map: COOKIE }
+      ],
+      [
+        { action: "component-moved", actorId: "A", id: "mesh", beforeId: "light" },
+        () => ids(tree.actor("A")?.components ?? []),
+        ["mesh", "light"]
+      ]
+    ];
 
-    tree.apply({
-      action: "node-added",
-      nodes: [actor("D", { parentId: "A" }), actor("E", { parentId: "D" })],
-      beforeId: "B"
-    });
-
-    assert.deepEqual(treeIds(tree), ["A", "D", "E", "B", "C"]);
-    assert.deepEqual(tree.toJSON().nodes.map(({ id }) => id), ["A", "D", "E", "B", "C"]);
+    for (const [command, read, expected] of cases) {
+      tree.apply(command);
+      assert.deepEqual(read(), expected, JSON.stringify(command));
+    }
   });
 
-  test("removes an actor with its subtree and frees its component ids", () => {
-    const tree = loadedTree(sampleActors());
+  test("adds, moves and removes subtrees in tree order, and frees their component ids", () => {
+    const tree = loadedTree([
+      actor("A", { components: [component("light")] }),
+      actor("B", { parentId: "A" }),
+      folder("F"),
+      actor("C", { parentId: "F" })
+    ]);
+
+    tree.apply({
+      ...added(actor("D", { parentId: "A" }), actor("E", { parentId: "D", components: [component("e")] })),
+      beforeId: "B"
+    });
+    assert.deepEqual([...tree.nodeIds()], ["A", "D", "E", "B", "F", "C"]);
+    assert.equal(tree.componentOwner("e"), "E");
+
+    tree.apply({ ...moved("C", "A"), transform: at(3), anchor: ANCHOR, beforeId: "B" });
+    assert.deepEqual([...tree.nodeIds()], ["A", "D", "E", "C", "B", "F"]);
+    assert.deepEqual(tree.actor("C"), actor("C", { parentId: "A", transform: at(3), anchor: ANCHOR }));
+
+    tree.apply(moved("C", "F"));
+    assert.deepEqual(tree.actor("C"), actor("C", { parentId: "F" }));
+
+    tree.apply({ action: "node-moved", id: "F", parentId: "B", transforms: [{ id: "C", transform: at(4) }] });
+    assert.deepEqual([tree.node("F")?.parentId, tree.actor("C")?.transform], ["B", at(4)]);
 
     tree.apply({ action: "node-removed", id: "A" });
-
-    assert.deepEqual(treeIds(tree), ["C"]);
-    assert.equal(tree.accepts({
-      action: "component-added",
-      actorId: "C",
-      component: component("light")
-    }), true);
+    assert.equal(tree.size, 0);
+    assert.equal(tree.componentOwner("light"), undefined);
   });
 
-  test("moves an actor to its new parent, place and transform", () => {
-    const tree = loadedTree(sampleActors());
-    const transform = SceneTransform.create({ position: { x: 3, y: 0, z: 0 } });
-
-    tree.apply({ action: "node-moved", id: "C", parentId: "A", transform, beforeId: "B" });
-
-    assert.deepEqual(treeIds(tree), ["A", "C", "B"]);
-    assert.deepEqual(tree.actor("C")?.transform, transform);
-  });
-
-  test("patches only the transform fields a command names", () => {
-    const tree = loadedTree(sampleActors());
+  test("merges overrides, and drops what nothing overrides any more", () => {
+    const tree = loadedTree();
     const scale = { x: 2, y: 2, z: 2 };
+    function override(command: object): void {
+      tree.apply({ action: "actor-overridden", id: "I", path: "trunk", ...command } as SceneCommand);
+    }
 
-    tree.apply({ action: "actor-transformed", id: "C", transform: { scale } });
-
-    assert.deepEqual(tree.actor("C")?.transform, SceneTransform.create({ scale }));
-  });
-
-  test("merges top-level component fields and removes unset ones", () => {
-    const tree = loadedTree(sampleActors());
-
-    tree.apply({
-      action: "component-changed",
-      id: "light",
-      data: { intensity: 2, shadow: { bias: 0.1 } },
-      unset: ["color"]
+    override({ set: { name: "Stem" } });
+    override({ set: { transform: { scale } } });
+    override({ action: "component-overridden", path: "bark", set: { data: { rough: 1 } } });
+    assert.deepEqual(tree.actor("I")?.overrides, {
+      actors: { trunk: { name: "Stem", transform: { scale } } },
+      components: { bark: { data: { rough: 1 } } }
     });
 
-    assert.deepEqual(tree.component("light")?.data, {
-      intensity: 2,
-      shadow: { bias: 0.1 }
-    });
-  });
-
-  test("reorders components within their actor", () => {
-    const tree = loadedTree([
-      actor("A", { components: [component("c1"), component("c2"), component("c3")] })
-    ]);
-
-    tree.apply({ action: "component-moved", actorId: "A", id: "c3", beforeId: "c1" });
-
-    assert.deepEqual(tree.actor("A")?.components.map(({ id }) => id), ["c3", "c1", "c2"]);
-  });
-
-  test("fills and clears asset slots without touching the others", () => {
-    const map = { id: "map-1", kind: "voxelmap" };
-    const tree = loadedTree([
-      actor("A", { components: [component("c", {}, { map: null, texture: map })] })
-    ]);
-
-    tree.apply({
-      action: "component-assets-changed",
-      id: "c",
-      assets: { map, texture: null }
-    });
-
-    assert.deepEqual(tree.component("c")?.assets, { map, texture: null });
-  });
-
-  test("replaces the environment a command names", () => {
-    const tree = loadedTree([]);
-    const dusk = { id: "dusk", kind: "environment" } as const;
-
-    tree.apply({ action: "environment-changed", environment: dusk });
-
-    assert.deepEqual(tree.environment, dusk);
+    override({ unset: ["name", "scale"] });
+    override({ action: "component-overridden", path: "bark", unset: { data: ["rough"] } });
+    assert.deepEqual(tree.actor("I"), actor("I", { template: { id: "T" } }));
   });
 });
 
-describe("SceneTree.placeable", () => {
-  test("drops a before id that no longer names a sibling", () => {
-    const tree = loadedTree(sampleActors());
+describe("SceneTree", () => {
+  test("drops a before id that no longer names a sibling when placing a command", () => {
+    const tree = loadedTree();
+    const kept = { ...added(actor("N")), beforeId: "C" };
+
+    assert.deepEqual(tree.placeable({ ...kept, beforeId: "B" }), added(actor("N")));
+    assert.deepEqual(tree.placeable(kept), kept);
+  });
+
+  test("resolves ancestors and children, looking through folders for actors", () => {
+    const tree = loadedTree();
+
+    assert.deepEqual(["E", "A", "missing"].map((id) => [...tree.ancestorIds(id)]), [["H", "A"], [], []]);
+    assert.deepEqual(["D", "E", "B"].map((id) => tree.actorParentId(id)), [null, "A", "A"]);
+    assert.deepEqual([null, "E", "H", "G"].map((id) => tree.nearestActor(id)), [null, "E", "A", null]);
+    assert.deepEqual(["F", "A"].map((id) => ids(tree.childActors(id))), [["D"], ["B", "E", "P"]]);
+    assert.deepEqual(ids(tree.childActors(null)), ["A", "C", "D", "T", "U", "I", "R"]);
+    assert.deepEqual(tree.topmostIds(["E", "C", "missing", "A"]), ["A", "C"]);
+    assert.deepEqual(tree.topmostIds(["E", "H"]), ["H"]);
+  });
+
+  test("tells template content from the scene around it", () => {
+    const tree = loadedTree();
+
+    assert.deepEqual(ids(tree.templates()), ["T", "U"]);
+    assert.deepEqual([tree.template("T")?.name, tree.template("A")], ["T", undefined]);
+    assert.deepEqual(
+      ["cone", "props", "T", "A", "missing", null].map((id) => tree.findTemplateId(id)),
+      ["T", "T", "T", null, null, null]
+    );
+    assert.deepEqual(ids(tree.scopedNodes("T")), ["T", "trunk", "props", "cone"]);
+    assert.deepEqual(ids(tree.scopedNodes("missing")), []);
+    assert.deepEqual(ids(tree.scopedActors(null)), ["A", "B", "E", "P", "C", "D", "I", "R"]);
+    assert.deepEqual(["T", "F", "trunk"].map((id) => tree.canTransform(id)), [false, false, true]);
+  });
+
+  test("hides and locks what a hidden or locked node holds, instance content included", () => {
+    const tree = loadedTree();
+    const nodes = ["F", "G", "D", "D/door", "C", "C/door", "missing"];
+
+    assert.deepEqual(nodes.filter((id) => tree.hiddenByFolder(id)), ["D"]);
+    assert.deepEqual(nodes.filter((id) => tree.isLocked(id)), ["F", "G", "D", "D/door"]);
+    assert.deepEqual(nodes.filter((id) => tree.holdsLock(id)), ["F"]);
+  });
+
+  test("reaches the override paths of an instance, and its own nodes and components", () => {
+    const tree = loadedTree();
 
     assert.deepEqual(
-      tree.placeable({ action: "node-added", nodes: [actor("D")], beforeId: "B" }),
-      { action: "node-added", nodes: [actor("D")] }
+      ["I/trunk", "P/door", "A/door", "trunk", "bark"].map(
+        (path) => [tree.reaches("actors", path), tree.reaches("components", path)]
+      ),
+      [[true, true], [true, true], [false, false], [true, false], [false, true]]
     );
   });
-});
 
-describe("SceneTree.ancestorIds", () => {
-  test("walks from an actor's parent up to its root", () => {
-    const tree = loadedTree([...sampleActors(), actor("D", { parentId: "B" })]);
+  test("resolves render hints from the parent actor, then the folders, the actor and its template", () => {
+    const tree = loadedTree([
+      template("T", { render: { batch: true } }),
+      actor("root", { render: { static: true } }),
+      folder("props", { parentId: "root", render: { batch: false } }),
+      actor("crate", { parentId: "props" }),
+      actor("tree", { parentId: "props", render: { static: false }, template: { id: "T" } }),
+      actor("borrowed", { template: { id: "T", scene: LIBRARY } })
+    ]);
 
-    assert.deepEqual([...tree.ancestorIds("D")], ["B", "A"]);
-    assert.deepEqual([...tree.ancestorIds("A")], []);
-    assert.deepEqual([...tree.ancestorIds("missing")], []);
+    const nodes = ["crate", "tree", "props", "borrowed"];
+    assert.partialDeepStrictEqual(nodes.map((id) => tree.renderHints(id)), [
+      { static: true, batch: false },
+      { static: false, batch: true },
+      { static: true, batch: false },
+      { static: false, batch: false }
+    ]);
   });
 });
 
 describe("SceneTree.copySubtree", () => {
-  test("gives every actor and component a new id and keeps the copy's parent links", () => {
-    const tree = loadedTree([...sampleActors(), actor("D", { parentId: "B" })]);
+  test("renews every id, and points links inside the copy at the copies", () => {
+    const tree = loadedTree();
 
-    const [root, child, grandChild] = tree.copySubtree("A").filter(isSceneActor);
+    const copies = tree.copySubtree("A");
+    const [a, b, h, e, p] = copies;
+    assert.ok(isSceneActor(a) && isSceneActor(e) && isSceneActor(p));
+    const [light, mesh] = a.components;
+    const [toggle] = e.components;
 
-    assert.deepEqual(
-      [root.name, child.name, grandChild.name],
-      ["A (1)", "B", "D"]
-    );
-    assert.ok([root, child, grandChild].every(({ id }) => !tree.has(id)));
-    assert.strictEqual(root.parentId, null);
-    assert.strictEqual(child.parentId, root.id);
-    assert.strictEqual(grandChild.parentId, child.id);
-    assert.ok(root.components.every(({ id }) => tree.componentOwner(id) === undefined));
-    assert.deepEqual(root.components[0].data, { intensity: 1, color: "#ffffff" });
+    assert.ok([...copies, ...a.components, toggle].every(
+      ({ id }) => !tree.has(id) && tree.componentOwner(id) === undefined
+    ));
+    assert.deepEqual(copies.map(({ name }) => name), ["A (1)", "B", "H", "E", "P"]);
+    assert.deepEqual(copies.map(({ parentId }) => parentId), [null, a.id, a.id, h.id, a.id]);
+    assert.equal(b.kind, undefined);
+    assert.deepEqual(light, { ...tree.component("light"), id: light.id });
+    assert.deepEqual(toggle.connections?.map(({ id, target }) => [id, target]), [
+      ["inner", light.id],
+      ["outer", "bark"]
+    ]);
+    assert.deepEqual(toggle.bindings, {
+      banks: bind(mesh.id),
+      foam: bind("bark"),
+      shore: bind(`${p.id}/room/yard`),
+      none: null
+    });
+    assert.deepEqual(p.anchor, { ...ANCHOR, component: mesh.id });
+    assert.deepEqual(p.overrides, {
+      actors: { door: { name: "Old door" } },
+      components: { pool: { data: { depth: 2 }, bindings: { banks: bind(mesh.id) } } }
+    });
+
+    const [root, trunk] = tree.copySubtree("T");
+    assert.deepEqual([root.kind, trunk.parentId], ["template", root.id]);
+    assert.notEqual(root.id, "T");
   });
 
-  test("numbers the copy of a copy after its source's count", () => {
-    const tree = loadedTree([actor("A", { name: "Box (1)" })]);
-
-    assert.strictEqual(tree.copySubtree("A")[0].name, "Box (2)");
-    assert.deepEqual(tree.copySubtree("missing"), []);
-  });
-
-  test("skips copy names a sibling already uses", () => {
+  test("numbers a copy after its source, skipping names its siblings use", () => {
     const tree = loadedTree([
       actor("A", { name: "Box" }),
       actor("B", { name: "Box (1)" }),
-      actor("C", { name: "Box (2)", parentId: "A" })
+      actor("C", { name: "Box (2)", parentId: "A" }),
+      actor("D", { name: "Lid (4)" })
     ]);
 
-    assert.strictEqual(tree.copySubtree("A")[0].name, "Box (2)");
-  });
-});
-
-describe("SceneTree.topmostIds", () => {
-  test("keeps the existing ids with no listed ancestor, in tree order", () => {
-    const tree = loadedTree([...sampleActors(), actor("D", { parentId: "B" })]);
-
-    assert.deepEqual(tree.topmostIds(["D", "C", "missing", "A"]), ["A", "C"]);
-    assert.deepEqual(tree.topmostIds(["D", "B"]), ["B"]);
+    assert.deepEqual(["A", "D"].map((id) => tree.copySubtree(id)[0].name), ["Box (2)", "Lid (5)"]);
+    assert.deepEqual(tree.copySubtree("missing"), []);
   });
 });

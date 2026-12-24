@@ -2,73 +2,56 @@
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import {
-  TestStudio,
-  type HostedAsset,
-  type TestAssetRecord
-} from "@jolly-pixel/golem.kit/testing";
+import { TestStudio } from "@jolly-pixel/golem.kit/testing";
 
 // Import Internal Dependencies
 import {
   createStarterSceneFile,
-  sceneAssetKind,
-  type SceneTree
+  sceneAssetKind
 } from "#src/index.ts";
 import {
   GOLEM_KINDS,
-  type SceneAsset,
   type SceneComponentDeclaration
 } from "#src/golem/index.ts";
+import {
+  actor,
+  HOUSE
+} from "./scene.ts";
 
 // CONSTANTS
-const kSceneComponents: readonly SceneComponentDeclaration[] = [
-  {
-    type: "Light",
-    assets: {}
-  },
-  {
-    type: "Model",
-    assets: {
-      model: "model"
-    }
-  }
+const kSceneComponents: SceneComponentDeclaration[] = [
+  { type: "Light", assets: {} },
+  { type: "Model", assets: { model: "model" } }
+];
+const kRecords = [
+  { id: "tree-model", kind: "model", path: "models/tree.obj" },
+  { id: "spin-script", kind: "script", path: "scripts/spin.ts" },
+  { id: "dusk", kind: "environment", path: "environments/dusk.environment.json" },
+  { id: "forest", kind: "scene", path: "scenes/forest.scene.json" }
 ];
 
-export interface OpenedScene {
-  scene: SceneAsset;
-  hosted: HostedAsset<SceneTree>;
-}
-
-export async function openScene(
-  records: readonly TestAssetRecord[] = []
-): Promise<OpenedScene> {
+export async function openScene() {
   const studio = new TestStudio({
     kinds: GOLEM_KINDS,
-    kindPackages: [
-      {
-        name: "@jolly-pixel/asset.scene",
-        sceneComponents: kSceneComponents
-      }
-    ]
+    kindPackages: [{ sceneComponents: kSceneComponents }]
   });
-  for (const record of records) {
+  for (const record of kRecords) {
     studio.record(record);
   }
-  const hosted = studio.host("scenes/level.scene.json", sceneAssetKind());
-  hosted.state.load(createStarterSceneFile());
+  const { id, state, room } = studio.host("scenes/level.scene.json", sceneAssetKind());
+  const file = createStarterSceneFile();
+  state.load({ ...file, nodes: [...file.nodes, actor("house", { prefab: HOUSE })] });
+  const scene = await studio.open(id, "scene");
 
   return {
-    hosted,
-    scene: await studio.open(hosted.id, "scene")
+    scene,
+    state,
+    room,
+    actorNamed(name: string) {
+      const found = [...scene.tree.actors()].find((entry) => entry.name === name);
+      assert.ok(found, `the scene has no "${name}" actor`);
+
+      return found;
+    }
   };
-}
-
-export function actorNamed(
-  scene: SceneAsset,
-  name: string
-): string {
-  const actor = [...scene.tree.actors()].find((actor) => actor.name === name);
-  assert.ok(actor, `the scene has no "${name}" actor`);
-
-  return actor.id;
 }

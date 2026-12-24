@@ -12,156 +12,128 @@ import {
 } from "@jolly-pixel/asset-server/testing";
 
 // Import Internal Dependencies
-import {
-  sceneAssetKind,
-  type SceneTree
-} from "#src/index.ts";
-import { SceneTransform } from "#src/model/SceneTransform.ts";
-import { sceneDocumentKind } from "#src/network/sceneDocumentKind.ts";
-import type { SceneSnapshot } from "#src/model/types.ts";
+import { sceneAssetKind } from "#src/index.ts";
+import { sceneDocumentKind } from "#src/network/client.ts";
+import type {
+  SceneCommand,
+  SceneSnapshot
+} from "#src/model/types.ts";
 import type { SceneNetworkCommand } from "#src/network/types.ts";
 import {
   actor,
-  loadedTree,
-  networkCommand,
-  sampleActors,
-  sceneFile
+  added,
+  at,
+  HOUSE,
+  ids,
+  sceneFile,
+  template
 } from "../helpers/scene.ts";
 
-function serverTree(
-  server: LiveAssetRoom<SceneTree, SceneNetworkCommand>
-): SceneTree {
-  return loadedTree(server.state.toJSON().nodes);
-}
-
-async function createRoom(): Promise<LiveAssetRoom<SceneTree, SceneNetworkCommand>> {
+async function openRoom() {
   const server = new LiveAssetRoom(sceneAssetKind());
-  server.state.load(sceneFile(sampleActors()));
+  server.state.load(sceneFile());
   await server.connect("A");
-  await server.connect("B");
+  await server.connect("C");
+  let seq = 0;
 
-  return server;
-}
-
-async function connectClient(
-  server: LiveAssetRoom<SceneTree, SceneNetworkCommand>,
-  clientId: string
-) {
-  const room = mockAssetRoom<SceneNetworkCommand, SceneSnapshot>(clientId);
+  const room = mockAssetRoom<SceneNetworkCommand, SceneSnapshot>("B");
   const { document } = sceneDocumentKind().syncDocument(room);
-  await server.connect(clientId);
+  await server.connect("B");
+  function deliver(): void {
+    for (const message of server.take<SceneSnapshot>("B")) {
+      room.receive(message);
+    }
+  }
+  deliver();
 
   return {
+    tree: server.state,
     document,
-    deliver(): void {
-      for (const message of server.take<SceneSnapshot>(clientId)) {
-        room.receive(message);
-      }
+    async peer(command: object, header: { clientId?: string; basis?: number; } = {}): Promise<void> {
+      const { clientId = "A" } = header;
+      seq++;
+      await server.receive(clientId, { ...command, clientId, seq, timestamp: seq, ...header });
     },
-    async flush(): Promise<void> {
+    async exchange(): Promise<void> {
+      deliver();
       for (const sent of room.sent.splice(0)) {
-        await server.receive(clientId, sent);
+        await server.receive("B", sent);
       }
+      deliver();
+      assert.deepEqual(document.tree.toJSON(), server.state.toJSON());
     }
   };
 }
 
 describe("scene room", () => {
-  test("keeps two peers' concurrent edits of different fields of one component", async() => {
-    const server = await createRoom();
+  test("keeps concurrent edits of different fields of one component", async() => {
+    const { tree, peer } = await openRoom();
 
-    await server.receive("A", networkCommand({
-      action: "component-changed",
-      id: "light",
-      data: { intensity: 2 }
-    }, { clientId: "A", basis: 0 }));
-    await server.receive("B", networkCommand({
-      action: "component-changed",
-      id: "light",
-      data: { color: "#ff0000" }
-    }, { clientId: "B", basis: 0 }));
+    await peer({ action: "component-changed", id: "light", data: { intensity: 2 } }, { basis: 0 });
+    await peer(
+      { action: "component-changed", id: "light", data: { color: "#ff0000" } },
+      { clientId: "C", basis: 0 }
+    );
 
-    assert.deepEqual(serverTree(server).component("light")?.data, {
-      intensity: 2,
-      color: "#ff0000"
-    });
+    assert.deepEqual(tree.component("light")?.data, { intensity: 2, color: "#ff0000" });
   });
 
-  test("refuses an undo that would remove an actor a peer renamed since", async() => {
-    const server = await createRoom();
+  test("refuses to remove a subtree edited since the basis, and removes it without a basis", async() => {
+    const { tree, peer } = await openRoom();
+    const removal: SceneCommand = { action: "node-removed", id: "A" };
+    await peer({ action: "node-renamed", id: "B", name: "Renamed" });
 
-    await server.receive("A", networkCommand({
-      action: "node-renamed",
-      id: "B",
-      name: "Renamed"
-    }, { clientId: "A" }));
-    await server.receive("B", networkCommand({
-      action: "node-removed",
-      id: "A"
-    }, { clientId: "B", basis: 0 }));
+    await peer(removal, { clientId: "C", basis: 0 });
+    assert.equal(tree.has("A"), true);
 
-    assert.equal(serverTree(server).has("A"), true);
-  });
-
-  test("lets a removal without a basis win over earlier edits", async() => {
-    const server = await createRoom();
-
-    await server.receive("A", networkCommand({
-      action: "node-renamed",
-      id: "B",
-      name: "Renamed"
-    }, { clientId: "A" }));
-    await server.receive("B", networkCommand({
-      action: "node-removed",
-      id: "A"
-    }, { clientId: "B" }));
-
-    assert.equal(serverTree(server).has("A"), false);
-  });
-
-  test("refuses an environment that is not an environment asset", async() => {
-    const server = await createRoom();
-
-    await assert.rejects(() => server.receive("A", networkCommand({
-      action: "environment-changed",
-      environment: { id: "level", kind: "scene" }
-    } as never, { clientId: "A" })), TypeError);
+    await peer(removal, { clientId: "C" });
+    assert.equal(tree.has("A"), false);
   });
 
   test("converges when a peer removes the parent of a pending local actor", async() => {
-    const server = await createRoom();
-    const client = await connectClient(server, "C");
-    client.deliver();
+    const { tree, document, peer, exchange } = await openRoom();
 
-    client.document.addActor({ id: "D", name: "D", parentId: "A" });
-    await server.receive("A", networkCommand({ action: "node-removed", id: "A" }, { clientId: "A" }));
-    client.deliver();
-    await client.flush();
-    client.deliver();
+    document.addActor({ id: "N", name: "N", parentId: "A" });
+    await peer({ action: "node-removed", id: "A" });
+    await exchange();
 
-    assert.deepEqual(client.document.tree.toJSON(), server.state.toJSON());
-    assert.equal(serverTree(server).has("D"), false);
+    assert.equal(tree.has("N"), false);
   });
 
   test("converges on sibling order when a peer inserts before a pending move", async() => {
-    const server = await createRoom();
-    const client = await connectClient(server, "C");
-    client.deliver();
+    const { tree, document, peer, exchange } = await openRoom();
 
-    client.document.move("C", { parentId: null }, {
-      transform: SceneTransform.create(),
-      beforeId: "A"
-    });
-    await server.receive("A", networkCommand({
-      action: "node-added",
-      nodes: [actor("Z")],
-      beforeId: "A"
-    }, { clientId: "A" }));
-    client.deliver();
-    await client.flush();
-    client.deliver();
+    document.move("C", { parentId: null }, { transform: at(0), beforeId: "A" });
+    await peer({ ...added(actor("Z")), beforeId: "A" });
+    await exchange();
 
-    assert.deepEqual(client.document.tree.toJSON(), server.state.toJSON());
-    assert.deepEqual([...serverTree(server).nodeIds()], ["Z", "C", "A", "B"]);
+    assert.deepEqual(ids(tree.nodes()).slice(0, 3), ["Z", "C", "A"]);
+  });
+
+  test("refuses a command that breaks the protocol", async() => {
+    const { tree, peer } = await openRoom();
+    const before = tree.toJSON();
+    const commands: object[] = [
+      added(),
+      { action: "node-added", nodes: [{ ...template("N"), parentId: "A" }] },
+      { action: "node-added", nodes: [{ ...template("N"), prefab: HOUSE }] },
+      { action: "node-added", nodes: [{ ...template("N"), template: { id: "T" } }] },
+      { action: "node-added", nodes: [{ ...actor("N"), exported: true }] },
+      { action: "node-renamed", id: "", name: "N" },
+      { action: "actor-layers-changed", id: "A", layers: -1 },
+      { action: "actor-transformed", id: "A", transform: {} },
+      { action: "component-assets-changed", id: "light", assets: {} },
+      { action: "component-bindings-changed", id: "light", bindings: {} },
+      { action: "actor-overridden", id: "P", path: "room//door", set: { name: "Door" } },
+      { action: "environment-changed", environment: HOUSE }
+    ];
+
+    for (const command of commands) {
+      await assert.rejects(peer(command), TypeError, JSON.stringify(command));
+    }
+    assert.deepEqual(tree.toJSON(), before);
+
+    await peer(added(template("N", { exported: true })));
+    assert.equal(tree.template("N")?.exported, true);
   });
 });
