@@ -1,30 +1,25 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test,
-  beforeEach
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { ComponentDefinitions } from "../../../src/systems/scene/file/index.ts";
+import {
+  LayerMask,
+  RenderHints
+} from "../../../src/actor/index.ts";
 import {
   createInstance,
-  TAG_DEFINITION,
-  type TagComponent
+  TAG_DEFINITION
 } from "../../helpers/scene/sceneInstance.ts";
 import {
   createActorFile,
-  createComponentFile
+  createComponentFile,
+  transformAt
 } from "../../helpers/scene/sceneFile.ts";
 
-describe("Systems.SceneInstance", () => {
-  beforeEach(() => {
-  });
-
-  test("builds actors in tree order with names, visibility and transforms", () => {
-    const { sm, instance } = createInstance("play");
-
+describe("SceneInstance actors", () => {
+  test("are built in tree order with the state of their file, then written to", () => {
+    const { tree, instance, actor } = createInstance();
     instance.add([
       createActorFile("root", {
         name: "Root",
@@ -34,199 +29,221 @@ describe("Systems.SceneInstance", () => {
           scale: { x: 2, y: 2, z: 2 }
         }
       }),
-      createActorFile("child", { name: "Child", parentId: "root", visible: false })
+      createActorFile("child", { parentId: "root", visible: false, layers: 0b110 })
     ]);
+    instance.add([createActorFile("late", { parentId: "root" })]);
+    const [root, child, late] = ["root", "child", "late"].map(actor);
+    assert.deepEqual([tree.children, root.children], [[root], [child, late]]);
+    assert.deepEqual([...instance.actorIds()], ["root", "child", "late"]);
+    assert.equal(instance.actorId(child), "child");
+    assert.deepEqual([root.name, root.transform.visible], ["Root", true]);
+    assert.equal(root.layers, LayerMask.DEFAULT);
+    const { position, eulerAngles, scale } = root.transform.local;
+    assert.deepEqual([position, scale], [{ x: 1, y: 2, z: 3 }, { x: 2, y: 2, z: 2 }]);
+    assert.ok(Math.abs(eulerAngles.y - (Math.PI / 2)) < 1e-9);
+    assert.deepEqual(child.transform.global.position, { x: 1, y: 2, z: 3 });
+    assert.deepEqual([child.transform.visible, child.layers.bits], [false, 0b110]);
 
-    const root = instance.actor("root");
-    assert.ok(root);
-    const child = instance.actor("child");
-    assert.ok(child);
-    assert.deepEqual(sm.tree.children, [root]);
-    assert.strictEqual(child.parent, root);
-    assert.strictEqual(child.name, "Child");
-    assert.strictEqual(child.transform.visible, false);
-    assert.deepEqual(root.transform.local.position, { x: 1, y: 2, z: 3 });
-    assert.ok(Math.abs(root.transform.local.eulerAngles.y - (Math.PI / 2)) < 1e-9);
-    assert.deepEqual(root.transform.local.scale, { x: 2, y: 2, z: 2 });
-    assert.deepEqual(
-      child.transform.global.position,
-      { x: 1, y: 2, z: 3 }
-    );
+    const file = { name: "Renamed", visible: true, transform: transformAt(4, 0, 0) };
+    instance.write("child", { ...file, layers: 0b1000 });
+    assert.deepEqual([child.name, child.transform.visible], ["Renamed", true]);
+    assert.deepEqual(child.transform.local.position, { x: 4, y: 0, z: 0 });
+    assert.equal(child.layers.bits, 0b1000);
+    instance.write("child", file);
+    assert.equal(child.layers, LayerMask.DEFAULT);
   });
 
-  test("adds an actor later under a parent it already built", () => {
-    const { instance } = createInstance("edit");
-    instance.add([createActorFile("parent")]);
-
-    instance.add([createActorFile("late", { parentId: "parent" })]);
-
-    const lateActor = instance.actor("late");
-    assert.ok(lateActor);
-    assert.strictEqual(lateActor.parent, instance.actor("parent"));
-  });
-
-  test("writes the name, visibility and transform of a file to a built actor", () => {
-    const { instance } = createInstance("edit");
-    instance.add([createActorFile("root")]);
-
-    instance.write("root", {
-      name: "Renamed",
-      visible: false,
-      transform: {
-        position: { x: 4, y: 0, z: 0 },
-        rotation: { x: 0, y: 0, z: 0 },
-        scale: { x: 1, y: 1, z: 1 }
-      }
+  test("are skipped with a warning when their id is taken or their parent was not built", () => {
+    const { instance, warnings } = createInstance({
+      actors: [
+        createActorFile("orphan", { parentId: "missing" }),
+        createActorFile("grandchild", { parentId: "orphan" }),
+        createActorFile("twin"),
+        createActorFile("twin")
+      ]
     });
-
-    const rootActor = instance.actor("root");
-    assert.ok(rootActor);
-    const { name, transform } = rootActor;
-    assert.strictEqual(name, "Renamed");
-    assert.strictEqual(transform.visible, false);
-    assert.deepEqual(transform.local.position, { x: 4, y: 0, z: 0 });
+    assert.deepEqual([...instance.actorIds()], ["twin"]);
+    assert.equal(warnings.length, 3);
   });
 
-  test("skips an actor whose parent was not built, with its subtree", () => {
-    const { instance, warnings } = createInstance("play");
-
-    instance.add([
-      createActorFile("orphan", { parentId: "missing" }),
-      createActorFile("grandchild", { parentId: "orphan" })
-    ]);
-
-    assert.strictEqual(instance.actor("orphan"), null);
-    assert.strictEqual(instance.actor("grandchild"), null);
-    assert.strictEqual(warnings().length, 2);
+  test("are moved keeping their local position, removed with their subtree or cleared", () => {
+    const { tree, instance, actor } = createInstance({
+      actors: [
+        createActorFile("kept", { transform: transformAt(5, 0, 0) }),
+        createActorFile("parent"),
+        createActorFile("child", {
+          parentId: "parent",
+          transform: transformAt(1, 0, 0),
+          components: [createComponentFile("tag", "Tag")]
+        })
+      ]
+    });
+    const [kept, parent, child] = ["kept", "parent", "child"].map(actor);
+    instance.reparent("child", "kept");
+    assert.equal(child.parent, kept);
+    assert.equal(child.transform.global.position.x, 6);
+    instance.reparent("child", null);
+    assert.equal(child.parent, null);
+    instance.reparent("child", "parent");
+    const tag = instance.component("tag");
+    const dropped: unknown[] = [];
+    instance.on("componentDropped", (component) => dropped.push(component));
+    instance.remove("parent");
+    assert.deepEqual([parent.status, child.status], ["destroyed", "destroyed"]);
+    assert.equal(instance.actor("child"), null);
+    assert.equal(instance.component("tag"), null);
+    assert.deepEqual(dropped, [tag]);
+    assert.deepEqual(tree.children, [kept]);
+    instance.clear();
+    assert.deepEqual(tree.children, []);
+    assert.deepEqual([...instance.actorIds()], []);
   });
 
-  test("creates components from parsed data and maps them by file id", () => {
-    const { instance } = createInstance("edit");
+  test("ignore an id that was not built", () => {
+    const { tree, instance } = createInstance();
+    instance.write("ghost", createActorFile("ghost"));
+    instance.reparent("ghost", null);
+    instance.remove("ghost");
+    instance.rebuildComponent("ghost", createComponentFile("tag", "Tag"));
+    assert.deepEqual([...instance.anchors("ghost")], []);
+    assert.equal(instance.findAnchor("ghost", { component: "tag", key: "spawn" }), null);
+    assert.equal(instance.component("tag"), null);
+    assert.deepEqual(tree.children, []);
+  });
+
+  test("take their render hints over the ones of their parent, in play mode only", () => {
+    const actors = [
+      createActorFile("level", { render: { static: true } }),
+      createActorFile("crate", { parentId: "level", render: { batch: true } }),
+      createActorFile("door", { parentId: "level", render: { static: false } }),
+      createActorFile("wall", { parentId: "level", render: { static: true } }),
+      createActorFile("free")
+    ];
+    const { actor } = createInstance({ mode: "play", actors });
+    assert.deepEqual(actor("level").render, new RenderHints(true, false));
+    assert.deepEqual(actor("crate").render, new RenderHints(true, true));
+    assert.deepEqual(actor("door").render, new RenderHints(false, false));
+    assert.equal(actor("wall").render, actor("level").render);
+    assert.equal(actor("free").render, RenderHints.NONE);
+    assert.equal(createInstance({ actors }).actor("level").render, RenderHints.NONE);
+  });
+});
+
+describe("SceneInstance components", () => {
+  test("are built from parsed data with their asset slots, and mapped by file id", () => {
+    const { instance, resolved, actor, tag } = createInstance();
     const built: string[] = [];
     instance.on("componentBuilt", ({ id, actorId }) => built.push(`${actorId}/${id}`));
-
+    const map = { id: "map-1", kind: "texture" };
     instance.add([
       createActorFile("actor", {
         components: [
-          createComponentFile("labelled", "Tag", { label: "sun" }),
+          createComponentFile("labelled", "Tag", { label: "sun" }, { map, empty: null }),
           createComponentFile("invalid", "Tag", { label: 4 })
         ]
       })
     ]);
-
-    const labelled = instance.component("labelled") as TagComponent;
-    const invalid = instance.component("invalid") as TagComponent;
-    const actor = instance.actor("actor");
-    assert.ok(actor);
-    assert.deepEqual([...actor.components], [labelled, invalid]);
-    assert.strictEqual(labelled.label, "sun");
-    assert.strictEqual(invalid.label, "default");
-    assert.strictEqual(labelled.componentContext.mode, "edit");
+    assert.deepEqual([...actor("actor").components], [tag("labelled"), tag("invalid")]);
+    assert.deepEqual([tag("labelled").label, tag("invalid").label], ["sun", "default"]);
     assert.deepEqual(built, ["actor/labelled", "actor/invalid"]);
-  });
-
-  test("resolves a component's asset slots through the resolver", () => {
-    const { instance, resolved } = createInstance("edit");
-    const map = { id: "map-1", kind: "texture" };
-
-    instance.add([
-      createActorFile("actor", {
-        components: [createComponentFile("tag", "Tag", {}, { map, empty: null })]
-      })
-    ]);
-    const { assets } = (instance.component("tag") as TagComponent).componentContext;
-
-    assert.strictEqual(assets.resolve("map"), "value:map-1");
-    assert.strictEqual(assets.resolve("empty"), null);
-    assert.strictEqual(assets.resolve("absent"), null);
+    const { mode, assets } = tag("labelled").built;
+    assert.equal(mode, "edit");
+    assert.equal(assets.resolve("map"), "value:map-1");
+    assert.equal(assets.resolve("empty"), null);
+    assert.equal(assets.resolve("absent"), null);
     assert.deepEqual(resolved, [map]);
   });
 
-  test("skips unknown component types with a warning in play mode only", () => {
-    const play = createInstance("play");
-    const edit = createInstance("edit");
-    const actors = [
-      createActorFile("actor", {
-        components: [createComponentFile("unknown", "Particles")]
-      })
-    ];
-
-    play.instance.add(actors);
-    edit.instance.add(actors);
-
-    assert.strictEqual(play.instance.component("unknown"), null);
-    assert.strictEqual(edit.instance.component("unknown"), null);
-    const actor = play.instance.actor("actor");
-    assert.ok(actor);
-    assert.deepEqual([...actor.components], []);
-    assert.strictEqual(play.warnings().length, 1);
-    assert.strictEqual(edit.warnings().length, 0);
+  test("of an unknown type are skipped, with a warning in play mode only", () => {
+    for (const [mode, warned] of [["play", 1], ["edit", 0]] as const) {
+      const { instance, actor, warnings } = createInstance({
+        mode,
+        actors: [
+          createActorFile("actor", { components: [createComponentFile("unknown", "Particles")] })
+        ]
+      });
+      assert.equal(instance.component("unknown"), null);
+      assert.deepEqual([...actor("actor").components], []);
+      assert.equal(warnings.length, warned);
+    }
   });
 
-  test("forgets a removed actor's subtree and drops its components", () => {
-    const { sm, instance } = createInstance("edit");
-    instance.add([
-      createActorFile("kept"),
-      createActorFile("parent"),
-      createActorFile("child", {
-        parentId: "parent",
-        components: [createComponentFile("tag", "Tag")]
-      })
-    ]);
-    const tag = instance.component("tag");
-    const dropped: unknown[] = [];
-    instance.on("componentDropped", (component) => dropped.push(component));
-
-    instance.remove("parent");
-
-    assert.strictEqual(instance.actor("child"), null);
-    assert.strictEqual(instance.component("tag"), null);
-    assert.deepEqual(dropped, [tag]);
-    assert.deepEqual(sm.tree.children, [instance.actor("kept")]);
+  test("are rebuilt in place of the one with the same id", () => {
+    const { instance, actor, tag } = createInstance({
+      actors: [
+        createActorFile("actor", {
+          components: [createComponentFile("tag", "Tag", { label: "old" })]
+        })
+      ]
+    });
+    const old = tag("tag");
+    instance.rebuildComponent("actor", createComponentFile("tag", "Tag", { label: "new" }));
+    assert.equal(tag("tag").label, "new");
+    assert.deepEqual([...actor("actor").components], [tag("tag")]);
+    assert.equal(old.status, "destroyed");
   });
+});
 
-  test("rebuilds a component in place of the one with the same id", () => {
-    const { instance } = createInstance("edit");
-    instance.add([
-      createActorFile("actor", {
-        components: [createComponentFile("tag", "Tag", { label: "old" })]
-      })
-    ]);
-    const old = instance.component("tag");
-    assert.ok(old);
+describe("SceneInstance preview", () => {
+  function createPreview(
+    previewed: Set<string>,
+    mode: "edit" | "play" = "edit"
+  ) {
+    return createInstance({
+      mode,
+      definitions: [{
+        ...TAG_DEFINITION,
+        type: "Moving",
+        previewable: true,
+        create: (actor, label, context) => (
+          context.preview ? TAG_DEFINITION.create(actor, label, context) : null
+        )
+      }],
+      previewing: (actorId) => previewed.has(actorId),
+      actors: [
+        createActorFile("platform", {
+          components: [createComponentFile("move", "Moving"), createComponentFile("tag", "Tag")]
+        }),
+        createActorFile("door", { components: [createComponentFile("open", "Moving")] })
+      ]
+    });
+  }
 
-    instance.rebuildComponent(
-      "actor",
-      createComponentFile("tag", "Tag", { label: "new" })
+  test("builds the previewable components of the previewed actors, after the others", () => {
+    const { instance, actor, tag } = createPreview(new Set(["platform"]));
+    assert.equal(instance.component("open"), null);
+    assert.equal(tag("tag").built.preview, true);
+    assert.deepEqual([...actor("platform").components], [tag("tag"), tag("move")]);
+    assert.deepEqual(
+      Array.from(instance.components(), ({ id, preview }) => [id, preview]),
+      [["tag", false], ["move", true]]
     );
-
-    const rebuilt = instance.component("tag") as TagComponent;
-    assert.strictEqual(rebuilt.label, "new");
-    const actor = instance.actor("actor");
-    assert.ok(actor);
-    assert.deepEqual([...actor.components], [rebuilt]);
-    assert.strictEqual(old.pendingForDestruction, true);
+    assert.deepEqual(Array.from(instance.previewedComponents(), ({ id }) => id), ["move"]);
+    const moving = tag("move");
+    instance.rebuildComponent("platform", createComponentFile("tag", "Tag"));
+    assert.equal(moving.status, "destroyed");
+    assert.deepEqual([...actor("platform").components], [tag("tag"), tag("move")]);
   });
 
-  test("destroys every actor it built when cleared", () => {
-    const { sm, instance } = createInstance("edit");
-    instance.add([
-      createActorFile("root"),
-      createActorFile("child", { parentId: "root" })
-    ]);
-
-    instance.clear();
-
-    assert.deepEqual(sm.tree.children, []);
-    assert.strictEqual(instance.actor("root"), null);
+  test("never previews a scene built for play", () => {
+    const { instance, tag } = createPreview(new Set(["platform"]), "play");
+    assert.equal(instance.component("move"), null);
+    assert.equal(tag("tag").built.preview, false);
   });
 
-  test("refuses to register two definitions of the same type", () => {
-    const definitions = new ComponentDefinitions().register(TAG_DEFINITION);
-
-    assert.throws(
-      () => definitions.register(TAG_DEFINITION),
-      /Component type "Tag" is already registered/
-    );
+  test("starts or stops with the actors it is refreshed for", () => {
+    const previewed = new Set<string>();
+    const { instance, tag } = createPreview(previewed);
+    const sibling = tag("tag");
+    previewed.add("platform").add("door");
+    instance.refreshPreview(["platform"]);
+    const moving = tag("move");
+    assert.equal(instance.component("open"), null);
+    assert.equal(tag("tag"), sibling);
+    previewed.clear();
+    instance.refreshPreview(["platform"]);
+    assert.equal(instance.component("move"), null);
+    assert.equal(moving.status, "destroyed");
+    assert.deepEqual([...instance.previewedComponents()], []);
   });
 });

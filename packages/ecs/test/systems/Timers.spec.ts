@@ -1,8 +1,8 @@
 // Import Node.js Dependencies
 import {
   describe,
-  test,
-  mock
+  mock,
+  test
 } from "node:test";
 import assert from "node:assert/strict";
 
@@ -13,59 +13,44 @@ describe("Systems.Timers", () => {
   test("fires a timer once its delay has elapsed, then drops it", () => {
     const timers = new Timers();
     const callback = mock.fn();
-    const timer = timers.schedule(1, callback);
-
-    timers.advance(0.5);
-    assert.strictEqual(callback.mock.callCount(), 0);
-
     timers.advance(1);
+    const timer = timers.schedule(1, callback);
+    timers.advance(1.5);
+    assert.equal(callback.mock.callCount(), 0);
     timers.advance(2);
-
-    assert.strictEqual(callback.mock.callCount(), 1);
-    assert.strictEqual(timer.active, false);
-    assert.strictEqual(timers.pending, false);
+    timers.advance(3);
+    assert.equal(callback.mock.callCount(), 1);
+    assert.equal(timer.active, false);
+    assert.equal(timers.pending, false);
   });
 
   test("fires a repeating timer once per advance, even behind schedule", () => {
     const timers = new Timers();
     const callback = mock.fn();
     timers.schedule(1, callback, { repeat: true });
-
-    timers.advance(1);
-    timers.advance(5);
-    timers.advance(5.5);
-    timers.advance(6);
-
-    assert.strictEqual(callback.mock.callCount(), 3);
-    assert.strictEqual(timers.pending, true);
+    for (const now of [1, 5, 5.5, 6]) {
+      timers.advance(now);
+    }
+    assert.equal(callback.mock.callCount(), 3);
+    assert.equal(timers.pending, true);
   });
 
-  test("never fires a timer cancelled before it is due, even by an earlier callback", () => {
-    const timers = new Timers();
-    const late = mock.fn();
-    const lateTimer = timers.schedule(2, late);
-    timers.schedule(1, () => lateTimer.cancel());
-
-    timers.advance(3);
-
-    assert.strictEqual(late.mock.callCount(), 0);
-    assert.strictEqual(lateTimer.active, false);
-  });
-
-  test("fires the timers of one advance in due order", () => {
+  test("fires in due order, never a timer an earlier callback cancelled", () => {
     const timers = new Timers();
     const fired: string[] = [];
     timers.schedule(2, () => fired.push("late"));
-    timers.schedule(1, () => fired.push("early"));
-
-    timers.advance(2);
-
+    const cancelled = timers.schedule(3, () => fired.push("cancelled"));
+    timers.schedule(1, () => {
+      fired.push("early");
+      cancelled.cancel();
+    });
+    timers.advance(3);
     assert.deepEqual(fired, ["early", "late"]);
+    assert.equal(cancelled.active, false);
   });
 
   test("refuses a negative delay and a repeating timer without delay", () => {
     const timers = new Timers();
-
     assert.throws(() => timers.schedule(-1, mock.fn()), RangeError);
     assert.throws(() => timers.schedule(0, mock.fn(), { repeat: true }), RangeError);
   });

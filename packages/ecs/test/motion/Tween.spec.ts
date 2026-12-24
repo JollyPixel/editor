@@ -1,10 +1,10 @@
 // Import Node.js Dependencies
-import assert from "node:assert/strict";
 import {
   describe,
   mock,
   test
 } from "node:test";
+import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
@@ -25,140 +25,105 @@ function createTween(
   const finished = mock.fn();
   tween.finished.connect(finished);
 
-  return { tween, applied, finished };
-}
+  return {
+    tween,
+    applied,
+    finishes: () => finished.mock.callCount(),
+    progressOver: (steps: number) => Array.from({ length: steps }, () => {
+      tween.step(1);
 
-function progressOver(
-  tween: Tween,
-  steps: number
-): number[] {
-  return Array.from({ length: steps }, () => {
-    tween.step(1);
-
-    return tween.progress;
-  });
+      return tween.progress;
+    })
+  };
 }
 
 describe("Tween", () => {
-  test("rests until it is played", () => {
-    const { tween, applied } = createTween();
-
-    tween.step(1);
-
-    assert.strictEqual(tween.progress, 0);
-    assert.deepEqual(applied, []);
-  });
-
-  test("applies the eased progress, then finishes once at the end", () => {
-    const { tween, applied, finished } = createTween({
+  test("rests until played, applies the eased progress, then finishes once at the end", () => {
+    const { tween, applied, finishes } = createTween({
       easing: Easing.from({ type: "quad", direction: "in" })
     });
-
+    tween.step(1);
+    assert.equal(tween.progress, 0);
     tween.forward();
     tween.step(2);
-    assert.strictEqual(finished.mock.callCount(), 0);
+    assert.equal(finishes(), 0);
     tween.step(3);
     tween.step(1);
     tween.forward().step(1);
-
     assert.deepEqual(applied, [0.25, 1]);
-    assert.strictEqual(finished.mock.callCount(), 1);
+    assert.equal(finishes(), 1);
   });
 
   test("turns back along the same curve from where it is", () => {
-    const { tween, applied, finished } = createTween({
+    const { tween, applied, finishes, progressOver } = createTween({
       easing: Easing.from({ type: "quad", direction: "out" })
     });
-
     tween.forward();
-    tween.step(1);
-    tween.step(1);
+    progressOver(2);
     tween.backward();
-    tween.step(1);
-    tween.step(1);
-
+    progressOver(2);
     assert.deepEqual(applied, [0.4375, 0.75, 0.4375, 0]);
-    assert.strictEqual(finished.mock.callCount(), 1);
+    assert.equal(finishes(), 1);
   });
 
   test("loops without losing the time past the end", () => {
-    const { tween, finished } = createTween();
-
+    const { tween, finishes } = createTween();
     tween.loop();
     tween.step(3);
     tween.step(3);
-
-    assert.strictEqual(tween.progress, 0.5);
-    assert.strictEqual(finished.mock.callCount(), 0);
+    assert.equal(tween.progress, 0.5);
+    assert.equal(finishes(), 0);
   });
 
-  test("ping-pongs, holding at each end", () => {
-    const { tween, finished } = createTween({ duration: 2 });
-
+  test("ping-pongs from its progress, holding at each end", () => {
+    const { tween, finishes, progressOver } = createTween({ duration: 2 });
     tween.pingPong({ hold: 1 });
-
-    assert.deepEqual(progressOver(tween, 8), [0, 0.5, 1, 1, 0.5, 0, 0, 0.5]);
-    assert.strictEqual(finished.mock.callCount(), 0);
-  });
-
-  test("ping-pongs from the current progress, holding first at the far end", () => {
-    const { tween } = createTween({ duration: 2 });
-
+    assert.deepEqual(progressOver(8), [0, 0.5, 1, 1, 0.5, 0, 0, 0.5]);
     tween.progress = 0.5;
     tween.pingPong({ hold: 1 });
-    assert.deepEqual(progressOver(tween, 3), [1, 1, 0.5]);
-
+    assert.deepEqual(progressOver(3), [1, 1, 0.5]);
     tween.progress = 1;
     tween.pingPong({ hold: 1 });
-    assert.deepEqual(progressOver(tween, 2), [1, 0.5]);
+    assert.deepEqual(progressOver(2), [1, 0.5]);
+    assert.equal(finishes(), 0);
   });
 
-  test("setting the progress clamps, applies and stops the motion", () => {
+  test("clamps, applies and stops when its progress is set", () => {
     const { tween, applied } = createTween();
-
     tween.loop();
     tween.progress = 7;
+    tween.progress = 1;
     tween.step(1);
-
-    assert.strictEqual(tween.progress, 1);
+    assert.equal(tween.progress, 1);
     assert.deepEqual(applied, [1]);
   });
 
-  test("a finished listener can play the tween again", () => {
+  test("can be played again by a finished listener", () => {
     const { tween } = createTween();
     tween.finished.connect(() => tween.backward(), { once: true });
-
     tween.forward();
     tween.step(4);
     tween.step(1);
-
-    assert.strictEqual(tween.progress, 0.75);
+    assert.equal(tween.progress, 0.75);
   });
 
   test("does not finish when apply turns it back at the end", () => {
-    const { tween, finished } = createTween({
-      apply: (value) => {
-        if (value === 1) {
-          tween.backward();
-        }
-      }
+    const { tween, finishes } = createTween({
+      apply: (value) => value === 1 && tween.backward()
     });
-
     tween.forward();
     tween.step(4);
-    assert.strictEqual(finished.mock.callCount(), 0);
-
+    assert.equal(finishes(), 0);
     tween.step(4);
-    assert.strictEqual(tween.progress, 0);
-    assert.strictEqual(finished.mock.callCount(), 1);
+    assert.equal(tween.progress, 0);
+    assert.equal(finishes(), 1);
   });
 
   test("rejects a duration or a hold it cannot play", () => {
-    for (const duration of [0, -1, NaN, Infinity]) {
-      assert.throws(() => createTween({ duration }), RangeError);
+    for (const invalid of [-1, NaN, Infinity]) {
+      assert.throws(() => createTween({ duration: invalid }), RangeError);
+      assert.throws(() => createTween().tween.pingPong({ hold: invalid }), RangeError);
     }
-    for (const hold of [-1, NaN, Infinity]) {
-      assert.throws(() => createTween().tween.pingPong({ hold }), RangeError);
-    }
+    assert.throws(() => createTween({ duration: 0 }), RangeError);
   });
 });

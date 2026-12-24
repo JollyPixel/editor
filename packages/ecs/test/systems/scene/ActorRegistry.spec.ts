@@ -1,206 +1,181 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test,
-  mock
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { createRegistry } from "../../helpers/scene/actorRegistry.ts";
-import { Actor, ActorComponent } from "../../../src/actor/index.ts";
+import type { Actor } from "../../../src/actor/index.ts";
+import { HeadlessWorld } from "../../../src/systems/HeadlessWorld.ts";
+import {
+  Probe,
+  type ProbeOptions
+} from "../../helpers/actor/probe.ts";
 
-// CONSTANTS
-const kDeltaTime = 16.67;
+function createRegistry() {
+  const world = new HeadlessWorld();
+  const { actors: registry } = world.sceneManager;
+  const log: string[] = [];
 
-class Recorder extends ActorComponent {
-  calls: string[] = [];
+  return {
+    world,
+    registry,
+    log,
+    createProbe: (
+      name: string,
+      on: ProbeOptions["on"] = {},
+      parent: Actor | null = null
+    ) => world.createActor(name, { parent }).addComponentAndGet(Probe, { log, on }),
+    frame() {
+      log.length = 0;
+      registry.beginFrame();
+      registry.fixedUpdate(0, 0);
+      registry.update(0, 0);
+      registry.endFrame();
 
-  constructor(
-    actor: Actor
-  ) {
-    super({ actor, typeName: "Recorder" });
-  }
-
-  awake() {
-    this.calls.push("awake");
-  }
-
-  start() {
-    this.calls.push("start");
-  }
-
-  fixedUpdate() {
-    this.calls.push("fixedUpdate");
-  }
-
-  update() {
-    this.calls.push("update");
-  }
+      return [...log];
+    }
+  };
 }
 
-class Logger extends ActorComponent {
-  #log: string[];
-  onUpdate: () => void = () => undefined;
-
-  constructor(
-    actor: Actor,
-    log: string[]
-  ) {
-    super({ actor, typeName: "Logger" });
-    this.#log = log;
-  }
-
-  update() {
-    this.#log.push(this.actor.name);
-    this.onUpdate();
-  }
-}
-
-describe("Systems.Scene.ActorRegistry", () => {
-  test("should awake, then start, a component on the frame after its actor appears", () => {
-    const { registry, createActor } = createRegistry();
+describe("ActorRegistry frames", () => {
+  test("awakes and starts every component before the first step and update", () => {
+    const { registry, createProbe, frame } = createRegistry();
     registry.awake();
-    const recorder = createActor("late").addComponentAndGet(Recorder);
-
-    registry.beginFrame();
-    registry.beginFrame();
-
-    assert.deepStrictEqual(recorder.calls, ["awake", "start"]);
+    createProbe("first");
+    createProbe("second");
+    const expected = ["awake", "start", "fixedUpdate", "update"].flatMap(
+      (hook) => [`first.${hook}`, `second.${hook}`]
+    );
+    assert.deepEqual(frame(), expected);
+    assert.deepEqual(frame(), expected.slice(4));
   });
 
-  test("should run fixed steps and the update of every actor of the frame", () => {
-    const { registry, createActor } = createRegistry();
-    const first = createActor("first").addComponentAndGet(Recorder);
-    const second = createActor("second").addComponentAndGet(Recorder);
+  test("awakes an actor spawned while others awake or start before starting it", () => {
+    const { registry, world, log, createProbe } = createRegistry();
+    const first = world.createActor("first");
+    createProbe("spawner", {
+      awake: () => createProbe("child", {}, first),
+      start: () => createProbe("late")
+    });
     registry.beginFrame();
+    registry.beginFrame();
+    assert.deepEqual(log, [
+      "spawner.awake",
+      "child.awake",
+      "spawner.start",
+      "child.start",
+      "late.awake",
+      "late.start"
+    ]);
+  });
 
-    registry.fixedUpdate(kDeltaTime, 0);
-    registry.fixedUpdate(kDeltaTime, 1);
-    registry.update(kDeltaTime, 0);
-
-    for (const recorder of [first, second]) {
-      assert.deepStrictEqual(
-        recorder.calls,
-        ["awake", "start", "fixedUpdate", "fixedUpdate", "update"]
-      );
+  test("runs only the components and actors a pass started with, once they are started", () => {
+    const { log, createProbe, frame } = createRegistry();
+    const first = createProbe("first", {
+      update: () => {
+        first.on.update = undefined;
+        first.needUpdate = false;
+        first.actor.addComponent(Probe, { log, label: "added" });
+        createProbe("spawned");
+      }
+    });
+    first.actor.addComponent(Probe, { log, label: "sibling" });
+    for (const updates of [
+      ["first.update", "sibling.update"],
+      ["sibling.update", "added.update", "spawned.update"]
+    ]) {
+      assert.deepEqual(frame().filter((call) => call.endsWith(".update")), updates);
     }
   });
 
-  test("should update actors in creation order, even one that starts updating late", () => {
-    const { registry, createActor } = createRegistry();
-    const log: string[] = [];
-    const late = createActor("late");
-    createActor("early").addComponent(Logger, log);
-    registry.beginFrame();
-
-    late.addComponent(Logger, log);
-    registry.beginFrame();
-    registry.update(kDeltaTime, 0);
-
-    assert.deepStrictEqual(log, ["late", "early"]);
+  test("updates actors in creation order, even one that starts updating late", () => {
+    const { world, log, createProbe, frame } = createRegistry();
+    const late = world.createActor("late");
+    createProbe("early");
+    frame();
+    late.addComponent(Probe, { log });
+    assert.deepEqual(frame().slice(-2), ["late.update", "early.update"]);
   });
 
-  test("should run the components and actors the update pass started with", () => {
-    const { registry, createActor } = createRegistry();
-    const log: string[] = [];
-    const actor = createActor("first");
-    const first = actor.addComponentAndGet(Logger, log);
-    actor.addComponent(Logger, log);
-    first.onUpdate = () => {
-      first.needUpdate = false;
-      actor.addComponent(Logger, log);
-      createActor("spawned").addComponent(Logger, log);
-    };
+  test("reports updating only while an actor holds a started updating component", () => {
+    const { registry, createProbe } = createRegistry();
+    assert.equal(registry.updating, false);
+    const probe = createProbe("actor");
+    assert.equal(registry.updating, false);
     registry.beginFrame();
+    assert.equal(registry.updating, true);
+    probe.needUpdate = false;
+    assert.equal(registry.updating, false);
+    probe.needUpdate = true;
+    assert.equal(registry.updating, true);
+    probe.actor.destroy();
+    assert.equal(registry.updating, false);
+  });
+});
 
-    registry.update(kDeltaTime, 0);
-
-    assert.deepStrictEqual(log, ["first", "first"]);
+describe("ActorRegistry destruction", () => {
+  test("destroys a component at the end of the frame, without starting it", () => {
+    const { createProbe, frame } = createRegistry();
+    const probe = createProbe("owner");
+    probe.markDestructionPending();
+    probe.markDestructionPending();
+    assert.equal(probe.status, "pending");
+    assert.deepEqual(frame(), ["owner.awake"]);
+    assert.equal(probe.status, "destroyed");
+    assert.deepEqual(frame(), []);
   });
 
-  test("should report updating only while an actor holds a started updating component", () => {
-    const { registry, createActor } = createRegistry();
-    const empty = registry.updating;
-    const actor = createActor("actor");
-    const recorder = actor.addComponentAndGet(Recorder);
-    const unstarted = registry.updating;
+  test("destroys a pending subtree at the end of the frame", () => {
+    const { world, registry, createProbe, frame } = createRegistry();
+    const parent = createProbe("parent");
+    const child = createProbe("child", {}, parent.actor);
+    const other = world.createActor("other");
     registry.beginFrame();
-    const started = registry.updating;
-
-    recorder.needUpdate = false;
-    const paused = registry.updating;
-    recorder.needUpdate = true;
-    actor.destroy();
-
-    assert.deepStrictEqual(
-      [empty, unstarted, started, paused, registry.updating],
-      [false, false, true, false, false]
-    );
+    child.actor.markDestructionPending();
+    parent.actor.markDestructionPending();
+    assert.deepEqual(frame(), []);
+    assert.deepEqual([parent.status, child.actor.status], ["destroyed", "destroyed"]);
+    assert.deepEqual(registry.tree.children, [other]);
   });
 
-  test("should stop updating an actor once it is destroyed", () => {
-    const { registry, createActor } = createRegistry();
-    const actor = createActor("actor");
-    const recorder = actor.addComponentAndGet(Recorder);
-    registry.beginFrame();
-
-    actor.destroy();
-    registry.beginFrame();
-    registry.update(kDeltaTime, 0);
-
-    assert.deepStrictEqual(recorder.calls, ["awake", "start"]);
-  });
-
-  test("should destroy a component at the end of the frame, without starting it", () => {
-    const { registry, createActor } = createRegistry();
-    const actor = createActor("owner");
-    const recorder = actor.addComponentAndGet(Recorder);
-    const destroy = mock.method(recorder, "destroy");
-
-    recorder.markDestructionPending();
-    recorder.markDestructionPending();
-    registry.beginFrame();
-    registry.endFrame();
-    registry.endFrame();
-
-    assert.strictEqual(recorder.pendingForDestruction, true);
-    assert.deepStrictEqual(recorder.calls, ["awake"]);
-    assert.strictEqual(destroy.mock.callCount(), 1);
-    assert.deepStrictEqual([...actor.components], []);
-    assert.strictEqual(actor.components.updating, false);
-  });
-
-  test("should destroy each actor of a subtree marked for destruction exactly once", () => {
-    const { registry, createActor } = createRegistry();
-    const parent = createActor("parent");
-    const child = createActor("child", parent);
-    const grandChild = createActor("grandChild", child);
-    const destroyCalls = [parent, child, grandChild].map(
-      (actor) => mock.method(actor, "destroy")
-    );
-
-    registry.beginFrame();
-    parent.markDestructionPending();
-    registry.endFrame();
-
-    assert.deepEqual(destroyCalls.map((call) => call.mock.callCount()), [1, 1, 1]);
-    assert.strictEqual(registry.tree.findActor("parent"), null);
-  });
-
-  test("should find an actor by the persistent id it was given until it is destroyed", () => {
+  test("finds an actor by its unique persistent id until it is destroyed", () => {
     const { world, registry } = createRegistry();
-    const door = new Actor(world, { name: "door", persistentId: "door-1" });
-
-    assert.strictEqual(registry.find("door-1"), door);
-    assert.throws(
-      () => new Actor(world, { name: "copy", persistentId: "door-1" }),
-      /already in use/
-    );
-
+    const options = { persistentId: "door-1" };
+    const door = world.createActor("door", options);
+    assert.equal(registry.find("door-1"), door);
+    assert.throws(() => world.createActor("copy", options), /already in use/);
     door.destroy();
+    assert.equal(registry.find("door-1"), null);
+    assert.equal(world.createActor("door", options).persistentId, "door-1");
+  });
+});
 
-    assert.strictEqual(registry.find("door-1"), null);
-    assert.strictEqual(new Actor(world, { name: "door", persistentId: "door-1" }).persistentId, "door-1");
+describe("ActorRegistry active actors", () => {
+  test("pauses an inactive actor and its descendants until reactivated", () => {
+    const { createProbe, frame } = createRegistry();
+    const parent = createProbe("parent");
+    const child = createProbe("child", {}, parent.actor);
+    const paused = createProbe("paused", {}, parent.actor);
+    createProbe("sibling");
+    frame();
+    paused.actor.active = false;
+    parent.actor.active = false;
+    assert.deepEqual(frame(), ["sibling.fixedUpdate", "sibling.update"]);
+    assert.equal(child.actor.active, true);
+    assert.equal(child.actor.activeInHierarchy, false);
+    parent.actor.active = true;
+    assert.deepEqual(frame().slice(3), ["parent.update", "child.update", "sibling.update"]);
+  });
+
+  test("pauses an actor moved or added under an inactive parent, until moved out", () => {
+    const { world, createProbe, frame } = createRegistry();
+    const inactive = world.createActor("inactive");
+    const mover = createProbe("mover");
+    frame();
+    inactive.active = false;
+    mover.actor.reparent(inactive);
+    createProbe("late", {}, inactive);
+    assert.deepEqual(frame(), ["late.awake", "late.start"]);
+    mover.actor.reparent(null);
+    assert.deepEqual(frame(), ["mover.fixedUpdate", "mover.update"]);
   });
 });
