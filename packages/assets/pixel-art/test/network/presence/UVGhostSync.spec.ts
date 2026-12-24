@@ -7,193 +7,167 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { UVRegion, type PeerUVPreviewState } from "@jolly-pixel/pixel-draw.renderer";
+import {
+  UVMap,
+  UVRegion,
+  type PeerUVPreviewState
+} from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
-import { UVGhostSync, type UVGhostSyncOptions } from "#src/network/presence/UVGhostSync.ts";
-import type { UVGhostPayload } from "#src/network/presence/types.ts";
+import { UVGhostSync } from "#src/network/presence/UVGhostSync.ts";
+import {
+  command,
+  freeRegion,
+  stackedRegion
+} from "../../fixtures/commands.ts";
 import { asCanvas } from "../../helpers/canvas.ts";
-import { MockEmitter } from "../../helpers/emitter.ts";
-import { nextFrame } from "../../helpers/mock.ts";
+import {
+  mockGhostLayer,
+  nextFrame,
+  readCalls
+} from "../../helpers/mock.ts";
 import { MockRoom } from "../../helpers/room.ts";
 
-type UVEvents = {
-  "region-dragging": (event: { region: UVRegion; face: string | null; }) => void;
-  "region-state-changed": (event: { region: { id: string; }; }) => void;
-  "region-moved": (event: { region: { id: string; }; }) => void;
-  "region-drag-ended": (event: { id: string; committed: boolean; }) => void;
-};
-
 // CONSTANTS
-const kStacked = new UVRegion({
-  id: "region-A",
-  color: "#f00",
-  state: "stacked",
-  rect: { x: 0, y: 0, width: 4, height: 4 }
-});
-const kDrag = {
-  region: kStacked,
-  face: null
-};
-const kPayload: UVGhostPayload = {
+const kSize = { x: 8, y: 8 };
+const kStacked = new UVRegion(stackedRegion("region-A"));
+const kFree = kStacked.free().resized({ x: 0, y: 0, width: 5, height: 4 }, "front");
+const kPayload = {
   id: "region-A",
   face: null,
   layout: kStacked.toLayout()
 };
 
-const kNet = new UVRegion({
-  id: "region-A",
-  color: "#f00",
-  state: "unfolded",
-  faces: {
-    front: { x: 0, y: 0, width: 4, height: 4 },
-    back: { x: 4, y: 0, width: 6, height: 4 }
-  }
-});
-
-class MockUVMap extends MockEmitter<UVEvents> {
-  selectedRegionId: string | null = kStacked.id;
-}
-
-function peerColor(
-  clientId: string
-): string {
-  return `#${clientId}`;
-}
-
-function setup(
-  options: Partial<Pick<UVGhostSyncOptions, "color" | "onRemoteRegionDragging">> = {}
-) {
-  const room = new MockRoom();
-  const host = {
-    uv: new MockUVMap(),
-    peerPresence: {
-      uv: {
-        set: mock.fn<(clientId: string, state: PeerUVPreviewState) => void>(),
-        remove: mock.fn<(clientId: string) => void>(),
-        clearAll: mock.fn<() => void>(),
-        removeByRegion: mock.fn<(id: string) => void>()
-      }
-    }
+function setup() {
+  const overlay = {
+    ...mockGhostLayer<PeerUVPreviewState>(),
+    removeByRegion: mock.fn<(id: string) => void>()
   };
-  new UVGhostSync({
+  const uv = new UVMap({ getCanvasSize: () => kSize });
+  uv.restore(kStacked.toJSON());
+  uv.restore(stackedRegion("region-B"));
+  uv.select("region-A");
+  const onRemoteRegionDragging = mock.fn<(region: UVRegion) => void>();
+  const room = new MockRoom();
+  const sync = new UVGhostSync({
     room,
-    canvas: asCanvas(host),
-    color: peerColor,
-    ...options
+    canvas: asCanvas({
+      uv,
+      peerPresence: { uv: overlay }
+    }),
+    color: (clientId, profile) => `${clientId}:${String(profile.tint)}`,
+    onRemoteRegionDragging
   });
 
   return {
     room,
-    events: host.uv,
-    overlay: host.peerPresence.uv
+    uv,
+    overlay,
+    onRemoteRegionDragging,
+    sync
   };
 }
 
 describe("UVGhostSync — local drag", () => {
-  test("reports region dragging as uvGhost presence", async() => {
-    const { room, events } = setup();
-
-    events.emit("region-dragging", kDrag);
+  test("publishes the layout and slot of the selected region only, once per frame", async() => {
+    const { room, uv } = setup();
+    uv.emit("region-dragging", { region: kStacked, face: null });
+    uv.emit("region-dragging", { region: new UVRegion(stackedRegion("region-B")), face: null });
+    await nextFrame();
+    uv.emit("region-dragging", { region: kStacked, face: null });
+    uv.emit("region-dragging", { region: kFree, face: "front" });
     await nextFrame();
 
-    assert.deepStrictEqual(room.presencePatches, [{ uvGhost: kPayload }]);
+    assert.deepEqual(room.presencePatches, [
+      { uvGhost: kPayload },
+      { uvGhost: { id: "region-A", face: "front", layout: kFree.toLayout() } }
+    ]);
   });
 
-  test("reports only the selected region when a drag carries nested regions", async() => {
-    const { room, events } = setup();
-    const nested = new UVRegion({
-      id: "region-B",
-      color: "#0f0",
-      state: "stacked",
-      rect: { x: 1, y: 1, width: 2, height: 2 }
+  test("a commit of the dragged region drops the queued ghost, one of another keeps it", async() => {
+    const rect = { x: 4, y: 4, width: 2, height: 2 };
+    const commits: [name: string, commit: (uv: UVMap) => unknown, patches: object[]][] = [
+      ["move", (uv) => uv.move("region-A", rect), []],
+      ["state", (uv) => uv.applyState("region-A", "free"), []],
+      ["other move", (uv) => uv.move("region-B", rect), [{ uvGhost: kPayload }]]
+    ];
+    for (const [name, commit, patches] of commits) {
+      const { room, uv } = setup();
+      uv.emit("region-dragging", { region: kStacked, face: null });
+      commit(uv);
+      await nextFrame();
+      assert.deepEqual(room.presencePatches, patches, name);
+    }
+  });
+
+  test("the end of a drag clears the ghost at once, committed or not", async() => {
+    for (const committed of [true, false]) {
+      const { room, uv } = setup();
+      uv.emit("region-dragging", { region: kStacked, face: null });
+      uv.emit("region-drag-ended", { id: "region-A", committed });
+      assert.deepEqual(room.presencePatches, [{ uvGhost: null }]);
+      await nextFrame();
+      assert.equal(room.presencePatches.length, 1);
+    }
+  });
+
+  test("destroy stops publishing", async() => {
+    const { room, uv, overlay, sync } = setup();
+    sync.destroy();
+    uv.emit("region-dragging", { region: kStacked, face: null });
+    uv.emit("region-drag-ended", { id: "region-A", committed: false });
+    await nextFrame();
+
+    assert.deepEqual(room.presencePatches, []);
+    assert.equal(overlay.clearAll.mock.callCount(), 1);
+  });
+});
+
+describe("UVGhostSync — peers", () => {
+  test("draws and reports a peer's drag in the peer's color, until it leaves", () => {
+    const { room, overlay, onRemoteRegionDragging } = setup();
+    room.seedPeer("peer-B", { profile: { tint: "red" } });
+    room.presents("peer-B", {
+      uvGhost: { id: "region-A", face: "front", layout: kFree.toLayout() }
     });
 
-    events.emit("region-dragging", kDrag);
-    events.emit("region-dragging", { region: nested, face: null });
-    await nextFrame();
+    const [[clientId, state]] = readCalls(overlay.set);
+    assert.equal(clientId, "peer-B");
+    assert.deepEqual([state.region.id, state.face], ["region-A", "front"]);
+    assert.deepEqual([state.color, state.region.color], ["peer-B:red", "peer-B:red"]);
+    assert.deepEqual(state.region.toLayout(), kFree.toLayout());
+    assert.deepEqual(readCalls(onRemoteRegionDragging), [[state.region]]);
 
-    assert.deepStrictEqual(room.presencePatches, [{ uvGhost: kPayload }]);
+    room.removePeer("peer-B");
+    room.deliverSnapshot();
+    assert.deepEqual(readCalls(overlay.remove), [["peer-B"]]);
+    assert.equal(overlay.clearAll.mock.callCount(), 1);
   });
 
-  test("moving the dragged region cancels the pending report", async() => {
-    const { room, events } = setup();
-
-    events.emit("region-dragging", kDrag);
-    events.emit("region-moved", { region: { id: kPayload.id } });
-    await nextFrame();
-
-    assert.deepStrictEqual(room.presencePatches, []);
+  test("ignores a malformed payload", () => {
+    const { room, overlay, onRemoteRegionDragging } = setup();
+    for (const uvGhost of [
+      "not-an-object",
+      { ...kPayload, id: 1 },
+      { id: "region-A", face: null },
+      { id: "region-A", layout: kPayload.layout },
+      { ...kPayload, layout: { state: "unfolded" } },
+      { ...kPayload, face: 3 }
+    ]) {
+      room.presents("peer-B", { uvGhost });
+      assert.equal(overlay.set.mock.callCount(), 0, JSON.stringify(uvGhost));
+    }
+    assert.equal(onRemoteRegionDragging.mock.callCount(), 0);
   });
 
-  test("moving another region keeps the pending report", async() => {
-    const { room, events } = setup();
+  test("a region command removes the ghosts of that region", () => {
+    const { room, overlay } = setup();
+    const rect = { x: 0, y: 0, width: 1, height: 1 };
+    room.deliverCommand(command("uv-region-moved", { id: "r1", face: null, rect }));
+    room.deliverCommand(command("uv-region-deleted", { id: "r2" }));
+    room.deliverCommand(command("uv-region-state-changed", { region: freeRegion("r3") }));
+    room.deliverCommand(command("resized", { size: { x: 1, y: 1 } }));
 
-    events.emit("region-dragging", kDrag);
-    events.emit("region-moved", { region: { id: "region-B" } });
-    await nextFrame();
-
-    assert.deepStrictEqual(room.presencePatches, [{ uvGhost: kPayload }]);
-  });
-
-  test("reports a net drag with its whole layout", async() => {
-    const { room, events } = setup();
-
-    events.emit("region-dragging", { region: kNet, face: null });
-    await nextFrame();
-
-    assert.deepStrictEqual(room.presencePatches, [{
-      uvGhost: {
-        id: kNet.id,
-        face: null,
-        layout: kNet.toLayout()
-      }
-    }]);
-  });
-
-  test("reports the dragged slot of a free region", async() => {
-    const { room, events } = setup();
-    const free = kNet.free().resized({ x: 0, y: 0, width: 5, height: 4 }, "front");
-
-    events.emit("region-dragging", { region: free, face: "front" });
-    await nextFrame();
-
-    assert.deepStrictEqual(room.presencePatches, [{
-      uvGhost: {
-        id: kNet.id,
-        face: "front",
-        layout: free.toLayout()
-      }
-    }]);
-  });
-
-  test("committing a new state for the dragged region cancels the pending report", async() => {
-    const { room, events } = setup();
-
-    events.emit("region-dragging", { region: kNet, face: null });
-    events.emit("region-state-changed", { region: { id: kNet.id } });
-    await nextFrame();
-
-    assert.deepStrictEqual(room.presencePatches, []);
-  });
-
-  test("a cancelled drag clears presence immediately", async() => {
-    const { room, events } = setup();
-
-    events.emit("region-dragging", kDrag);
-    events.emit("region-drag-ended", { id: kPayload.id, committed: false });
-    await nextFrame();
-
-    assert.deepStrictEqual(room.presencePatches, [{ uvGhost: null }]);
-  });
-
-  test("a committed drag clears presence too", async() => {
-    const { room, events } = setup();
-
-    events.emit("region-dragging", kDrag);
-    events.emit("region-drag-ended", { id: kPayload.id, committed: true });
-    await nextFrame();
-
-    assert.deepStrictEqual(room.presencePatches, [{ uvGhost: null }]);
+    assert.deepEqual(readCalls(overlay.removeByRegion), [["r1"], ["r2"], ["r3"]]);
   });
 });

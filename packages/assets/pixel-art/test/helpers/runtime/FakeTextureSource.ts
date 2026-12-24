@@ -64,7 +64,7 @@ export class FakeTextureSource extends Emitter<PixelDocumentEvent> implements Pi
   }
 
   toggleNormalMap(
-    config: NormalMapConfig | null
+    config: NormalMapConfig | null = NormalMapConfig.create()
   ): void {
     this.normalMap = config;
     this.emit("normal-map-changed", {
@@ -72,10 +72,4 @@ export class FakeTextureSource extends Emitter<PixelDocumentEvent> implements Pi
       regionIds: null
     });
   }
-}
-
-export function enableNormalMap(
-  source: FakeTextureSource
-): void {
-  source.toggleNormalMap(NormalMapConfig.create());
 }

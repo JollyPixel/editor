@@ -10,10 +10,10 @@ import { PixelKeySet } from "#src/history/PixelKeySet.ts";
 
 describe("PixelKeySet", () => {
   test("keeps each pixel once and lists its positions", () => {
-    const keys = new PixelKeySet([{ x: 1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 3 }]);
+    const keys = new PixelKeySet([{ x: 5, y: 0 }, { x: 5, y: 0 }, { x: 0, y: 3 }]);
 
     assert.equal(keys.pixelCount, 2);
-    assert.deepEqual([...keys.positions()], [{ x: 1, y: 0 }, { x: 0, y: 3 }]);
+    assert.deepEqual([...keys.positions()], [{ x: 5, y: 0 }, { x: 0, y: 3 }]);
   });
 
   test("overlaps on a shared pixel or a shared named key only", () => {

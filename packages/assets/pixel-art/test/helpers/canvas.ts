@@ -4,21 +4,11 @@ import {
   type PixelArtCanvasOptions
 } from "@jolly-pixel/pixel-draw.renderer";
 
-// Import Internal Dependencies
-import { makeContainer } from "./dom.ts";
-
 export interface CreatedPixelArtCanvas {
   manager: PixelArtCanvas;
   canvas: HTMLCanvasElement;
-  container: HTMLDivElement;
   children: HTMLCanvasElement[];
 }
-
-// CONSTANTS
-const kDefaultTexture = {
-  maxSize: 32,
-  size: { x: 8, y: 8 }
-};
 
 export function asCanvas(
   host: object
@@ -27,26 +17,53 @@ export function asCanvas(
 }
 
 export function createPixelArtCanvas(
-  overrides: PixelArtCanvasOptions = {},
-  containerSize?: number
+  options: PixelArtCanvasOptions = {}
 ): CreatedPixelArtCanvas {
-  const { container, children } = makeContainer(
-    containerSize
-  );
-  const { texture, ...rest } = overrides;
+  const children: HTMLCanvasElement[] = [];
+  const container = Object.assign(document.createElement("div"), {
+    style: {},
+    getBoundingClientRect: () => new window.DOMRect(0, 0, 200, 200),
+    appendChild: (child: HTMLCanvasElement) => {
+      children.push(child);
 
-  const manager = new PixelArtCanvas(container, {
+      return child;
+    }
+  });
+  const manager = new PixelArtCanvas(container as unknown as HTMLDivElement, {
     texture: {
-      ...kDefaultTexture,
-      ...texture
+      maxSize: 32,
+      size: { x: 8, y: 8 }
     },
-    ...rest
+    ...options
   });
 
   return {
     manager,
     canvas: children[0],
-    container,
     children
   };
+}
+
+export function mouseEvent(
+  type: string,
+  clientX: number,
+  clientY: number
+): MouseEvent {
+  return new MouseEvent(type, {
+    button: 0,
+    buttons: 1,
+    clientX,
+    clientY,
+    bubbles: true
+  });
+}
+
+export function drag(
+  canvas: HTMLCanvasElement,
+  from: [number, number],
+  to: [number, number] = from
+): void {
+  canvas.dispatchEvent(mouseEvent("mousedown", ...from));
+  canvas.dispatchEvent(mouseEvent("mousemove", ...to));
+  canvas.dispatchEvent(mouseEvent("mouseup", ...to));
 }

@@ -12,251 +12,202 @@ import type { Vec2 } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
 import { PixelCanvasTexture } from "#src/runtime/mesh-texturing/PixelCanvasTexture.ts";
-import { FakeTextureSource } from "./fixtures/FakeTextureSource.ts";
+import { nextFrame } from "../../helpers/mock.ts";
+import { FakeTextureSource } from "../../helpers/runtime/FakeTextureSource.ts";
 
-function manualScheduler() {
-  const queue: (() => void)[] = [];
+// CONSTANTS
+const kTexel = { x: 0, y: 0, width: 1, height: 1 };
 
-  return {
-    schedule: (callback: () => void) => {
-      queue.push(callback);
-    },
-    get pending() {
-      return queue.length;
-    },
-    runAll() {
-      const callbacks = queue.splice(0, queue.length);
-      for (const callback of callbacks) {
-        callback();
-      }
-    }
-  };
+function countDisposals(
+  texture: THREE.Texture
+): () => number {
+  let disposals = 0;
+  texture.addEventListener("dispose", () => {
+    disposals++;
+  });
+
+  return () => disposals;
 }
 
 describe("PixelCanvasTexture", () => {
   let source: FakeTextureSource;
+  let bridge: PixelCanvasTexture;
 
   beforeEach(() => {
     source = new FakeTextureSource();
+    bridge = new PixelCanvasTexture(source, { flush: "manual" });
   });
 
-  describe("constructor", () => {
-    test("points a nearest-magnified, mipmapped sRGB texture at the source canvas", () => {
-      const bridge = new PixelCanvasTexture(source, { flush: "manual" });
+  test("points a nearest-magnified, mipmapped sRGB texture at the source canvas by default", () => {
+    assert.equal(bridge.texture.image, source.textureCanvas());
+    assert.equal(bridge.texture.magFilter, THREE.NearestFilter);
+    assert.equal(bridge.texture.minFilter, THREE.LinearMipmapLinearFilter);
+    assert.equal(bridge.texture.generateMipmaps, true);
+    assert.equal(bridge.texture.colorSpace, THREE.SRGBColorSpace);
 
-      assert.strictEqual(bridge.texture.image, source.textureCanvas());
-      assert.strictEqual(bridge.texture.magFilter, THREE.NearestFilter);
-      assert.strictEqual(bridge.texture.minFilter, THREE.LinearMipmapLinearFilter);
-      assert.strictEqual(bridge.texture.generateMipmaps, true);
-      assert.strictEqual(bridge.texture.colorSpace, THREE.SRGBColorSpace);
+    const { texture } = new PixelCanvasTexture(source, {
+      filter: "linear",
+      colorSpace: THREE.NoColorSpace
     });
-
-    test("honors the linear filter and an explicit color space", () => {
-      const bridge = new PixelCanvasTexture(source, {
-        flush: "manual",
-        filter: "linear",
-        colorSpace: THREE.NoColorSpace
-      });
-
-      assert.strictEqual(bridge.texture.magFilter, THREE.LinearFilter);
-      assert.strictEqual(bridge.texture.minFilter, THREE.LinearMipmapLinearFilter);
-      assert.strictEqual(bridge.texture.colorSpace, THREE.NoColorSpace);
-    });
+    assert.equal(texture.magFilter, THREE.LinearFilter);
+    assert.equal(texture.minFilter, THREE.LinearMipmapLinearFilter);
+    assert.equal(texture.colorSpace, THREE.NoColorSpace);
   });
 
-  describe("consume", () => {
-    test("returns null when nothing changed", () => {
-      const bridge = new PixelCanvasTexture(source, { flush: "manual" });
-      const { version } = bridge.texture;
+  test("a manual consume uploads the union of the changes since the last one, if any", () => {
+    const { version } = bridge.texture;
+    source.paint({ x: 10, y: 10, width: 2, height: 2 });
+    source.paint({ x: 4, y: 20, width: 3, height: 1 });
+    assert.equal(bridge.texture.version, version);
 
-      assert.strictEqual(bridge.consume(), null);
-      assert.strictEqual(
-        bridge.texture.version,
-        version,
-        "an empty consume must not queue a GPU upload"
-      );
-    });
-
-    test("returns the bounds of a single change and flags the texture", () => {
-      const bridge = new PixelCanvasTexture(source, { flush: "manual" });
-      const { version } = bridge.texture;
-
-      source.paint({ x: 2, y: 3, width: 4, height: 5 });
-
-      assert.deepStrictEqual(
-        bridge.consume(),
-        { x: 2, y: 3, width: 4, height: 5 }
-      );
-      assert.strictEqual(bridge.texture.version, version + 1);
-    });
-
-    test("returns the union of every change since the last call", () => {
-      const bridge = new PixelCanvasTexture(source, { flush: "manual" });
-
-      source.paint({ x: 10, y: 10, width: 2, height: 2 });
-      source.paint({ x: 4, y: 20, width: 3, height: 1 });
-
-      assert.deepStrictEqual(
-        bridge.consume(),
-        { x: 4, y: 10, width: 8, height: 11 }
-      );
-    });
-
-    test("clears the accumulated bounds", () => {
-      const bridge = new PixelCanvasTexture(source, { flush: "manual" });
-
-      source.paint({ x: 0, y: 0, width: 1, height: 1 });
-      bridge.consume();
-
-      assert.strictEqual(bridge.consume(), null);
-    });
+    assert.deepEqual(bridge.consume(), { x: 4, y: 10, width: 8, height: 11 });
+    assert.equal(bridge.texture.version, version + 1);
+    assert.equal(bridge.consume(), null);
+    assert.equal(bridge.texture.version, version + 1);
   });
 
-  describe("flush modes", () => {
-    test("\"manual\" never uploads on its own", () => {
-      const scheduler = manualScheduler();
-      const bridge = new PixelCanvasTexture(source, {
-        flush: "manual",
-        scheduler: scheduler.schedule
-      });
-      const { version } = bridge.texture;
+  test("an immediate flush uploads once per change", () => {
+    const { texture } = new PixelCanvasTexture(source, { flush: "immediate" });
+    const { version } = texture;
+    source.paint(kTexel);
+    source.paint(kTexel);
 
-      source.paint({ x: 0, y: 0, width: 1, height: 1 });
-
-      assert.strictEqual(scheduler.pending, 0);
-      assert.strictEqual(bridge.texture.version, version);
-    });
-
-    test("\"frame\" coalesces a burst of changes into one upload", () => {
-      const scheduler = manualScheduler();
-      const bridge = new PixelCanvasTexture(source, {
-        flush: "frame",
-        scheduler: scheduler.schedule
-      });
-      const { version } = bridge.texture;
-
-      for (let index = 0; index < 20; index++) {
-        source.paint({ x: index, y: 0, width: 1, height: 1 });
-      }
-
-      assert.strictEqual(scheduler.pending, 1);
-      assert.strictEqual(bridge.texture.version, version);
-
-      scheduler.runAll();
-
-      assert.strictEqual(bridge.texture.version, version + 1);
-      assert.strictEqual(bridge.consume(), null);
-    });
-
-    test("\"frame\" schedules again after a flush", () => {
-      const scheduler = manualScheduler();
-      new PixelCanvasTexture(source, {
-        flush: "frame",
-        scheduler: scheduler.schedule
-      });
-
-      source.paint({ x: 0, y: 0, width: 1, height: 1 });
-      scheduler.runAll();
-      source.paint({ x: 0, y: 0, width: 1, height: 1 });
-
-      assert.strictEqual(scheduler.pending, 1);
-    });
-
-    test("\"immediate\" uploads once per change", () => {
-      const bridge = new PixelCanvasTexture(source, { flush: "immediate" });
-      const { version } = bridge.texture;
-
-      source.paint({ x: 0, y: 0, width: 1, height: 1 });
-      source.paint({ x: 1, y: 0, width: 1, height: 1 });
-
-      assert.strictEqual(bridge.texture.version, version + 2);
-      assert.strictEqual(bridge.consume(), null);
-    });
+    assert.equal(texture.version, version + 2);
   });
 
-  describe("surface changes", () => {
-    test("resized re-emits the new size and dirties the whole texture", () => {
-      const bridge = new PixelCanvasTexture(source, { flush: "manual" });
-      const sizes: Vec2[] = [];
-      bridge.on("resized", ({ size }) => {
-        sizes.push(size);
-      });
-
-      source.emit("resized", { size: { x: 16, y: 8 } });
-
-      assert.deepStrictEqual(sizes, [{ x: 16, y: 8 }]);
-      assert.deepStrictEqual(
-        bridge.consume(),
-        { x: 0, y: 0, width: 16, height: 8 }
-      );
+  test("a frame flush coalesces a burst into one upload, then schedules again", () => {
+    const queue: (() => void)[] = [];
+    const framed = new PixelCanvasTexture(source, {
+      flush: "frame",
+      scheduler: (callback) => queue.push(callback)
     });
+    const { version } = framed.texture;
+    for (const uploads of [1, 2]) {
+      source.paint(kTexel);
+      source.paint(kTexel);
+      assert.equal(queue.length, 1);
+      assert.equal(framed.texture.version, version + uploads - 1);
+      queue.pop()?.();
+      assert.equal(framed.texture.version, version + uploads);
+    }
+    assert.equal(framed.consume(), null);
 
-    test("replaced re-points the texture at the new canvas element", () => {
-      const bridge = new PixelCanvasTexture(source, { flush: "manual" });
-      const before = bridge.texture.image;
-      const sizes: Vec2[] = [];
-      bridge.on("resized", ({ size }) => {
-        sizes.push(size);
-      });
-
-      source.swapCanvas({ x: 32, y: 32 });
-
-      assert.notStrictEqual(bridge.texture.image, before);
-      assert.strictEqual(bridge.texture.image, source.textureCanvas());
-      assert.deepStrictEqual(sizes, [{ x: 32, y: 32 }]);
-      assert.deepStrictEqual(
-        bridge.consume(),
-        { x: 0, y: 0, width: 32, height: 32 }
-      );
-    });
-
-    test("a new size releases the GPU storage and uploads again", () => {
-      const bridge = new PixelCanvasTexture(source, { flush: "manual" });
-      let released = 0;
-      bridge.texture.addEventListener("dispose", () => {
-        released++;
-      });
-      const { version } = bridge.texture;
-
-      source.emit("resized", { size: { x: 128, y: 32 } });
-      source.swapCanvas({ x: 32, y: 32 });
-
-      assert.strictEqual(released, 2);
-      assert.ok(bridge.texture.version > version);
-      assert.strictEqual(bridge.texture.image, source.textureCanvas());
-    });
+    source.paint(kTexel);
+    framed.dispose();
+    queue.pop()?.();
+    assert.equal(framed.texture.version, version + 2);
   });
 
-  describe("dispose", () => {
-    test("stops tracking the source", () => {
-      const bridge = new PixelCanvasTexture(source, { flush: "manual" });
-      bridge.dispose();
+  test("uploads on the next animation frame by default", async() => {
+    const { texture } = new PixelCanvasTexture(source);
+    const { version } = texture;
+    source.paint(kTexel);
+    assert.equal(texture.version, version);
+    await nextFrame();
 
-      source.paint({ x: 0, y: 0, width: 4, height: 4 });
+    assert.equal(texture.version, version + 1);
+  });
 
-      assert.strictEqual(bridge.consume(), null);
+  test("a resize or a replacement points a new GPU texture at the canvas and dirties it whole", () => {
+    const sizes: Vec2[] = [];
+    bridge.on("resized", ({ size }) => sizes.push(size));
+    const disposals = countDisposals(bridge.texture);
+    const { image, version } = bridge.texture;
+
+    source.emit("resized", { size: { x: 16, y: 8 } });
+    assert.deepEqual(bridge.consume(), { x: 0, y: 0, width: 16, height: 8 });
+    source.swapCanvas({ x: 32, y: 32 });
+    assert.deepEqual(bridge.consume(), { x: 0, y: 0, width: 32, height: 32 });
+
+    assert.notEqual(bridge.texture.image, image);
+    assert.equal(bridge.texture.image, source.textureCanvas());
+    assert.deepEqual(sizes, [{ x: 16, y: 8 }, { x: 32, y: 32 }]);
+    assert.equal(disposals(), 2);
+    assert.equal(bridge.texture.version, version + 4);
+  });
+
+  test("dispose releases the texture once and stops tracking the source", () => {
+    const disposals = countDisposals(bridge.texture);
+    source.paint(kTexel);
+    bridge.dispose();
+    bridge.dispose();
+    source.paint(kTexel);
+    source.swapCanvas({ x: 16, y: 16 });
+
+    assert.equal(bridge.consume(), null);
+    assert.equal(disposals(), 1);
+  });
+
+  describe("normalTexture", () => {
+    test("is a linear, nearest texture over the generated map, created once", () => {
+      source.toggleNormalMap();
+      const texture = bridge.normalTexture();
+      assert.ok(texture instanceof THREE.DataTexture);
+
+      assert.equal(texture.colorSpace, THREE.NoColorSpace);
+      assert.equal(texture.magFilter, THREE.NearestFilter);
+      assert.equal(texture.minFilter, THREE.NearestFilter);
+      assert.equal(texture.generateMipmaps, false);
+      assert.equal(texture.flipY, true);
+      assert.equal(texture.image.data, source.normals.pixels);
+      assert.deepEqual([texture.image.width, texture.image.height], [64, 32]);
+      assert.deepEqual([...source.normals.pixels.subarray(0, 4)], [128, 128, 255, 255]);
+      assert.equal(source.normals.retained, true);
+      assert.equal(bridge.normalTexture(), texture);
     });
 
-    test("drops a frame already scheduled", () => {
-      const scheduler = manualScheduler();
-      const bridge = new PixelCanvasTexture(source, {
-        flush: "frame",
-        scheduler: scheduler.schedule
-      });
+    test("uploads a regenerated map and reallocates a resized one", async() => {
+      source.toggleNormalMap();
+      const texture = bridge.normalTexture();
+      assert.ok(texture);
+      const { version } = texture;
+      source.normals.invalidateAll();
+      await nextFrame();
+      assert.equal(texture.version, version + 1);
 
-      source.paint({ x: 0, y: 0, width: 1, height: 1 });
-      const { version } = bridge.texture;
-      bridge.dispose();
-      scheduler.runAll();
+      const disposals = countDisposals(texture);
+      source.textureSize = { x: 16, y: 8 };
+      source.pixels = new Uint8ClampedArray(16 * 8 * 4);
+      source.normals.invalidateIslands();
+      source.normals.flush();
 
-      assert.strictEqual(bridge.texture.version, version);
+      assert.equal(disposals(), 1);
+      assert.equal(texture.image.data, source.normals.pixels);
+      assert.deepEqual([texture.image.width, texture.image.height], [16, 8]);
     });
 
-    test("is idempotent", () => {
-      const bridge = new PixelCanvasTexture(source, { flush: "manual" });
+    test("is released and null once the feature is off, which toggles announce", () => {
+      const events: boolean[] = [];
+      bridge.on("normal-map-toggled", ({ enabled }) => events.push(enabled));
+      assert.equal(bridge.normalTexture(), null);
+      assert.equal(source.normals.retained, false);
 
-      bridge.dispose();
-      bridge.dispose();
+      source.toggleNormalMap();
+      const texture = bridge.normalTexture();
+      assert.ok(texture && source.normalMap);
+      const disposals = countDisposals(texture);
+      source.toggleNormalMap(source.normalMap.withDefaults({ strength: 4 }));
+      source.toggleNormalMap(null);
+
+      assert.deepEqual(events, [true, false]);
+      assert.equal(disposals(), 1);
+      assert.equal(source.normals.retained, false);
+      assert.equal(bridge.normalTexture(), null);
+    });
+
+    test("is released by dispose, which stops the toggles", () => {
+      source.toggleNormalMap();
+      const events: boolean[] = [];
+      const enabled = new PixelCanvasTexture(source, { flush: "manual" });
+      enabled.on("normal-map-toggled", (event) => events.push(event.enabled));
+      assert.ok(enabled.normalTexture());
+      source.toggleNormalMap();
+      enabled.dispose();
+
+      assert.equal(source.normals.retained, false);
+      assert.equal(enabled.normalTexture(), null);
+      source.toggleNormalMap(null);
+      assert.deepEqual(events, []);
     });
   });
 });

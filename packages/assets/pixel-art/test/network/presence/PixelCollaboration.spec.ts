@@ -1,108 +1,55 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-
-// Import Third-party Dependencies
-import { CommandChange } from "@jolly-pixel/history";
 
 // Import Internal Dependencies
 import { PixelCollaboration } from "#src/network/presence/PixelCollaboration.ts";
+import {
+  RED,
+  stackedRegion
+} from "../../fixtures/commands.ts";
 import { createPixelArtCanvas } from "../../helpers/canvas.ts";
-import { nextFrame } from "../../helpers/mock.ts";
+import {
+  nextFrame,
+  readCalls
+} from "../../helpers/mock.ts";
 import { MockRoom } from "../../helpers/room.ts";
 
-function setup() {
-  const room = new MockRoom({ clientId: "client-A" });
+test("a collaboration relays every preview both ways, sends no edit, and releases the canvas", async(t) => {
+  const room = new MockRoom();
   const { manager: canvas } = createPixelArtCanvas();
+  const cursors = t.mock.method(canvas.peerPresence.cursors, "set");
+  const dragged: string[] = [];
   const collaboration = new PixelCollaboration({
     room,
     canvas,
     label: (_clientId, profile) => String(profile.username),
-    color: () => "#abcdef"
+    color: () => "#abcdef",
+    onRemoteUvDragging: (region) => dragged.push(region.id)
   });
+  canvas.onCursorMove?.({ x: 1, y: 1 });
+  canvas.onStrokeProgress?.([{ x: 1, y: 1, color: RED }]);
+  canvas.document.paintPixels([{ x: 1, y: 1 }], RED);
+  await nextFrame();
 
-  return {
-    room,
-    canvas,
-    collaboration
-  };
-}
+  assert.deepEqual(
+    room.presencePatches.flatMap((patch) => Object.keys(patch)),
+    ["selectionGhost", "cursor", "strokeGhost"]
+  );
+  assert.deepEqual(room.sent, []);
 
-describe("PixelCollaboration", () => {
-  test("publishes previews without sending buffer edits", async() => {
-    const { room, canvas, collaboration } = setup();
-
-    canvas.onCursorMove?.({ x: 1, y: 1 });
-    canvas.onStrokeProgress?.([{ x: 1, y: 1, color: { r: 0, g: 0, b: 0, a: 255 } }]);
-    const resized = {
-      action: "resized",
-      metadata: { size: { x: 4, y: 4 } }
-    } as const;
-    canvas.document.emit("command", resized, CommandChange.local(resized, null));
-    await nextFrame();
-
-    assert.deepStrictEqual(
-      room.presencePatches.flatMap((patch) => Object.keys(patch)),
-      ["selectionGhost", "cursor", "strokeGhost"]
-    );
-    assert.deepStrictEqual(room.sent, []);
-    collaboration.destroy();
-    canvas.destroy();
+  const { id, color: _color, ...layout } = stackedRegion("region-A");
+  room.seedPeer("peer-B", { profile: { username: "Bob" } });
+  room.presents("peer-B", {
+    cursor: { x: 0, y: 0 },
+    uvGhost: { id, face: null, layout }
   });
+  assert.deepEqual(readCalls(cursors), [
+    ["peer-B", { pos: { x: 0, y: 0 }, color: "#abcdef", label: "Bob" }]
+  ]);
+  assert.deepEqual(dragged, ["region-A"]);
 
-  test("applies the color option to peer cursors", () => {
-    const { room, canvas, collaboration } = setup();
-    const cursors: string[] = [];
-    const set = canvas.peerPresence.cursors.set.bind(canvas.peerPresence.cursors);
-    canvas.peerPresence.cursors.set = (clientId, state) => {
-      cursors.push(state.color);
-      set(clientId, state);
-    };
-
-    room.emit("peer-presence", { clientId: "peer-B", patch: { cursor: { x: 0, y: 0 } } });
-
-    assert.deepStrictEqual(cursors, ["#abcdef"]);
-    collaboration.destroy();
-    canvas.destroy();
-  });
-
-  test("forwards a peer's in-progress UV drag to onRemoteUvDragging", () => {
-    const room = new MockRoom({ clientId: "client-A" });
-    const { manager: canvas } = createPixelArtCanvas();
-    const dragged: string[] = [];
-    const collaboration = new PixelCollaboration({
-      room,
-      canvas,
-      label: () => "peer",
-      color: () => "#abcdef",
-      onRemoteUvDragging: (region) => dragged.push(region.id)
-    });
-    const payload = {
-      id: "region-A",
-      face: null,
-      layout: {
-        state: "stacked",
-        rect: { x: 0, y: 0, width: 4, height: 4 }
-      }
-    };
-
-    room.emit("peer-presence", { clientId: "peer-B", patch: { uvGhost: payload } });
-
-    assert.deepStrictEqual(dragged, ["region-A"]);
-    collaboration.destroy();
-    canvas.destroy();
-  });
-
-  test("destroy releases every canvas hook", () => {
-    const { canvas, collaboration } = setup();
-
-    collaboration.destroy();
-
-    assert.strictEqual(canvas.onStrokeProgress, undefined);
-    assert.strictEqual(canvas.onCursorMove, undefined);
-    canvas.destroy();
-  });
+  collaboration.destroy();
+  assert.deepEqual([canvas.onStrokeProgress, canvas.onCursorMove], [undefined, undefined]);
+  canvas.destroy();
 });

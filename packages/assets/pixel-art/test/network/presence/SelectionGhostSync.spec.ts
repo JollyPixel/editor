@@ -12,261 +12,278 @@ import type { PeerMetadata } from "@jolly-pixel/network";
 // Import Internal Dependencies
 import { StandalonePixelHistory } from "#src/history/PixelCanvasHistory.ts";
 import { SelectionGhostSync } from "#src/network/presence/SelectionGhostSync.ts";
-import { createPixelArtCanvas, type CreatedPixelArtCanvas } from "../../helpers/canvas.ts";
-import { mouseEvent } from "../../helpers/events.ts";
+import {
+  mockContext,
+  readPixel
+} from "../../fixtures/canvas.ts";
+import {
+  BLUE,
+  command,
+  gray,
+  RED
+} from "../../fixtures/commands.ts";
+import {
+  createPixelArtCanvas,
+  drag,
+  mouseEvent
+} from "../../helpers/canvas.ts";
 import { nextFrame } from "../../helpers/mock.ts";
 import { MockRoom } from "../../helpers/room.ts";
-import { mockContext, readPixel } from "../../fixtures/canvas.ts";
-import { command, gray } from "../../fixtures/commands.ts";
 
 class SelectionRoom extends MockRoom {
-  target: MockRoom | undefined;
-  presence: PeerMetadata = {};
+  readonly targets: MockRoom[] = [];
 
   override updatePresence(
     patch: PeerMetadata
   ): void {
-    super.updatePresence(patch);
     this.presence = { ...this.presence, ...patch };
-    if (this.target !== undefined) {
-      this.target.seedPeer(this.clientId, { presence: this.presence });
-      this.target.emit("peer-presence", { clientId: this.clientId, patch });
+    for (const target of this.targets) {
+      target.seedPeer(this.clientId, { presence: this.presence });
+      target.presents(this.clientId, patch);
     }
   }
 }
 
-function setup(
-  t: TestContext
+function openCanvas(
+  t: TestContext,
+  room: MockRoom
 ) {
-  const owner = createPixelArtCanvas({
+  const { manager, canvas, children } = createPixelArtCanvas({
     zoom: { default: 4, smoothing: 0 },
     history: new StandalonePixelHistory(),
     clipboard: null,
     select: { eraseColor: "#FF00FF" }
   });
-  const peer = createPixelArtCanvas({ zoom: { default: 4, smoothing: 0 } });
-  const ownerRoom = new SelectionRoom({ clientId: "owner" });
-  const peerRoom = new MockRoom({ clientId: "peer" });
-  ownerRoom.target = peerRoom;
-  const peerSync = new SelectionGhostSync({
-    room: peerRoom,
-    canvas: peer.manager,
+  const sync = new SelectionGhostSync({
+    room,
+    canvas: manager,
     color: () => "#123456"
-  });
-  const ownerSync = new SelectionGhostSync({
-    room: ownerRoom,
-    canvas: owner.manager,
-    color: () => "#123456"
-  });
-  let seq = 0;
-  owner.manager.document.on("command", (edit) => {
-    peer.manager.document.applyRemoteCommand(edit);
-    peerRoom.deliverCommand({
-      ...edit,
-      clientId: "owner",
-      seq: ++seq,
-      timestamp: seq
-    });
   });
   t.after(() => {
-    ownerSync.destroy();
-    peerSync.destroy();
-    owner.manager.destroy();
-    peer.manager.destroy();
+    sync.destroy();
+    manager.destroy();
   });
 
-  return { owner, peer, ownerRoom, peerRoom, ownerSync };
+  return {
+    room,
+    manager,
+    canvas,
+    sync,
+    presence: manager.peerPresence,
+    select: manager.tools.select,
+    outline: (selector: string) => children
+      .find((child) => child.tagName.toLowerCase() === "svg")
+      ?.querySelector(selector)
+      ?.getAttribute("d")
+  };
 }
 
-function drag(
-  canvas: HTMLCanvasElement,
-  from: [number, number],
-  to: [number, number]
-): void {
-  canvas.dispatchEvent(mouseEvent("mousedown", ...from));
-  canvas.dispatchEvent(mouseEvent("mousemove", ...to));
-  canvas.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-}
-
-function selectPair(
-  owner: CreatedPixelArtCanvas
-): void {
-  owner.manager.brush.primary.set("#000000");
-  owner.manager.commitPixels([{ x: 2, y: 2 }]);
-  owner.manager.brush.primary.set("#FF0000");
-  owner.manager.commitPixels([{ x: 3, y: 2 }]);
+function setup(
+  t: TestContext
+) {
+  const ownerRoom = new SelectionRoom({ clientId: "owner" });
+  const peer = openCanvas(t, new MockRoom({ clientId: "peer" }));
+  ownerRoom.targets.push(peer.room);
+  const owner = openCanvas(t, ownerRoom);
+  owner.manager.document.on("command", (edit) => {
+    peer.manager.document.applyRemoteCommand(edit);
+    peer.room.deliverCommand({
+      ...edit,
+      clientId: "owner",
+      seq: 1,
+      timestamp: 1
+    });
+  });
+  owner.manager.document.paintPixels([{ x: 2, y: 2 }], BLUE);
+  owner.manager.document.paintPixels([{ x: 3, y: 2 }], RED);
   owner.manager.mode = "select";
   drag(owner.canvas, [92, 92], [96, 92]);
+
+  function assertShown(
+    floating = false,
+    viewer = peer
+  ): void {
+    assert.equal(viewer.presence.selectionOutlines.isActive, true);
+    assert.equal(
+      viewer.outline("[data-layer=peer-selections] path"),
+      owner.outline("[data-overlay=selection]")
+    );
+    assert.equal(viewer.presence.floatingSelections.isActive, floating);
+    assert.deepEqual(peer.manager.texture, owner.manager.texture);
+  }
+
+  function assertHidden(): void {
+    assert.equal(peer.presence.selectionOutlines.isActive, false);
+    assert.equal(peer.presence.floatingSelections.isActive, false);
+  }
+
+  function previewPixel(
+    x: number,
+    y: number
+  ): number[] {
+    const canvas = document.createElement("canvas");
+    canvas.width = 8;
+    canvas.height = 8;
+    const context = mockContext(canvas);
+    peer.presence.floatingSelections.draw(context.asRenderingContext());
+
+    return readPixel(context.pixels, { x, y }, 8);
+  }
+
+  assertShown();
+
+  return {
+    owner,
+    ownerRoom,
+    peer,
+    assertShown,
+    assertHidden,
+    previewPixel
+  };
 }
 
-function readPath(
-  canvas: CreatedPixelArtCanvas,
-  selector: string
-): string | null | undefined {
-  const svg = canvas.children.find((child) => child.tagName.toLowerCase() === "svg");
-
-  return svg?.querySelector(selector)?.getAttribute("d");
-}
-
-function assertSelection(
-  owner: CreatedPixelArtCanvas,
-  peer: CreatedPixelArtCanvas
-): void {
-  assert.equal(peer.manager.peerPresence.selectionOutlines.isActive, true);
-  assert.equal(
-    readPath(peer, "[data-layer=peer-selections] path"),
-    readPath(owner, "[data-overlay=selection]")
-  );
-}
-
-function previewPixels(
-  peer: CreatedPixelArtCanvas
-): Uint8ClampedArray {
-  const canvas = document.createElement("canvas");
-  canvas.width = 8;
-  canvas.height = 8;
-  const context = mockContext(canvas);
-  peer.manager.peerPresence.floatingSelections.draw(context.asRenderingContext());
-
-  return context.pixels;
-}
-
-describe("SelectionGhostSync selection lifecycle", () => {
-  test("completed and stationary selections stay visible until deselected", async(t) => {
-    const { owner, peer } = setup(t);
-    selectPair(owner);
-    assertSelection(owner, peer);
-    await nextFrame();
-    assertSelection(owner, peer);
-    assert.equal(peer.manager.peerPresence.floatingSelections.isActive, false);
+describe("SelectionGhostSync", () => {
+  test("a still selection stays drawn until it is deselected or its texture replaced", async(t) => {
+    const { owner, assertShown, assertHidden } = setup(t);
     t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
     t.mock.timers.tick(60 * 60 * 1000);
-    assertSelection(owner, peer);
+    assertShown();
     t.mock.timers.reset();
-
     owner.manager.mode = "paint";
     await nextFrame();
-    assert.equal(peer.manager.peerPresence.selectionOutlines.isActive, false);
+    assertHidden();
+
+    owner.manager.mode = "select";
+    drag(owner.canvas, [92, 92], [96, 92]);
+    assertShown();
+    owner.manager.clearTexture();
+    assertHidden();
   });
 
-  test("moves transmit exact pixels and erase color, then keep the final outline", async(t) => {
-    const { owner, peer, peerRoom } = setup(t);
-    selectPair(owner);
+  test("a move previews the exact pixels and erase color, then keeps the final outline", async(t) => {
+    const { owner, peer, assertShown, assertHidden, previewPixel } = setup(t);
     owner.canvas.dispatchEvent(mouseEvent("mousedown", 95, 95));
     owner.canvas.dispatchEvent(mouseEvent("mousemove", 95, 103));
+    assert.equal(peer.presence.floatingSelections.isActive, false, "queued for the next frame");
     await nextFrame();
-    assertSelection(owner, peer);
-    const pixels = previewPixels(peer);
-    assert.deepEqual(readPixel(pixels, { x: 2, y: 4 }, 8), [0, 0, 0, 255]);
-    assert.deepEqual(readPixel(pixels, { x: 3, y: 4 }, 8), [255, 0, 0, 255]);
-    assert.deepEqual(readPixel(pixels, { x: 2, y: 2 }, 8), [255, 0, 255, 255]);
-    owner.canvas.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-    assertSelection(owner, peer);
-    assert.equal(peer.manager.peerPresence.floatingSelections.isActive, false);
-    assert.deepEqual(peer.manager.texture, owner.manager.texture);
+    assertShown(true);
+    assert.deepEqual(previewPixel(2, 4), [0, 0, 255, 255]);
+    assert.deepEqual(previewPixel(3, 4), [255, 0, 0, 255]);
+    assert.deepEqual(previewPixel(2, 2), [255, 0, 255, 255]);
 
-    peerRoom.deliverCommand(command("select-edit", {
+    owner.canvas.dispatchEvent(mouseEvent("mouseup", 95, 103));
+    assertShown();
+    peer.room.deliverCommand(command("select-edit", {
       positions: [{ x: 2, y: 4 }],
       colors: [gray(30)]
     }, { clientId: "another-peer" }));
-    assertSelection(owner, peer);
     await nextFrame();
-    assertSelection(owner, peer);
+    assertShown();
+
+    drag(owner.canvas, [95, 103]);
+    assertShown();
+    owner.canvas.dispatchEvent(mouseEvent("mousedown", 95, 103));
+    owner.canvas.dispatchEvent(mouseEvent("mousemove", 95, 95));
+    owner.manager.mode = "paint";
+    await nextFrame();
+    assertHidden();
   });
 
-  test("shape masks, stationary floating paste and transforms reach the peer", async(t) => {
-    const { owner, peer } = setup(t);
-    owner.manager.brush.primary.set("#000000");
-    owner.manager.commitPixels([
-      { x: 2, y: 2 },
-      { x: 3, y: 2 },
-      { x: 2, y: 3 }
-    ]);
-    owner.manager.mode = "select";
-    owner.manager.tools.select.shape = true;
-    owner.canvas.dispatchEvent(mouseEvent("mousedown", 93, 93));
-    owner.canvas.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-    assertSelection(owner, peer);
+  test("a masked paste floats on the peer through its transforms, until deleted", async(t) => {
+    const { owner, peer, assertShown, assertHidden, previewPixel } = setup(t);
+    owner.manager.document.paintPixels([{ x: 3, y: 2 }, { x: 2, y: 3 }], BLUE);
+    owner.select.shape = true;
+    drag(owner.canvas, [93, 93]);
+    assertShown();
     assert.deepEqual(owner.manager.selectionPresence?.toJSON(), {
       phase: "selected",
       rect: { x: 2, y: 2, width: 2, height: 2 },
       mask: [true, true, true, false]
     });
+
     assert.equal((await owner.manager.copySelection()).code, "copied-internal-only");
     owner.manager.mode = "paint";
     owner.canvas.dispatchEvent(mouseEvent("mousemove", 104, 104));
     assert.equal((await owner.manager.pasteClipboard()).code, "pasted");
-    assertSelection(owner, peer);
-    assert.equal(peer.manager.peerPresence.floatingSelections.isActive, true);
+    assertShown(true);
+    owner.select.rotate();
+    owner.select.flipHorizontal();
+    owner.select.flipVertical();
+    assertShown(true);
+
     const floating = owner.manager.selectionPresence?.toJSON();
     assert.ok(floating !== undefined && "liveRect" in floating);
-    const pixels = previewPixels(peer);
-    assert.deepEqual(readPixel(pixels, floating.liveRect, 8), [0, 0, 0, 255]);
-    assert.deepEqual(readPixel(peer.manager.texture, floating.liveRect, 8), [255, 255, 255, 255]);
-    owner.manager.tools.select.rotate();
-    owner.manager.tools.select.flipHorizontal();
-    owner.manager.tools.select.flipVertical();
-    assertSelection(owner, peer);
-    const transformed = owner.manager.selectionPresence?.toJSON();
-    assert.ok(transformed !== undefined && "liveRect" in transformed);
-    const transformedPixels = previewPixels(peer);
-    for (let index = 0; index < transformed.mask.length; index++) {
-      const position = {
-        x: transformed.liveRect.x + index % transformed.liveRect.width,
-        y: transformed.liveRect.y + Math.floor(index / transformed.liveRect.width)
-      };
-      const color = transformed.pixels[index];
-      assert.deepEqual(readPixel(transformedPixels, position, 8),
-        transformed.mask[index] ? [color.r, color.g, color.b, color.a] : [0, 0, 0, 0]);
+    const { x, y, width } = floating.liveRect;
+    for (const [index, selected] of floating.mask.entries()) {
+      const position = [x + (index % width), y + Math.floor(index / width)] as const;
+      assert.deepEqual(previewPixel(...position), selected ? [0, 0, 255, 255] : [0, 0, 0, 0]);
+      assert.deepEqual(peer.manager.document.buffer.samplePixel(...position), [255, 255, 255, 255]);
     }
-    owner.manager.tools.select.delete();
-    assert.equal(peer.manager.peerPresence.selectionOutlines.isActive, false);
-    assert.equal(peer.manager.peerPresence.floatingSelections.isActive, false);
+    owner.select.delete();
+    assertHidden();
   });
 
-  test("depositing a floating selection keeps its final outline", async(t) => {
-    const { owner, peer } = setup(t);
-    selectPair(owner);
+  test("a deposit, a resize, transforms, a delete and history keep the right outline", async(t) => {
+    const { owner, assertShown } = setup(t);
+    drag(owner.canvas, [92, 92], [88, 88]);
+    const edits = [
+      () => owner.select.rotate(),
+      () => owner.manager.undo(),
+      () => owner.manager.redo(),
+      () => owner.select.delete()
+    ];
+    for (const edit of edits) {
+      edit();
+      assertShown();
+    }
+
     await owner.manager.copySelection();
     owner.manager.mode = "paint";
     owner.canvas.dispatchEvent(mouseEvent("mousemove", 104, 104));
     assert.equal((await owner.manager.pasteClipboard()).code, "pasted");
-    owner.manager.tools.select.flipHorizontal();
+    assertShown(true);
     drag(owner.canvas, [103, 107], [107, 111]);
-    assertSelection(owner, peer);
-    assert.equal(peer.manager.peerPresence.floatingSelections.isActive, false);
-    assert.deepEqual(peer.manager.texture, owner.manager.texture);
+    assertShown();
     await nextFrame();
-    assertSelection(owner, peer);
+    assertShown();
   });
 
-  test("resize, transforms, delete and history retain the correct selection", (t) => {
-    const { owner, peer } = setup(t);
-    selectPair(owner);
-    drag(owner.canvas, [92, 92], [88, 88]);
-    assertSelection(owner, peer);
-    owner.manager.tools.select.rotate();
-    assertSelection(owner, peer);
-    owner.manager.undo();
-    assertSelection(owner, peer);
-    owner.manager.redo();
-    assertSelection(owner, peer);
-    owner.manager.tools.select.delete();
-    assertSelection(owner, peer);
-    assert.deepEqual(peer.manager.texture, owner.manager.texture);
+  test("late attachment, join, snapshots and reconnection replay the retained selection", (t) => {
+    const { owner, ownerRoom, peer, assertShown, assertHidden } = setup(t);
+    owner.sync.destroy();
+    owner.sync.destroy();
+    assertHidden();
+    const replacement = new SelectionGhostSync({
+      room: ownerRoom,
+      canvas: owner.manager,
+      color: () => "#123456"
+    });
+    t.after(() => replacement.destroy());
+    assertShown();
+
+    const lateRoom = new MockRoom({ clientId: "late" });
+    lateRoom.seedPeer("owner", { presence: ownerRoom.presence });
+    assertShown(false, openCanvas(t, lateRoom));
+
+    peer.presence.selectionOutlines.clearAll();
+    peer.room.deliverSnapshot();
+    assertShown();
+
+    peer.room.peers.clear();
+    peer.room.emit("left");
+    assertHidden();
+    peer.room.seedPeer("new-owner-id", { presence: ownerRoom.presence });
+    peer.room.emit("sync", { self: "peer", clientIds: ["new-owner-id"] });
+    assertShown();
+    peer.room.removePeer("new-owner-id");
+    assertHidden();
   });
 
-  test("no-op moves and interruption replace queued previews", async(t) => {
-    const { owner, peer } = setup(t);
-    selectPair(owner);
-    owner.canvas.dispatchEvent(mouseEvent("mousedown", 95, 95));
-    owner.canvas.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-    assertSelection(owner, peer);
-    owner.canvas.dispatchEvent(mouseEvent("mousedown", 95, 95));
-    owner.canvas.dispatchEvent(mouseEvent("mousemove", 95, 103));
-    owner.manager.mode = "paint";
-    await nextFrame();
-    assert.equal(peer.manager.peerPresence.selectionOutlines.isActive, false);
-    assert.equal(peer.manager.peerPresence.floatingSelections.isActive, false);
+  test("a malformed payload clears the selection of its peer", (t) => {
+    const { ownerRoom, peer, assertShown, assertHidden } = setup(t);
+    peer.room.presents("owner", { selectionGhost: { phase: "unknown" } });
+    assertHidden();
+    peer.room.presents("owner", ownerRoom.presence);
+    assertShown();
   });
 });

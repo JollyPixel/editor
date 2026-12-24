@@ -8,15 +8,15 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import {
   CommandChange,
-  CommandHistory
+  CommandHistory,
+  type HistoryScopeState
 } from "@jolly-pixel/history";
 import {
   ColorPalette,
   NormalMapConfig,
   PixelDocument,
-  type PixelDocumentCommand,
-  type RGBA8,
-  type Vec2
+  toPixelDocumentCommand,
+  type PixelCommand
 } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
@@ -24,256 +24,244 @@ import {
   pixelHistoryKeys,
   registerPixelHistory
 } from "#src/history/pixelHistoryRegistration.ts";
-import { HistoryDocument } from "../helpers/history/HistoryDocument.ts";
+import {
+  BLUE,
+  command,
+  freeRegion,
+  gray,
+  RED,
+  stackedRegion
+} from "../fixtures/commands.ts";
 
 // CONSTANTS
-const kRed = {
-  r: 255,
-  g: 0,
-  b: 0,
-  a: 255
+const kCaps = {
+  id: "caps",
+  name: "Caps",
+  rows: [[["top", "bottom"]]]
 };
-const kBlue = {
-  r: 0,
-  g: 0,
-  b: 255,
-  a: 255
-};
+const kMoved = { x: 1, y: 1, width: 2, height: 2 };
+const kTurned = { x: 0, y: 0, width: 2, height: 2, rotation: 1 as const };
 
-function strokeCommand(
-  positions: Vec2[],
-  color: RGBA8
-): PixelDocumentCommand {
-  return {
-    action: "stroke",
-    metadata: { color, positions }
-  };
+class HistoryDocument extends PixelDocument {
+  readonly history = new CommandHistory<"pixels">();
+
+  constructor() {
+    super({ size: { x: 4, y: 4 } });
+    registerPixelHistory(this.history, this, { scope: "pixels" });
+  }
+
+  get state(): HistoryScopeState {
+    return this.history.state("pixels");
+  }
+
+  receive(
+    edit: PixelCommand
+  ): void {
+    this.applyRemoteCommand(edit, "peer");
+  }
+
+  refusals(): string[] {
+    return this.state.refused.map(({ refused }) => refused.reason);
+  }
 }
 
-function localChange(
-  command: PixelDocumentCommand
-): CommandChange<PixelDocumentCommand, null> {
-  return CommandChange.local(command, null);
-}
-
-function createDocument(): HistoryDocument {
-  return new HistoryDocument({
-    size: {
-      x: 4,
-      y: 4
-    }
-  });
+function stroke(
+  x: number,
+  color = BLUE
+): PixelCommand {
+  return command("stroke", { color, positions: [{ x, y: 0 }] });
 }
 
 describe("pixelHistoryKeys", () => {
-  test("a stroke guard holds what its pixels are now and notices a change", () => {
-    const doc = createDocument();
-    const guard = pixelHistoryKeys(doc).guard([strokeCommand([{ x: 1, y: 1 }], kRed)]);
-    const captured = guard.capture();
+  function guardedDocument() {
+    const document = new HistoryDocument();
+    document.receive(command("uv-region-created", { region: freeRegion("r1") }));
+    document.receive(command("normal-map-toggled", { config: NormalMapConfig.create().toJSON() }));
+    document.receive(command("uv-net-saved", { net: kCaps }));
 
-    assert.equal(guard.same(captured), true);
-    doc.paintPixels([{ x: 2, y: 2 }], kBlue);
-    assert.equal(guard.same(captured), true);
-    doc.paintPixels([{ x: 1, y: 1 }], kBlue);
-    assert.equal(guard.same(captured), false);
-  });
+    return {
+      document,
+      keys: pixelHistoryKeys(document)
+    };
+  }
 
-  test("a resize or replacement touches every pixel guard, and no palette guard", () => {
-    const doc = createDocument();
-    const keys = pixelHistoryKeys(doc);
-    const stroke = keys.guard([strokeCommand([{ x: 1, y: 1 }], kRed)]);
-    const palette = keys.guard([{
-      action: "palette-color-changed",
-      metadata: { index: 2, color: kRed }
-    }]);
-    const written = keys.written(CommandChange.remote(
-      { action: "resized", metadata: { size: { x: 2, y: 2 } } },
-      null,
-      "peer"
-    ));
+  const palette = command("palette-color-changed", { index: 2, color: RED });
+  const cases: [guarded: PixelCommand, edit: PixelCommand, unrelated: PixelCommand][] = [
+    [stroke(1), stroke(1), stroke(2)],
+    [command("select-edit", { positions: [{ x: 1, y: 0 }], colors: [RED] }), stroke(1), stroke(2)],
+    [command("global-fill", { fromColor: RED, toColor: BLUE }), stroke(3), palette],
+    [command("resized", { size: { x: 2, y: 2 } }), stroke(3), palette],
+    [
+      command("texture-replaced", { size: { x: 1, y: 1 }, pixels: new Uint8Array(4) }),
+      command("resized", { size: { x: 2, y: 2 } }),
+      palette
+    ],
+    [palette, palette, command("palette-color-changed", { index: 3, color: RED })],
+    [
+      command("palette-replaced", { colors: [RED] }),
+      command("palette-replaced", { colors: [BLUE, RED] }),
+      stroke(1)
+    ],
+    [
+      command("uv-region-created", { region: stackedRegion("r2") }),
+      command("uv-region-created", { region: stackedRegion("r2") }),
+      command("uv-region-deleted", { id: "r1" })
+    ],
+    [
+      command("uv-region-deleted", { id: "r1" }),
+      command("uv-region-moved", { id: "r1", face: "left", rect: kMoved }),
+      command("uv-region-created", { region: stackedRegion("r2") })
+    ],
+    [
+      command("uv-region-moved", { id: "r1", face: "top", rect: kMoved }),
+      command("uv-region-rotated", { id: "r1", face: "top", geometry: kTurned }),
+      command("uv-region-moved", { id: "r1", face: "left", rect: kMoved })
+    ],
+    [
+      command("uv-region-mirrored", { id: "r1", face: null, region: freeRegion("r1") }),
+      command("uv-region-moved", { id: "r1", face: "left", rect: kMoved }),
+      command("uv-region-created", { region: stackedRegion("r2") })
+    ],
+    [
+      command("uv-net-deleted", { id: "caps" }),
+      command("uv-net-saved", { net: { ...kCaps, name: "Peer" } }),
+      command("uv-net-saved", { net: { ...kCaps, id: "sides" } })
+    ],
+    [
+      command("uv-net-default-changed", { id: null }),
+      command("uv-net-default-changed", { id: "caps" }),
+      command("uv-net-saved", { net: { ...kCaps, id: "sides" } })
+    ],
+    [
+      command("normal-map-toggled", { config: null }),
+      command("normal-map-toggled", { config: null }),
+      palette
+    ],
+    [
+      command("normal-map-defaults-patched", { patch: { strength: 2 } }),
+      command("normal-map-defaults-patched", { patch: { strength: 6 } }),
+      command("normal-map-defaults-patched", { patch: { invert: true } })
+    ],
+    [
+      command("normal-map-zone-deleted", { regionId: "r1" }),
+      command("normal-map-zone-set", { zone: { regionId: "r1", settings: "off" }, index: 0 }),
+      command("normal-map-zone-set", { zone: { regionId: "r2", settings: "off" }, index: 0 })
+    ]
+  ];
+  for (const [guarded, edit, unrelated] of cases) {
+    test(`a ${guarded.action} guard notices a ${edit.action} on what it wrote only`, () => {
+      const { document, keys } = guardedDocument();
+      const guard = keys.guard([toPixelDocumentCommand(guarded)]);
+      const captured = guard.capture();
+      function touches(
+        written: PixelCommand
+      ): boolean {
+        return guard.touches(
+          keys.written(CommandChange.remote(toPixelDocumentCommand(written), null, "peer"))
+        );
+      }
 
-    assert.equal(stroke.touches(written), true);
-    assert.equal(palette.touches(written), false);
-  });
+      assert.equal(touches(unrelated), false);
+      document.receive(unrelated);
+      assert.equal(guard.same(captured), true);
 
-  test("a texture guard covers every pixel and notices a resize", () => {
-    const doc = createDocument();
-    const keys = pixelHistoryKeys(doc);
-    const guard = keys.guard([{
-      action: "texture-replaced",
-      metadata: { size: { x: 4, y: 4 }, pixels: doc.buffer.pixels() }
-    }]);
-    const captured = guard.capture();
+      assert.equal(touches(edit), true);
+      document.receive(edit);
+      assert.equal(guard.same(captured), false);
+    });
+  }
+});
 
-    assert.equal(guard.touches(keys.written(localChange(strokeCommand([{ x: 3, y: 3 }], kBlue)))), true);
-    doc.resize({ x: 2, y: 2 });
-    assert.equal(guard.same(captured), false);
-  });
+test("a guard on a pixel outside the texture does not read the next row", () => {
+  const document = new HistoryDocument();
+  const guard = pixelHistoryKeys(document).guard([toPixelDocumentCommand(stroke(5))]);
+  const captured = guard.capture();
+  document.paintPixels([{ x: 1, y: 1 }], RED);
 
-  test("a palette guard reads its slot", () => {
-    const doc = createDocument();
-    const keys = pixelHistoryKeys(doc);
-    const guard = keys.guard([{
-      action: "palette-color-changed",
-      metadata: { index: 2, color: kRed }
-    }]);
-    const captured = guard.capture();
-
-    assert.equal(guard.touches(keys.written(localChange({
-      action: "palette-color-changed",
-      metadata: { index: 2, color: kBlue }
-    }))), true);
-    doc.changePaletteColor(2, kBlue);
-    assert.equal(guard.same(captured), false);
-  });
-
-  test("a UV guard reads only slots its region has", () => {
-    const doc = createDocument();
-    const region = doc.uv.create({ width: 2, height: 2 });
-    const guard = pixelHistoryKeys(doc).guard([{
-      action: "uv-region-deleted",
-      metadata: { id: region.id }
-    }]);
-
-    assert.doesNotThrow(() => guard.capture());
-  });
+  assert.equal(guard.same(captured), true);
 });
 
 describe("registerPixelHistory", () => {
-  test("every history a document is registered in files a batch as one step", () => {
-    const doc = new PixelDocument({ size: { x: 4, y: 4 } });
+  test("every history a document is registered in files a batch as one step, until released", () => {
+    const document = new PixelDocument({ size: { x: 4, y: 4 } });
     const first = new CommandHistory<"build">();
     const second = new CommandHistory<"paint">();
-    const releaseFirst = registerPixelHistory(first, doc, { scope: "build" });
-    registerPixelHistory(second, doc, { scope: "paint" });
-    function paintTwice(): void {
-      doc.batch(() => {
-        doc.paintPixels([{ x: 0, y: 0 }], kRed);
-        doc.paintPixels([{ x: 1, y: 0 }], kBlue);
+    const releaseFirst = registerPixelHistory(first, document, { scope: "build" });
+    registerPixelHistory(second, document, { scope: "paint" });
+    for (const release of [releaseFirst, () => void 0]) {
+      document.batch(() => {
+        document.paintPixels([{ x: 0, y: 0 }], RED);
+        document.paintPixels([{ x: 1, y: 0 }], BLUE);
       });
+      release();
     }
 
-    paintTwice();
-    releaseFirst();
-    paintTwice();
-
-    assert.deepEqual(
-      [first.state("build").undoCount, second.state("paint").undoCount],
-      [1, 2]
-    );
+    assert.deepEqual([first.state("build").undoCount, second.state("paint").undoCount], [1, 2]);
   });
 });
 
 describe("pixel history refusals", () => {
   test("a peer stroke over a pixel of a settled step refuses it, naming the peer", () => {
-    const doc = createDocument();
-    doc.paintPixels([{ x: 0, y: 0 }, { x: 1, y: 0 }], kRed);
+    const document = new HistoryDocument();
+    document.paintPixels([{ x: 0, y: 0 }, { x: 1, y: 0 }], RED);
+    document.receive(stroke(1));
 
-    doc.applyRemoteCommand({
-      action: "stroke",
-      metadata: { color: kBlue, positions: [{ x: 1, y: 0 }] }
-    }, "peer");
-
-    assert.equal(doc.undo(), false);
-    assert.deepEqual(doc.state.refused, [
+    assert.equal(document.history.undo("pixels"), false);
+    assert.deepEqual(document.state.refused, [
       { label: "Paint", refused: { reason: "peer", clientId: "peer" } }
     ]);
   });
 
-  test("a remote global fill refuses only the steps over the pixels it filled", () => {
-    const doc = createDocument();
-    doc.paintPixels([{ x: 0, y: 0 }], kRed);
-    doc.paintPixels([{ x: 3, y: 3 }], kBlue);
+  test("a peer edit refuses only the steps over what it wrote", () => {
+    const cases: [PixelCommand, undoCount: number][] = [
+      [command("global-fill", { fromColor: BLUE, toColor: gray(1) }), 1],
+      [command("resized", { size: { x: 8, y: 2 } }), 0],
+      [command("texture-replaced", { size: { x: 1, y: 1 }, pixels: new Uint8Array(4) }), 0]
+    ];
+    for (const [edit, undoCount] of cases) {
+      const document = new HistoryDocument();
+      document.paintPixels([{ x: 0, y: 0 }], RED);
+      document.paintPixels([{ x: 3, y: 3 }], BLUE);
+      document.receive(edit);
 
-    doc.applyRemoteCommand({
-      action: "global-fill",
-      metadata: { fromColor: kBlue, toColor: kRed }
-    }, "peer");
+      assert.equal(document.state.undoCount, undoCount, edit.action);
+      assert.equal(document.state.refused.length, 2 - undoCount, edit.action);
+    }
 
-    assert.equal(doc.state.undoCount, 1);
-    assert.equal(doc.state.refused.length, 1);
-  });
-
-  test("a remote resize or texture replacement refuses the steps over pixels", () => {
-    const resized = createDocument();
-    resized.paintPixels([{ x: 0, y: 0 }], kRed);
-    const replaced = createDocument();
-    replaced.paintPixels([{ x: 0, y: 0 }], kRed);
-
-    resized.applyRemoteCommand({
-      action: "resized",
-      metadata: { size: { x: 8, y: 2 } }
-    });
-    replaced.applyRemoteCommand({
-      action: "texture-replaced",
-      metadata: {
-        size: { x: 1, y: 1 },
-        pixels: new Uint8Array([10, 20, 30, 255])
-      }
-    });
-
-    assert.deepEqual(
-      [resized.canUndo, resized.state.refused.length],
-      [false, 1]
-    );
-    assert.deepEqual(
-      [replaced.canUndo, replaced.state.refused.length],
-      [false, 1]
-    );
-  });
-
-  test("a peer edit to a saved UV net refuses only the steps on that net", () => {
-    const doc = createDocument();
-    const caps = {
-      id: "caps",
-      name: "Caps",
-      rows: [[["top", "bottom"]]]
-    };
-    doc.saveUvNet(caps);
-    doc.saveUvNet({ ...caps, id: "sides" });
-    doc.changeDefaultUvNet("sides");
-
-    doc.applyRemoteCommand({
-      action: "uv-net-saved",
-      metadata: { net: { ...caps, name: "Peer caps" } }
-    }, "peer");
-    doc.applyRemoteCommand({
-      action: "uv-net-saved",
-      metadata: { net: { ...caps, id: "default" } }
-    }, "peer");
-
-    assert.equal(doc.state.undoCount, 2);
-    assert.deepEqual(doc.state.refused, [
-      { label: "Save UV net", refused: { reason: "peer", clientId: "peer" } }
-    ]);
+    const document = new HistoryDocument();
+    document.saveUvNet(kCaps);
+    document.saveUvNet({ ...kCaps, id: "sides" });
+    document.changeDefaultUvNet("sides");
+    document.receive(command("uv-net-saved", { net: { ...kCaps, name: "Peer caps" } }));
+    document.receive(command("uv-net-saved", { net: { ...kCaps, id: "default" } }));
+    assert.equal(document.state.undoCount, 2);
+    assert.deepEqual(document.state.refused.map(({ label }) => label), ["Save UV net"]);
   });
 
   test("a peer deleting a UV region refuses the steps that edited it", () => {
-    const doc = createDocument();
-    const region = doc.uv.create({ width: 2, height: 2 });
-    doc.uv.move(region.id, { x: 1, y: 1, width: 2, height: 2 });
+    const document = new HistoryDocument();
+    const { id } = document.uv.create({ width: 2, height: 2 });
+    document.uv.move(id, kMoved);
+    document.receive(command("uv-region-deleted", { id }));
 
-    doc.applyRemoteCommand({ action: "uv-region-deleted", metadata: { id: region.id } });
-
-    assert.equal(doc.undo(), false);
-    assert.deepEqual(doc.state.refused.map(({ refused }) => refused.reason), ["peer", "peer"]);
+    assert.equal(document.history.undo("pixels"), false);
+    assert.deepEqual(document.refusals(), ["peer", "peer"]);
   });
 
   test("a snapshot load refuses the pixel, UV, normal map and palette steps it changed", () => {
-    const doc = createDocument();
-    doc.uv.create({ width: 2, height: 2 });
-    doc.paintPixels([{ x: 0, y: 0 }], kRed);
-    doc.enableNormalMap();
-    doc.changePaletteColor(0, kBlue);
-
-    doc.loadSnapshot({
+    const document = new HistoryDocument();
+    document.uv.create({ width: 2, height: 2 });
+    document.paintPixels([{ x: 0, y: 0 }], RED);
+    document.enableNormalMap();
+    document.changePaletteColor(0, BLUE);
+    document.loadSnapshot({
       size: { x: 2, y: 1 },
       pixels: new Uint8ClampedArray(8),
       normalMap: NormalMapConfig.create({ strength: 3 }).toJSON(),
-      palette: ColorPalette.create().withColor(9, kRed).toJSON()
+      palette: ColorPalette.create().withColor(9, RED).toJSON()
     });
 
-    assert.equal(doc.canUndo, false);
-    assert.equal(doc.state.refused.length, 4);
+    assert.equal(document.state.canUndo, false);
+    assert.equal(document.state.refused.length, 4);
   });
 });
