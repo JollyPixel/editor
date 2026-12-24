@@ -6,12 +6,6 @@ import {
   type ResolvedBlockDefinition
 } from "@jolly-pixel/voxel.renderer";
 
-// CONSTANTS
-export const DEFAULT_TEXTURE = {
-  col: 0,
-  row: 0
-};
-
 export function makeBlockDef(
   id: number,
   shapeId: BlockShapeID,
@@ -22,7 +16,7 @@ export function makeBlockDef(
     name: shapeId,
     shapeId,
     faceTextures: {},
-    defaultTexture: DEFAULT_TEXTURE,
+    defaultTexture: { col: 0, row: 0 },
     collidable: true,
     properties: {},
     ...overrides

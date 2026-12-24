@@ -10,40 +10,31 @@ const kCell = {
   layerId: "a",
   position: { x: -3, y: 40, z: -7 }
 };
+const kOther = { ...kCell, layerId: "b" };
 
 describe("VoxelKeySet", () => {
   it("holds each cell once, keyed by layer", () => {
-    const keys = new VoxelKeySet([
-      kCell,
-      kCell,
-      { layerId: "b", position: { x: 0, y: 0, z: 0 } }
-    ]);
+    const keys = new VoxelKeySet([kCell, kCell, kOther]);
 
     assert.equal(keys.cellCount, 2);
-    assert.deepEqual([...keys.cells()], [
-      kCell,
-      { layerId: "b", position: { x: 0, y: 0, z: 0 } }
-    ]);
+    assert.deepEqual([...keys.cells()], [kCell, kOther]);
   });
 
-  it("overlaps on a shared cell of the same layer only", () => {
-    const keys = new VoxelKeySet([kCell]);
-    const neighbour = {
-      layerId: "a",
-      position: { x: -3, y: 40, z: -6 }
-    };
-
-    assert.equal(keys.overlaps(new VoxelKeySet([kCell])), true);
-    assert.equal(keys.overlaps(new VoxelKeySet([{ ...kCell, layerId: "b" }])), false);
-    assert.equal(keys.overlaps(new VoxelKeySet([neighbour])), false);
-  });
-
-  it("a whole layer overlaps every cell of that layer, from either side", () => {
+  it("overlaps on a shared cell or on a whole layer, from either side", () => {
+    const cell = new VoxelKeySet([kCell]);
     const layer = new VoxelKeySet([], ["a"]);
+    const neighbour = { layerId: "a", position: { x: -3, y: 40, z: -6 } };
 
-    assert.equal(layer.overlaps(new VoxelKeySet([kCell])), true);
-    assert.equal(new VoxelKeySet([kCell]).overlaps(layer), true);
-    assert.equal(layer.overlaps(new VoxelKeySet([], ["a"])), true);
-    assert.equal(layer.overlaps(new VoxelKeySet([{ ...kCell, layerId: "b" }], ["c"])), false);
+    for (const [left, right, expected] of [
+      [cell, new VoxelKeySet([kOther, kCell]), true],
+      [cell, new VoxelKeySet([kOther]), false],
+      [cell, new VoxelKeySet([neighbour]), false],
+      [layer, cell, true],
+      [layer, new VoxelKeySet([], ["a"]), true],
+      [layer, new VoxelKeySet([kOther], ["c"]), false]
+    ] as const) {
+      assert.equal(left.overlaps(right), expected);
+      assert.equal(right.overlaps(left), expected);
+    }
   });
 });

@@ -7,29 +7,20 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import {
-  AIR_BLOCK_ID,
   BlocksetList,
   VoxelWorld
 } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
-import {
-  correctVoxelCommand,
-  type VoxelMapNetworkCommand
-} from "../../../src/network/server.ts";
-import { flatPatch } from "../../helpers/voxelPatch.ts";
-
-// CONSTANTS
-const kHeader = {
-  clientId: "A",
-  seq: 4,
-  timestamp: 10
-};
+import { correctVoxelCommand } from "#src/network/server.ts";
+import { mapCommand, patchCommand } from "../../helpers/commands.ts";
 
 function state() {
   const world = new VoxelWorld(16);
+  const position = { x: 1, y: 0, z: 0 };
   world.restoreLayer({ id: "Ground", name: "Ground" });
-  world.placeVoxel("Ground", { position: { x: 1, y: 0, z: 0 }, blockId: 3 });
+  world.placeVoxel("Ground", { position, blockId: 3 });
+  world.placeVoxel("Ground", { position, blockId: 4, flipY: true, merge: true });
 
   return {
     world,
@@ -39,59 +30,33 @@ function state() {
 
 function removal(
   xs: number[],
-  layerId = "Ground"
-): VoxelMapNetworkCommand {
-  return {
-    ...kHeader,
-    action: "voxels-patched",
-    layerId,
-    metadata: flatPatch(xs.flatMap((x) => [x, 0, 0, 0, 0]))
-  };
+  layerId?: string
+) {
+  return patchCommand(xs.flatMap((x) => [x, 0, 0, 0, 0]), { seq: 4 }, layerId);
 }
 
 describe("correctVoxelCommand", () => {
-  test("patches every cell of a refused write back to the server's value", () => {
-    assert.deepStrictEqual(correctVoxelCommand(state(), removal([0, 1]), null), {
-      ...kHeader,
-      action: "voxels-patched",
-      layerId: "Ground",
-      metadata: flatPatch([0, 0, 0, AIR_BLOCK_ID, 0, 1, 0, 0, 3, 0])
-    });
-  });
+  test("patches the refused cells back to the server's value, both shapes included", () => {
+    const merged = [1, 0, 0, 3, 0];
 
-  test("patches only the cells a narrowed write lost", () => {
-    const correction = correctVoxelCommand(state(), removal([0, 1]), removal([0]));
-
-    assert.deepStrictEqual(
-      correction?.action === "voxels-patched" && correction.metadata,
-      flatPatch([1, 0, 0, 3, 0])
+    assert.deepEqual(
+      correctVoxelCommand(state(), removal([0, 1]), null),
+      patchCommand([0, 0, 0, 0, 0, ...merged], { seq: 4 }, "Ground", [1, 4, 16])
     );
-  });
-
-  test("patches the second shape of a merged cell back too", () => {
-    const merged = state();
-    merged.world.placeVoxel("Ground", {
-      position: { x: 1, y: 0, z: 0 },
-      blockId: 4,
-      flipY: true,
-      merge: true
-    });
-
-    const correction = correctVoxelCommand(merged, removal([1]), null);
-
-    assert.deepStrictEqual(
-      correction?.action === "voxels-patched" && correction.metadata,
-      flatPatch([1, 0, 0, 3, 0], [0, 4, 16])
+    assert.deepEqual(
+      correctVoxelCommand(state(), removal([0, 1]), removal([0])),
+      patchCommand(merged, { seq: 4 }, "Ground", [0, 4, 16])
     );
   });
 
   test("returns null for a write to a missing layer or a structural command", () => {
-    assert.strictEqual(correctVoxelCommand(state(), removal([0], "missing"), null), null);
-    assert.strictEqual(correctVoxelCommand(state(), {
-      ...kHeader,
+    const moved = mapCommand({
       action: "layer-moved",
       layerId: "Ground",
       metadata: { rank: "V" }
-    }, null), null);
+    });
+
+    assert.equal(correctVoxelCommand(state(), removal([0], "missing"), null), null);
+    assert.equal(correctVoxelCommand(state(), moved, null), null);
   });
 });

@@ -1,5 +1,8 @@
 // Import Node.js Dependencies
-import { describe, test } from "node:test";
+import {
+  describe,
+  test
+} from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
@@ -7,261 +10,219 @@ import { KeyedCommandArbiter } from "@jolly-pixel/network";
 import {
   BlocksetList,
   VoxelWorld,
-  type VoxelWorldCommandTarget
+  type VoxelLayerCommand,
+  type VoxelWorldCommand
 } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
 import {
   VOXEL_COMMAND_RULES,
-  voxelCommandKey,
   voxelCommandKeys,
   type VoxelMapNetworkCommand
-} from "../../../src/network/server.ts";
+} from "#src/network/server.ts";
 import {
-  templateCommands,
-  voxelSetCmd,
-  worldReplaceCmd,
-  makeAddedCommand
-} from "../../helpers/networkCommands.ts";
+  EMPTY_WORLD,
+  HEADER,
+  mapCommand,
+  ORIGIN,
+  patchCommand,
+  templateCommands
+} from "../../helpers/commands.ts";
 
-function createState(): VoxelWorldCommandTarget {
+// CONSTANTS
+const kWinner = { clientId: "client-B", timestamp: 2_000 };
+const kObject = { id: "obj1", name: "Spawn", ...ORIGIN, visible: true };
+
+function harness() {
+  const arbiter = new KeyedCommandArbiter(VOXEL_COMMAND_RULES);
   const world = new VoxelWorld(16);
   world.restoreLayer({ id: "Ground", name: "Ground" });
-
-  return {
+  world.restoreLayer({ id: "Sky", name: "Sky" });
+  const state = {
     world,
     blocksets: new BlocksetList()
   };
+
+  return {
+    arbiter,
+    world,
+    admitted: (command: VoxelMapNetworkCommand) => arbiter.admit(state, command)?.command ?? null,
+    commit: (command: VoxelMapNetworkCommand) => arbiter.admit(state, command)?.commit()
+  };
 }
 
-function admitted(
-  arbiter: KeyedCommandArbiter<VoxelMapNetworkCommand, VoxelWorldCommandTarget>,
-  command: VoxelMapNetworkCommand,
-  state = createState()
-): VoxelMapNetworkCommand | null {
-  return arbiter.admit(state, command)?.command ?? null;
+function objectMoved(
+  objectId: string,
+  toLayerName: string
+): VoxelLayerCommand {
+  return {
+    action: "object-moved",
+    layerName: "Spawns",
+    metadata: { objectId, toLayerName }
+  };
 }
 
-function commit(
-  arbiter: KeyedCommandArbiter<VoxelMapNetworkCommand, VoxelWorldCommandTarget>,
-  command: VoxelMapNetworkCommand,
-  state = createState()
-): void {
-  const admission = arbiter.admit(state, command);
-  assert.ok(admission);
-  admission.commit();
-}
+test("voxelCommandKeys names what a command writes", () => {
+  const spawns = { layerName: "Spawns" };
+  const cases: [command: VoxelWorldCommand, keys: string[]][] = [
+    [{ action: "object-added", ...spawns, metadata: { object: kObject } }, ["object:obj1"]],
+    [{ action: "object-removed", ...spawns, metadata: { objectId: "obj1" } }, ["object:obj1"]],
+    [
+      { action: "object-updated", ...spawns, metadata: { objectId: "obj1", patch: {} } },
+      ["object:obj1"]
+    ],
+    [objectMoved("obj1", "Props"), ["object:obj1"]],
+    ...templateCommands().map(
+      (command): [VoxelWorldCommand, string[]] => [command, ["template:pair"]]
+    ),
+    [
+      { action: "blockset-added", blockset: { id: "stone", src: "a", tileSize: 16 } },
+      ["blockset:stone"]
+    ],
+    [{ action: "blockset-removed", blocksetId: "stone" }, ["blockset:stone"]],
+    [{ action: "world-rechunked", chunkSize: 32 }, ["chunk-size"]],
+    [{ action: "layer-moved", layerId: "Ground", metadata: { rank: "k" } }, ["layer-order:Ground"]],
+    [{ action: "removed", layerId: "Ground", metadata: {} }, []]
+  ];
+  for (const [command, keys] of cases) {
+    assert.deepEqual(voxelCommandKeys(mapCommand(command)), keys, command.action);
+  }
+  assert.deepEqual(
+    voxelCommandKeys(patchCommand([1, 2, 3, 1, 0, 0, 0, -1, 0, 0])),
+    ["Ground:1,2,3", "Ground:0,0,-1"]
+  );
+});
 
-const kHeader = {
-  clientId: "client-A",
-  seq: 1,
-  timestamp: 1000
-};
-
-describe("VoxelCommandRules — state checks", () => {
-  test("rejects a voxel write to a layer the world does not have", () => {
-    const arbiter = new KeyedCommandArbiter(VOXEL_COMMAND_RULES);
-
-    assert.strictEqual(
-      admitted(arbiter, voxelSetCmd({ layerId: "Missing" })),
-      null
-    );
+describe("VOXEL_COMMAND_RULES against the world", () => {
+  test("admits a layer command only for the layers it needs", () => {
+    const { admitted } = harness();
+    const transform = { rotation: 1, flipX: false, flipZ: false, flipY: false } as const;
+    const added = { name: "Other", rank: "k", options: {} };
+    const cloned = { rank: "k", options: { name: "Copy" } };
+    const cases: [command: VoxelWorldCommand, verdict: boolean][] = [
+      [{ action: "added", layerId: "Other", metadata: added }, true],
+      [{ action: "added", layerId: "Ground", metadata: added }, false],
+      [{ action: "layer-transformed", layerId: "Ground", metadata: transform }, true],
+      [{ action: "layer-transformed", layerId: "Missing", metadata: transform }, false],
+      [{ action: "layer-moved", layerId: "Missing", metadata: { rank: "k" } }, false],
+      [{ action: "cloned", layerId: "Ground", metadata: { ...cloned, cloneId: "Copy" } }, true],
+      [{ action: "cloned", layerId: "Ground", metadata: { ...cloned, cloneId: "Sky" } }, false],
+      [{ action: "cloned", layerId: "Missing", metadata: { ...cloned, cloneId: "Copy" } }, false],
+      [{ action: "merged", layerId: "Ground", metadata: { targetLayerId: "Sky" } }, true],
+      [{ action: "merged", layerId: "Ground", metadata: { targetLayerId: "Ground" } }, false],
+      [{ action: "merged", layerId: "Ground", metadata: { targetLayerId: "Missing" } }, false],
+      [{ action: "merged", layerId: "Missing", metadata: { targetLayerId: "Sky" } }, false]
+    ];
+    for (const [fields, verdict] of cases) {
+      const command = mapCommand(fields);
+      assert.equal(admitted(command), verdict ? command : null, JSON.stringify(fields));
+    }
   });
 
-  test("admits a layer transform only for a layer the world has", () => {
-    const arbiter = new KeyedCommandArbiter(VOXEL_COMMAND_RULES);
-    const transform: VoxelMapNetworkCommand = {
-      ...kHeader,
-      action: "layer-transformed",
-      layerId: "Ground",
-      metadata: { rotation: 1, flipX: false, flipZ: false, flipY: false }
-    };
+  test("refuses a patch that is empty, malformed or on an unknown layer", () => {
+    const { admitted } = harness();
+    const { metadata } = patchCommand([0, 0, 0, 1, 0]) as Extract<
+      VoxelMapNetworkCommand,
+      { action: "voxels-patched"; }
+    >;
 
-    assert.strictEqual(admitted(arbiter, { ...transform, layerId: "Missing" }), null);
-    assert.strictEqual(admitted(arbiter, transform), transform);
+    assert.equal(admitted(patchCommand([])), null);
+    assert.equal(admitted(patchCommand([0, 0, 0, 1, 0], {}, "Missing")), null);
+    for (const broken of [
+      { cells: metadata.cells.slice(0, -1) },
+      { partners: [1, 0] }
+    ]) {
+      assert.equal(admitted(mapCommand({
+        action: "voxels-patched",
+        layerId: "Ground",
+        metadata: { ...metadata, ...broken }
+      })), null);
+    }
   });
 
-  test("rejects a world-replace whose layers cannot be loaded", () => {
-    const arbiter = new KeyedCommandArbiter(VOXEL_COMMAND_RULES);
-    const replace = worldReplaceCmd();
-    assert.strictEqual(replace.action, "world-replace");
-    const broken: VoxelMapNetworkCommand = {
-      ...replace,
-      data: {
-        ...replace.data,
-        layers: JSON.parse("[{}]")
-      }
-    };
-
-    assert.strictEqual(admitted(arbiter, broken), null);
-    assert.strictEqual(admitted(arbiter, replace), replace);
-  });
-
-  test("rejects a template whose voxels cannot be decoded", () => {
-    const arbiter = new KeyedCommandArbiter(VOXEL_COMMAND_RULES);
+  test("refuses a world or a template that cannot be decoded", () => {
+    const { admitted } = harness();
     const [defined] = templateCommands();
     assert.ok(defined.action === "template-defined");
-    const command: VoxelMapNetworkCommand = { ...kHeader, ...defined };
-    const broken: VoxelMapNetworkCommand = {
-      ...command,
-      template: {
-        ...defined.template,
-        palette: []
-      }
-    };
+    const replace = mapCommand({ action: "world-replace", data: EMPTY_WORLD });
+    const define = mapCommand(defined);
 
-    assert.strictEqual(admitted(arbiter, broken), null);
-    assert.strictEqual(admitted(arbiter, command), command);
+    assert.equal(admitted(replace), replace);
+    assert.equal(admitted(define), define);
+    assert.equal(admitted(mapCommand({
+      action: "world-replace",
+      data: { ...EMPTY_WORLD, layers: JSON.parse("[{}]") }
+    })), null);
+    assert.equal(admitted(mapCommand({
+      ...defined,
+      template: { ...defined.template, palette: [] }
+    })), null);
   });
 
   test("admits only a chunk size the voxels fit in", () => {
-    const arbiter = new KeyedCommandArbiter(VOXEL_COMMAND_RULES);
-    const state = createState();
-    state.world.placeVoxel("Ground", {
-      position: { x: 0, y: 4096, z: 0 },
-      blockId: 1
-    });
-    function rechunked(
-      chunkSize: number
-    ): VoxelMapNetworkCommand {
-      return {
-        ...kHeader,
-        action: "world-rechunked",
-        chunkSize
-      };
-    }
+    const { world, admitted } = harness();
+    world.placeVoxel("Ground", { position: { x: 0, y: 4096, z: 0 }, blockId: 1 });
 
-    assert.notStrictEqual(admitted(arbiter, rechunked(32), state), null);
-    assert.strictEqual(admitted(arbiter, rechunked(8), state), null);
-  });
-
-  test("a committed world-replace supersedes every recorded voxel", () => {
-    const arbiter = new KeyedCommandArbiter(VOXEL_COMMAND_RULES);
-    commit(arbiter, voxelSetCmd({ timestamp: 100 }));
-    commit(arbiter, worldReplaceCmd({ clientId: "client-B", timestamp: 500 }));
-
-    assert.strictEqual(
-      admitted(arbiter, voxelSetCmd({ x: 9, y: 9, z: 9, clientId: "client-C", timestamp: 400 })),
-      null
-    );
-    assert.notStrictEqual(
-      admitted(arbiter, voxelSetCmd({ clientId: "client-C", timestamp: 600 })),
-      null
-    );
+    assert.notEqual(admitted(mapCommand({ action: "world-rechunked", chunkSize: 32 })), null);
+    assert.equal(admitted(mapCommand({ action: "world-rechunked", chunkSize: 8 })), null);
   });
 });
 
-describe("VoxelCommandRules", () => {
-  test("keys a voxel command by layer and position", () => {
-    assert.deepStrictEqual(
-      voxelCommandKeys(voxelSetCmd({
-        x: 1,
-        y: 2,
-        z: 3
-      })),
-      ["Ground:1,2,3"]
+describe("VOXEL_COMMAND_RULES between writes", () => {
+  test("narrows an older patch to the cells it wins, partners renumbered", () => {
+    const { admitted, commit } = harness();
+    commit(patchCommand([1, 0, 0, 9, 0], kWinner));
+    const cells = [0, 0, 0, 1, 0, 2, 0, 0, 3, 0];
+
+    assert.deepEqual(
+      admitted(patchCommand(
+        [1, 0, 0, 2, 0, ...cells],
+        {},
+        "Ground",
+        [0, 9, 16, 2, 9, 17]
+      )),
+      patchCommand(cells, {}, "Ground", [1, 9, 17])
     );
+    const uncontested = patchCommand(cells);
+    assert.equal(admitted(uncontested), uncontested);
   });
 
-  test("admits a new layer without a key, and refuses an id the world has", () => {
-    const arbiter = new KeyedCommandArbiter(VOXEL_COMMAND_RULES);
-    const header = {
-      clientId: "client-A",
-      seq: 1,
-      timestamp: 1000
-    };
-    const added: VoxelMapNetworkCommand = { ...makeAddedCommand("Other"), ...header };
+  test("records every cell of a patch, so an older write to any of them loses", () => {
+    const { admitted, commit } = harness();
+    commit(patchCommand([0, 0, 0, 1, 0, 1, 0, 0, 1, 0], kWinner));
 
-    assert.strictEqual(voxelCommandKey(added), null);
-    assert.strictEqual(admitted(arbiter, added), added);
-    assert.strictEqual(admitted(arbiter, { ...makeAddedCommand("Ground"), ...header }), null);
+    assert.equal(admitted(patchCommand([1, 0, 0, 5, 0])), null);
+    assert.equal(admitted(patchCommand([1, 0, 0, 5, 0, 0, 0, 0, 5, 0])), null);
+    assert.notEqual(admitted(patchCommand([2, 0, 0, 5, 0])), null);
   });
 
-  test("keys a layer move by layer, and refuses one for a layer the world lacks", () => {
-    const arbiter = new KeyedCommandArbiter(VOXEL_COMMAND_RULES);
-    const moved: VoxelMapNetworkCommand = {
-      ...kHeader,
-      action: "layer-moved",
-      layerId: "Ground",
-      metadata: { rank: "k" }
-    };
+  test("resolves concurrent moves of one object to a single winner", () => {
+    const { admitted, commit } = harness();
+    commit(mapCommand(objectMoved("obj1", "Props"), kWinner));
 
-    assert.strictEqual(voxelCommandKey(moved), "layer-order:Ground");
-    assert.strictEqual(admitted(arbiter, moved), moved);
-    assert.strictEqual(admitted(arbiter, { ...moved, layerId: "Missing" }), null);
+    assert.equal(admitted(mapCommand(objectMoved("obj1", "Deco"))), null);
+    assert.notEqual(admitted(mapCommand(objectMoved("obj2", "Deco"))), null);
   });
 
-  test("refuses a clone onto an existing id or a merge into itself", () => {
-    const arbiter = new KeyedCommandArbiter(VOXEL_COMMAND_RULES);
+  test("a world replacement supersedes every older voxel, once committed or restored", () => {
+    const replace = mapCommand({ action: "world-replace", data: EMPTY_WORLD }, kWinner);
+    const { admitted, commit } = harness();
+    commit(replace);
+    const restored = harness();
+    restored.arbiter.restore(replace, 4);
+    const cells = [9, 9, 9, 1, 0];
 
-    assert.strictEqual(admitted(arbiter, {
-      ...kHeader,
-      action: "cloned",
-      layerId: "Ground",
-      metadata: { cloneId: "Ground", rank: "k", options: { name: "Copy" } }
-    }), null);
-    assert.strictEqual(admitted(arbiter, {
-      ...kHeader,
-      action: "merged",
-      layerId: "Ground",
-      metadata: { targetLayerId: "Ground" }
-    }), null);
+    assert.equal(admitted(patchCommand(cells)), null);
+    assert.notEqual(admitted(patchCommand(cells, { timestamp: 3_000 })), null);
+    assert.equal(restored.admitted(patchCommand(cells, { basis: 2 })), null);
   });
 
-  test("accepts an uncontested command", () => {
-    const arbiter = new KeyedCommandArbiter(VOXEL_COMMAND_RULES);
+  test("a restored write beats an older basis, not a later write", () => {
+    const { arbiter, admitted } = harness();
+    const cells = [0, 0, 0, 1, 0];
+    arbiter.restore(patchCommand(cells, kWinner), 6);
 
-    const uncontested = voxelSetCmd();
-
-    assert.strictEqual(admitted(arbiter, uncontested), uncontested);
-  });
-
-  test("rejects a command losing to a recorded later write", () => {
-    const arbiter = new KeyedCommandArbiter(VOXEL_COMMAND_RULES);
-    const late = voxelSetCmd({
-      clientId: "late",
-      timestamp: 2000
-    });
-
-    assert.strictEqual(admitted(arbiter, late), late);
-    commit(arbiter, late);
-
-    assert.strictEqual(
-      admitted(arbiter, voxelSetCmd({
-        clientId: "early",
-        timestamp: 1000
-      })),
-      null
-    );
-  });
-
-  test("an unrecorded command never poisons its key", () => {
-    const arbiter = new KeyedCommandArbiter(VOXEL_COMMAND_RULES);
-
-    admitted(arbiter, voxelSetCmd({
-      clientId: "late",
-      timestamp: 2000
-    }));
-    const early = voxelSetCmd({
-      clientId: "early",
-      timestamp: 1000
-    });
-
-    assert.strictEqual(admitted(arbiter, early), early);
-  });
-
-  test("different positions do not contend", () => {
-    const arbiter = new KeyedCommandArbiter(VOXEL_COMMAND_RULES);
-
-    commit(arbiter, voxelSetCmd({
-      timestamp: 2000,
-      x: 0
-    }));
-    const other = voxelSetCmd({
-      timestamp: 1000,
-      x: 1
-    });
-
-    assert.strictEqual(admitted(arbiter, other), other);
+    assert.equal(admitted(patchCommand(cells, { basis: 5 })), null);
+    assert.notEqual(admitted(patchCommand(cells, { ...HEADER, timestamp: 1 })), null);
   });
 });

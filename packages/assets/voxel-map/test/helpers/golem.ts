@@ -1,89 +1,54 @@
 // Import Third-party Dependencies
-import { GOLEM_KINDS as PIXEL_ART_GOLEM_KINDS } from "@jolly-pixel/asset.pixel-art/golem";
-import {
-  TestStudio,
-  type TestRoom
-} from "@jolly-pixel/golem.kit/testing";
+import { TestStudio } from "@jolly-pixel/golem.kit/testing";
+import type { ResolvedTileRef, VoxelWorldCommand } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
 import {
+  blocksetAsset,
   blocksetAssetKind,
   voxelMapAssetKind
 } from "#src/index.ts";
-import {
-  GOLEM_KINDS,
-  type VoxelMapAsset
-} from "#src/golem/index.ts";
-
-export interface Field {
-  studio: TestStudio;
-  map: VoxelMapAsset;
-  room: TestRoom;
-  blocksetId: string;
-}
-
-export function golemStudio(): TestStudio {
-  return new TestStudio({
-    kinds: [...GOLEM_KINDS, ...PIXEL_ART_GOLEM_KINDS]
-  });
-}
+import { GOLEM_KINDS } from "#src/golem/index.ts";
+import { makeResolvedBlockDef } from "./blocks.ts";
 
 export async function defineBlock(
   studio: TestStudio,
   path: string,
-  name = "stone"
-): Promise<string> {
+  name = "stone",
+  faceTextures: Record<string, ResolvedTileRef> = {}
+) {
   const { id } = studio.host(path, blocksetAssetKind());
   const blockset = await studio.open(id, "blockset");
   await blockset.apply([
     {
       action: "block-defined",
-      block: {
-        id: 1,
-        name,
-        shapeId: "cube",
-        faceTextures: {},
-        collidable: true,
-        properties: {}
-      }
+      block: makeResolvedBlockDef(1, "cube", { name, faceTextures })
     }
   ]);
   await blockset.settled();
 
-  return id;
+  return blockset;
 }
 
 export function blocksetAdded(
   id: string,
   slot: number,
   assetId: string
-) {
+): VoxelWorldCommand {
   return {
     action: "blockset-added",
-    blockset: {
-      id,
-      slot,
-      asset: {
-        id: assetId,
-        kind: "blockset"
-      }
-    }
+    blockset: { id, slot, asset: blocksetAsset(assetId) }
   };
 }
 
-export async function openField(): Promise<Field> {
-  const studio = golemStudio();
-  const hosted = studio.host("maps/field.voxelmap.json", voxelMapAssetKind());
-  const blocksetId = await defineBlock(studio, "maps/field.blockset.json");
-  const map = await studio.open(hosted.id, "voxelmap");
-  await map.apply([blocksetAdded("default", 0, blocksetId)]);
+export async function openField() {
+  const studio = new TestStudio({ kinds: GOLEM_KINDS });
+  const { id, room } = studio.host("maps/field.voxelmap.json", voxelMapAssetKind());
+  const blockset = await defineBlock(studio, "maps/field.blockset.json");
+  const map = await studio.open(id, "voxelmap");
+  await map.apply([blocksetAdded("default", 0, blockset.id)]);
   await map.addLayer({ name: "Ground" });
   await map.settled();
 
-  return {
-    studio,
-    map,
-    room: hosted.room,
-    blocksetId
-  };
+  return { studio, map, room };
 }

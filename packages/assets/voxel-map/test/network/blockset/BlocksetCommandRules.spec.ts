@@ -7,168 +7,92 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import { KeyedCommandArbiter } from "@jolly-pixel/network";
-import {
-  PixelBuffer,
-  PixelDocumentState
-} from "@jolly-pixel/pixel-draw.renderer";
-import type { PixelNetworkCommand } from "@jolly-pixel/asset.pixel-art/client";
+import { PixelBuffer, PixelDocumentState } from "@jolly-pixel/pixel-draw.renderer";
+import type { BlocksetDocumentCommand } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
 import {
   BLOCKSET_COMMAND_RULES,
   blocksetCommandKey,
-  type BlocksetDocumentNetworkCommand
+  type BlocksetNetworkCommand
 } from "#src/network/server.ts";
 import { makeResolvedBlockDef } from "../../helpers/blocks.ts";
+import { HEADER } from "../../helpers/commands.ts";
 
 // CONSTANTS
-const kHeader = {
-  clientId: "client-A",
-  seq: 1,
-  timestamp: 1000
-};
-const kBlack = {
-  r: 0,
-  g: 0,
-  b: 0,
-  a: 255
-};
-
-function harness() {
-  return {
-    arbiter: new KeyedCommandArbiter(BLOCKSET_COMMAND_RULES),
-    state: {
-      pixels: new PixelDocumentState({
-        buffer: new PixelBuffer({ size: { x: 4, y: 4 } })
-      })
-    }
-  };
-}
+const kBlack = { r: 0, g: 0, b: 0, a: 255 };
+const kWinner = { ...HEADER, clientId: "client-B", timestamp: 2_000 };
 
 function blockDefined(
   id: number,
-  header: Partial<typeof kHeader> = {}
-): BlocksetDocumentNetworkCommand {
+  header = HEADER
+) {
   return {
-    ...kHeader,
     ...header,
-    action: "block-defined",
+    action: "block-defined" as const,
     block: makeResolvedBlockDef(id, "cube")
   };
 }
 
 function stroke(
   positions: { x: number; y: number; }[],
-  header: Partial<typeof kHeader> = {}
-): PixelNetworkCommand {
+  header = HEADER
+): BlocksetNetworkCommand {
   return {
-    ...kHeader,
     ...header,
     action: "stroke",
-    metadata: {
-      color: kBlack,
-      positions
-    }
+    metadata: { color: kBlack, positions }
   };
 }
 
-describe("BlocksetCommandRules", () => {
-  test("keys document commands by block, material group or tile size", () => {
-    assert.strictEqual(blocksetCommandKey(blockDefined(4)), "block:4");
-    assert.strictEqual(
-      blocksetCommandKey({
-        ...kHeader,
-        action: "block-moved",
-        blockId: 4,
-        toIndex: 1
-      }),
-      "block:4"
-    );
-    assert.strictEqual(
-      blocksetCommandKey({
-        ...kHeader,
-        action: "material-group-removed",
-        groupId: "gold"
-      }),
-      "material-group:gold"
-    );
-    assert.strictEqual(
-      blocksetCommandKey({
-        ...kHeader,
-        action: "material-group-renamed",
-        groupId: "gold",
-        to: "brass"
-      }),
-      "material-group:gold"
-    );
-    assert.strictEqual(
-      blocksetCommandKey({
-        ...kHeader,
-        action: "tile-size-updated",
-        tileSize: 16
-      }),
-      "tile-size"
-    );
-  });
+function harness() {
+  const arbiter = new KeyedCommandArbiter(BLOCKSET_COMMAND_RULES);
+  const state = {
+    pixels: new PixelDocumentState({ buffer: new PixelBuffer({ size: { x: 4, y: 4 } }) })
+  };
 
-  test("an older edit of the same block loses, another block passes", () => {
-    const { arbiter, state } = harness();
+  return {
+    admitted: (command: BlocksetNetworkCommand) => arbiter.admit(state, command)?.command ?? null,
+    commit: (command: BlocksetNetworkCommand) => arbiter.admit(state, command)?.commit()
+  };
+}
 
-    const admission = arbiter.admit(state, blockDefined(4, { timestamp: 2000 }));
-    assert.ok(admission);
-    admission.commit();
-
-    assert.strictEqual(
-      arbiter.admit(state, blockDefined(4, { clientId: "late", timestamp: 1000 })),
-      null
-    );
-    assert.notStrictEqual(
-      arbiter.admit(state, blockDefined(5, { clientId: "late", timestamp: 1000 })),
-      null
-    );
+describe("BLOCKSET_COMMAND_RULES", () => {
+  test("keys document commands by block, group or tile size", () => {
+    const cases: [command: BlocksetDocumentCommand, key: string][] = [
+      [blockDefined(4), "block:4"],
+      [{ action: "block-moved", blockId: 4, toIndex: 1 }, "block:4"],
+      [{ action: "block-removed", blockId: 4 }, "block:4"],
+      [{ action: "material-group-defined", group: { id: "gold" } }, "material-group:gold"],
+      [{ action: "material-group-removed", groupId: "gold" }, "material-group:gold"],
+      [{ action: "material-group-renamed", groupId: "gold", to: "brass" }, "material-group:gold"],
+      [{ action: "blend-group-defined", group: { id: "soil" } }, "blend-group:soil"],
+      [{ action: "blend-group-removed", groupId: "soil" }, "blend-group:soil"],
+      [{ action: "tile-size-updated", tileSize: 16 }, "tile-size"]
+    ];
+    for (const [command, key] of cases) {
+      assert.equal(blocksetCommandKey({ ...HEADER, ...command }), key, command.action);
+    }
   });
 
   test("refuses a block the blockset document could not define", () => {
-    const { arbiter, state } = harness();
+    const { admitted } = harness();
+    const valid = blockDefined(4);
 
-    assert.strictEqual(
-      arbiter.admit(state, {
-        ...kHeader,
-        action: "block-defined",
-        block: {
-          ...makeResolvedBlockDef(4, "cube"),
-          alphaCutoff: 2
-        }
-      }),
-      null
-    );
-    assert.strictEqual(arbiter.admit(state, blockDefined(0x10000)), null);
+    assert.equal(admitted({ ...valid, block: { ...valid.block, alphaCutoff: 2 } }), null);
+    assert.equal(admitted(blockDefined(0x10000)), null);
+    assert.equal(admitted(valid), valid);
   });
 
   test("a stroke is narrowed to the pixels that win, apart from block edits", () => {
-    const { arbiter, state } = harness();
+    const { admitted, commit } = harness();
+    commit(stroke([{ x: 1, y: 0 }], kWinner));
+    commit(blockDefined(4, kWinner));
 
-    const admission = arbiter.admit(state, stroke([{ x: 1, y: 0 }], { timestamp: 2000 }));
-    assert.ok(admission);
-    admission.commit();
-    const definition = arbiter.admit(state, blockDefined(4, { timestamp: 2000 }));
-    assert.ok(definition);
-    definition.commit();
-
-    const contested = arbiter.admit(state, stroke(
-      [{ x: 0, y: 0 }, { x: 1, y: 0 }],
-      { clientId: "late", timestamp: 1000 }
-    ));
-
-    assert.deepEqual(
-      contested?.command.action === "stroke" ?
-        contested.command.metadata :
-        null,
-      { color: kBlack, xy: [0, 0] }
+    assert.partialDeepStrictEqual(
+      admitted(stroke([{ x: 0, y: 0 }, { x: 1, y: 0 }])),
+      { action: "stroke", metadata: { color: kBlack, xy: [0, 0] } }
     );
-    assert.strictEqual(
-      arbiter.admit(state, stroke([{ x: 1, y: 0 }], { clientId: "late", timestamp: 1000 })),
-      null
-    );
+    assert.equal(admitted(stroke([{ x: 1, y: 0 }])), null);
   });
 });

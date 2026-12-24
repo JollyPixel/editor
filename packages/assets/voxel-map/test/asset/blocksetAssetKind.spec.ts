@@ -1,257 +1,193 @@
 // Import Node.js Dependencies
-import { describe, test } from "node:test";
+import {
+  describe,
+  test
+} from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import type * as EventStore from "@jolly-pixel/event-store";
-import {
-  ASSET_CREATED,
-  ASSET_DELETED,
-  foldAssetEvent,
-  type AssetEventData
-} from "@jolly-pixel/asset-server";
-import { roomBinding } from "@jolly-pixel/asset-server/testing";
-import { NormalMapConfig } from "@jolly-pixel/pixel-draw.renderer";
+import { PIXEL_COMMAND_ACTIONS } from "@jolly-pixel/asset.pixel-art/client";
+import { SchemaParser } from "@jolly-pixel/network";
+import { decodePngPixels, NormalMapConfig } from "@jolly-pixel/pixel-draw.renderer";
+import { BLOCKSET_DOCUMENT_COMMAND_ACTIONS } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
 import {
-  createBlocksetFile,
-  BLOCKSET_FILE,
-  encodeBlocksetFile,
   BLOCKSET_COMMAND,
   BLOCKSET_EXTENSION,
   BLOCKSET_KIND,
   blocksetAssetKind,
-  type BlocksetFile
+  createBlocksetFile,
+  encodeBlocksetFile
 } from "#src/index.ts";
-import { type BlocksetNetworkCommand, type BlocksetSnapshot } from "#src/network/server.ts";
+import {
+  blocksetSnapshotSchema,
+  type BlocksetNetworkCommand,
+  type BlocksetSnapshot
+} from "#src/network/server.ts";
 import { makeBlockDef, makeResolvedBlockDef } from "../helpers/blocks.ts";
+import { HEADER } from "../helpers/commands.ts";
+import { FoldedAsset } from "../helpers/FoldedAsset.ts";
 
 // CONSTANTS
-const kHeader = {
-  clientId: "client-A",
-  seq: 1,
-  timestamp: 1000
+const kNormalMap = NormalMapConfig.create();
+const kStroke: BlocksetNetworkCommand = {
+  ...HEADER,
+  action: "stroke",
+  metadata: {
+    color: { r: 0, g: 0, b: 0, a: 255 },
+    positions: [{ x: 1, y: 1 }]
+  }
 };
-const kBlack = {
-  r: 0,
-  g: 0,
-  b: 0,
-  a: 255
+const kNormalMapToggled: BlocksetNetworkCommand = {
+  ...HEADER,
+  action: "normal-map-toggled",
+  metadata: { config: kNormalMap.toJSON() }
 };
 
-function event(
-  eventType: string,
-  eventData: AssetEventData | BlocksetNetworkCommand | unknown
-): EventStore.Event {
-  return {
-    eventId: 1,
-    assetType: BLOCKSET_KIND,
-    assetId: "asset-1",
-    eventType,
-    eventData,
-    eventVersion: 1,
-    actor: {
-      type: "user",
-      id: "u1"
-    },
-    createdAt: new Date().toISOString()
-  } as EventStore.Event;
-}
-
-function fileEvent(
-  file: BlocksetFile
-): EventStore.Event {
-  const data = encodeBlocksetFile(file);
-
-  return event(ASSET_CREATED, {
-    path: "textures/stone.blockset.json",
-    kind: BLOCKSET_KIND,
-    hash: "h1",
-    size: data.byteLength,
-    content: { type: "inline", data }
-  });
-}
-
-function strokeCommand(
-  header: Partial<typeof kHeader> = {}
-): BlocksetNetworkCommand {
-  return {
-    ...kHeader,
-    ...header,
-    action: "stroke",
-    metadata: {
-      color: kBlack,
-      positions: [{ x: 1, y: 1 }]
-    }
-  };
-}
-
-function blockCommand(
+function blockDefined(
   id: number,
-  header: Partial<typeof kHeader> = {}
+  header: Partial<typeof HEADER> = {}
 ): BlocksetNetworkCommand {
   return {
-    ...kHeader,
+    ...HEADER,
     ...header,
     action: "block-defined",
     block: makeResolvedBlockDef(id, "slope")
   };
 }
 
-function seeded(): BlocksetFile {
-  return createBlocksetFile({
+function seeded() {
+  return new FoldedAsset(blocksetAssetKind()).load(encodeBlocksetFile(createBlocksetFile({
     tileSize: 8,
     size: { x: 16, y: 16 },
     blocks: [makeBlockDef(1, "cube")],
     materialGroups: [{ id: "gold", metalness: 1 }]
-  });
+  })));
 }
 
 describe("blocksetAssetKind", () => {
-  test("declares its kind and claims .blockset.json paths", () => {
+  test("claims .blockset.json paths and the pixel and blockset command stream", () => {
     const handler = blocksetAssetKind();
 
-    assert.strictEqual(handler.kind, BLOCKSET_KIND);
+    assert.equal(handler.kind, BLOCKSET_KIND);
     assert.deepEqual(Object.keys(handler.extensions), [BLOCKSET_EXTENSION]);
-    assert.strictEqual(handler.dependencies, undefined);
+    assert.equal(handler.dependencies, undefined);
+    assert.equal(handler.commands?.eventType, BLOCKSET_COMMAND);
+    assert.deepEqual(
+      handler.commands.protocol.events.toSorted(),
+      [...PIXEL_COMMAND_ACTIONS, ...BLOCKSET_DOCUMENT_COMMAND_ACTIONS].toSorted()
+    );
   });
 
-  test("creates a blank blockset at the configured size", async() => {
-    const handler = blocksetAssetKind({
+  test("creates a blank blockset at the configured size", () => {
+    const { state } = new FoldedAsset(blocksetAssetKind({
       tileSize: 16,
       defaultGrid: { x: 2, y: 1 }
-    });
-    const file = BLOCKSET_FILE.decode(
-      await handler.serialize(handler.create("asset-1"))
-    );
-
-    assert.equal(file.tileSize, 16);
-    assert.deepEqual(file.pixels.size, { x: 32, y: 16 });
-    assert.deepEqual(file.blocks, []);
-  });
-
-  test("a lifecycle event loads pixels, blocks and material groups", () => {
-    const handler = blocksetAssetKind();
-    const state = handler.create("asset-1");
-
-    foldAssetEvent(handler, state, fileEvent(seeded()));
-
-    assert.deepEqual(state.pixels.buffer.size(), { x: 16, y: 16 });
-    assert.equal(state.document.tileSize, 8);
-    assert.equal(state.document.blocks.get(1)?.shapeId, "cube");
-    assert.equal(state.document.materialGroups.get("gold")?.metalness, 1);
-  });
-
-  test("a delete empties the blockset and keeps its sizes", () => {
-    const handler = blocksetAssetKind({ tileSize: 32 });
-    const state = handler.create("asset-1");
-    foldAssetEvent(handler, state, fileEvent(seeded()));
-    state.pixels.buffer.drawPixels(
-      [{ x: 1, y: 1 }],
-      {
-        r: 255,
-        g: 0,
-        b: 0,
-        a: 255
-      }
-    );
-
-    foldAssetEvent(handler, state, event(ASSET_DELETED, {
-      path: "textures/stone.blockset.json",
-      kind: BLOCKSET_KIND
     }));
 
-    assert.deepEqual(state.pixels.buffer.size(), { x: 16, y: 16 });
-    assert.deepEqual(
-      state.pixels.buffer.pixels(),
-      new Uint8ClampedArray(16 * 16 * 4)
-    );
-    assert.equal(state.document.tileSize, 8);
+    assert.equal(state.document.tileSize, 16);
+    assert.deepEqual(state.pixels.buffer.size(), { x: 32, y: 16 });
     assert.equal(state.document.blocks.size, 0);
-    assert.equal(state.document.materialGroups.size, 0);
   });
 
-  test("pixel and block commands both fold and survive serialization", async() => {
-    const handler = blocksetAssetKind();
-    const state = handler.create("asset-1");
-    foldAssetEvent(handler, state, fileEvent(seeded()));
+  test("a load fills the blockset and a delete empties it, keeping its sizes", () => {
+    const asset = seeded();
+    const { document, pixels } = asset.state;
 
-    foldAssetEvent(handler, state, event(BLOCKSET_COMMAND, strokeCommand()));
-    foldAssetEvent(handler, state, event(BLOCKSET_COMMAND, blockCommand(3, { seq: 2 })));
-    foldAssetEvent(handler, state, event(BLOCKSET_COMMAND, {
-      ...kHeader,
-      seq: 3,
-      action: "tile-size-updated",
-      tileSize: 16
-    }));
+    assert.deepEqual(pixels.buffer.size(), { x: 16, y: 16 });
+    assert.equal(document.tileSize, 8);
+    assert.equal(document.blocks.get(1)?.shapeId, "cube");
+    assert.equal(document.materialGroups.get("gold")?.metalness, 1);
 
-    const file = BLOCKSET_FILE.decode(await handler.serialize(state));
-    const restored = handler.create("asset-1");
-    foldAssetEvent(handler, restored, fileEvent(file));
+    asset.command(kStroke).command(kNormalMapToggled).delete();
 
-    assert.deepEqual(restored.pixels.buffer.samplePixel(1, 1), [0, 0, 0, 255]);
-    assert.equal(restored.document.tileSize, 16);
+    assert.deepEqual(asset.state.pixels.buffer.size(), { x: 16, y: 16 });
+    assert.deepEqual(asset.state.pixels.buffer.pixels(), new Uint8ClampedArray(16 * 16 * 4));
+    assert.equal(asset.state.pixels.normalMap, null);
+    assert.equal(document.tileSize, 8);
+    assert.equal(document.blocks.size, 0);
+    assert.equal(document.materialGroups.size, 0);
+  });
+
+  test("pixel, normal map and document commands fold and survive serialization", async() => {
+    const zone = { regionId: "block-1", settings: { strength: 4 } };
+    const asset = seeded()
+      .command(kStroke)
+      .command(kNormalMapToggled)
+      .command({ ...HEADER, action: "normal-map-zone-set", metadata: { zone, index: 0 } })
+      .command(blockDefined(3))
+      .command({ ...HEADER, action: "tile-size-updated", tileSize: 16 });
+
+    const { document, pixels } = (await asset.reloaded()).state;
+
+    assert.deepEqual(pixels.buffer.samplePixel(1, 1), [0, 0, 0, 255]);
+    assert.deepEqual(pixels.normalMap?.toJSON(), kNormalMap.withZone(zone).toJSON());
+    assert.equal(document.tileSize, 16);
     assert.deepEqual(
-      [...restored.document.blocks].map(({ id, shapeId }) => [id, shapeId]),
+      Array.from(document.blocks, ({ id, shapeId }) => [id, shapeId]),
       [[1, "cube"], [3, "slope"]]
     );
   });
 
-  test("normal map commands fold into the pixels and survive serialization", async() => {
-    const handler = blocksetAssetKind();
-    const state = handler.create("asset-1");
-    foldAssetEvent(handler, state, fileEvent(seeded()));
+  test("folds a past texture replacement stored as base64", () => {
+    const { state } = seeded().command({
+      ...HEADER,
+      action: "texture-replaced",
+      metadata: { size: { x: 1, y: 1 }, pixels: "CQgH/w==" }
+    });
 
-    foldAssetEvent(handler, state, event(BLOCKSET_COMMAND, {
-      ...kHeader,
-      action: "normal-map-toggled",
-      metadata: {
-        config: NormalMapConfig.create().toJSON()
-      }
-    }));
-    foldAssetEvent(handler, state, event(BLOCKSET_COMMAND, {
-      ...kHeader,
-      seq: 2,
-      action: "normal-map-zone-set",
-      metadata: {
-        zone: { regionId: "block-1", settings: { strength: 4 } },
-        index: 0
-      }
-    }));
-
-    const expected = NormalMapConfig.create()
-      .withZone({ regionId: "block-1", settings: { strength: 4 } })
-      .toJSON();
-    const file = BLOCKSET_FILE.decode(await handler.serialize(state));
-    assert.deepEqual(file.pixels.normalMap, expected);
-
-    const restored = handler.create("asset-1");
-    foldAssetEvent(handler, restored, fileEvent(file));
-    assert.deepEqual(restored.pixels.normalMap?.toJSON(), expected);
+    assert.deepEqual([...state.pixels.buffer.pixels()], [9, 8, 7, 255]);
   });
 
-  test("live() snapshots carry the normal map settings", async() => {
-    const handler = blocksetAssetKind();
-    const state = handler.create("asset-1");
-    foldAssetEvent(handler, state, fileEvent(seeded()));
-    state.pixels.apply({
-      action: "normal-map-toggled",
-      metadata: { config: NormalMapConfig.create().toJSON() }
+  test("ignores a command payload the protocol rejects", () => {
+    const { state } = seeded()
+      .command({ ...HEADER, action: "block-defined", block: { id: "3" } })
+      .command(null);
+
+    assert.deepEqual(Array.from(state.document.blocks, ({ id }) => id), [1]);
+  });
+
+  test("live() snapshots the document and its pixels, encoded as a PNG when asked", async() => {
+    const asset = seeded().command(kStroke).command(kNormalMapToggled);
+    const live = asset.live();
+
+    const { pixels: plain, ...plainFields } = live.snapshot() as BlocksetSnapshot;
+    const encoded = await live.encodeSnapshot?.() as BlocksetSnapshot;
+    const { pixels, ...fields } = encoded;
+
+    assert.ok(new SchemaParser(blocksetSnapshotSchema).parse(encoded).ok);
+    assert.deepEqual(plainFields, asset.state.document.toJSON());
+    assert.deepEqual(fields, plainFields);
+    assert.deepEqual([plain.size, pixels.size], [{ x: 16, y: 16 }, { x: 16, y: 16 }]);
+    assert.deepEqual(plain.normalMap, kNormalMap.toJSON());
+    assert.deepEqual(pixels.normalMap, kNormalMap.toJSON());
+    assert.ok(!(pixels.pixels instanceof Uint8Array));
+    assert.deepEqual(
+      [...await decodePngPixels(pixels.pixels, pixels.size)],
+      [...asset.state.pixels.buffer.pixels()]
+    );
+  });
+
+  test("live() arbitrates a block collision by timestamp", () => {
+    const live = seeded().live();
+    live.arbitrate(blockDefined(3, { timestamp: 2_000 }))?.commit?.();
+
+    assert.equal(live.arbitrate(blockDefined(3, { clientId: "late" })), null);
+    assert.notEqual(live.arbitrate(blockDefined(4, { clientId: "late" })), null);
+  });
+
+  test("live() corrects a refused stroke in place and leaves block commands to a snapshot", () => {
+    const asset = seeded();
+    const { correct } = asset.live();
+
+    const correction = correct?.(kStroke, null);
+
+    assert.equal(correction?.action, "select-edit");
+    assert.deepEqual(correction.metadata, {
+      xy: [1, 1],
+      rgba: [...asset.state.pixels.buffer.samplePixel(1, 1)]
     });
-    assert.ok(handler.commands);
-    assert.ok(handler.commands.live);
-    const protocol = handler.commands.live(roomBinding({
-      kind: BLOCKSET_KIND,
-      state
-    }));
-    const expected = NormalMapConfig.create().toJSON();
-
-    const snapshot = protocol.snapshot() as BlocksetSnapshot;
-    assert.ok(protocol.encodeSnapshot);
-    const encoded = await protocol.encodeSnapshot() as BlocksetSnapshot;
-
-    assert.deepEqual(snapshot.pixels.normalMap, expected);
-    assert.deepEqual(encoded.pixels.normalMap, expected);
+    assert.equal(correct?.(blockDefined(3), null), null);
   });
 });

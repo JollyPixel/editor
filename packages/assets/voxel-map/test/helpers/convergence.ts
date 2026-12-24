@@ -1,88 +1,57 @@
-// Import Node.js Dependencies
-import assert from "node:assert/strict";
-
 // Import Third-party Dependencies
-import { LiveAssetRoom } from "@jolly-pixel/asset-server/testing";
+import { LiveAssetRoom, mockAssetRoom } from "@jolly-pixel/asset-server/testing";
 import {
   rankBetween,
   VoxelDocument,
+  type VoxelWorld,
+  type VoxelWorldCommand,
   type VoxelWorldJSON
 } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
-import { voxelMapAssetKind, type VoxelMapState } from "../../src/index.ts";
-import { VoxelSyncClient } from "../../src/network/client.ts";
-import type { VoxelMapNetworkCommand } from "../../src/network/voxelMap/types.ts";
-import { createMockRoom } from "./room.ts";
-import { makeAddedCommand } from "./networkCommands.ts";
+import { voxelMapAssetKind } from "#src/index.ts";
+import { VoxelSyncClient } from "#src/network/client.ts";
+import type { VoxelMapNetworkCommand } from "#src/network/voxelMap/types.ts";
+import { mapCommand, ORIGIN } from "./commands.ts";
 import { flatPatch } from "./voxelPatch.ts";
 
-// CONSTANTS
-const kOrigin = {
-  x: 0,
-  y: 0,
-  z: 0
-};
-
 export function layerNames(
-  document: { world: { layers(): readonly { name: string; }[]; }; }
+  { world }: { world: VoxelWorld; }
 ): string[] {
-  return document.world.layers().map((layer) => layer.name);
-}
-
-export function readWorld(
-  target: { save?: () => VoxelWorldJSON; toJSON?: () => VoxelWorldJSON; }
-): unknown {
-  const json = target.save?.() ?? target.toJSON?.();
-  assert.ok(json);
-
-  return json.layers;
-}
-
-export function moveToTop(
-  state: VoxelMapState,
-  layerId: string
-): VoxelMapNetworkCommand {
-  return {
-    action: "layer-moved",
-    layerId,
-    metadata: { rank: rankBetween(state.world.layers()[0].rank, null) },
-    ...header("A", 4)
-  };
-}
-
-export function peerPatch(
-  state: VoxelMapState,
-  layerName: string,
-  blockId: number,
-  position = kOrigin
-): VoxelMapNetworkCommand {
-  const layer = state.world.findLayer(layerName);
-  assert.ok(layer);
-
-  return {
-    action: "voxels-patched",
-    layerId: layer.id,
-    metadata: flatPatch([position.x, position.y, position.z, blockId, 0]),
-    ...header("A", 4)
-  };
+  return world.layers().map(({ name }) => name);
 }
 
 export async function convergenceSetup() {
   const server = new LiveAssetRoom(voxelMapAssetKind({ chunkSize: 16 }));
-  for (const [index, name] of ["L3", "L2", "L1"].entries()) {
-    await server.receive("A", {
-      ...makeAddedCommand(name),
-      ...header("A", index + 1)
+  const { world } = server.state;
+  let peerSeq = 0;
+
+  async function peer(
+    command: VoxelWorldCommand
+  ): Promise<void> {
+    peerSeq++;
+    await server.receive("A", mapCommand(command, {
+      clientId: "A",
+      seq: peerSeq,
+      timestamp: peerSeq
+    }));
+  }
+
+  for (const name of ["L3", "L2", "L1"]) {
+    await peer({
+      action: "added",
+      layerId: name,
+      metadata: {
+        name,
+        rank: rankBetween(world.layers()[0]?.rank ?? null, null),
+        options: {}
+      }
     });
   }
 
-  const room = createMockRoom("B");
+  const room = mockAssetRoom<VoxelMapNetworkCommand, VoxelWorldJSON>("B");
   const document = new VoxelDocument({ chunkSize: 16 });
-  const { edits } = new VoxelSyncClient({
-    room,
-    document
-  });
+  const { edits } = new VoxelSyncClient({ room, document });
 
   function deliver(): void {
     for (const message of server.take<VoxelWorldJSON>("B")) {
@@ -98,25 +67,26 @@ export async function convergenceSetup() {
     room,
     document,
     edits,
+    peer,
+    peerPatch: (layerId: string, blockId: number, { x, y, z } = ORIGIN) => peer({
+      action: "voxels-patched",
+      layerId,
+      metadata: flatPatch([x, y, z, blockId, 0])
+    }),
+    peerMovesToTop: (layerId: string) => peer({
+      action: "layer-moved",
+      layerId,
+      metadata: { rank: rankBetween(world.layers()[0].rank, null) }
+    }),
     deliver,
-    async flush(): Promise<void> {
+    async exchange(): Promise<void> {
       for (const sent of room.sent.splice(0)) {
         await server.receive("B", sent);
       }
       for (; room.resyncs > 0; room.resyncs--) {
         await server.resync("B");
       }
+      deliver();
     }
-  };
-}
-
-export function header(
-  clientId: string,
-  seq: number
-) {
-  return {
-    clientId,
-    seq,
-    timestamp: seq
   };
 }
