@@ -17,7 +17,6 @@ export function suspendWhenHidden(
       suspended = true;
     }
     else if (visible && suspended) {
-      suspended = false;
       loop.start();
     }
   }

@@ -45,24 +45,6 @@ export class RefreshPeriod {
     this.#measured = null;
   }
 
-  lockTo(
-    fixedDelta: number
-  ): number | null {
-    const period = this.measured;
-    if (period === null) {
-      return null;
-    }
-
-    if (period <= fixedDelta) {
-      const periodsPerStep = wholeRatio(fixedDelta, period, kMaxRatioError);
-
-      return periodsPerStep === 0 ? null : fixedDelta / periodsPerStep;
-    }
-    const stepsPerPeriod = wholeRatio(period, fixedDelta, kMaxRatioError);
-
-    return stepsPerPeriod === 0 ? null : fixedDelta * stepsPerPeriod;
-  }
-
   #estimate(): number {
     const previous = this.#measured;
     const reference = previous !== null && this.#describes(previous) ?
@@ -111,6 +93,20 @@ export class RefreshPeriod {
 
     return sorted[Math.floor((count - 1) / 2)];
   }
+}
+
+export function lockPeriod(
+  period: number,
+  fixedDelta: number
+): number | null {
+  if (period <= fixedDelta) {
+    const periodsPerStep = wholeRatio(fixedDelta, period, kMaxRatioError);
+
+    return periodsPerStep === 0 ? null : fixedDelta / periodsPerStep;
+  }
+  const stepsPerPeriod = wholeRatio(period, fixedDelta, kMaxRatioError);
+
+  return stepsPerPeriod === 0 ? null : fixedDelta * stepsPerPeriod;
 }
 
 export function wholeRatio(

@@ -83,6 +83,12 @@ const kCases: CadenceCase[] = [
     changes: []
   },
   {
+    name: "display when maxFps leaves a window without any render",
+    options: { maxFps: 0.1 },
+    tapes: [{ durationMs: 8000 }],
+    changes: []
+  },
+  {
     name: "display when a state lasts a single window",
     tapes: [kSteady, { durationMs: 2000, missEvery: 3 }, { durationMs: 6000 }],
     changes: []

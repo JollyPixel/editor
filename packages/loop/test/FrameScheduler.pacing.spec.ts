@@ -38,6 +38,13 @@ describe("Loop.FrameScheduler pacing", () => {
     assert.ok(schedules.every(({ steps, snapped }) => steps === 1 && !snapped));
   });
 
+  test("refreshPeriod is unknown until eight frame deltas are measured", () => {
+    const deltas = jittered(60, 0, 8);
+
+    assert.equal(replay(deltas.slice(1)).scheduler.refreshPeriod, null);
+    assertClose(replay(deltas).scheduler.refreshPeriod, FRAME_60);
+  });
+
   test("refreshPeriod measures the display cadence through missed frames", () => {
     const deltas = jittered(60, 0.5, 64)
       .map((delta, index) => (index % 5 === 0 ? delta * 2 : delta));
