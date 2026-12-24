@@ -17,7 +17,7 @@ describe("LightFalloff", () => {
     for (const falloff of [WIDE, FOCUSED]) {
       assert.equal(LightFalloff.fromName(falloff.name), falloff);
       assert.equal(falloff.brightness(15), 1);
-      assert.equal(falloff.encodeLevel(15), 255);
+      assert.equal(falloff.decodeTexel(packLight(15, 15, 15)), 0xffffffff);
       assert.equal(falloff.brightness(0), 0);
     }
     assert.equal(FOCUSED.name, "focused");

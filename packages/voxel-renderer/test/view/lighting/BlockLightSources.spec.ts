@@ -10,6 +10,7 @@ import { BlockLightSources } from "../../../src/view/lighting/BlockLightSources.
 import { LightFalloff } from "../../../src/view/lighting/LightFalloff.ts";
 import {
   grayLight,
+  LIGHT_OPAQUE,
   packLight
 } from "../../../src/view/lighting/packedLight.ts";
 import { makeBlockDef } from "../../helpers/blocks.ts";
@@ -44,7 +45,9 @@ function makeSources() {
 describe("BlockLightSources", () => {
   it("blocks light with opaque full cubes only", () => {
     const { sources } = makeSources();
-    const opaque = [kStone, kSlab, kCutout, kLava, 99].filter((id) => sources.isOpaque(id));
+    const opaque = [kStone, kSlab, kCutout, kLava, 99].filter(
+      (id) => (sources.resolveFlags(id) & LIGHT_OPAQUE) !== 0
+    );
     assert.deepEqual(opaque, [kStone, kLava]);
   });
 

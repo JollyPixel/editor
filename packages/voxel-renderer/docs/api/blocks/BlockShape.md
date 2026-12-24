@@ -278,8 +278,8 @@ outside the block, with `u` to the right and `v` up:
 A face samples only the part of the tile it covers: a `pole` side spans `u`
 `0.375` to `0.625`, a `slabBottom` side spans `v` `0` to `0.5`. One texture
 therefore continues across neighbouring blocks of different shapes.
-`projectFaceUv(face, vertex)` and `faceUvs(face, vertices)` compute the
-projection. Pass explicit `uvs` to repeat or rotate a tile on purpose.
+`faceUvs(face, vertices)` computes the projection. Pass explicit `uvs` to repeat
+or rotate a tile on purpose.
 
 ## Slanted faces
 

@@ -31,10 +31,6 @@ export class InspectedChunkRegistry {
     yield* this.#entries.values();
   }
 
-  get size(): number {
-    return this.#entries.size;
-  }
-
   register(
     key: string,
     meshes: readonly THREE.Mesh[],

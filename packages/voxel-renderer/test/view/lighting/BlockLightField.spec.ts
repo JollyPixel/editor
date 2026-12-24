@@ -35,10 +35,10 @@ function cellAt(
   field: BlockLightField,
   ...[x, y = 0, z = 0]: [x: number, y?: number, z?: number]
 ): number {
-  const row = new Uint16Array(1);
-  field.copyRow(x, y, z, row);
+  const cell = new Uint16Array(1);
+  field.copyBox(x, y, z, 1, cell);
 
-  return row[0];
+  return cell[0];
 }
 
 function rgbAt(
@@ -109,18 +109,20 @@ describe("BlockLightField", () => {
     assert.equal(field.update().size, 0);
   });
 
-  it("copies a box across chunk borders cell by cell like rows", () => {
+  it("copies a box across chunk borders like single cells", () => {
     const { field, place } = makeLitField({ chunkSize: 4 });
     place({ x: 3, y: 1, z: 1 }, STONE_ID);
     field.update();
     const span = 7;
     const box = new Uint16Array(span ** 3);
     field.copyBox(-2, -1, -3, span, box);
-    const row = new Uint16Array(span);
-    for (let index = 0; index < span ** 2; index++) {
-      field.copyRow(-2, (index % span) - 1, Math.floor(index / span) - 3, row);
-      assert.deepEqual(box.subarray(index * span, (index + 1) * span), row);
-    }
+    const cells = Array.from(box, (_, index) => cellAt(
+      field,
+      (index % span) - 2,
+      (Math.floor(index / span) % span) - 1,
+      Math.floor(index / (span ** 2)) - 3
+    ));
+    assert.deepEqual([...box], cells);
     assert.ok(box.some((cell) => (cell & LIGHT_OPAQUE) !== 0));
   });
 

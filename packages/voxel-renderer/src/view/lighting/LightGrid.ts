@@ -86,16 +86,6 @@ export class LightGrid {
     return x | (y << shift) | (z << (shift * 2));
   }
 
-  worldIndex(
-    x: number,
-    y: number,
-    z: number
-  ): number {
-    const mask = this.mask;
-
-    return this.localIndex(x & mask, y & mask, z & mask);
-  }
-
   * chunksCovering(
     minX: number,
     minY: number,

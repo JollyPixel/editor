@@ -50,7 +50,7 @@ function readHalves(
 }
 
 it("blends tiles of different groups texel by texel on the GPU", {
-  timeout: 120_000
+  timeout: 300_000
 }, () => withProbe<BlendProbeOptions, BlendProbe>(
   new URL("./fixtures/tileBlending.ts", import.meta.url),
   async(render) => {

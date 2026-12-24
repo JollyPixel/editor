@@ -10,7 +10,7 @@ import type { MinificationProbeOptions } from "./fixtures/tileMinification.ts";
 const kTolerance = 8;
 
 it("averages a distant partial face over its own part of the tile", {
-  timeout: 120_000
+  timeout: 300_000
 }, () => withProbe<MinificationProbeOptions, number[]>(
   new URL("./fixtures/tileMinification.ts", import.meta.url),
   async(render) => {

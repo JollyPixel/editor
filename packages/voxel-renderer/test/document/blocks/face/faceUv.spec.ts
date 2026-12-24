@@ -8,8 +8,7 @@ import * as THREE from "three";
 // Import Internal Dependencies
 import {
   faceUvs,
-  faceUvSpan,
-  projectFaceUv
+  faceUvSpan
 } from "../../../../src/document/blocks/face/index.ts";
 import {
   BlockShapeRegistry
@@ -31,7 +30,6 @@ describe("face uvs", () => {
       [FACE.NegY, [0.75, 0, 0.25], [0.25, 0.75]]
     ];
     for (const [face, vertex, uv] of cases) {
-      assert.deepEqual(projectFaceUv(face, vertex), uv, `face ${face}`);
       assert.deepEqual(faceUvs(face, [vertex, vertex]), [uv, uv], `face ${face}`);
     }
   });

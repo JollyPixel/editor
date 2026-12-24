@@ -96,10 +96,6 @@ export class CoarseVoxelWorld implements MeshableWorld {
     return this.#source.chunkSize;
   }
 
-  get scale(): number {
-    return 2 ** this.level;
-  }
-
   layers(): readonly CoarseVoxelLayer[] {
     const sources = this.#source.layers();
     const known = this.#layers;

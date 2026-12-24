@@ -155,30 +155,6 @@ export class BlockLightField {
     );
   }
 
-  copyRow(
-    x: number,
-    y: number,
-    z: number,
-    target: Uint16Array
-  ): void {
-    const { shift, mask } = this.grid;
-    const rowIndex = this.grid.localIndex(0, y & mask, z & mask);
-    let written = 0;
-
-    while (written < target.length) {
-      const cx = (x + written) >> shift;
-      const chunk = this.#resolved(cx, y >> shift, z >> shift);
-      const levels = chunk.levels;
-      const { opaque } = this.#cells(chunk);
-      const end = Math.min(target.length, ((cx + 1) << shift) - x);
-      for (; written < end; written++) {
-        const index = rowIndex | ((x + written) & mask);
-        const level = levels === null ? 0 : levels[index];
-        target[written] = opaque[index] === 0 ? level : level | LIGHT_OPAQUE;
-      }
-    }
-  }
-
   copyBox(
     minX: number,
     minY: number,

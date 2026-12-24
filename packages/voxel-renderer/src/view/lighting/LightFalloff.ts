@@ -39,7 +39,6 @@ export class LightFalloff {
   readonly name: BlockLightFalloff;
   readonly peak: number;
   readonly #brightness: readonly number[];
-  readonly #bytes: Uint8Array;
   readonly #texels: Uint32Array;
 
   constructor(
@@ -53,23 +52,16 @@ export class LightFalloff {
       { length: MAX_LIGHT_LEVEL + 1 },
       (_, level) => curve(level)
     );
-    this.#bytes = Uint8Array.from(
+    this.#texels = texelTable(Uint8Array.from(
       this.#brightness,
       (brightness) => Math.round(255 * brightness)
-    );
-    this.#texels = texelTable(this.#bytes);
+    ));
   }
 
   brightness(
     level: number
   ): number {
     return this.#brightness[level];
-  }
-
-  encodeLevel(
-    level: number
-  ): number {
-    return this.#bytes[level];
   }
 
   decodeTexel(

@@ -34,12 +34,6 @@ export class VoxelLayerStack implements Iterable<VoxelLayer> {
     return this.#layers;
   }
 
-  at(
-    index: number
-  ): VoxelLayer | undefined {
-    return this.#layers[index];
-  }
-
   get(
     name: string
   ): VoxelLayer | undefined {

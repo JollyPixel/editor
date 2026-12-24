@@ -33,10 +33,6 @@ export class CoarseCells {
     this.#beneath = new Uint8Array(columns);
   }
 
-  get count(): number {
-    return this.#filled.length;
-  }
-
   clear(): void {
     this.#filled.fill(0);
     this.#top.fill(-1);

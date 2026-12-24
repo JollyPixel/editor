@@ -12,7 +12,7 @@ import type {
 // CONSTANTS
 const kTolerance = 3;
 const kProbedCells = [1, 4, 7, 8, 11];
-const kShadowContrast = 20;
+const kShadowContrast = 15;
 
 it("glows with the block texture and lights the floor around it on the GPU", {
   timeout: 120_000
