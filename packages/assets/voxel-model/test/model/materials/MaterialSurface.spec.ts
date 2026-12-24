@@ -7,75 +7,87 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { MaterialSurface } from "#src/model/materials/MaterialSurface.ts";
+import {
+  decodeMaterialTransfer,
+  encodeMaterialTransfer
+} from "#src/model/materials/materialTransfer.ts";
 import type { MaterialSurfaceJSON } from "#src/model/types.ts";
+import { material } from "../../helpers/commands.ts";
+
+// CONSTANTS
+const kDefault = MaterialSurface.create();
 
 describe("MaterialSurface", () => {
-  test("parse accepts only a complete surface within its bounds", () => {
-    const cases: ReadonlyArray<readonly [unknown, boolean]> = [
-      [MaterialSurface.create(), true],
-      [MaterialSurface.create({ opacity: 0, emissiveIntensity: 7 }), true],
-      [MaterialSurface.create({ opacity: 1.5 }), false],
-      [MaterialSurface.create({ roughness: -0.1 }), false],
-      [MaterialSurface.create({ metalness: 2 }), false],
-      [MaterialSurface.create({ emissiveIntensity: -1 }), false],
-      [MaterialSurface.create({ color: "red" }), false],
-      [MaterialSurface.create({ color: "#ABCDEF" }), false],
-      [MaterialSurface.create({ emissive: "#fff" }), false],
-      [{ ...MaterialSurface.create(), opacity: "1" }, false],
-      [{ color: "#ffffff" }, false],
-      [null, false],
-      ["#ffffff", false]
+  test("parses a complete surface, or a patch of one field or more, within the bounds of each field", () => {
+    const cases: [fields: object, valid: boolean][] = [
+      [{ opacity: 0, emissiveIntensity: 7 }, true],
+      [{ emissive: "#ff0000" }, true],
+      [{ opacity: 1.5 }, false],
+      [{ roughness: -0.1 }, false],
+      [{ metalness: 2 }, false],
+      [{ emissiveIntensity: -1 }, false],
+      [{ color: "red" }, false],
+      [{ color: "#ABCDEF" }, false],
+      [{ emissive: "#fff" }, false],
+      [{ opacity: "1" }, false]
     ];
+    for (const [fields, valid] of cases) {
+      const surface = { ...kDefault, ...fields };
+      const message = JSON.stringify(fields);
 
-    for (const [value, expected] of cases) {
-      assert.equal(MaterialSurface.parse(value) !== undefined, expected, JSON.stringify(value));
+      assert.deepEqual(MaterialSurface.parse(surface), valid ? surface : undefined, message);
+      assert.deepEqual(MaterialSurface.parsePatch(fields), valid ? fields : undefined, message);
     }
-  });
 
-  test("parsePatch accepts one or more known fields within their bounds", () => {
-    const cases: ReadonlyArray<readonly [unknown, boolean]> = [
-      [{ roughness: 0.2 }, true],
-      [{ emissive: "#ff0000", emissiveIntensity: 3 }, true],
-      [MaterialSurface.create(), true],
-      [{ opacity: 2 }, false],
-      [{ shine: 1 }, false],
-      [{ color: "#ffffff", shine: 1 }, false],
-      [{}, false],
-      [null, false]
-    ];
-
-    for (const [value, expected] of cases) {
-      assert.equal(MaterialSurface.parsePatch(value) !== undefined, expected, JSON.stringify(value));
+    assert.deepEqual(MaterialSurface.parsePatch(kDefault), kDefault);
+    for (const value of [{ color: "#ffffff" }, null, "#ffffff"]) {
+      assert.equal(MaterialSurface.parse(value), undefined, JSON.stringify(value));
+    }
+    for (const value of [{ shine: 1 }, { color: "#ffffff", shine: 1 }, {}, null]) {
+      assert.equal(MaterialSurface.parsePatch(value), undefined, JSON.stringify(value));
     }
   });
 
   test("glows only with a non-black emissive color at a positive intensity", () => {
-    function glowsWith(
-      overrides: Partial<MaterialSurfaceJSON>
-    ): boolean {
-      return MaterialSurface.glows(MaterialSurface.create(overrides));
+    const cases: [overrides: Partial<MaterialSurfaceJSON>, glows: boolean][] = [
+      [{ emissive: "#ffcc66" }, true],
+      [{ emissive: "#ffcc66", emissiveIntensity: 0 }, false],
+      [{}, false]
+    ];
+    for (const [overrides, glows] of cases) {
+      assert.equal(MaterialSurface.glows(MaterialSurface.create(overrides)), glows);
     }
-
-    assert.equal(glowsWith({ emissive: "#ffcc66" }), true);
-    assert.equal(glowsWith({ emissive: "#ffcc66", emissiveIntensity: 0 }), false);
-    assert.equal(glowsWith({}), false);
   });
 
-  test("tells whether it already holds every field of a patch", () => {
-    const surface = new MaterialSurface(MaterialSurface.create({ opacity: 0.5 }));
+  test("compares its own copy of the fields with a patch or another surface", () => {
+    const json = MaterialSurface.create({ opacity: 0.5 });
+    const surface = new MaterialSurface(json);
+    Object.assign(json, { opacity: 1 });
 
+    assert.deepEqual(surface.toJSON(), { ...kDefault, opacity: 0.5 });
     assert.equal(surface.holds({ opacity: 0.5 }), true);
     assert.equal(surface.holds({ opacity: 0.5, roughness: 0.2 }), false);
-  });
-
-  test("lists the fields another surface changes", () => {
-    const json = MaterialSurface.create();
-    const surface = new MaterialSurface(json);
-
-    assert.deepEqual(surface.changesTo({ ...json }), {});
+    assert.deepEqual(surface.changesTo(surface.toJSON()), {});
     assert.deepEqual(
-      surface.changesTo({ ...json, opacity: 0.5, emissive: "#ff0000" }),
-      { opacity: 0.5, emissive: "#ff0000" }
+      surface.changesTo({ ...kDefault, emissive: "#ff0000" }),
+      { opacity: 1, emissive: "#ff0000" }
     );
   });
+});
+
+test("a material transfer carries names and surfaces only, and decodes any other text as null", () => {
+  const materials = [material("glass", "folder"), material("metal")];
+  const encoded = encodeMaterialTransfer(materials);
+
+  assert.deepEqual(
+    decodeMaterialTransfer(encoded),
+    [{ name: "glass", surface: kDefault }, { name: "metal", surface: kDefault }]
+  );
+  for (const text of [
+    "Glass",
+    JSON.stringify({ ...JSON.parse(encoded), kind: undefined }),
+    encodeMaterialTransfer([{ name: "glass", surface: { ...kDefault, opacity: 2 } }])
+  ]) {
+    assert.equal(decodeMaterialTransfer(text), null, text);
+  }
 });

@@ -6,113 +6,111 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import type { ConvertedAsset } from "@jolly-pixel/asset-server";
 import {
   PIXEL_ART_KIND,
   pixelArtAssetKind
 } from "@jolly-pixel/asset.pixel-art";
 
 // Import Internal Dependencies
-import {
-  VOXEL_MODEL_FILE,
-  voxelModelAssetKind,
-  type VoxelModelFile
-} from "#src/index.ts";
-import type { BlockNodeJSON } from "#src/model/types.ts";
 import { InvalidCsModelError } from "#src/conversion/csmodel/errors/InvalidCsModelError.ts";
 import {
+  VOXEL_MODEL_FILE,
+  voxelModelAssetKind
+} from "#src/index.ts";
+import {
   csModelBytes,
-  transparentPng,
-  type CsModelSpec
+  type CsNodeSpec
 } from "../../helpers/csModel.ts";
 
-interface Converted {
-  model: VoxelModelFile;
-  companion: NonNullable<ConvertedAsset["companions"]>[number];
-}
-
 async function convert(
-  spec: CsModelSpec
-): Promise<Converted> {
+  content: Uint8Array
+) {
   const conversion = voxelModelAssetKind().conversions?.[".csmodel"];
   assert.ok(conversion);
-  const converted = await conversion(csModelBytes(spec));
-  const [companion] = converted.companions ?? [];
-  assert.ok(companion);
+  const { content: converted, companions = [] } = await conversion(content);
 
   return {
-    model: VOXEL_MODEL_FILE.decode(converted.content),
-    companion
+    model: VOXEL_MODEL_FILE.decode(converted),
+    companions
   };
 }
 
-function block(
-  model: VoxelModelFile,
-  id: string
-): BlockNodeJSON {
-  const node = model.nodes.find((candidate) => candidate.id === id);
-  assert.ok(node?.kind === "block");
+async function convertBlocks(
+  ...nodes: CsNodeSpec[]
+) {
+  const { model } = await convert(csModelBytes({ nodes }));
 
-  return node;
+  return model.nodes.map((node) => {
+    assert.ok(node.kind === "block");
+
+    return node;
+  });
 }
 
 describe("voxelModelAssetKind .csmodel conversion", () => {
   test("hangs children from the parent's box and bakes stretch into the block", async() => {
-    const halfTurn = Math.SQRT1_2;
-    const { model } = await convert({
-      nodes: [
-        {
-          id: 1,
-          name: "Body",
-          position: [1, 2, 3],
-          offset: [0.5, 0, -0.25],
-          stretch: [2, 1, -1],
-          orientation: [halfTurn, 0, 0, halfTurn],
-          size: [16, 8, 32]
-        },
-        {
-          id: 2,
-          parentId: 1,
-          name: "Head",
-          position: [0, 1, 0]
-        }
-      ]
-    });
+    const [body, head] = await convertBlocks(
+      {
+        id: 1,
+        name: "Body",
+        position: [1, 2, 3],
+        offset: [0.5, 0, -0.25],
+        stretch: [2, 1, -1],
+        orientation: [Math.SQRT1_2, 0, 0, Math.SQRT1_2],
+        size: [16, 8, 32]
+      },
+      { id: 2, parentId: 1, name: "Head", position: [0, 1, 0] }
+    );
 
-    const body = block(model, "cs-1");
     const { rotation, ...transform } = body.transform;
-    assert.strictEqual(body.name, "Body");
-    assert.deepStrictEqual(transform, {
+    assert.deepEqual([body.id, body.parentId, body.name], ["cs-1", null, "Body"]);
+    assert.deepEqual(transform, {
       position: { x: 1, y: 2, z: 3 },
       pivotOffset: { x: -1, y: 0, z: -0.25 },
       size: { x: 2, y: 0.5, z: 2 },
       scale: { x: 1, y: 1, z: 1 }
     });
-    assert.deepStrictEqual(body.flipAxes, { x: false, y: false, z: true });
+    assert.deepEqual(body.flipAxes, { x: false, y: false, z: true });
     assert.ok(Math.abs(rotation.z - (Math.PI / 2)) < 1e-6);
     assert.ok(Math.abs(rotation.x) < 1e-6 && Math.abs(rotation.y) < 1e-6);
 
-    const head = block(model, "cs-2");
-    assert.strictEqual(head.parentId, "cs-1");
-    assert.deepStrictEqual(head.transform.position, { x: 0.5, y: 1, z: -0.25 });
-    assert.deepStrictEqual(head.flipAxes, { x: false, y: false, z: false });
+    assert.deepEqual([head.id, head.parentId, head.name], ["cs-2", "cs-1", "Head"]);
+    assert.deepEqual(head.transform.position, { x: 0.5, y: 1, z: -0.25 });
+    assert.deepEqual(head.flipAxes, { x: false, y: false, z: false });
+  });
+
+  test("turns a quaternion into the angles of each axis, gimbal lock included", async() => {
+    const half = Math.SQRT1_2;
+    const blocks = await convertBlocks(
+      { id: 1, orientation: [half, half, 0, 0] },
+      { id: 2, orientation: [Math.cos(0.25), 0, Math.sin(0.25), 0] },
+      { id: 3, orientation: [half, 0, half, 0] },
+      { id: 4, orientation: [0.5, 0.5, 0.5, 0.5] }
+    );
+
+    assert.deepEqual(
+      blocks.map(({ transform: { rotation: { x, y, z } } }) => [x, y, z]
+        .map((angle) => Number(angle.toFixed(3)) + 0)),
+      [[1.571, 0, 0], [0, 0.5, 0], [0, 1.571, 0], [1.571, 1.571, 0]]
+    );
   });
 
   test("mirrors then turns each face around its texture offset", async() => {
-    const { model } = await convert({
-      nodes: [
-        {
-          id: 1,
-          size: [16, 8, 4],
-          faces: [[0, 0], [24, 0], [36, 0], [44, 16], [52, 8], [-12, 20]],
-          flags: [0, 1, 8, 9, 24, 4]
-        }
-      ]
+    const [{ uv }] = await convertBlocks({
+      id: 1,
+      size: [16, 8, 4],
+      faces: [[0, 0], [24, 0], [36, 0], [44, 16], [52, 8], [-12, 20]],
+      flags: [0, 1, 8, 9, 24, 4]
+    });
+    const [{ uv: halfTurned }] = await convertBlocks({
+      id: 1,
+      size: [16, 8, 4],
+      faces: [[16, 8], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]],
+      flags: [2, 0, 0, 0, 0, 0]
     });
 
-    const { uv } = block(model, "cs-1");
-    assert.strictEqual(uv.state, "free");
-    assert.deepStrictEqual(uv.faces, {
+    assert.equal(uv.state, "free");
+    assert.deepEqual(uv.faces, {
       front: { x: 0, y: 0, width: 16, height: 8 },
       back: { x: 16, y: 0, width: 8, height: 16, rotation: 1 },
       right: { x: 32, y: 0, width: 4, height: 8, mirrored: true },
@@ -120,51 +118,42 @@ describe("voxelModelAssetKind .csmodel conversion", () => {
       left: { x: 48, y: 0, width: 4, height: 8, rotation: 2 },
       top: { x: 52, y: 4, width: 4, height: 16, rotation: 3 }
     });
+    assert.deepEqual(halfTurned.faces?.front, { x: 0, y: 0, width: 16, height: 8, rotation: 2 });
   });
 
   test("keeps a zero-size pivot block thin but with every face", async() => {
-    const { model } = await convert({
-      nodes: [{ id: 1, size: [0, 0, 0] }]
-    });
+    const [pivot] = await convertBlocks({ id: 1, size: [0, 0, 0] });
 
-    const pivot = block(model, "cs-1");
-    assert.deepStrictEqual(
-      pivot.transform.size,
-      { x: 0.001, y: 0.001, z: 0.001 }
-    );
-    assert.strictEqual(Object.keys(pivot.uv.faces ?? {}).length, 6);
-    assert.deepStrictEqual(pivot.uv.faces?.top, { x: 0, y: 0, width: 1, height: 1 });
+    assert.deepEqual(pivot.transform.size, { x: 0.001, y: 0.001, z: 0.001 });
+    assert.equal(Object.keys(pivot.uv.faces ?? {}).length, 6);
+    assert.deepEqual(pivot.uv.faces?.top, { x: 0, y: 0, width: 1, height: 1 });
   });
 
   test("turns the texture into a pixel-art companion the model references", async() => {
-    const { model, companion } = await convert({
-      nodes: [{ id: 1 }],
-      texture: transparentPng(64, 32)
-    });
-
-    assert.deepStrictEqual(model.texture, {
-      id: companion.id,
-      kind: PIXEL_ART_KIND
-    });
-    assert.strictEqual(companion.kind, PIXEL_ART_KIND);
+    const { model, companions: [companion] } = await convert(csModelBytes({ nodes: [{ id: 1 }] }));
     const texture = pixelArtAssetKind();
     const state = texture.create("texture");
     texture.load(state, companion.content);
-    assert.deepStrictEqual(state.document.buffer.size(), { x: 64, y: 32 });
+
+    assert.equal(companion.kind, PIXEL_ART_KIND);
+    assert.deepEqual(model.texture, { id: companion.id, kind: PIXEL_ART_KIND });
+    assert.deepEqual(state.document.buffer.size(), { x: 64, y: 32 });
   });
 
-  test("refuses another format version and truncated data", async() => {
-    await assert.rejects(
-      convert({ version: 4, nodes: [] }),
-      InvalidCsModelError
-    );
-    await assert.rejects(
-      convert({ nodes: [{ id: 1 }], texture: new Uint8Array([1, 2, 3]) }),
-      InvalidCsModelError
-    );
+  test("refuses another format version, a texture that is no PNG and truncated data", async() => {
+    const cases: [content: Uint8Array, message: RegExp][] = [
+      [csModelBytes({ version: 4, nodes: [] }), /version 4 is not supported/],
+      [csModelBytes({ nodes: [], texture: new Uint8Array(3) }), /not a PNG/],
+      [csModelBytes({ nodes: [], texture: new Uint8Array(64) }), /not a PNG/],
+      [csModelBytes({ nodes: [{ id: 1 }] }).subarray(0, 40), /truncated/]
+    ];
+    for (const [content, message] of cases) {
+      await assert.rejects(convert(content), (error) => {
+        assert.ok(error instanceof InvalidCsModelError);
+        assert.match(error.message, message);
 
-    const conversion = voxelModelAssetKind().conversions?.[".csmodel"];
-    const truncated = csModelBytes({ nodes: [{ id: 1 }] }).subarray(0, 40);
-    await assert.rejects(conversion?.(truncated) ?? Promise.resolve(), InvalidCsModelError);
+        return true;
+      });
+    }
   });
 });

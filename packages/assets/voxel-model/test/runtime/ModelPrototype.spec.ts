@@ -1,5 +1,8 @@
 // Import Node.js Dependencies
-import { describe, test } from "node:test";
+import {
+  describe,
+  test
+} from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
@@ -7,26 +10,41 @@ import * as THREE from "three";
 
 // Import Internal Dependencies
 import {
-  BlockTransform,
   BlockNet,
+  BlockTransform,
   MaterialSurface,
-  ModelDocument,
-  type BlockNodeJSON
+  type BlockNodeJSON,
+  type ModelTree
 } from "#src/model/index.ts";
-import { ModelPrototype } from "#src/runtime/ModelPrototype.ts";
 import type { BlockMesh } from "#src/runtime/blocks/BlockBody.ts";
+import { ModelPrototype } from "#src/runtime/ModelPrototype.ts";
+import {
+  blockAdded,
+  createTree,
+  folderAdded,
+  material
+} from "../helpers/commands.ts";
 
 // CONSTANTS
-const kTextureSize = { x: 64, y: 64 };
 const kTexture = {
   map: new THREE.Texture(),
-  size: () => kTextureSize
+  size: () => {
+    return { x: 64, y: 64 };
+  }
 };
+const kGlass = MaterialSurface.create({
+  color: "#ff0000",
+  opacity: 0.5,
+  roughness: 0.2,
+  metalness: 0.3,
+  emissive: "#00ff00",
+  emissiveIntensity: 2
+});
 
 function meshes(
   root: THREE.Object3D
-): THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] {
-  const found: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
+): BlockMesh[] {
+  const found: BlockMesh[] = [];
   root.traverse((object) => {
     if (object instanceof THREE.Mesh) {
       found.push(object);
@@ -36,170 +54,138 @@ function meshes(
   return found;
 }
 
-function createPrototype() {
-  const document = new ModelDocument();
-  const glass = document.addMaterial({
-    name: "Glass",
-    surface: MaterialSurface.create({ opacity: 0.5 })
-  });
-  assert.ok(glass !== null);
-  document.addBlock({ name: "Body" });
-  document.addBlock({ name: "Roof" });
-  document.addBlock({ name: "Window", materialId: glass });
-  const prototype = new ModelPrototype(document.tree, kTexture);
-
-  return { prototype };
+function houseTree(): ModelTree {
+  return createTree(
+    { action: "material-added", material: { ...material("glass"), surface: kGlass } },
+    blockAdded("body"),
+    blockAdded("roof", null, { transform: BlockTransform.create({ position: { x: 0, y: 1, z: 0 } }) }),
+    blockAdded("window", null, { materialId: "glass" })
+  );
 }
 
-function blockAt(
-  id: string,
-  parentId: string | null,
-  x: number
-): BlockNodeJSON {
-  return {
-    kind: "block",
-    id,
-    parentId,
-    name: id,
-    transform: BlockTransform.create({ position: { x, y: 0, z: 0 } }),
-    flipAxes: { x: false, y: false, z: false },
-    shape: { type: "box" },
-    uv: BlockNet.create()
-  };
+function onlyMesh(
+  fields: Partial<BlockNodeJSON>
+): BlockMesh {
+  return meshes(new ModelPrototype(createTree(blockAdded("a", null, fields)), kTexture).copy(false).root)[0];
 }
 
-function onlyMeshes(
-  document: ModelDocument
-): BlockMesh[] {
-  return meshes(new ModelPrototype(document.tree, kTexture).copy(false).root) as BlockMesh[];
+function vertexCount(
+  drawn: readonly BlockMesh[]
+): number {
+  return drawn.reduce((sum, { geometry }) => sum + geometry.getAttribute("position").count, 0);
 }
 
 describe("ModelPrototype", () => {
-  test("stops following the document once copied", () => {
-    const document = new ModelDocument();
-    document.addBlock({ name: "Body" });
-    const prototype = new ModelPrototype(document.tree, kTexture);
-    prototype.copy(false);
+  test("draws each block under the nearest enclosing block, through folders", () => {
+    const transform = BlockTransform.create({ position: { x: 1, y: 0, z: 0 } });
+    const tree = createTree(
+      blockAdded("child", null, { transform }),
+      blockAdded("parent"),
+      folderAdded("limbs", "parent"),
+      { action: "node-moved", id: "child", parentId: "limbs", transforms: [] }
+    );
 
-    document.addBlock({ name: "Roof" });
-
-    assert.equal(meshes(prototype.copy(false).root).length, 1);
-  });
-
-  test("draws each block under the nearest enclosing block, through folders and in any order", () => {
-    const document = new ModelDocument();
-    document.load({
-      nodes: [
-        blockAt("child", "limbs", 1),
-        { kind: "folder", id: "limbs", parentId: "parent", name: "Limbs" },
-        blockAt("parent", null, 0)
-      ],
-      materials: [],
-      animationSets: [],
-      referenceImage: null
-    });
-
-    const { root } = new ModelPrototype(document.tree, kTexture).copy(false);
+    const { root } = new ModelPrototype(tree, kTexture).copy(false);
     const [parent] = root.children;
     const child = parent.children.find((object) => !(object instanceof THREE.Mesh));
 
     assert.equal(root.children.length, 1);
-    assert.equal(parent.position.x, 0);
-    assert.equal(child?.position.x, 1);
+    assert.deepEqual([parent.position.x, child?.position.x], [0, 1]);
     assert.equal(meshes(root).length, 2);
   });
 
-  test("places each block around its pivot with its shape", () => {
-    const document = new ModelDocument();
-    document.addBlock({
-      name: "Sail",
+  test("places a block around its pivot, turned, scaled, sized and mapped into the texture", () => {
+    const mesh = onlyMesh({
       shape: { type: "plane" },
-      transform: BlockTransform.create({ pivotOffset: { x: 0, y: 1, z: 0 } })
+      transform: {
+        position: { x: 1, y: 2, z: 3 },
+        pivotOffset: { x: 0, y: 1, z: 0 },
+        size: { x: 4, y: 1, z: 2 },
+        scale: { x: 1, y: 2, z: 1 },
+        rotation: { x: 0, y: 0.5, z: 0 }
+      },
+      uv: BlockNet.create({ x: 16, y: 0 }, { type: "plane" })
     });
+    const { geometry, material: { map }, parent } = mesh;
+    const uv = geometry.getAttribute("uv");
+    const us = Array.from({ length: uv.count }, (_, index) => uv.getX(index));
 
-    const [mesh] = onlyMeshes(document);
-
+    assert.deepEqual(parent?.position.toArray(), [1, 2, 3]);
+    assert.deepEqual(parent?.scale.toArray(), [1, 2, 1]);
+    assert.equal(parent?.rotation.y, 0.5);
     assert.equal(mesh.position.y, -1);
-    assert.equal(mesh.geometry.getAttribute("position").count, 4);
+    assert.deepEqual(geometry.boundingBox?.max.toArray(), [2, 0, 1]);
+    assert.equal(map, kTexture.map);
+    assert.deepEqual([Math.min(...us), Math.max(...us)], [16 / 64, 32 / 64]);
   });
 
-  test("paints a block with its material, and the default surface without one", () => {
-    const document = new ModelDocument();
-    const glass = document.addMaterial({
-      name: "Glass",
-      surface: MaterialSurface.create({ opacity: 0.5 })
-    });
-    assert.ok(glass !== null);
-    document.addBlock({ name: "Pane", materialId: glass });
-    document.addBlock({ name: "Wall" });
+  test("paints each block with its material, blocks with the same surface sharing one", () => {
+    const [body, roof, window] = meshes(new ModelPrototype(houseTree(), kTexture).copy(false).root)
+      .map((mesh) => mesh.material);
 
-    const [pane, wall] = onlyMeshes(document);
-
-    assert.equal(pane.material.opacity, 0.5);
-    assert.equal(pane.material.transparent, true);
-    assert.equal(wall.material.opacity, 1);
-    assert.equal(wall.material.transparent, false);
+    assert.equal(body, roof);
+    assert.deepEqual([body.opacity, body.transparent, body.depthWrite], [1, false, true]);
+    assert.deepEqual([window.opacity, window.transparent, window.depthWrite], [0.5, true, false]);
+    assert.deepEqual([window.roughness, window.metalness, window.emissiveIntensity], [0.2, 0.3, 2]);
+    assert.equal(window.color.getHexString(), "ff0000");
+    assert.equal(window.emissive.getHexString(), "00ff00");
   });
 
-  test("maps block UVs into the texture", () => {
-    const document = new ModelDocument();
-    document.addBlock({
-      name: "Torso",
-      uv: { state: "stacked", rect: { x: 16, y: 0, width: 16, height: 16 } }
-    });
-
-    const [mesh] = onlyMeshes(document);
-    const u = mesh.geometry.getAttribute("uv").getX(0);
-
-    assert.equal(mesh.material.map, kTexture.map);
-    assert.ok(u >= 16 / 64 && u <= 32 / 64);
-  });
-
-  test("copies share the geometry and material of every block", () => {
-    const { prototype } = createPrototype();
-
-    const left = meshes(prototype.copy(false).root);
-    const right = meshes(prototype.copy(false).root);
+  test("copies share what they draw but not their shadow flags, and leave their parent on dispose", () => {
+    const tree = houseTree();
+    const prototype = new ModelPrototype(tree, kTexture);
+    const caster = prototype.copy(false);
+    tree.apply(blockAdded("late"));
+    const receiver = prototype.copy(false);
+    const [left, right] = [caster, receiver].map(({ root }) => meshes(root));
 
     assert.equal(left.length, 3);
     for (const [index, mesh] of left.entries()) {
-      assert.notStrictEqual(mesh, right[index]);
-      assert.strictEqual(mesh.geometry, right[index].geometry);
-      assert.strictEqual(mesh.material, right[index].material);
+      assert.notEqual(mesh, right[index]);
+      assert.equal(mesh.geometry, right[index].geometry);
+      assert.equal(mesh.material, right[index].material);
     }
-  });
-
-  test("blocks with the same surface share one material", () => {
-    const { prototype } = createPrototype();
-
-    const materials = new Set(meshes(prototype.copy(false).root).map((mesh) => mesh.material));
-
-    assert.equal(materials.size, 2);
-  });
-
-  test("a baked copy draws one merged mesh per material", () => {
-    const { prototype } = createPrototype();
-    const blocks = meshes(prototype.copy(false).root);
-    const vertices = blocks.reduce((sum, mesh) => sum + mesh.geometry.getAttribute("position").count, 0);
-
-    const baked = meshes(prototype.copy(true).root);
-
-    assert.equal(baked.length, 2);
-    assert.equal(
-      baked.reduce((sum, mesh) => sum + mesh.geometry.getAttribute("position").count, 0),
-      vertices
-    );
-    assert.strictEqual(baked[0].geometry, meshes(prototype.copy(true).root)[0].geometry);
-  });
-
-  test("keeps the shadow flags of each copy apart", () => {
-    const { prototype } = createPrototype();
-    const caster = prototype.copy(false);
-    const other = prototype.copy(false);
 
     caster.castShadow = true;
+    receiver.receiveShadow = true;
+    assert.deepEqual([caster.castShadow, caster.receiveShadow], [true, false]);
+    assert.deepEqual([receiver.castShadow, receiver.receiveShadow], [false, true]);
+    assert.ok(left.every(({ castShadow, receiveShadow }) => castShadow && !receiveShadow));
+    assert.ok(right.every(({ castShadow, receiveShadow }) => !castShadow && receiveShadow));
 
-    assert.ok(meshes(caster.root).every((mesh) => mesh.castShadow));
-    assert.ok(meshes(other.root).every((mesh) => !mesh.castShadow));
+    const scene = new THREE.Scene().add(caster.root, receiver.root);
+    caster.dispose();
+    assert.deepEqual(scene.children, [receiver.root]);
+  });
+
+  test("a baked copy draws one merged mesh per material, where the blocks stood", () => {
+    const prototype = new ModelPrototype(houseTree(), kTexture);
+    const { root } = prototype.copy(true);
+    const baked = meshes(root);
+
+    assert.equal(baked.length, 2);
+    assert.equal(vertexCount(baked), vertexCount(meshes(prototype.copy(false).root)));
+    assert.equal(new THREE.Box3().setFromObject(root).max.y, 1.5);
+    assert.equal(baked[0].geometry, meshes(prototype.copy(true).root)[0].geometry);
+  });
+
+  test("dispose frees every geometry and material once, and the next copy is built anew", () => {
+    const prototype = new ModelPrototype(houseTree(), kTexture);
+    const drawn = [false, true].flatMap((baked) => meshes(prototype.copy(baked).root));
+    const resources = new Set(drawn.flatMap((mesh) => [mesh.geometry, mesh.material]));
+    const disposed: unknown[] = [];
+    for (const resource of resources) {
+      const { dispose } = resource;
+      resource.dispose = () => {
+        disposed.push(resource);
+        dispose.call(resource);
+      };
+    }
+
+    prototype.dispose();
+
+    assert.equal(disposed.length, resources.size);
+    assert.deepEqual(new Set(disposed), resources);
+    assert.notEqual(meshes(prototype.copy(false).root)[0].geometry, drawn[0].geometry);
   });
 });
