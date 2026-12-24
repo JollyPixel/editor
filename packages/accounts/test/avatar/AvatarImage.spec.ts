@@ -9,11 +9,7 @@ import assert from "node:assert/strict";
 import sharp from "sharp";
 
 // Import Internal Dependencies
-import {
-  solidPng,
-  taggedJpeg,
-  twoColumnPng
-} from "../helpers/avatar/images.ts";
+import { solidPng } from "../helpers/solidPng.ts";
 import {
   AVATAR_SIZE_PX,
   AvatarImage
@@ -24,24 +20,34 @@ import { InvalidAvatarError } from "#src/index.ts";
 const kChannelTolerance = 24;
 
 describe("AvatarImage.encode", () => {
-  test("crops any image to a square WebP", async() => {
-    const avatar = await AvatarImage.encode(await solidPng(400, 200));
-    const metadata = await sharp(avatar.bytes).metadata();
+  test("crops any accepted format to a square WebP without its metadata", async() => {
+    const image = sharp(await solidPng(400, 200)).withExif({
+      IFD0: {
+        Copyright: "Alice"
+      }
+    });
 
-    assert.equal(metadata.format, "webp");
-    assert.equal(metadata.width, AVATAR_SIZE_PX);
-    assert.equal(metadata.height, AVATAR_SIZE_PX);
-  });
+    for (const format of ["png", "jpeg", "webp", "gif", "avif"] as const) {
+      const { bytes } = await AvatarImage.encode(await image.clone().toFormat(format).toBuffer());
+      const metadata = await sharp(bytes).metadata();
 
-  test("strips the metadata of the upload", async() => {
-    const avatar = await AvatarImage.encode(await taggedJpeg());
-    const metadata = await sharp(avatar.bytes).metadata();
-
-    assert.equal(metadata.exif, undefined);
+      assert.deepEqual(
+        [metadata.format, metadata.width, metadata.height, metadata.exif],
+        ["webp", AVATAR_SIZE_PX, AVATAR_SIZE_PX, undefined],
+        format
+      );
+    }
   });
 
   test("keeps the pixels of a small image sharp", async() => {
-    const avatar = await AvatarImage.encode(await twoColumnPng());
+    const twoColumns = sharp(Buffer.from([255, 0, 0, 0, 0, 255]), {
+      raw: {
+        width: 2,
+        height: 1,
+        channels: 3
+      }
+    });
+    const avatar = await AvatarImage.encode(await twoColumns.png().toBuffer());
     const { data, info } = await sharp(avatar.bytes)
       .removeAlpha()
       .raw()
@@ -55,40 +61,24 @@ describe("AvatarImage.encode", () => {
 
   test("names the same image with the same hash", async() => {
     const image = await solidPng(64, 64);
+    const { hash } = await AvatarImage.encode(image);
 
-    const first = await AvatarImage.encode(image);
-    const second = await AvatarImage.encode(image);
-
-    assert.equal(first.hash, second.hash);
-    assert.match(first.hash, /^[0-9a-f]{16}$/);
+    assert.match(hash, /^[0-9a-f]{16}$/);
+    assert.equal((await AvatarImage.encode(image)).hash, hash);
   });
 
-  test("refuses bytes that are not an image", async() => {
-    await assert.rejects(
-      AvatarImage.encode(new TextEncoder().encode("not an image")),
-      InvalidAvatarError
-    );
-  });
+  test("refuses other formats and bytes that are not an image", async() => {
+    const encoder = new TextEncoder();
+    const unaccepted = "the avatar is not a PNG, JPEG, WebP, GIF or AVIF image";
 
-  test("accepts an AVIF image", async() => {
-    const avif = await sharp(await solidPng(64, 64)).avif().toBuffer();
-
-    const avatar = await AvatarImage.encode(avif);
-
-    assert.equal((await sharp(avatar.bytes).metadata()).format, "webp");
-  });
-
-  test("refuses image formats outside PNG, JPEG, WebP, GIF and AVIF", async() => {
-    const svg = new TextEncoder().encode(
-      "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\"/>"
-    );
-    const tiff = await sharp(await solidPng(64, 64)).tiff().toBuffer();
-
-    for (const image of [svg, tiff]) {
+    for (const [image, message] of [
+      [encoder.encode("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\"/>"), unaccepted],
+      [await sharp(await solidPng()).tiff().toBuffer(), unaccepted],
+      [encoder.encode("not an image"), "the avatar is not a readable image"]
+    ] as const) {
       await assert.rejects(
         AvatarImage.encode(image),
-        (error) => error instanceof InvalidAvatarError &&
-          error.message === "the avatar is not a PNG, JPEG, WebP, GIF or AVIF image"
+        (error) => error instanceof InvalidAvatarError && error.message === message
       );
     }
   });

@@ -6,205 +6,170 @@ import {
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import type { AccountActivity } from "#src/AccountActivity.ts";
-import { ADMIN_ROLE } from "#src/account/Account.ts";
-import { AccountRoles } from "#src/auth/AccountRoles.ts";
-import { INVITATION_LIFETIME_MS } from "#src/invitation/Invitation.ts";
-import { Invitations } from "#src/invitation/Invitations.ts";
-import { InvitationNotFoundError } from "#src/invitation/errors/InvitationNotFoundError.ts";
-import { InvitationRefusedError } from "#src/invitation/errors/InvitationRefusedError.ts";
-import type { MemberDirectory } from "#src/realm/MemberDirectory.ts";
-import { InvitationRequiredError } from "#src/realm/errors/InvitationRequiredError.ts";
-import { SecretToken } from "#src/auth/SecretToken.ts";
-import type { AccountsDatabase } from "#src/store/AccountsDatabase.ts";
 import {
-  ADDRESS,
-  REALM,
-  activeAccount,
-  createMembers,
-  databaseWith,
-  name,
-  registration,
-  requestAccess
-} from "../helpers/accounts.ts";
-
-interface Harness extends Disposable {
-  database: AccountsDatabase;
-  members: MemberDirectory;
-  invitations: Invitations;
-  activity: AccountActivity[];
-  owner: string;
-  bob: string;
-}
-
-function harness(
-  join: "open" | "request" | "invite" = "invite"
-): Harness {
-  const database = databaseWith("Alice", "Bob");
-  const members = createMembers(database, { join });
-  const invitations = new Invitations(database.realm(REALM).invitations, members);
-  const activity: AccountActivity[] = [];
-  members.events.on("activity", (entry) => activity.push(entry));
-  const [owner, bob] = [...database.accounts].map((account) => account.id);
-
-  return {
-    database,
-    members,
-    invitations,
-    activity,
-    owner,
-    bob,
-    [Symbol.dispose]() {
-      members[Symbol.dispose]();
-      database.close();
-    }
-  };
-}
+  OTHER_REALM,
+  REQUESTER,
+  RealmHarness,
+  credentials,
+  name
+} from "../helpers/RealmHarness.ts";
+import {
+  INVITATION_LIFETIME_MS,
+  InvitationNotFoundError,
+  InvitationRefusedError
+} from "#src/index.ts";
+import {
+  AccountRoles,
+  InvitationRequiredError
+} from "#src/node.ts";
 
 function register(
-  h: Harness,
+  h: RealmHarness,
   username: string,
   invitation?: string
 ) {
-  return h.members.register(
-    {
-      ...registration(username),
-      options: { invitation }
-    },
-    ADDRESS
-  );
+  return h.realm.register(credentials(username, { invitation }), REQUESTER);
 }
 
 describe("Invitations", () => {
-  test("lets only an admin create, list and revoke invitations of a declared role", () => {
-    using h = harness();
+  test("lets only an admin create, list and revoke invitations", () => {
+    using h = new RealmHarness(["Alice", "Bob"]);
+    using other = new RealmHarness([], {
+      database: h.database,
+      realmId: OTHER_REALM
+    });
+    const [alice, bob] = h.ids;
+    const { invitations } = h.realm;
 
-    const { invitation, token } = h.invitations.create(h.owner, {
+    const { invitation, token } = invitations.create(alice, {
       role: "member",
       email: " Carol@Example.org "
     });
 
     assert.equal(invitation.email, "carol@example.org");
     assert.equal(invitation.expiresAt - invitation.createdAt, INVITATION_LIFETIME_MS);
-    assert.ok(SecretToken.parse(token) !== null);
-    assert.deepEqual(h.invitations.pending(h.owner), [invitation]);
-    assert.throws(() => h.invitations.create(h.bob, { role: "member" }), InvitationRefusedError);
-    assert.throws(() => h.invitations.pending(h.bob), InvitationRefusedError);
-    assert.throws(() => h.invitations.create(h.owner, { role: "wizard" }), InvitationRefusedError);
-    assert.throws(
-      () => h.invitations.create(h.owner, { role: "member", email: "nope" }),
-      InvitationRefusedError
-    );
-    assert.throws(() => h.invitations.revoke(h.bob, invitation.id), InvitationRefusedError);
+    assert.deepEqual(invitations.pending(alice), [invitation]);
+    for (const refused of [
+      () => invitations.create(bob, { role: "member" }),
+      () => invitations.pending(bob),
+      () => invitations.revoke(bob, invitation.id),
+      () => invitations.create(alice, { role: "wizard" }),
+      () => invitations.create(alice, { role: "member", email: "nope" })
+    ]) {
+      assert.throws(refused, InvitationRefusedError, String(refused));
+    }
+    assert.deepEqual(other.realm.invitations.pending(alice), []);
+    assert.throws(() => other.realm.invitations.revoke(alice, invitation.id), InvitationNotFoundError);
+    assert.throws(() => other.realm.invitation(token), InvitationNotFoundError);
 
-    h.invitations.revoke(h.owner, invitation.id);
+    assert.deepEqual(invitations.revoke(alice, invitation.id), invitation);
 
-    assert.deepEqual(h.invitations.pending(h.owner), []);
-    assert.throws(() => h.members.invitation(token), InvitationNotFoundError);
-    assert.throws(() => h.invitations.revoke(h.owner, invitation.id), InvitationNotFoundError);
-    assert.deepEqual(
-      h.activity.map((entry) => entry.type),
-      ["invitation-created", "invitation-revoked"]
-    );
+    assert.deepEqual(invitations.pending(alice), []);
+    assert.throws(() => h.realm.invitation(token), InvitationNotFoundError);
+    assert.throws(() => invitations.revoke(alice, invitation.id), InvitationNotFoundError);
+    assert.deepEqual(h.activity, ["created", "revoked"].map((change) => {
+      return {
+        type: `invitation-${change}`,
+        actorId: alice,
+        invitationId: invitation.id,
+        role: "member"
+      };
+    }));
   });
 
   test("registers an invited account in an invite-only project with the invited role, once", async() => {
-    using h = harness("invite");
-    const { invitation, token } = h.invitations.create(h.owner, { role: "member" });
+    using h = new RealmHarness(["Alice"], { join: "invite" });
+    const [alice] = h.ids;
+    const { token } = h.realm.invitations.create(alice, {
+      role: "member",
+      email: " "
+    });
 
     await assert.rejects(register(h, "Carol"), InvitationRequiredError);
-    const carol = await activeAccount(register(h, "Carol", token));
+    const carol = await register(h, "Carol", token);
 
-    assert.equal(carol.role, "member");
-    assert.deepEqual(h.invitations.pending(h.owner), []);
+    assert.ok(carol.status === "active");
+    assert.equal(carol.account.role, "member");
+    assert.deepEqual(h.realm.invitations.pending(alice), []);
     await assert.rejects(register(h, "Dave", token), InvitationNotFoundError);
-    assert.deepEqual(
-      h.activity.find((entry) => entry.type === "invited"),
-      {
-        type: "invited",
-        actorId: invitation.createdBy,
-        accountId: carol.id,
-        username: "Carol",
-        role: "member"
-      }
-    );
+    assert.equal(h.database.accounts.size, 2);
+    assert.deepEqual(h.activity.slice(1).map(({ type }) => type), ["registered", "invited"]);
+    assert.deepEqual(h.activity[2], {
+      type: "invited",
+      actorId: alice,
+      accountId: carol.account.id,
+      username: "Carol",
+      role: "member"
+    });
   });
 
-  test("approves a pending request with the invited role", () => {
-    using h = harness("request");
-    const carol = requestAccess(h.database, "Carol");
-    const { token } = h.invitations.create(h.owner, { role: "member" });
-
-    assert.equal(h.members.member(carol.id), null);
-
-    assert.equal(h.members.redeem(token, carol.id).role, "member");
-    assert.equal(h.members.member(carol.id)?.role, "member");
-  });
-
-  test("keeps an active member's role without spending the invitation", () => {
-    using h = harness("open");
-    const { token } = h.invitations.create(h.owner, { role: "member" });
-
-    assert.equal(h.members.redeem(token, h.bob).role, "spectator");
-    assert.equal(h.members.redeem(token, h.owner).owner, true);
-    assert.equal(h.invitations.pending(h.owner).length, 1);
-  });
-
-  test("lets an email-bound invitation through only for that address, vouched for", async() => {
-    using h = harness("request");
-    const carol = requestAccess(h.database, "Carol");
-    const { token } = h.invitations.create(h.owner, {
+  test("redeems an email-bound invitation only for that address, approving a pending request", async() => {
+    using h = new RealmHarness(["Alice"], { requests: ["Carol"] });
+    const [alice, carol] = h.ids;
+    const { token } = h.realm.invitations.create(alice, {
       role: "member",
       email: "carol@example.org"
     });
 
     await assert.rejects(register(h, "Dave", token), InvitationRefusedError);
-    assert.throws(() => h.members.redeem(token, carol.id, ["dave@example.org"]), InvitationRefusedError);
-    assert.equal(h.invitations.pending(h.owner).length, 1);
+    assert.throws(() => h.realm.redeem(token, carol, ["dave@example.org"]), InvitationRefusedError);
+    assert.throws(() => h.realm.redeem(token, "nobody"), { name: "AccountChangeRefusedError" });
+    assert.equal(h.realm.invitations.pending(alice).length, 1);
+    assert.equal(h.realm.member(carol), null);
 
-    assert.equal(h.members.redeem(token, carol.id, ["CAROL@example.org"]).role, "member");
+    assert.equal(h.realm.redeem(token, carol, ["CAROL@example.org"]).role, "member");
+    assert.deepEqual([h.roster, h.requests], [["Alice:admin", "Carol:member"], []]);
+    assert.equal(h.changes, 1);
+    assert.equal(h.activity.at(-1)?.type, "invited");
+  });
+
+  test("keeps an active member's role without spending the invitation", () => {
+    using h = new RealmHarness(["Alice", "Bob"]);
+    const [alice, bob] = h.ids;
+    const { token } = h.realm.invitations.create(alice, { role: "member" });
+
+    assert.equal(h.realm.redeem(token, bob).role, "spectator");
+    assert.equal(h.realm.redeem(token, alice).owner, true);
+    assert.equal(h.realm.invitations.pending(alice).length, 1);
+    assert.equal(h.changes, 0);
   });
 
   test("stops the invitations of an admin who is demoted or removed", () => {
-    for (const leave of ["demote", "remove"] as const) {
-      using h = harness();
-      h.members.assignRole(h.owner, name("Bob"), ADMIN_ROLE);
-      const { token } = h.invitations.create(h.bob, { role: ADMIN_ROLE });
+    for (const leave of [
+      (h: RealmHarness) => h.members.assignRole(h.ids[0], name("bob"), "spectator"),
+      (h: RealmHarness) => h.members.remove(h.ids[0], name("bob"))
+    ]) {
+      using h = new RealmHarness(["Alice", "Bob"]);
+      const [alice, bob] = h.ids;
+      h.members.assignRole(alice, name("bob"), "admin");
+      const { token } = h.realm.invitations.create(bob, { role: "admin" });
+      assert.equal(h.realm.invitation(token).createdBy, bob);
 
-      if (leave === "demote") {
-        h.members.assignRole(h.owner, name("Bob"), "spectator");
-      }
-      else {
-        h.members.remove(h.owner, name("Bob"));
-      }
+      leave(h);
 
-      assert.throws(() => h.members.invitation(token), InvitationNotFoundError, leave);
-      assert.deepEqual(h.invitations.pending(h.owner), [], leave);
+      assert.throws(() => h.realm.invitation(token), InvitationNotFoundError, String(leave));
+      assert.deepEqual(h.realm.invitations.pending(alice), [], String(leave));
     }
   });
 
-  test("ends an invitation at its expiry", (t) => {
+  test("ends an invitation at its expiry, or once the project drops its role", (t) => {
     t.mock.timers.enable({ apis: ["Date"] });
-    using h = harness();
-    const { token } = h.invitations.create(h.owner, { role: "member" });
+    using h = new RealmHarness(["Alice"]);
+    const [alice] = h.ids;
+    const { invitation, token } = h.realm.invitations.create(alice, { role: "member" });
 
     t.mock.timers.tick(INVITATION_LIFETIME_MS - 1);
-    assert.equal(h.members.invitation(token).role, "member");
-
-    t.mock.timers.tick(1);
-    assert.throws(() => h.members.invitation(token), InvitationNotFoundError);
-    assert.deepEqual(h.invitations.pending(h.owner), []);
-  });
-
-  test("refuses an invitation whose role the project no longer declares", () => {
-    using h = harness();
-    const { token } = h.invitations.create(h.owner, { role: "member" });
-    h.members.replaceRoles(new AccountRoles({
+    assert.deepEqual(h.realm.invitation(token), invitation);
+    h.realm.replaceRoles(new AccountRoles({
       roles: ["spectator"],
       defaultRole: "spectator"
     }));
+    assert.throws(() => h.realm.invitation(token), InvitationRefusedError);
+    assert.throws(() => h.realm.invitation("not a token"), InvitationNotFoundError);
 
-    assert.throws(() => h.members.invitation(token), InvitationRefusedError);
-    assert.throws(() => h.members.invitation("not a token"), InvitationNotFoundError);
+    t.mock.timers.tick(1);
+    assert.throws(() => h.realm.invitation(token), InvitationNotFoundError);
+    assert.throws(() => h.realm.invitations.revoke(alice, invitation.id), InvitationNotFoundError);
+    assert.deepEqual(h.realm.invitations.pending(alice), []);
   });
 });

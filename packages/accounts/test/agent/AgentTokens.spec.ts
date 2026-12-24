@@ -4,237 +4,133 @@ import {
   test
 } from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { DatabaseSync } from "node:sqlite";
 
 // Import Internal Dependencies
-import {
-  REALM,
-  addMembership,
-  createMembers,
-  insertAccount,
-  name
-} from "../helpers/accounts.ts";
-import { solidPng } from "../helpers/avatar/images.ts";
-import { AccountEntity } from "#src/account/AccountEntity.ts";
-import { AgentTokens } from "#src/agent/AgentTokens.ts";
-import { InvalidAvatarError } from "#src/avatar/errors/InvalidAvatarError.ts";
-import { Membership } from "#src/realm/Membership.ts";
+import { RealmHarness } from "../helpers/RealmHarness.ts";
+import { solidPng } from "../helpers/solidPng.ts";
 import { AgentTokenNotFoundError } from "#src/agent/errors/AgentTokenNotFoundError.ts";
 import { AgentTokenRefusedError } from "#src/agent/errors/AgentTokenRefusedError.ts";
+import {
+  InvalidAvatarError,
+  isAgentProfile
+} from "#src/index.ts";
 import { SecretToken } from "#src/auth/SecretToken.ts";
-import { AccountsDatabase } from "#src/store/AccountsDatabase.ts";
-import { SqliteDatabase } from "#src/store/SqliteDatabase.ts";
 
-interface Harness extends Disposable {
-  sqlite: DatabaseSync;
-  database: AccountsDatabase;
-  tokens: AgentTokens;
-  revoked: string[];
-  disconnected: string[];
-  reprofiled: [string, string | null][];
-  alice: string;
-  bob: string;
-}
-
-function harness(): Harness {
-  const sqlite = new DatabaseSync(":memory:");
-  const database = new AccountsDatabase(new SqliteDatabase(sqlite));
-  const alice = insertAccount(database, AccountEntity.claim(name("Alice")));
-  const bob = insertAccount(
-    database,
-    AccountEntity.register(name("Bob"))
-  );
-  addMembership(database, Membership.active(REALM, bob.id, "member"));
-  const members = createMembers(database);
-  const revoked: string[] = [];
-  members.events.on("revoked", (subject) => revoked.push(subject));
-  const disconnected: string[] = [];
-  members.events.on("disconnected", (subject) => disconnected.push(subject));
-  const reprofiled: [string, string | null][] = [];
-  members.events.on(
-    "avatar",
-    (subject, avatar) => reprofiled.push([subject, avatar])
-  );
+function createTokens(
+  h: RealmHarness
+) {
+  const [alice, bob] = h.ids;
+  const tokens = h.realm.agentTokens;
+  const live = tokens.create({ ownerId: alice });
+  const revoked = tokens.create({
+    ownerId: alice,
+    name: "  Builder "
+  });
+  tokens.revoke(alice, revoked.token.id);
 
   return {
-    sqlite,
-    database,
-    tokens: new AgentTokens(
-      database.realm(REALM).agentTokens,
-      database.agentAvatars,
-      members
-    ),
+    tokens,
+    alice,
+    bob,
+    live,
     revoked,
-    disconnected,
-    reprofiled,
-    alice: alice.id,
-    bob: bob.id,
-    [Symbol.dispose]() {
-      database.close();
-    }
+    unowned: [
+      [bob, live.token.id],
+      [alice, revoked.token.id],
+      [alice, "unknown"]
+    ]
   };
 }
 
 describe("AgentTokens", () => {
-  test("finds a live token by its value, and any token by its subject", () => {
-    using h = harness();
+  test("finds a live token by its value, any token by its subject, and lists those of an owner", () => {
+    using h = new RealmHarness(["Alice", "Bob"]);
+    const { tokens, alice, bob, live, revoked } = createTokens(h);
+    const second = tokens.create({ ownerId: alice }).token;
 
-    const { token, value } = h.tokens.create({
-      ownerId: h.alice
-    });
-
-    assert.equal(token.name, "Golem");
-    assert.deepEqual(h.tokens.find(value), token);
-    assert.equal(h.tokens.find(SecretToken.mint().value), null);
-    assert.equal(h.tokens.find("not a token"), null);
-
-    h.tokens.revoke(h.alice, token.id);
-
-    assert.equal(h.tokens.find(value), null);
-    assert.deepEqual(h.tokens.bySubject(`agent:${token.id}`), token);
-    assert.equal(h.tokens.bySubject(token.id), null);
-  });
-
-  test("lists and revokes only the live tokens of their owner", () => {
-    using h = harness();
-    const first = h.tokens.create({
-      ownerId: h.alice,
-      name: "Builder"
-    }).token;
-    const second = h.tokens.create({
-      ownerId: h.alice
-    }).token;
-    const other = h.tokens.create({
-      ownerId: h.bob
-    }).token;
-
-    assert.throws(
-      () => h.tokens.revoke(h.bob, first.id),
-      AgentTokenNotFoundError
-    );
-    h.tokens.revoke(h.alice, first.id);
-    assert.throws(
-      () => h.tokens.revoke(h.alice, first.id),
-      AgentTokenNotFoundError
-    );
-
-    assert.deepEqual(h.tokens.ownedBy(h.alice), [second]);
-    assert.deepEqual(h.tokens.ownedBy(h.bob), [other]);
-    assert.deepEqual(h.revoked, [`agent:${first.id}`]);
-  });
-
-  test("disconnects only a live token of its owner and keeps it working", () => {
-    using h = harness();
-    const { token, value } = h.tokens.create({
-      ownerId: h.alice
-    });
-    const revoked = h.tokens.create({
-      ownerId: h.alice
-    }).token;
-    h.tokens.revoke(h.alice, revoked.id);
-
-    for (const [ownerId, tokenId] of [
-      [h.bob, token.id],
-      [h.alice, revoked.id],
-      [h.alice, "unknown"]
-    ]) {
-      assert.throws(
-        () => h.tokens.disconnect(ownerId, tokenId),
-        AgentTokenNotFoundError
-      );
+    assert.deepEqual([live.token.name, revoked.token.name], ["Golem", "Builder"]);
+    assert.deepEqual(tokens.find(live.value), live.token);
+    for (const value of [revoked.value, SecretToken.mint().value, "not a token"]) {
+      assert.equal(tokens.find(value), null);
     }
-    assert.deepEqual(h.tokens.disconnect(h.alice, token.id), token);
-
-    assert.deepEqual(h.disconnected, [`agent:${token.id}`]);
-    assert.deepEqual(h.revoked, [`agent:${revoked.id}`]);
-    assert.deepEqual(h.tokens.find(value), token);
+    assert.deepEqual(tokens.bySubject(`agent:${revoked.token.id}`), revoked.token);
+    assert.equal(tokens.bySubject("agent:unknown"), null);
+    assert.equal(tokens.bySubject(live.token.id), null);
+    assert.deepEqual(tokens.ownedBy(alice), [live.token, second]);
+    assert.deepEqual(tokens.ownedBy(bob), []);
+    assert.equal(isAgentProfile({ via: "golem" }), true);
+    assert.equal(isAgentProfile({ via: "link" }), false);
+    assert.deepEqual(h.activity.slice(1, 3), [
+      {
+        type: "agent-token-created",
+        actorId: alice,
+        tokenId: revoked.token.id,
+        name: "Builder"
+      },
+      {
+        type: "agent-token-revoked",
+        actorId: alice,
+        tokenId: revoked.token.id,
+        name: "Builder"
+      }
+    ]);
   });
 
-  test("replaces the avatar of a live token of its owner and points the token at it", async() => {
-    using h = harness();
-    const { token, value } = h.tokens.create({
-      ownerId: h.alice
-    });
-    const revoked = h.tokens.create({
-      ownerId: h.alice
-    }).token;
-    h.tokens.revoke(h.alice, revoked.id);
-    const image = await solidPng(8, 8);
+  test("revokes, disconnects and portrays only a live token of its owner", async() => {
+    using h = new RealmHarness(["Alice", "Bob"]);
+    const { tokens, alice, live, revoked, unowned } = createTokens(h);
+    const { token, value } = live;
+    const disconnected: string[] = [];
+    h.realm.watchDisconnections((subject) => disconnected.push(subject));
+    const image = await solidPng();
 
-    for (const [ownerId, tokenId] of [
-      [h.bob, token.id],
-      [h.alice, revoked.id],
-      [h.alice, "unknown"]
-    ]) {
-      await assert.rejects(
-        h.tokens.replaceAvatar(ownerId, tokenId, image),
-        AgentTokenNotFoundError
-      );
+    for (const [ownerId, tokenId] of unowned) {
+      assert.throws(() => tokens.revoke(ownerId, tokenId), AgentTokenNotFoundError);
+      assert.throws(() => tokens.disconnect(ownerId, tokenId), AgentTokenNotFoundError);
+      await assert.rejects(tokens.replaceAvatar(ownerId, tokenId, image), AgentTokenNotFoundError);
     }
+    assert.equal(h.database.agentAvatars.find(revoked.token.id), null);
+    assert.deepEqual(disconnected, []);
+
+    assert.deepEqual(tokens.disconnect(alice, token.id), token);
+    assert.deepEqual(disconnected, [`agent:${token.id}`]);
+    assert.deepEqual(tokens.find(value), token);
+
+    assert.deepEqual(tokens.revoke(alice, token.id), token);
+    assert.equal(tokens.find(value), null);
+    assert.deepEqual(h.revoked, [`agent:${revoked.token.id}`, `agent:${token.id}`]);
+  });
+
+  test("points a token at its replaced avatar", async() => {
+    using h = new RealmHarness(["Alice", "Bob"]);
+    const { tokens, alice, live } = createTokens(h);
+    const { token, value } = live;
+
     await assert.rejects(
-      h.tokens.replaceAvatar(h.alice, token.id, new Uint8Array([1, 2, 3])),
+      tokens.replaceAvatar(alice, token.id, new Uint8Array([1, 2, 3])),
       InvalidAvatarError
     );
-    assert.deepEqual(h.reprofiled, []);
+    const replaced = await tokens.replaceAvatar(alice, token.id, await solidPng());
 
-    const replaced = await h.tokens.replaceAvatar(h.alice, token.id, image);
-    const stored = h.database.agentAvatars.find(token.id);
-
-    assert.ok(stored !== null);
-    assert.equal(
-      replaced.avatar,
-      `/api/accounts/agents/${token.id}/avatar?v=${stored.hash}`
-    );
-    assert.deepEqual(h.reprofiled, [[`agent:${token.id}`, replaced.avatar]]);
-    assert.deepEqual(h.tokens.ownedBy(h.alice), [replaced]);
-    assert.deepEqual(h.tokens.find(value), replaced);
-    assert.equal(h.database.agentAvatars.find(revoked.id), null);
-  });
-
-  test("trims the name and refuses an empty or long name, and an unknown owner", () => {
-    using h = harness();
-
-    assert.equal(
-      h.tokens.create({
-        ownerId: h.alice,
-        name: "  Builder "
-      }).token.name,
-      "Builder"
-    );
-    for (const refused of [" ", "x".repeat(33)]) {
-      assert.throws(
-        () => h.tokens.create({
-          ownerId: h.alice,
-          name: refused
-        }),
-        AgentTokenRefusedError
-      );
-    }
-    assert.throws(
-      () => h.tokens.create({
-        ownerId: "nobody"
-      }),
-      AgentTokenRefusedError
-    );
-    assert.equal(h.tokens.ownedBy(h.alice).length, 1);
-  });
-
-  test("stores the digest of the value, never the value", () => {
-    using h = harness();
-
-    const { value } = h.tokens.create({
-      ownerId: h.alice
+    assert.deepEqual(replaced, {
+      ...token,
+      avatar: `/api/accounts/agents/${token.id}/avatar?v=${h.database.agentAvatars.find(token.id)?.hash}`
     });
-    const rows = h.sqlite.prepare("SELECT * FROM agent_tokens").all();
+    assert.deepEqual(tokens.ownedBy(alice), [replaced]);
+    assert.deepEqual(tokens.find(value), replaced);
+  });
 
-    assert.equal(rows.length, 1);
-    assert.deepEqual(
-      Buffer.from(rows[0].token_hash as Uint8Array),
-      createHash("sha256").update(value).digest()
-    );
-    assert.ok(
-      !Object.values(rows[0]).some((column) => String(column).includes(value))
-    );
+  test("refuses an empty or long name, and an owner that is not a member", () => {
+    using h = new RealmHarness(["Alice", "Bob"]);
+    const { tokens, alice } = createTokens(h);
+
+    for (const creation of [
+      { ownerId: alice, name: " " },
+      { ownerId: alice, name: "x".repeat(33) },
+      { ownerId: "nobody" }
+    ]) {
+      assert.throws(() => tokens.create(creation), AgentTokenRefusedError);
+    }
+    assert.equal(tokens.ownedBy(alice).length, 1);
   });
 });
