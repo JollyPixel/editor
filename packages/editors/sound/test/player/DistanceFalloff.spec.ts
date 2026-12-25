@@ -11,8 +11,21 @@ import { Systems } from "@jolly-pixel/ecs";
 // Import Internal Dependencies
 import { DistanceFalloff } from "#src/player/spatial/DistanceFalloff.ts";
 
+type Spatial = Partial<Systems.SoundSpatialSettings>;
+
+// CONSTANTS
+const kLinear: Spatial = {
+  distanceModel: "linear",
+  maxDistance: 11
+};
+const kExponential: Spatial = {
+  distanceModel: "exponential",
+  refDistance: 2,
+  rolloffFactor: 2
+};
+
 function falloff(
-  spatial: Partial<Systems.SoundSpatialSettings>
+  spatial: Spatial
 ): DistanceFalloff {
   return new DistanceFalloff({
     ...Systems.SOUND_SPATIAL_DEFAULTS,
@@ -21,138 +34,38 @@ function falloff(
 }
 
 describe("DistanceFalloff", () => {
-  for (const { title, spatial, distance, gain } of [
-    {
-      title: "keeps full volume inside the ref distance",
-      spatial: {},
-      distance: 0.5,
-      gain: 1
-    },
-    {
-      title: "divides the volume by the distance with the inverse model",
-      spatial: {},
-      distance: 4,
-      gain: 0.25
-    },
-    {
-      title: "silences the inverse model when the ref distance is 0",
-      spatial: { refDistance: 0 },
-      distance: 4,
-      gain: 0
-    },
-    {
-      title: "fades evenly down to the max distance with the linear model",
-      spatial: {
-        distanceModel: "linear",
-        maxDistance: 11
-      },
-      distance: 6,
-      gain: 0.5
-    },
-    {
-      title: "stays silent past the max distance with the linear model",
-      spatial: {
-        distanceModel: "linear",
-        maxDistance: 11
-      },
-      distance: 50,
-      gain: 0
-    },
-    {
-      title: "caps the linear rolloff at 1",
-      spatial: {
-        distanceModel: "linear",
-        maxDistance: 11,
-        rolloffFactor: 3
-      },
-      distance: 6,
-      gain: 0.5
-    },
-    {
-      title: "fades by a power of the distance with the exponential model",
-      spatial: {
-        distanceModel: "exponential",
-        refDistance: 2,
-        rolloffFactor: 2
-      },
-      distance: 4,
-      gain: 0.25
+  test("gives the volume at a distance", () => {
+    for (const [title, spatial, distance, gain] of [
+      ["full volume inside the ref distance", {}, 0.5, 1],
+      ["inverse divides by the distance", {}, 4, 0.25],
+      ["inverse is silent with a ref distance of 0", { refDistance: 0 }, 4, 0],
+      ["linear fades evenly down to the max distance", kLinear, 6, 0.5],
+      ["linear stays silent past the max distance", kLinear, 50, 0],
+      ["linear caps the rolloff at 1", { ...kLinear, rolloffFactor: 3 }, 6, 0.5],
+      ["linear is silent when both distances match", { ...kLinear, maxDistance: 1 }, 1, 0],
+      ["exponential fades by a power of the distance", kExponential, 4, 0.25]
+    ] as [string, Spatial, number, number][]) {
+      assert.equal(falloff(spatial).gain(distance), gain, title);
     }
-  ] satisfies {
-    title: string;
-    spatial: Partial<Systems.SoundSpatialSettings>;
-    distance: number;
-    gain: number;
-  }[]) {
-    test(title, () => {
-      assert.equal(falloff(spatial).gain(distance), gain);
-    });
-  }
-
-  for (const { title, spatial, gain, distance } of [
-    {
-      title: "finds where the inverse model reaches a volume",
-      spatial: {},
-      gain: 0.25,
-      distance: 4
-    },
-    {
-      title: "finds where the linear model reaches a volume",
-      spatial: {
-        distanceModel: "linear",
-        maxDistance: 11
-      },
-      gain: 0.5,
-      distance: 6
-    },
-    {
-      title: "never reaches a volume under the linear floor",
-      spatial: {
-        distanceModel: "linear",
-        maxDistance: 11,
-        rolloffFactor: 0.5
-      },
-      gain: 0.25,
-      distance: Number.POSITIVE_INFINITY
-    },
-    {
-      title: "finds where the exponential model reaches a volume",
-      spatial: {
-        distanceModel: "exponential",
-        refDistance: 2,
-        rolloffFactor: 2
-      },
-      gain: 0.25,
-      distance: 4
-    },
-    {
-      title: "never fades with a rolloff of 0",
-      spatial: { rolloffFactor: 0 },
-      gain: 0.5,
-      distance: Number.POSITIVE_INFINITY
-    }
-  ] satisfies {
-    title: string;
-    spatial: Partial<Systems.SoundSpatialSettings>;
-    gain: number;
-    distance: number;
-  }[]) {
-    test(title, () => {
-      assert.equal(falloff(spatial).distanceAt(gain), distance);
-    });
-  }
-
-  test("reaches the max distance of the linear model", () => {
-    assert.equal(falloff({
-      distanceModel: "linear",
-      maxDistance: 30
-    }).reach(), 30);
   });
 
-  test("reaches a few ref distances when the sound never fades", () => {
-    assert.equal(falloff({
-      refDistance: 5,
-      rolloffFactor: 0
-    }).reach(), 20);
+  test("finds the distance of a volume", () => {
+    for (const [title, spatial, gain, distance] of [
+      ["inverse", {}, 0.25, 4],
+      ["linear", kLinear, 0.5, 6],
+      ["exponential", kExponential, 0.25, 4],
+      ["full volume, linear", kLinear, 1, 1],
+      ["full volume, exponential", kExponential, 1, 2],
+      ["under the linear floor", { ...kLinear, rolloffFactor: 0.5 }, 0.25, Infinity],
+      ["a rolloff of 0 never fades", { rolloffFactor: 0 }, 0.5, Infinity]
+    ] as [string, Spatial, number, number][]) {
+      assert.equal(falloff(spatial).distanceAt(gain), distance, title);
+    }
+  });
+
+  test("reaches the linear max distance, or a few ref distances when the sound never fades", () => {
+    assert.equal(falloff({ ...kLinear, maxDistance: 30 }).reach(), 30);
+    assert.equal(falloff({ refDistance: 5, rolloffFactor: 0 }).reach(), 20);
+    assert.equal(falloff({ ...kLinear, maxDistance: 5_000 }).reach(), 1_000);
   });
 });

@@ -6,33 +6,29 @@ import {
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import {
-  claimingDrop,
-  type TextureFileDrop
-} from "../../../src/textures/import/TextureFileDrop.ts";
-
-// CONSTANTS
-const kBlocksetDrop: TextureFileDrop = {
-  types: ["application/zip", "application/json"],
-  extensions: [".zip", ".blockset.json"],
-  label: "Drop blockset to add",
-  drop: () => undefined
-};
+import { claimingDrop } from "../../../src/textures/import/TextureFileDrop.ts";
 
 describe("claimingDrop", () => {
-  test("claims a dragged file by its MIME type", () => {
-    assert.equal(claimingDrop([kBlocksetDrop], { type: "application/zip" }), kBlocksetDrop);
-    assert.equal(claimingDrop([kBlocksetDrop], { type: "image/png" }), undefined);
-  });
+  test("claims a file by its MIME type, or once dropped by its name ending, ignoring case", () => {
+    const blockset = {
+      types: ["application/zip", "application/json"],
+      extensions: [".zip", ".blockset.json"],
+      label: "Drop blockset to add",
+      drop: () => undefined
+    };
 
-  test("claims a dropped file by its name ending, ignoring case", () => {
-    assert.equal(claimingDrop([kBlocksetDrop], new File([""], "Stone.BLOCKSET.json")), kBlocksetDrop);
-    assert.equal(claimingDrop([kBlocksetDrop], new File([""], "grass.png")), undefined);
-  });
-
-  test("claims on drop a file whose type showed the overlay, whatever its name", () => {
-    const notes = new File(["{}"], "notes.json", { type: "application/json" });
-
-    assert.equal(claimingDrop([kBlocksetDrop], notes), kBlocksetDrop);
+    for (const [type, name, claimed] of [
+      ["application/zip", undefined, true],
+      ["image/png", undefined, false],
+      ["", "Stone.BLOCKSET.json", true],
+      ["", "grass.png", false],
+      ["application/json", "notes.json", true]
+    ] as const) {
+      assert.equal(
+        claimingDrop([blockset], { type, name }),
+        claimed ? blockset : undefined,
+        `${type} ${name}`
+      );
+    }
   });
 });

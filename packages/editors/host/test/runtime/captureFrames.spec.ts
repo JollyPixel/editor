@@ -63,19 +63,17 @@ describe("captureFrames", () => {
     assert.deepEqual(runtime.log, ["frames 10", "start", "frames 60", "stop"]);
   });
 
-  test("refuses while the editor is off screen", async() => {
-    const hidden = new FakeRuntime();
-    hidden.loop.running = false;
+  test("refuses while the editor is off screen, and drops its recording once it stops rendering", async() => {
+    for (const [running, timeoutMs, reason, log] of [
+      [false, 1_000, /not on screen/, []],
+      [true, 10, /stopped rendering/, ["frames 10", "start", "frames 60", "dispose"]]
+    ] as const) {
+      const runtime = new FakeRuntime();
+      runtime.loop.running = running;
+      runtime.stalledAt = 60;
 
-    await assert.rejects(captureFrames(hidden, { frames: 60, timeoutMs: 1_000 }), /not on screen/);
-    assert.deepEqual(hidden.log, []);
-  });
-
-  test("drops its recording when the editor stops rendering", async() => {
-    const runtime = new FakeRuntime();
-    runtime.stalledAt = 60;
-
-    await assert.rejects(captureFrames(runtime, { frames: 60, timeoutMs: 10 }), /stopped rendering/);
-    assert.deepEqual(runtime.log, ["frames 10", "start", "frames 60", "dispose"]);
+      await assert.rejects(captureFrames(runtime, { frames: 60, timeoutMs }), reason);
+      assert.deepEqual(runtime.log, log);
+    }
   });
 });

@@ -1,8 +1,13 @@
 // Import Node.js Dependencies
 import { Buffer } from "node:buffer";
+import { readFile } from "node:fs/promises";
 
 // Import Third-party Dependencies
-import { encodePng } from "@jolly-pixel/image";
+import {
+  decodePng,
+  encodePng
+} from "@jolly-pixel/image";
+import type { Page } from "@playwright/test";
 
 // Import Internal Dependencies
 import type {
@@ -46,5 +51,26 @@ export async function pngFile(
     name,
     mimeType: "image/png",
     buffer: Buffer.from(png)
+  };
+}
+
+export async function downloadPng(
+  page: Page,
+  trigger: () => Promise<void>
+) {
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    trigger()
+  ]);
+  const { width, height, data } = await decodePng(await readFile(await download.path()));
+
+  return {
+    name: download.suggestedFilename(),
+    size: { x: width, y: height },
+    pixelAt: ({ x, y }: TexturePoint) => {
+      const offset = ((y * width) + x) * 4;
+
+      return Array.from(data.subarray(offset, offset + 4));
+    }
   };
 }

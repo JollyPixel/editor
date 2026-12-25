@@ -5,57 +5,44 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   restTarget,
-  TransformTool,
-  type TransformTarget
+  TransformTool
 } from "#src/features/transform/TransformTool.ts";
 import { createModelFixture } from "../../fixtures/model.ts";
 import { modelAccess } from "../../fixtures/modelAccess.ts";
-
-function target(
-  modes: TransformTarget["modes"]
-): TransformTarget {
-  return {
-    modes,
-    snapField: "snap",
-    writable: true,
-    locks: () => false,
-    end: () => undefined,
-    commit: () => undefined
-  };
-}
+import {
+  animateTarget,
+  buildTarget
+} from "../../fixtures/transformTargets.ts";
 
 describe("TransformTool", () => {
   test("reads a mode the target does not edit as its first, and remembers it for later", () => {
-    const build = target(["pos", "size", "scale"]);
-    const animate = target(["pos", "scale"]);
+    const build = buildTarget();
     const tool = new TransformTool(build);
     let changes = 0;
     tool.on("change", () => changes++);
 
     tool.mode = "size";
-    tool.use(animate);
+    tool.use(animateTarget());
     assert.equal(tool.mode, "pos");
     tool.mode = "size";
     assert.equal(tool.mode, "pos");
-
     tool.use(build);
-    assert.equal(tool.mode, "size");
-    assert.equal(changes, 3);
+
+    assert.deepEqual([tool.mode, changes], ["size", 3]);
   });
+});
 
-  function recordingRest(
-    calls: string[],
-    access = modelAccess(),
-    lockedUuid: string | null = null
-  ) {
-    return restTarget({
+describe("restTarget", () => {
+  test("locks a block during its drag and commits it, unless the model or the role forbids it", () => {
+    const { addBlock } = createModelFixture();
+    const block = addBlock();
+    const locked = addBlock();
+    const access = modelAccess();
+    const calls: string[] = [];
+    const rest = restTarget({
       hierarchy: {
-        transform: (uuid) => {
-          calls.push(`commit ${uuid}`);
-
-          return true;
-        },
-        isLocked: (uuid) => uuid === lockedUuid
+        transform: (uuid) => calls.push(`commit ${uuid}`) > 0,
+        isLocked: (uuid) => uuid === locked.uuid
       },
       lock: {
         claim: (uuid) => calls.push(`claim ${uuid}`),
@@ -63,47 +50,20 @@ describe("TransformTool", () => {
       },
       access
     });
-  }
-
-  test("the rest target locks a drag and commits it to the model", () => {
-    const calls: string[] = [];
-    const rest = recordingRest(calls);
-    const block = createModelFixture().addBlock();
-    const { uuid } = block;
 
     rest.begin?.(block);
     rest.end(block);
     rest.commit(block);
-
     assert.deepEqual(calls, [
-      `claim ${uuid}`,
-      `commit ${uuid}`,
+      `claim ${block.uuid}`,
+      `commit ${block.uuid}`,
       "release",
-      `commit ${uuid}`
+      `commit ${block.uuid}`
     ]);
-  });
+    assert.deepEqual([rest.locks(locked), rest.locks(block)], [true, false]);
 
-  test("the rest target locks the blocks the model locks", () => {
-    const { addBlock } = createModelFixture();
-    const locked = addBlock();
-    const free = addBlock();
-    const rest = recordingRest([], modelAccess(), locked.uuid);
-
-    assert.deepEqual(
-      [rest.locks(locked), rest.locks(free)],
-      [true, false]
-    );
-  });
-
-  test("the rest target without transform rights is read only and still releases a drag's lock", () => {
-    const calls: string[] = [];
-    const access = modelAccess();
-    const rest = recordingRest(calls, access);
-    const block = createModelFixture().addBlock();
     access.grant("hierarchy");
-
     rest.end(block);
-
     assert.deepEqual([rest.writable, calls.at(-1)], [false, "release"]);
   });
 });

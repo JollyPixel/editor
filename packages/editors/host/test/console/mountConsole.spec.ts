@@ -5,9 +5,9 @@ import {
   test
 } from "node:test";
 import assert from "node:assert/strict";
+import { setImmediate } from "node:timers/promises";
 
 // Import Third-party Dependencies
-import type { CommandConsole } from "@jolly-pixel/console";
 import {
   MemoryStorageAdapter,
   type StorageAdapter
@@ -18,36 +18,31 @@ import {
   mountConsole,
   type EditorConsole
 } from "#src/console/mountConsole.ts";
+import { submit } from "../helpers/console/submit.ts";
 
-let mounted: EditorConsole | undefined;
+// CONSTANTS
+const kMounted: EditorConsole[] = [];
+
+function mount(
+  storage: StorageAdapter = new MemoryStorageAdapter()
+): EditorConsole {
+  const mounted = mountConsole({ storage });
+  kMounted.push(mounted);
+
+  return mounted;
+}
 
 function scopes(
-  count: number
+  attributes: Record<string, string> = {}
 ): HTMLElement[] {
-  return Array.from({ length: count }, () => {
+  return [0, 1].map(() => {
     const scope = document.createElement("jolly-scope");
+    for (const [name, value] of Object.entries(attributes)) {
+      scope.setAttribute(name, value);
+    }
     document.body.append(scope);
 
     return scope;
-  });
-}
-
-function commands(
-  storage: StorageAdapter = new MemoryStorageAdapter()
-): CommandConsole {
-  mounted = mountConsole({ storage });
-
-  return mounted.commands;
-}
-
-function opened(
-  page: CommandConsole
-): Promise<void> {
-  return new Promise((resolve) => {
-    const unsubscribe = page.subscribe("opened", () => {
-      unsubscribe();
-      resolve();
-    });
   });
 }
 
@@ -55,197 +50,106 @@ function consoleElement(): HTMLElementTagNameMap["jolly-console"] | null {
   return document.querySelector("jolly-console");
 }
 
-async function run(
-  page: CommandConsole,
-  line: string
-): Promise<string> {
-  const printed = await page.submit(line);
-
-  return printed.map((entry) => `${entry.kind}: ${entry.text}`).join("\n");
-}
-
 describe("mountConsole", () => {
   afterEach(() => {
-    mounted?.dispose();
-    mounted = undefined;
+    for (const mounted of kMounted.splice(0)) {
+      mounted.dispose();
+    }
     document.body.replaceChildren();
   });
 
-  describe("console element", () => {
-    test("is mounted on the first open request", async() => {
-      const page = commands();
-      assert.equal(consoleElement(), null);
-
-      const shown = opened(page);
-      page.open();
-      await shown;
-
-      assert.equal(consoleElement()?.console, page);
-      assert.equal(consoleElement()?.open, true);
+  test("mounts the console element on the first request to open it", async() => {
+    const shortcut = new KeyboardEvent("keydown", {
+      key: "k",
+      ctrlKey: true,
+      cancelable: true
     });
+    const requests: Record<string, (page: EditorConsole) => void> = {
+      open: ({ commands }) => commands.open(),
+      toggle: (page) => page.toggle(),
+      shortcut: () => window.dispatchEvent(shortcut)
+    };
 
-    test("opens on the toggle shortcut", async() => {
-      const page = commands();
-      const shown = opened(page);
-      const event = new KeyboardEvent("keydown", {
-        key: "k",
-        ctrlKey: true,
-        cancelable: true
-      });
+    for (const [name, request] of Object.entries(requests)) {
+      const page = mount();
+      const opened = Promise.withResolvers<void>();
+      page.commands.on("opened", opened.resolve);
+      assert.equal(consoleElement(), null, name);
 
-      window.dispatchEvent(event);
-      await shown;
+      request(page);
+      await opened.promise;
+      assert.equal(consoleElement()?.console, page.commands, name);
+      assert.equal(consoleElement()?.open, true, name);
 
-      assert.equal(event.defaultPrevented, true);
-      assert.equal(document.querySelectorAll("jolly-console").length, 1);
-    });
-
-    test("shows the script editor of a script requested before mounting", async() => {
-      const page = commands();
-      const shown = opened(page);
-
-      page.editScript();
-      await shown;
-      const element = consoleElement();
-      await element?.updateComplete;
-
-      assert.notEqual(
-        element?.shadowRoot?.querySelector("jolly-console-script"),
-        null
-      );
-    });
-
-    test("mounts nothing when disposed while the element loads", async() => {
-      const page = commands();
-      page.open();
-      mounted?.dispose();
-      mounted = undefined;
-
-      await import("@jolly-pixel/console/element");
-      await new Promise((resolve) => {
-        setImmediate(resolve);
-      });
-
-      assert.equal(consoleElement(), null);
-    });
+      page.toggle();
+      assert.equal(consoleElement()?.open, false, name);
+      page.dispose();
+      assert.equal(consoleElement(), null, name);
+    }
+    assert.equal(shortcut.defaultPrevented, true);
   });
 
-  describe("theme variable", () => {
-    test("reads auto while the first scope sets no theme", async() => {
-      scopes(1);
-      const page = commands();
+  test("shows the script editor of a script requested before mounting", async() => {
+    const { commands } = mount();
+    const opened = Promise.withResolvers<void>();
+    commands.on("opened", opened.resolve);
 
-      assert.equal(await run(page, "theme"), "info: auto");
-    });
+    commands.editScript();
+    await opened.promise;
+    const element = consoleElement();
+    await element?.updateComplete;
 
-    test("a write themes every scope of the page", async() => {
-      const [first, second] = scopes(2);
-      const page = commands();
-
-      assert.equal(await run(page, "theme Light"), "info: light");
-      assert.equal(first.getAttribute("theme"), "light");
-      assert.equal(second.getAttribute("theme"), "light");
-    });
-
-    test("auto removes the theme so the scopes follow the system", async() => {
-      const [scope] = scopes(1);
-      scope.setAttribute("theme", "dark");
-      const page = commands();
-
-      assert.equal(await run(page, "theme auto"), "info: auto");
-
-      assert.equal(scope.hasAttribute("theme"), false);
-    });
-
-    test("a write on a page without scope prints an error", async() => {
-      const page = commands();
-
-      assert.equal(
-        await run(page, "theme dark"),
-        "error: This page has no jolly-scope"
-      );
-    });
+    assert.ok(element?.shadowRoot?.querySelector("jolly-console-script"));
   });
 
-  describe("density variable", () => {
-    test("reads default while the first scope sets no density", async() => {
-      scopes(1);
-      const page = commands();
+  test("mounts nothing when disposed while the element loads", async() => {
+    const page = mount();
+    page.commands.open();
+    page.dispose();
 
-      assert.equal(await run(page, "density"), "info: default");
-    });
+    await import("@jolly-pixel/console/element");
+    await setImmediate();
 
-    test("a write resizes every scope of the page", async() => {
-      const [first, second] = scopes(2);
-      const page = commands();
-
-      assert.equal(await run(page, "density Compact"), "info: compact");
-      assert.equal(first.getAttribute("density"), "compact");
-      assert.equal(second.getAttribute("density"), "compact");
-    });
-
-    test("default is written instead of removing the attribute", async() => {
-      const [scope] = scopes(1);
-      scope.setAttribute("density", "comfortable");
-      const page = commands();
-
-      assert.equal(await run(page, "density default"), "info: default");
-
-      assert.equal(scope.getAttribute("density"), "default");
-    });
-
-    test("a write on a page without scope prints an error", async() => {
-      const page = commands();
-
-      assert.equal(
-        await run(page, "density compact"),
-        "error: This page has no jolly-scope"
-      );
-    });
+    assert.equal(consoleElement(), null);
   });
 
-  describe("appearance persistence", () => {
-    test("a write is restored by the next console on the storage", async() => {
-      const storage = new MemoryStorageAdapter();
-      scopes(1);
-      const page = commands(storage);
-      await page.submit("theme light");
-      await page.submit("density compact");
-      mounted?.dispose();
+  test("theme and density read and write the appearance of every scope", async() => {
+    const { commands } = mount();
+    for (const [name, value] of [["theme", "dark"], ["density", "compact"]]) {
+      assert.equal(await submit(commands, `${name} ${value}`), "error: This page has no jolly-scope");
+    }
+
+    const page = scopes();
+    for (const [line, printed, attribute, value] of [
+      ["theme", "auto", "theme", null],
+      ["theme Light", "light", "theme", "light"],
+      ["theme auto", "auto", "theme", null],
+      ["density", "default", "density", null],
+      ["density Compact", "compact", "density", "compact"],
+      ["density default", "default", "density", "default"]
+    ] as const) {
+      assert.equal(await submit(commands, line), `info: ${printed}`, line);
+      assert.deepEqual(page.map((scope) => scope.getAttribute(attribute)), [value, value], line);
+    }
+  });
+
+  test("the next console on a storage restores what was written, skipping an invalid value", async() => {
+    const storage = new MemoryStorageAdapter();
+    const { commands } = mount(storage);
+    await commands.submit("theme dark");
+    assert.equal(storage.get("jolly-pixel:theme"), null);
+    scopes();
+    await commands.submit("theme light");
+    await commands.submit("density compact");
+
+    for (const [theme, expected] of [["light", "light"], ["neon", "dark"]]) {
+      storage.set("jolly-pixel:theme", theme);
       document.body.replaceChildren();
+      const [scope] = scopes({ theme: "dark", density: "comfortable" });
+      mount(storage);
 
-      const [scope] = scopes(1);
-      scope.setAttribute("theme", "dark");
-      scope.setAttribute("density", "comfortable");
-      commands(storage);
-
-      assert.equal(storage.get("jolly-pixel:theme"), "light");
-      assert.equal(storage.get("jolly-pixel:density"), "compact");
-      assert.equal(scope.getAttribute("theme"), "light");
+      assert.equal(scope.getAttribute("theme"), expected);
       assert.equal(scope.getAttribute("density"), "compact");
-    });
-
-    test("an invalid stored value keeps the page appearance", () => {
-      const storage = new MemoryStorageAdapter();
-      storage.set("jolly-pixel:theme", "neon");
-      storage.set("jolly-pixel:density", "compact");
-      const [scope] = scopes(1);
-      scope.setAttribute("theme", "dark");
-      scope.setAttribute("density", "comfortable");
-
-      commands(storage);
-
-      assert.equal(scope.getAttribute("theme"), "dark");
-      assert.equal(scope.getAttribute("density"), "compact");
-    });
-
-    test("a rejected write stores nothing", async() => {
-      const storage = new MemoryStorageAdapter();
-      const page = commands(storage);
-
-      await page.submit("theme dark");
-
-      assert.equal(storage.get("jolly-pixel:theme"), null);
-    });
+    }
   });
 });

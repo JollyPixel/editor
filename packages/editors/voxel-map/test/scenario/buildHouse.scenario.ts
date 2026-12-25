@@ -1,6 +1,5 @@
 // Import Third-party Dependencies
 import { expect } from "@playwright/test";
-import { Scenario } from "@jolly-pixel/e2e/scenario";
 
 // Import Internal Dependencies
 import {
@@ -10,22 +9,19 @@ import {
   type Drawing,
   type Levels
 } from "./support/Blueprint.ts";
-import {
-  MapArchive,
-  type MapBlock,
-  type MapLayer,
-  type MapMaterial
+import type {
+  MapBlock,
+  MapLayer,
+  MapMaterial
 } from "./support/MapArchive.ts";
+import { defineMapScenario } from "./support/scenario.ts";
+import { TILESET_BLOCKS } from "./support/tileset.ts";
 import {
-  TILESET_BLOCKS,
-  writeTileset
-} from "./support/tileset.ts";
-import {
+  above,
   cameraAbove,
   frontFace,
   type Cell
 } from "./support/viewport.ts";
-import { VoxelMapPage } from "./support/voxelMap.ts";
 
 // CONSTANTS
 const kCamera = cameraAbove({ x: 4, y: 0, z: 0.5 }, 12, 12);
@@ -201,36 +197,18 @@ function row(
   ];
 }
 
-function above(
-  cell: Cell
-): Cell {
-  return { ...cell, y: cell.y + 1 };
-}
-
-new Scenario<VoxelMapPage, HouseExpectation>({
+defineMapScenario<HouseExpectation>({
   id: "build-house",
   title: "build a street of two houses from a blank map",
-  open: async(page) => {
-    const map = new VoxelMapPage(page);
-    await map.openOffline();
-
-    return map;
-  },
-  ready: (map) => map.viewport.pinCamera(kCamera),
-  describe: (archive) => {
-    const map = new MapArchive(archive);
-    const blocks = map.blocks();
+  camera: kCamera,
+  describe: (map) => {
     const { drawing, strays } = kSite.survey(map.voxels());
 
     return {
       layers: map.layers(),
       templates: map.templates(),
-      imported: blocks.filter(
-        (block) => TILESET_BLOCKS.includes(block.name)
-      ).length,
-      blocks: blocks.filter(
-        (block) => !TILESET_BLOCKS.includes(block.name)
-      ),
+      imported: map.importedCount,
+      blocks: map.ownBlocks(),
       materials: map.materials(),
       drawing,
       strays
@@ -267,11 +245,7 @@ new Scenario<VoxelMapPage, HouseExpectation>({
     {
       id: "tileset",
       title: "import the placeholder tileset as a second blockset",
-      play: async(map) => {
-        await map.panes.open("Paint");
-        await map.texture.importBlockset(await writeTileset());
-        await expect(map.texture.blocksetTab("placeholder")).toBeVisible();
-      },
+      play: (map) => map.importTileset(),
       expected: kTileset
     },
     {
@@ -416,4 +390,4 @@ new Scenario<VoxelMapPage, HouseExpectation>({
       expected: kGilded
     }
   ]
-}).register();
+});

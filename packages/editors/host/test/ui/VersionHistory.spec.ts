@@ -7,76 +7,41 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import {
-  readDetail,
-  type Button,
-  type JollyChangeDetail
-} from "@jolly-pixel/ui";
+import type { Button } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import type { VersionHistory } from "#src/ui/VersionHistory.ts";
 import "#src/ui/VersionHistory.ts";
-import type { VersionEntry } from "#src/ui/versionEntries.ts";
+import { versionEntries } from "#src/ui/versionEntries.ts";
+import {
+  assetTag,
+  fakeTags
+} from "../helpers/session/catalog.ts";
+import {
+  find,
+  listen,
+  mountElement,
+  press,
+  rows
+} from "../helpers/ui/elements.ts";
 
-// CONSTANTS
-const kEntries: VersionEntry[] = [
-  {
-    name: null,
-    label: "Current",
-    detail: "Live version",
-    restorePoint: false
-  },
-  {
-    name: "v2",
-    label: "v2",
-    detail: "04/12 · before lighting",
-    restorePoint: false
-  },
-  {
-    name: "v1",
-    label: "v1",
-    detail: "02/12",
-    restorePoint: false
-  },
-  {
-    name: "restore/4",
-    label: "Before restore",
-    detail: "01/12",
-    restorePoint: true
-  }
-];
+async function mount(): Promise<VersionHistory> {
+  const { catalog, tags } = fakeTags();
+  assert.deepEqual(versionEntries(tags).map((entry) => entry.name), [null]);
+  catalog.stored = [
+    assetTag("v1", 2),
+    {
+      ...assetTag("v2", 5),
+      message: "before lighting"
+    },
+    assetTag("restore/4", 4)
+  ];
+  await tags.load();
 
-async function mount(
-  canSave = true
-): Promise<VersionHistory> {
-  const element = document.createElement("jolly-editor-version-history");
-  element.entries = kEntries;
-  element.canSave = canSave;
-  document.body.append(element);
-  await element.updateComplete;
-
-  return element;
-}
-
-function rows(
-  element: VersionHistory
-): HTMLButtonElement[] {
-  return [...element.renderRoot.querySelectorAll<HTMLButtonElement>(".row")];
-}
-
-function parts(
-  element: VersionHistory
-) {
-  const triggerButton = element.renderRoot.querySelector<HTMLButtonElement>(".trigger");
-  assert.ok(triggerButton);
-
-  const popoverElement = element.renderRoot.querySelector<HTMLElement>(".popover");
-  assert.ok(popoverElement);
-
-  return {
-    trigger: triggerButton,
-    popover: popoverElement
-  };
+  return mountElement("jolly-editor-version-history", {
+    entries: versionEntries(tags),
+    canSave: true
+  });
 }
 
 function openNatively(
@@ -88,102 +53,69 @@ function openNatively(
 }
 
 describe("VersionHistory", () => {
-  afterEach(() => {
-    document.body.replaceChildren();
-  });
+  afterEach(() => document.body.replaceChildren());
 
-  test("counts the tags on its button, leaving out the current version and restore points", async() => {
+  test("lists the current version, then tags and restore points, and counts the tags", async() => {
     const element = await mount();
 
-    assert.equal(element.renderRoot.querySelector(".count")?.textContent, "2");
-  });
-
-  test("lists every version and marks the one shown", async() => {
-    const element = await mount();
-
+    assert.equal(find(element, ".count").textContent, "2");
     assert.deepEqual(
       rows(element).map((row) => [
         row.dataset.version,
         row.querySelector(".label")?.textContent,
-        row.getAttribute("aria-current")
+        row.getAttribute("aria-current"),
+        row.classList.contains("restore-point")
       ]),
       [
-        ["", "Current", "true"],
-        ["v2", "v2", null],
-        ["v1", "v1", null],
-        ["restore/4", "Before restore", null]
+        ["", "Current", "true", false],
+        ["v2", "v2", null, false],
+        ["v1", "v1", null, false],
+        ["restore/4", "Before restore", null, true]
       ]
     );
-    assert.ok(rows(element)[3].classList.contains("restore-point"));
+    assert.match(rows(element)[1].textContent ?? "", / · before lighting/);
   });
 
-  test("emits the picked version, and nothing for the one already shown", async() => {
+  test("emits the picked version, never the one shown, and saves while the role may tag", async() => {
     const element = await mount();
-    const picked: Array<string | null> = [];
-    element.addEventListener("jolly-change", (event) => {
-      const detail = readDetail<JollyChangeDetail<string | null>>(event);
-      assert.ok(detail);
-      picked.push(detail.value);
-    });
+    const events = listen(element, "jolly-change", "jolly-save");
+    const save = find<Button>(element, "#save-version");
 
     rows(element)[0].click();
     rows(element)[2].click();
+    save.click();
+    assert.deepEqual(events, [["jolly-change", "v1"], ["jolly-save"]]);
 
-    assert.deepEqual(picked, ["v1"]);
+    element.canSave = false;
+    await element.updateComplete;
+    assert.equal(save.disabled, true);
   });
 
   test("arrows move between the versions and stop at the ends", async() => {
     const element = await mount();
-    const root = element.shadowRoot;
-    assert.ok(root);
     const [first, second, , last] = rows(element);
 
-    first.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
-    const down = root.activeElement;
-    last.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
-
-    assert.equal(down, second);
-    assert.equal(root.activeElement, last);
+    for (const [from, to] of [[first, second], [last, last]]) {
+      press(from, "ArrowDown");
+      assert.equal(element.shadowRoot?.activeElement, to);
+    }
   });
 
-  test("opens its list when the pointer rests on its button, without taking focus", async(t) => {
+  test("focuses the version shown when its button opens the list, not when a hover does", async(t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
     const element = await mount();
-    const { popover, trigger } = parts(element);
+    const popover = find(element, ".popover");
     const show = t.mock.fn(() => openNatively(popover));
     Object.assign(popover, { showPopover: show });
 
-    trigger.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
+    find(element, ".trigger").dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
     t.mock.timers.tick(200);
-
     assert.equal(show.mock.callCount(), 1);
-    const root = element.shadowRoot;
-    assert.ok(root);
-    assert.equal(root.activeElement, null);
-  });
+    assert.equal(element.shadowRoot?.activeElement, null);
 
-  test("focuses the version shown when its button opens the list", async() => {
-    const element = await mount();
-
-    openNatively(parts(element).popover);
-
-    assert.equal(element.shadowRoot?.activeElement, rows(element)[0]);
-  });
-
-  test("Save version emits jolly-save and follows the tag right", async() => {
-    const element = await mount();
-    let saves = 0;
-    element.addEventListener("jolly-save", () => {
-      saves += 1;
-    });
-    const save = element.renderRoot.querySelector<Button>("#save-version");
-    assert.ok(save);
-
-    save.click();
-    element.canSave = false;
-    await element.updateComplete;
-
-    assert.equal(saves, 1);
-    assert.equal(save.disabled, true);
+    openNatively(find(await mount(), ".popover"));
+    const reopened = document.body.lastElementChild;
+    assert.ok(reopened);
+    assert.equal(reopened.shadowRoot?.activeElement, rows(reopened)[0]);
   });
 });

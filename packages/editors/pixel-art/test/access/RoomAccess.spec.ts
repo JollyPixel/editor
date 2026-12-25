@@ -34,67 +34,49 @@ class FakePanel implements AccessPanel {
   ): void {
     this.messages.push(message);
   }
+
+  rights(
+    id: string
+  ) {
+    const access = this.access.get(id);
+
+    return [access?.has("pixels"), access?.readOnly];
+  }
 }
 
 describe("RoomAccess", () => {
-  test("follows the rights of every sync, so a promotion unlocks the texture", () => {
+  test("gives each texture the rights of its own room, at every sync", () => {
     const room = new FakeRoom({ clientId: null });
+    const viewed = new FakeRoom({ clientId: null });
     const panel = new FakePanel();
+    viewed.admit("read");
     new RoomAccess(room, panel, "texture");
-    assert.equal(panel.access.get("texture")?.readOnly, false);
+    new RoomAccess(viewed, panel, "viewed");
+    assert.deepEqual(panel.rights("texture"), [true, false], "before the first sync");
+    assert.deepEqual(panel.rights("viewed"), [false, true], "admitted before it attached");
 
     room.admit("read");
-    assert.equal(panel.access.get("texture")?.readOnly, true);
+    assert.deepEqual(panel.rights("texture"), [false, true]);
 
     room.admit("write");
-    assert.equal(panel.access.get("texture")?.has("pixels"), true);
-    assert.equal(panel.access.get("texture")?.readOnly, false);
+    assert.deepEqual(panel.rights("texture"), [true, false]);
+    assert.deepEqual(panel.rights("viewed"), [false, true]);
   });
 
-  test("reads the rights of a room admitted before it attached", () => {
-    const room = new FakeRoom({ clientId: null });
-    room.admit("read");
-    const panel = new FakePanel();
-
-    new RoomAccess(room, panel, "texture");
-
-    assert.equal(panel.access.get("texture")?.readOnly, true);
-  });
-
-  test("gives each texture the rights of its own room", () => {
-    const writable = new FakeRoom({ clientId: null });
-    const readable = new FakeRoom({ clientId: null });
-    const panel = new FakePanel();
-    new RoomAccess(writable, panel, "a");
-    new RoomAccess(readable, panel, "b");
-
-    writable.admit("write");
-    readable.admit("read");
-
-    assert.equal(panel.access.get("a")?.has("pixels"), true);
-    assert.equal(panel.access.get("b")?.readOnly, true);
-  });
-
-  test("announces refused pixel commands but not refused presence", () => {
+  test("announces refused pixel commands but not refused presence, until disposed", () => {
     const room = new FakeRoom({ clientId: null });
     const panel = new FakePanel();
-    new RoomAccess(room, panel, "texture");
+    const access = new RoomAccess(room, panel, "texture");
 
     room.deny("$presence");
+    assert.equal(panel.messages.length, 0);
     room.deny("stroke");
-
     assert.equal(panel.messages.length, 1);
-  });
 
-  test("stops following the room once disposed", () => {
-    const room = new FakeRoom({ clientId: null });
-    const panel = new FakePanel();
-    new RoomAccess(room, panel, "texture").dispose();
-
+    access.dispose();
     room.admit("read");
     room.deny("stroke");
-
-    assert.equal(panel.access.get("texture")?.readOnly, false);
-    assert.deepEqual(panel.messages, []);
+    assert.deepEqual(panel.rights("texture"), [true, false]);
+    assert.equal(panel.messages.length, 1);
   });
 });

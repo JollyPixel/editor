@@ -1,47 +1,31 @@
 // Import Internal Dependencies
 import { test, expect } from "./fixtures.ts";
-import type { PixelArtPanel } from "./support/panel.ts";
-import type { PixelDrawPanel } from "../../src/index.ts";
+import { canvasManager } from "./support/canvasManager.ts";
 
-function readViewport(
-  panel: PixelArtPanel
-) {
-  return panel.root.evaluate((element: PixelDrawPanel) => {
-    const canvasManager = element.canvasManager;
-    if (canvasManager === null) {
-      throw new Error("The pixel-art panel has no canvas.");
-    }
-    const { viewport } = canvasManager;
-
-    return {
-      camera: { ...viewport.camera },
-      zoom: viewport.zoom.value
-    };
-  });
-}
-
-test("Move mode pans the canvas with a left drag", async({ panel, page }) => {
+test("Move mode pans with a left drag, and the wheel zooms out", async({ panel, page }) => {
+  const manager = await canvasManager(panel.root);
+  function readView() {
+    return manager.evaluate(({ viewport }) => {
+      return {
+        x: viewport.camera.x,
+        y: viewport.camera.y,
+        zoom: viewport.zoom.value
+      };
+    });
+  }
   await panel.modes.select("move");
-  const before = await readViewport(panel);
+  const before = await readView();
   const anchor = await panel.canvas.screenPoint({ x: 40, y: 40 });
 
   await page.mouse.move(anchor.x, anchor.y);
   await page.mouse.down();
   await page.mouse.move(anchor.x + 40, anchor.y + 20, { steps: 8 });
   await page.mouse.up();
-
-  const after = await readViewport(panel);
-  expect(after.camera.x - before.camera.x).toBeCloseTo(40, 0);
-  expect(after.camera.y - before.camera.y).toBeCloseTo(20, 0);
+  const after = await readView();
+  expect(after.x - before.x).toBeCloseTo(40, 0);
+  expect(after.y - before.y).toBeCloseTo(20, 0);
   expect(after.zoom).toBe(before.zoom);
-});
-
-test("the wheel zooms out", async({ panel, page }) => {
-  const before = await readViewport(panel);
-  await panel.canvas.hover({ x: 40, y: 40 });
 
   await page.mouse.wheel(0, 500);
-
-  await expect.poll(async() => (await readViewport(panel)).zoom)
-    .toBeLessThan(before.zoom);
+  await expect.poll(async() => (await readView()).zoom).toBeLessThan(before.zoom);
 });

@@ -1,5 +1,9 @@
 // Import Node.js Dependencies
-import { describe, test } from "node:test";
+import {
+  describe,
+  test,
+  type TestContext
+} from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
@@ -11,27 +15,21 @@ import { PeerFollow } from "#src/shell/PeerFollow.ts";
 import { PeerWatchers } from "#src/shell/PeerWatchers.ts";
 import { PeerPointer } from "#src/viewport/PeerPointer.ts";
 
-interface PointerHarness {
-  room: FakeRoom;
-  follow: PeerFollow;
-  surface: HTMLElement;
-  pointer: PeerPointer;
-}
-
 function createPointer(
-  width: number,
-  height: number
-): PointerHarness {
+  t: TestContext,
+  width = 200
+) {
   const room = new FakeRoom();
   const follow = new PeerFollow();
   const surface = document.createElement("div");
-  const rect = {
-    left: 100,
-    top: 50,
-    width,
-    height
-  } as DOMRect;
-  surface.getBoundingClientRect = () => rect;
+  t.mock.method(surface, "getBoundingClientRect", () => {
+    return {
+      left: 100,
+      top: 50,
+      width,
+      height: 200
+    };
+  });
   const followed = new FollowedPeer(room, { follow });
   const pointer = new PeerPointer({
     room,
@@ -39,19 +37,19 @@ function createPointer(
     followed,
     watchers: new PeerWatchers(room, followed)
   });
+  t.after(() => pointer.dispose());
 
-  return { room, follow, surface, pointer };
-}
-
-function movePointer(
-  surface: HTMLElement,
-  clientX: number,
-  clientY: number
-): void {
-  surface.dispatchEvent(Object.assign(new Event("pointermove"), {
-    clientX,
-    clientY
-  }));
+  return {
+    room,
+    follow,
+    leave: () => surface.dispatchEvent(new Event("pointerleave")),
+    move: (clientX: number, clientY: number) => surface.dispatchEvent(
+      new MouseEvent("pointermove", { clientX, clientY })
+    ),
+    shared: () => room.presencePatches.flatMap(
+      (patch) => ("pointer" in patch ? [patch.pointer] : [])
+    )
+  };
 }
 
 function drawn(): HTMLElement | null {
@@ -59,70 +57,44 @@ function drawn(): HTMLElement | null {
 }
 
 describe("PeerPointer", () => {
-  test("shares where the pointer is over the surface, in half-heights from its centre", () => {
-    const { room, surface, pointer } = createPointer(400, 200);
+  test("shares where the pointer is over the surface, in half-heights from its centre", (t) => {
+    const { room, move, leave, shared } = createPointer(t, 400);
     room.addPeer("client-7", { presence: { watching: room.clientId } });
 
-    movePointer(surface, 500, 50);
-    surface.dispatchEvent(new Event("pointerleave"));
-    pointer.dispose();
+    move(500, 50);
+    leave();
 
-    assert.deepEqual(
-      room.presencePatches.map((patch) => patch.pointer),
-      [{ x: 2, y: 1 }, null]
-    );
+    assert.deepEqual(shared(), [{ x: 2, y: 1 }, null]);
   });
 
-  test("shares the pointer only while someone in the room watches", () => {
-    const { room, surface, pointer } = createPointer(200, 200);
+  test("shares the pointer only while someone in the room watches", (t) => {
+    const { room, move, shared } = createPointer(t);
 
-    movePointer(surface, 200, 150);
-    const unwatched = room.presencePatches.filter((patch) => "pointer" in patch).length;
+    move(200, 150);
+    assert.deepEqual(shared(), []);
+
     room.addPeer("client-7", { presence: { watching: room.clientId } });
     room.patchPeerPresence("client-7", { watching: null });
-    pointer.dispose();
-
-    assert.equal(unwatched, 0);
-    assert.deepEqual(
-      room.presencePatches.flatMap((patch) => ("pointer" in patch ? [patch.pointer] : [])),
-      [{ x: 0, y: 0 }, null]
-    );
+    assert.deepEqual(shared(), [{ x: 0, y: 0 }, null]);
   });
 
-  test("draws the followed person's pointer with their name, fitted to the local surface", () => {
-    const { room, follow, pointer } = createPointer(200, 200);
+  test("draws the followed person's pointer with their name while it is over the surface", (t) => {
+    const { room, follow } = createPointer(t);
     room.addPeer("client-7", {
       profile: { username: "Ada", peerId: "ada" },
       presence: { pointer: { x: 0.5, y: -0.5 } }
     });
+    assert.equal(drawn(), null);
 
-    const before = drawn();
     follow.personId = "ada";
-    const cursor = drawn();
-    const placed = cursor?.style.transform;
-    const name = cursor?.textContent;
+    assert.equal(drawn()?.style.transform, "translate(250px,200px)");
+    assert.equal(drawn()?.textContent, "Ada");
     room.patchPeerPresence("client-7", { pointer: { x: 3, y: 0 } });
-    const outside = drawn();
-    pointer.dispose();
+    assert.equal(drawn(), null);
 
-    assert.equal(before, null);
-    assert.equal(placed, "translate(250px,200px)");
-    assert.equal(name, "Ada");
-    assert.equal(outside, null);
-  });
-
-  test("removes the pointer when following stops", () => {
-    const { room, follow, pointer } = createPointer(200, 200);
-    room.addPeer("client-7", {
-      profile: { username: "Ada", peerId: "ada" },
-      presence: { pointer: { x: 0, y: 0 } }
-    });
-    follow.personId = "ada";
-
+    room.patchPeerPresence("client-7", { pointer: { x: 0, y: 0 } });
+    assert.notEqual(drawn(), null);
     follow.personId = null;
-    const after = drawn();
-    pointer.dispose();
-
-    assert.equal(after, null);
+    assert.equal(drawn(), null);
   });
 });

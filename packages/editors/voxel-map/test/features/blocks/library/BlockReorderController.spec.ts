@@ -6,10 +6,7 @@ import {
 } from "node:test";
 
 // Import Third-party Dependencies
-import type {
-  ReactiveController,
-  ReactiveControllerHost
-} from "lit";
+import type { ReactiveController } from "lit";
 
 // Import Internal Dependencies
 import {
@@ -19,38 +16,34 @@ import {
 
 // CONSTANTS
 const kCellWidth = 10;
-const kBlockIds = [11, 12, 13];
 
 function setup(
-  blockIds: readonly number[] = kBlockIds
+  blockIds: readonly number[] = [11, 12, 13]
 ) {
   const scroller = document.createElement("div");
   document.body.append(scroller);
   const controllers: ReactiveController[] = [];
-  let updates = 0;
-  const host: ReactiveControllerHost = {
-    addController: (controller) => {
-      controllers.push(controller);
-    },
-    removeController: () => undefined,
-    requestUpdate: () => {
-      updates++;
-    },
-    updateComplete: Promise.resolve(true)
-  };
   const moves: BlockMoveDetail[] = [];
   const blocks = blockIds.map((id) => {
     return { id };
   });
-  const layout = { top: 0 };
-  const reorder = new BlockReorderController(host, {
+  const state = {
+    top: 0,
+    updates: 0
+  };
+  const reorder = new BlockReorderController({
+    addController: (controller) => controllers.push(controller),
+    removeController: () => undefined,
+    requestUpdate: () => state.updates++,
+    updateComplete: Promise.resolve(true)
+  }, {
     scroller: () => scroller,
     blocks: () => blocks,
     blockAt: (clientX) => blockIds[Math.floor(clientX / kCellWidth)] ?? null,
     cellOrigin: (index) => {
       return {
         clientX: index * kCellWidth,
-        clientY: layout.top
+        clientY: state.top
       };
     },
     landingIndexAt: (clientX) => Math.min(
@@ -59,54 +52,57 @@ function setup(
     ),
     onMove: (detail) => moves.push(detail)
   });
+  assert.deepEqual(controllers, [reorder]);
+
+  function pointer(
+    type: string,
+    clientX: number,
+    init: PointerEventInit = {}
+  ): PointerEvent {
+    return new PointerEvent(type, {
+      pointerId: 1,
+      clientX,
+      clientY: 0,
+      button: 0,
+      ...init
+    });
+  }
 
   return {
     scroller,
-    controllers,
     reorder,
     blocks,
-    layout,
     moves,
-    updates: () => updates
+    state,
+    press: (clientX: number, init?: PointerEventInit) => reorder.begin(
+      pointer("pointerdown", clientX, init)
+    ),
+    send: (type: string, clientX = 28, init?: PointerEventInit) => scroller.dispatchEvent(
+      pointer(type, clientX, init)
+    ),
+    escape: () => scroller.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true
+    })),
+    arranged: () => reorder.arranged.map(({ id }) => id)
   };
 }
 
-function pointer(
-  type: string,
-  clientX: number,
-  init: PointerEventInit = {}
-): PointerEvent {
-  return new PointerEvent(type, {
-    pointerId: 1,
-    clientX,
-    clientY: 0,
-    button: 0,
-    ...init
-  });
-}
-
 describe("BlockReorderController", () => {
-  test("registers itself on the host", () => {
-    const { controllers, reorder } = setup();
-
-    assert.deepEqual(controllers, [reorder]);
-  });
-
   test("moves the pressed block to its landing cell past the threshold", () => {
-    const { scroller, reorder, moves, updates } = setup();
+    const { reorder, moves, state, press, send } = setup();
 
-    reorder.begin(pointer("pointerdown", 2));
-    scroller.dispatchEvent(pointer("pointermove", 4));
+    press(2);
+    send("pointermove", 4);
     assert.equal(reorder.dragging, false);
 
-    scroller.dispatchEvent(pointer("pointermove", 28));
+    send("pointermove");
     assert.equal(reorder.dragging, true);
     assert.equal(reorder.drag?.blockId, 11);
     assert.equal(reorder.drag?.landing, 2);
-    assert.ok(updates() > 0);
+    assert.ok(state.updates > 0);
 
-    scroller.dispatchEvent(pointer("pointerup", 28));
-    assert.equal(reorder.dragging, false);
+    send("pointerup");
     assert.equal(reorder.drag, null);
     assert.deepEqual(moves, [{ id: 11, toIndex: 2 }]);
     assert.equal(reorder.consumeClick(), true);
@@ -114,131 +110,105 @@ describe("BlockReorderController", () => {
   });
 
   test("arranges the lifted block at its landing cell while dragging", () => {
-    const { scroller, reorder, blocks } = setup();
-
+    const { reorder, blocks, press, send, escape, arranged } = setup();
     assert.equal(reorder.arranged, blocks);
 
-    reorder.begin(pointer("pointerdown", 2));
-    scroller.dispatchEvent(pointer("pointermove", 28));
-    const arranged = reorder.arranged;
-    assert.deepEqual(arranged.map((block) => block.id), [12, 13, 11]);
+    press(2);
+    send("pointermove");
+    const held = reorder.arranged;
+    assert.deepEqual(arranged(), [12, 13, 11]);
+    send("pointermove", 29);
+    assert.equal(reorder.arranged, held);
+    send("pointermove", 15);
+    assert.deepEqual(arranged(), [12, 11, 13]);
 
-    scroller.dispatchEvent(pointer("pointermove", 29));
-    assert.equal(reorder.arranged, arranged);
-
-    scroller.dispatchEvent(pointer("pointermove", 15));
-    assert.deepEqual(reorder.arranged.map((block) => block.id), [12, 11, 13]);
-
-    scroller.dispatchEvent(new KeyboardEvent("keydown", {
-      key: "Escape",
-      bubbles: true
-    }));
+    escape();
     assert.equal(reorder.arranged, blocks);
   });
 
   test("keeps the grab offset measured at the press while the list scrolls", () => {
-    const { scroller, reorder, layout } = setup();
+    const { reorder, state, press, send } = setup();
 
-    reorder.begin(pointer("pointerdown", 13, { clientY: 4 }));
-    layout.top = -10;
-    scroller.dispatchEvent(pointer("pointermove", 28, { clientY: 4 }));
+    state.top = 1;
+    press(13, { clientY: 4 });
+    state.top = -10;
+    send("pointermove", 28, { clientY: 4 });
 
     assert.deepEqual(reorder.drag?.grab, {
       clientX: 3,
-      clientY: 4
+      clientY: 3
     });
   });
 
-  test("leaves a single block to the click", () => {
-    const { scroller, reorder, moves } = setup([11]);
+  test("leaves a single block or a press below the threshold to the click", () => {
+    const single = setup([11]);
+    single.press(2);
+    single.send("pointermove");
+    const still = setup();
+    still.press(2);
+    still.send("pointermove", 3);
 
-    reorder.begin(pointer("pointerdown", 2));
-    scroller.dispatchEvent(pointer("pointermove", 28));
-    scroller.dispatchEvent(pointer("pointerup", 28));
-
-    assert.equal(scroller.hasPointerCapture(1), false);
-    assert.equal(reorder.dragging, false);
-    assert.deepEqual(moves, []);
-    assert.equal(reorder.consumeClick(), false);
-  });
-
-  test("leaves a press below the threshold to the click", () => {
-    const { scroller, reorder, moves } = setup();
-
-    reorder.begin(pointer("pointerdown", 2));
-    scroller.dispatchEvent(pointer("pointerup", 3));
-
-    assert.deepEqual(moves, []);
-    assert.equal(reorder.consumeClick(), false);
+    for (const { reorder, moves, send } of [single, still]) {
+      assert.equal(reorder.dragging, false);
+      send("pointerup", 3);
+      assert.deepEqual(moves, []);
+      assert.equal(reorder.consumeClick(), false);
+    }
   });
 
   test("ignores a drop that keeps the block in place", () => {
-    const { scroller, reorder, moves } = setup();
+    const { reorder, moves, press, send } = setup();
 
-    reorder.begin(pointer("pointerdown", 15));
-    scroller.dispatchEvent(pointer("pointermove", 11));
-    scroller.dispatchEvent(pointer("pointermove", 10));
-    scroller.dispatchEvent(pointer("pointerup", 10));
+    press(15);
+    send("pointermove", 10);
+    assert.equal(reorder.dragging, true);
+    send("pointerup", 10);
 
     assert.deepEqual(moves, []);
   });
 
-  test("Escape cancels the drag without reaching other key listeners", () => {
-    const { scroller, reorder, moves } = setup();
+  test("cancels on Escape, kept from other listeners, a lost capture or a disconnected host", () => {
     const escapes: string[] = [];
-    function onKeyDown(
-      event: KeyboardEvent
+    function listener(
+      { key }: KeyboardEvent
     ): void {
-      escapes.push(event.key);
+      escapes.push(key);
     }
-    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", listener);
 
-    reorder.begin(pointer("pointerdown", 2));
-    scroller.dispatchEvent(pointer("pointermove", 28));
-    scroller.dispatchEvent(new KeyboardEvent("keydown", {
-      key: "Escape",
-      bubbles: true
-    }));
-    scroller.dispatchEvent(pointer("pointerup", 28));
-    window.removeEventListener("keydown", onKeyDown);
+    for (const cancel of ["escape", "lostpointercapture", "disconnect"]) {
+      const { scroller, reorder, moves, press, send, escape } = setup();
+      press(2);
+      send("pointermove");
+      assert.equal(reorder.dragging, true);
 
-    assert.equal(reorder.dragging, false);
-    assert.deepEqual(moves, []);
+      if (cancel === "escape") {
+        escape();
+      }
+      else if (cancel === "disconnect") {
+        reorder.hostDisconnected();
+      }
+      else {
+        send(cancel);
+      }
+      send("pointerup");
+
+      assert.equal(reorder.dragging, false, cancel);
+      assert.equal(scroller.hasPointerCapture(1), false, cancel);
+      assert.deepEqual(moves, [], cancel);
+      assert.equal(reorder.consumeClick(), false, cancel);
+    }
+    window.removeEventListener("keydown", listener);
     assert.deepEqual(escapes, []);
-    assert.equal(reorder.consumeClick(), false);
-  });
-
-  test("cancels when the pointer capture is lost", () => {
-    const { scroller, reorder, moves } = setup();
-
-    reorder.begin(pointer("pointerdown", 2));
-    scroller.dispatchEvent(pointer("pointermove", 28));
-    scroller.dispatchEvent(pointer("lostpointercapture", 28));
-    scroller.dispatchEvent(pointer("pointerup", 28));
-
-    assert.equal(reorder.dragging, false);
-    assert.deepEqual(moves, []);
-  });
-
-  test("cancels when the host disconnects", () => {
-    const { scroller, reorder, moves } = setup();
-
-    reorder.begin(pointer("pointerdown", 2));
-    scroller.dispatchEvent(pointer("pointermove", 28));
-    reorder.hostDisconnected();
-    scroller.dispatchEvent(pointer("pointerup", 28));
-
-    assert.equal(reorder.dragging, false);
-    assert.equal(scroller.hasPointerCapture(1), false);
-    assert.deepEqual(moves, []);
   });
 
   test("ignores secondary buttons and presses outside a block", () => {
-    const { scroller, reorder } = setup();
+    const { reorder, press, send } = setup();
 
-    reorder.begin(pointer("pointerdown", 2, { button: 2 }));
-    reorder.begin(pointer("pointerdown", 99));
+    press(2, { button: 2 });
+    press(99);
+    send("pointermove");
 
-    assert.equal(scroller.hasPointerCapture(1), false);
+    assert.equal(reorder.dragging, false);
   });
 });

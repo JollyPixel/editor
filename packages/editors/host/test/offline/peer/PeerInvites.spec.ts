@@ -1,5 +1,5 @@
 // Import Node.js Dependencies
-import { describe, it } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
@@ -12,59 +12,31 @@ import {
 // Import Internal Dependencies
 import { PeerInvites } from "#src/offline/peer/PeerInvites.ts";
 
-function openServer() {
+test("PeerInvites admits same-browser tabs and live invites, and nobody else", async() => {
   const invites = new PeerInvites();
   const loopback = new LoopbackTransport({
     server: new Server({ auth: invites })
   });
-  const clients: Client[] = [];
+  const cleared = invites.issue();
+  invites.clear();
 
-  return {
-    invites,
-    connect(
-      credential?: string
-    ) {
-      const client = new Client({
-        socket: () => loopback.connect({ credential })
-      });
-      clients.push(client);
-      const outcome = new Promise<"ready" | "unauthorized">((resolve) => {
-        client.on("ready", () => resolve("ready"));
-        client.on("unauthorized", () => resolve("unauthorized"));
-      });
-      client.room("probe").join();
+  for (const [credential, expected] of [
+    [undefined, "ready"],
+    [invites.issue(), "ready"],
+    [cleared, "unauthorized"],
+    ["forged", "unauthorized"],
+    ["", "unauthorized"]
+  ] as const) {
+    const client = new Client({
+      socket: () => loopback.connect({ credential })
+    });
+    const outcome = new Promise<string>((resolve) => {
+      client.on("ready", () => resolve("ready"));
+      client.on("unauthorized", () => resolve("unauthorized"));
+    });
+    client.room("probe").join();
 
-      return outcome;
-    },
-    [Symbol.dispose]() {
-      for (const client of clients) {
-        client.destroy();
-      }
-    }
-  };
-}
-
-describe("PeerInvites", () => {
-  it("admits same-browser tabs and live invites, and nobody else", async() => {
-    using server = openServer();
-    const cleared = server.invites.issue();
-    server.invites.clear();
-    const token = server.invites.issue();
-
-    const outcomes = await Promise.all([
-      server.connect(),
-      server.connect(token),
-      server.connect(cleared),
-      server.connect("forged"),
-      server.connect("")
-    ]);
-
-    assert.deepEqual(outcomes, [
-      "ready",
-      "ready",
-      "unauthorized",
-      "unauthorized",
-      "unauthorized"
-    ]);
-  });
+    assert.equal(await outcome, expected, String(credential));
+    client.destroy();
+  }
 });

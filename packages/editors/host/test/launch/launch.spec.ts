@@ -12,32 +12,21 @@ import { launchElement } from "@jolly-pixel/asset-server";
 
 // Import Internal Dependencies
 import { EditorLaunch } from "#src/launch/EditorLaunch.ts";
+import { PageHistory } from "#src/launch/LaunchHistory.ts";
 import type { LaunchSource } from "#src/launch/sources/LaunchSource.ts";
 import { InjectedLaunchSource } from "#src/launch/sources/InjectedLaunchSource.ts";
+import { LastOpenedLaunchSource } from "#src/launch/sources/LastOpenedLaunchSource.ts";
 import { QueryLaunchSource } from "#src/launch/sources/QueryLaunchSource.ts";
 import { LaunchNotFoundError } from "#src/launch/errors/LaunchNotFoundError.ts";
 import { captureLogs } from "../helpers/logs.ts";
-const kNothing: LaunchSource = {
-  read: () => Promise.resolve(undefined)
-};
+import { stubProperty } from "../helpers/stub.ts";
 
-function createLaunchSource(
-  target: string
+function sourceNaming(
+  target: string | null
 ): LaunchSource {
   return {
-    read: () => Promise.resolve(new EditorLaunch(new AssetId(target)))
+    read: () => Promise.resolve(EditorLaunch.fromTarget(target))
   };
-}
-
-function injectLaunchElement(
-  id: string,
-  text: string
-): void {
-  const element = document.createElement("script");
-  element.type = "application/json";
-  element.id = id;
-  element.textContent = text;
-  document.head.append(element);
 }
 
 describe("EditorLaunch", () => {
@@ -46,110 +35,136 @@ describe("EditorLaunch", () => {
     window.history.replaceState(null, "", "/");
   });
 
-  describe("EditorLaunch.read", () => {
-    test("returns the first defined launch in source order", async() => {
-      const launch = await EditorLaunch.read([kNothing, createLaunchSource("a"), createLaunchSource("b")]);
+  test("reads the first source that names a target, logging each one read", async() => {
+    const { logger, metas } = captureLogs();
 
-      assert.equal(launch.target.value, "a");
-    });
+    const launch = await EditorLaunch.read(
+      [sourceNaming(null), sourceNaming("a"), sourceNaming("b")],
+      logger
+    );
 
-    test("throws LaunchNotFoundError when no source resolves", async() => {
-      await assert.rejects(EditorLaunch.read([kNothing]), LaunchNotFoundError);
-    });
-
-    test("logs each source read until one answers", async() => {
-      const { logger, metas } = captureLogs();
-
-      await EditorLaunch.read([kNothing, createLaunchSource("a"), createLaunchSource("b")], logger);
-
-      assert.deepEqual(
-        metas.map((meta) => [meta?.index, meta?.target]),
-        [[0, null], [1, "a"]]
-      );
-    });
+    assert.equal(launch.target.value, "a");
+    assert.deepEqual(
+      metas.map((meta) => [meta?.index, meta?.target]),
+      [[0, null], [1, "a"]]
+    );
+    await assert.rejects(EditorLaunch.read([sourceNaming(null)]), LaunchNotFoundError);
   });
 
-  describe("EditorLaunch.parse", () => {
-    test("accepts a non-empty string target only", () => {
-      assert.equal(EditorLaunch.parse({ target: "x" })?.target.value, "x");
-      assert.equal(EditorLaunch.parse({ target: " x " })?.target.value, " x ");
-      assert.equal(EditorLaunch.parse({ target: "x", extra: true })?.target.value, "x");
-      assert.equal(EditorLaunch.parse({ target: " " }), undefined);
-      assert.equal(EditorLaunch.parse({ target: 1 }), undefined);
-      assert.equal(EditorLaunch.parse(null), undefined);
-      assert.equal(EditorLaunch.fromTarget(" "), undefined);
-      assert.equal(EditorLaunch.fromTarget(null), undefined);
-    });
+  test("parses a non-empty string target only", () => {
+    for (const [value, target] of [
+      [{ target: "x" }, "x"],
+      [{ target: " x " }, " x "],
+      [{ target: "x", extra: true }, "x"],
+      [{ target: " " }, undefined],
+      [{ target: 1 }, undefined],
+      [{ target: "x", credential: "" }, undefined],
+      [null, undefined]
+    ]) {
+      assert.equal(EditorLaunch.parse(value)?.target.value, target, JSON.stringify(value));
+    }
+    assert.equal(EditorLaunch.fromTarget(" "), undefined);
   });
 
-  describe("InjectedLaunchSource", () => {
-    test("reads the JSON launch element", async() => {
-      injectLaunchElement("jolly-launch", JSON.stringify({ target: "world-1" }));
+  test("its URL keeps the other page parameters, such as offline", () => {
+    const href = "http://editor.test/map/?offline&target=old&tag=v1";
+    const launch = new EditorLaunch(new AssetId("new"));
 
-      const launch = await new InjectedLaunchSource().read();
-
-      assert.equal(launch?.target.value, "world-1");
-    });
-
-    test("reads the target and credential of a share link page", async() => {
-      document.head.insertAdjacentHTML("beforeend", launchElement({
-        target: "map-1",
-        credential: "</script>token",
-        socket: "../../ws-sync"
-      }));
-
-      const launch = await new InjectedLaunchSource().read();
-
-      assert.equal(launch?.target.value, "map-1");
-      assert.deepEqual(launch?.credential, {
-        token: "</script>token",
-        socket: "../../ws-sync"
-      });
-      assert.equal(EditorLaunch.parse({ target: "map-1" })?.credential, null);
-      assert.equal(EditorLaunch.parse({ target: "map-1", credential: "" }), undefined);
-    });
-
-    test("ignores a missing element or malformed JSON", async() => {
-      assert.equal(await new InjectedLaunchSource().read(), undefined);
-
-      injectLaunchElement("custom", "{not json");
-      assert.equal(await new InjectedLaunchSource("custom").read(), undefined);
-    });
+    assert.deepEqual([launch, launch.viewing("v2")].map((view) => String(view.toUrl(href))), [
+      "http://editor.test/map/?offline=&target=new",
+      "http://editor.test/map/?offline=&target=new&tag=v2"
+    ]);
   });
 
-  describe("QueryLaunchSource", () => {
-    test("reads ?target= or a custom parameter", async() => {
-      window.history.replaceState(null, "", "/?target=abc&world=def");
+  test("a page history adds or replaces an entry, or loads the launch", (t) => {
+    const launch = new EditorLaunch(new AssetId("map"));
+    const assign = t.mock.method(location, "assign", () => undefined);
+    const writes = (["pushState", "replaceState"] as const)
+      .map((name) => t.mock.method(window.history, name));
 
-      const launch = await new QueryLaunchSource().read();
-      assert.equal(launch?.target.value, "abc");
-      assert.equal(launch?.shell, null);
-      assert.equal((await new QueryLaunchSource("world").read())?.target.value, "def");
-      assert.equal(await new QueryLaunchSource("asset").read(), undefined);
+    for (const [write, calls] of [["replace", [0, 1]], ["push", [1, 1]]] as const) {
+      new PageHistory(write).record(launch);
+      assert.deepEqual(writes.map(({ mock }) => mock.callCount()), calls);
+      assert.equal(location.search, "?target=map");
+    }
+    new PageHistory("push").reload(launch.viewing("v1"));
+
+    assert.match(String(assign.mock.calls[0].arguments[0]), /\?target=map&tag=v1$/);
+  });
+});
+
+describe("launch sources", () => {
+  afterEach(() => {
+    document.head.replaceChildren();
+    window.history.replaceState(null, "", "/");
+  });
+
+  test("InjectedLaunchSource reads the target and credential of its launch element", async() => {
+    assert.equal(await new InjectedLaunchSource().read(), undefined);
+    document.head.innerHTML = launchElement({
+      target: "map-1",
+      credential: "</script>token",
+      socket: "../../ws-sync"
     });
+    for (const [id, text] of [["bare", "{\"target\":\"map-2\"}"], ["broken", "{not json"]]) {
+      const element = document.createElement("script");
+      element.type = "application/json";
+      element.id = id;
+      element.textContent = text;
+      document.head.append(element);
+    }
 
-    test("reads the viewed tag next to the target", async() => {
-      window.history.replaceState(null, "", "/?target=abc&tag=v1");
-      assert.equal((await new QueryLaunchSource().read())?.tag, "v1");
+    const shared = await new InjectedLaunchSource().read();
+    const bare = await new InjectedLaunchSource("bare").read();
 
-      window.history.replaceState(null, "", "/?target=abc&tag=");
-      assert.equal((await new QueryLaunchSource().read())?.tag, null);
+    assert.equal(shared?.target.value, "map-1");
+    assert.deepEqual(shared?.credential, {
+      token: "</script>token",
+      socket: "../../ws-sync"
     });
+    assert.deepEqual([bare?.target.value, bare?.credential], ["map-2", null]);
+    assert.equal(await new InjectedLaunchSource("broken").read(), undefined);
+  });
 
-    test("the URL of a launch keeps the other page parameters, such as offline", () => {
-      const href = "http://editor.test/map/?offline&target=old&tag=v1";
-      const launch = new EditorLaunch(new AssetId("new"));
+  test("QueryLaunchSource reads ?target= or a custom parameter with the viewed tag", async() => {
+    for (const [search, param, target, tag] of [
+      ["?target=abc&world=def", undefined, "abc", null],
+      ["?target=abc&world=def", "world", "def", null],
+      ["?target=abc", "asset", undefined, undefined],
+      ["?target=abc&tag=v1", undefined, "abc", "v1"],
+      ["?target=abc&tag=", undefined, "abc", null]
+    ]) {
+      window.history.replaceState(null, "", `/${search}`);
+      const launch = await new QueryLaunchSource(param ?? undefined).read();
 
-      assert.deepEqual(
-        [
-          launch.toUrl(href),
-          launch.viewing("v2").toUrl(href)
-        ].map(String),
-        [
-          "http://editor.test/map/?offline=&target=new",
-          "http://editor.test/map/?offline=&target=new&tag=v2"
-        ]
-      );
+      assert.equal(launch?.target.value, target, `${search} ${param}`);
+      assert.equal(launch?.tag, tag, `${search} ${param}`);
+    }
+  });
+
+  test("LastOpenedLaunchSource reads a remembered target while known, even if storage fails", async(t) => {
+    t.after(() => localStorage.clear());
+    const known = new Set(["map"]);
+    const source = new LastOpenedLaunchSource({
+      accepts: "voxelmap",
+      isKnown: (assetId) => known.has(assetId)
     });
+    assert.equal(await source.read(), undefined);
+
+    assert.equal(LastOpenedLaunchSource.remember("pixelart", "other"), true);
+    assert.equal(LastOpenedLaunchSource.remember("voxelmap", "map"), true);
+    assert.equal((await source.read())?.target.value, "map");
+    known.clear();
+    assert.equal(await source.read(), undefined);
+
+    known.add("map");
+    function deny(): never {
+      throw new Error("denied");
+    }
+    const restore = stubProperty(globalThis, "localStorage", { getItem: deny, setItem: deny });
+    const denied = [LastOpenedLaunchSource.remember("voxelmap", "map"), await source.read()];
+    restore();
+
+    assert.deepEqual(denied, [false, undefined]);
   });
 });

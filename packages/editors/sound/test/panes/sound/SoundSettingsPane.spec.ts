@@ -7,65 +7,36 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { oggContentFromAudio } from "@jolly-pixel/asset.sound";
-import type { SoundDocument } from "@jolly-pixel/asset.sound/client";
 import { Systems } from "@jolly-pixel/ecs";
 import type { Button } from "@jolly-pixel/ui/elements/button";
-import type { NumberField } from "@jolly-pixel/ui/elements/number";
-import { FakeNetwork } from "@jolly-pixel/network/testing";
 
 // Import Internal Dependencies
 import "#src/panes/sound/SoundSettingsPane.ts";
-import type { SoundPlayer } from "#src/player/SoundPlayer.ts";
-import { Chime } from "#src/seed/Chime.ts";
 import { connect } from "../../helpers/listeners.ts";
-import type { TestSoundAccess } from "../../helpers/soundAccess.ts";
 
-async function mountPane(): Promise<{
-  pane: HTMLElementTagNameMap["jolly-sound-settings"];
-  sound: SoundDocument;
-  player: SoundPlayer;
-  access: TestSoundAccess;
-}> {
-  const listener = await connect(new FakeNetwork(), "alice");
-  listener.document.load(await oggContentFromAudio(new Chime().waveFile()));
+async function mountPane() {
+  const { access, collaboration, document: sound, player, settings } = await connect();
   const pane = document.createElement("jolly-sound-settings");
-  pane.attach(listener.settings, listener.player, listener.collaboration);
+  pane.attach(settings, player, collaboration);
   document.body.append(pane);
   await pane.updateComplete;
 
   return {
     pane,
-    sound: listener.document,
-    player: listener.player,
-    access: listener.access
+    sound,
+    player,
+    access,
+    field: (label: string) => [...pane.renderRoot.querySelectorAll("jolly-number")]
+      .find((field) => field.label === label),
+    toggle: (tool: string) => {
+      const button = pane.renderRoot.querySelector<Button>(
+        `jolly-button[slot="actions"][data-tool="${tool}"]`
+      );
+      assert.ok(button);
+
+      return button;
+    }
   };
-}
-
-function numberField(
-  pane: HTMLElement,
-  label: string
-): NumberField | undefined {
-  const shadow = pane.shadowRoot;
-  assert.ok(shadow);
-
-  return [...shadow.querySelectorAll("jolly-number")]
-    .find((field) => field.label === label);
-}
-
-function headerToggle(
-  pane: HTMLElement,
-  tool: string
-): Button {
-  const shadow = pane.shadowRoot;
-  assert.ok(shadow);
-
-  const toggle = shadow.querySelector<Button>(
-    `jolly-button[slot="actions"][data-tool="${tool}"]`
-  );
-  assert.ok(toggle);
-
-  return toggle;
 }
 
 describe("SoundSettingsPane", () => {
@@ -74,76 +45,67 @@ describe("SoundSettingsPane", () => {
   });
 
   test("the folder header toggles switch the preview between settings and spatial rules", async() => {
-    const { pane, player } = await mountPane();
+    const { pane, player, toggle } = await mountPane();
 
-    headerToggle(pane, "spatial").click();
+    toggle("spatial").click();
     await pane.updateComplete;
-
     assert.equal(player.mode.spatial, true);
-    assert.equal(headerToggle(pane, "apply-settings").pressed, true);
+    assert.equal(toggle("apply-settings").pressed, true);
 
-    headerToggle(pane, "apply-settings").click();
+    toggle("apply-settings").click();
     await pane.updateComplete;
-
     assert.equal(player.mode.applySettings, false);
-    assert.equal(headerToggle(pane, "spatial").pressed, false);
+    assert.equal(toggle("spatial").pressed, false);
   });
 
-  test("shows Max distance only for the linear falloff", async() => {
-    const { pane, sound } = await mountPane();
-    assert.equal(numberField(pane, "Max distance"), undefined);
+  test("shows Max distance only for the linear falloff, and the loop bounds only for a loop", async() => {
+    const { pane, sound, field } = await mountPane();
+    const labels = ["Max distance", "Loop start", "Loop end"];
+    assert.deepEqual(labels.filter(field), []);
 
     sound.change({
+      loop: true,
       spatial: {
         ...sound.settings.spatial,
         distanceModel: "linear"
       }
     });
     await pane.updateComplete;
-
-    assert.notEqual(numberField(pane, "Max distance"), undefined);
+    assert.deepEqual(labels.filter(field), labels);
   });
 
   test("shows each scrub step and writes the document only on release", async() => {
-    const { pane, sound } = await mountPane();
-    const volume = numberField(pane, "Volume");
+    const { pane, sound, field } = await mountPane();
+    const volume = field("Volume");
     assert.ok(volume);
 
-    volume.dispatchEvent(new CustomEvent("jolly-input", {
-      detail: { value: 0.4 }
-    }));
-    await pane.updateComplete;
-
-    assert.equal(volume.value, 0.4);
-    assert.equal(sound.settings.volume, 1);
-
-    volume.dispatchEvent(new CustomEvent("jolly-change", {
-      detail: { value: 0.3 }
-    }));
-    await pane.updateComplete;
-
-    assert.equal(volume.value, 0.3);
-    assert.equal(sound.settings.volume, 0.3);
+    for (const [type, value, saved] of [
+      ["jolly-input", 0.4, 1],
+      ["jolly-change", 0.3, 0.3]
+    ] as const) {
+      volume.dispatchEvent(new CustomEvent(type, { detail: { value } }));
+      await pane.updateComplete;
+      assert.equal(volume.value, value);
+      assert.equal(sound.settings.volume, saved);
+    }
   });
 
   test("makes every setting read-only once the member loses \"settings\"", async() => {
     const { pane, access } = await mountPane();
+    function editable(): number {
+      return pane.renderRoot.querySelectorAll(
+        ":is(jolly-number, jolly-select, jolly-checkbox):not([readonly])"
+      ).length;
+    }
+    assert.ok(editable() > 0);
 
     access.viewOnly();
     await pane.updateComplete;
-
-    const fields = [
-      ...pane.renderRoot.querySelectorAll("jolly-number, jolly-select, jolly-checkbox")
-    ];
-    assert.ok(fields.length > 0);
-    assert.deepEqual(
-      fields.filter((field) => !field.hasAttribute("readonly")),
-      []
-    );
+    assert.equal(editable(), 0);
   });
 
   test("reverting a spatial field restores the engine default", async() => {
-    const { pane, sound } = await mountPane();
+    const { pane, sound, field } = await mountPane();
     sound.change({
       spatial: {
         ...sound.settings.spatial,
@@ -152,7 +114,7 @@ describe("SoundSettingsPane", () => {
       }
     });
     await pane.updateComplete;
-    const rolloff = numberField(pane, "Rolloff");
+    const rolloff = field("Rolloff");
     assert.ok(rolloff);
     await rolloff.updateComplete;
 

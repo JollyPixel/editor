@@ -4,23 +4,24 @@ import type {
   ReactiveControllerHost
 } from "lit";
 
-export type ElementHost = HTMLElement & ReactiveControllerHost & {
+export type TestHost = HTMLElement & ReactiveControllerHost & {
+  readonly renderRoot: HTMLElement;
   updateCount: number;
   connect(): void;
+  disconnect(): void;
 };
 
-export function createElementHost(): ElementHost {
+export function createHost(): TestHost {
   const controllers: ReactiveController[] = [];
 
   return Object.assign(document.createElement("div"), {
+    renderRoot: document.createElement("div"),
     updateComplete: Promise.resolve(true),
     updateCount: 0,
     addController(controller: ReactiveController): void {
       controllers.push(controller);
     },
-    removeController(_controller: ReactiveController): void {
-      void _controller;
-    },
+    removeController: () => undefined,
     requestUpdate(): void {
       this.updateCount++;
     },
@@ -28,24 +29,11 @@ export function createElementHost(): ElementHost {
       for (const controller of controllers) {
         controller.hostConnected?.();
       }
+    },
+    disconnect(): void {
+      for (const controller of controllers) {
+        controller.hostDisconnected?.();
+      }
     }
   });
-}
-
-export class TestHost implements ReactiveControllerHost {
-  readonly updateComplete = Promise.resolve(true);
-  readonly renderRoot = document.createElement("div");
-  updateCount = 0;
-
-  addController(): void {
-    return undefined;
-  }
-
-  removeController(): void {
-    return undefined;
-  }
-
-  requestUpdate(): void {
-    this.updateCount++;
-  }
 }

@@ -7,98 +7,48 @@ import {
 
 // Import Internal Dependencies
 import { CellFace } from "../../../../src/features/painting/model/CellFace.ts";
+import { cell } from "../../../helpers/voxels.ts";
 
-describe("CellFace.fromDirection", () => {
-  test("maps each unit direction to its face", () => {
-    assert.strictEqual(CellFace.fromDirection({ x: 1, y: 0, z: 0 }).id, "+x");
-    assert.strictEqual(CellFace.fromDirection({ x: -1, y: 0, z: 0 }).id, "-x");
-    assert.strictEqual(CellFace.fromDirection({ x: 0, y: 1, z: 0 }).id, "+y");
-    assert.strictEqual(CellFace.fromDirection({ x: 0, y: -1, z: 0 }).id, "-y");
-    assert.strictEqual(CellFace.fromDirection({ x: 0, y: 0, z: 1 }).id, "+z");
-    assert.strictEqual(CellFace.fromDirection({ x: 0, y: 0, z: -1 }).id, "-z");
+describe("CellFace", () => {
+  test("snaps a direction to its dominant axis, vertical on a tie", () => {
+    for (const [direction, face] of [
+      [cell(1, 0, 0), "+x"],
+      [cell(-1, 0, 0), "-x"],
+      [cell(0, 1, 0), "+y"],
+      [cell(0, -1, 0), "-y"],
+      [cell(0, 0, 1), "+z"],
+      [cell(0, 0, -1), "-z"],
+      [cell(0, 0.7, -0.6), "+y"],
+      [cell(-0.8, 0.1, 0.5), "-x"],
+      [cell(0.2, -0.3, -0.9), "-z"],
+      [cell(0.5, -0.5, 0), "-y"]
+    ] as const) {
+      assert.equal(CellFace.fromDirection(direction).id, face, JSON.stringify(direction));
+    }
   });
 
-  test("snaps a slanted normal to its dominant axis", () => {
-    assert.strictEqual(CellFace.fromDirection({ x: 0, y: 0.7, z: -0.6 }).id, "+y");
-    assert.strictEqual(CellFace.fromDirection({ x: -0.8, y: 0.1, z: 0.5 }).id, "-x");
-    assert.strictEqual(CellFace.fromDirection({ x: 0.2, y: -0.3, z: -0.9 }).id, "-z");
-  });
-
-  test("prefers the vertical axis on a tie", () => {
-    assert.strictEqual(CellFace.fromDirection({ x: 0.5, y: -0.5, z: 0 }).id, "-y");
-  });
-});
-
-describe("CellFace.corners", () => {
-  test("covers the top face of the aimed cell", () => {
-    const yFace = CellFace.parse("+y");
-    assert.ok(yFace);
-    assert.deepStrictEqual(
-      yFace.corners({ x: 2, y: 0, z: -3 }),
+  test("covers its rectangle of the aimed cell, grown and lifted by the margin", () => {
+    const cases = [
+      [CellFace.PosY, 0, [[2, 5, -3], [3, 5, -3], [3, 5, -2], [2, 5, -2]]],
+      [CellFace.NegY, 0, [[2, 4, -3], [3, 4, -3], [3, 4, -2], [2, 4, -2]]],
+      [CellFace.PosX, 0, [[3, 4, -3], [3, 5, -3], [3, 5, -2], [3, 4, -2]]],
+      [CellFace.NegZ, 0, [[2, 4, -3], [3, 4, -3], [3, 5, -3], [2, 5, -3]]],
       [
-        { x: 2, y: 1, z: -3 },
-        { x: 3, y: 1, z: -3 },
-        { x: 3, y: 1, z: -2 },
-        { x: 2, y: 1, z: -2 }
+        CellFace.NegZ,
+        0.25,
+        [[1.75, 3.75, -3.25], [3.25, 3.75, -3.25], [3.25, 5.25, -3.25], [1.75, 5.25, -3.25]]
       ]
-    );
+    ] as const;
+
+    for (const [face, margin, corners] of cases) {
+      assert.deepEqual(
+        face.corners(cell(2, 4, -3), margin).map(({ x, y, z }) => [x, y, z]),
+        corners,
+        `${face.id} ${margin}`
+      );
+    }
   });
 
-  test("covers the bottom face of the aimed cell", () => {
-    const yFace = CellFace.parse("-y");
-    assert.ok(yFace);
-    assert.deepStrictEqual(
-      yFace.corners({ x: 2, y: 4, z: -3 }),
-      [
-        { x: 2, y: 4, z: -3 },
-        { x: 3, y: 4, z: -3 },
-        { x: 3, y: 4, z: -2 },
-        { x: 2, y: 4, z: -2 }
-      ]
-    );
-  });
-
-  test("covers a side face of the aimed cell", () => {
-    const xFace = CellFace.parse("+x");
-    assert.ok(xFace);
-    assert.deepStrictEqual(
-      xFace.corners({ x: 2, y: 0, z: -3 }),
-      [
-        { x: 3, y: 0, z: -3 },
-        { x: 3, y: 1, z: -3 },
-        { x: 3, y: 1, z: -2 },
-        { x: 3, y: 0, z: -2 }
-      ]
-    );
-    const zFace = CellFace.parse("-z");
-    assert.ok(zFace);
-    assert.deepStrictEqual(
-      zFace.corners({ x: 2, y: 0, z: -3 }),
-      [
-        { x: 2, y: 0, z: -3 },
-        { x: 3, y: 0, z: -3 },
-        { x: 3, y: 1, z: -3 },
-        { x: 2, y: 1, z: -3 }
-      ]
-    );
-  });
-
-  test("grows and lifts the rectangle by the margin", () => {
-    const zFace = CellFace.parse("-z");
-    assert.ok(zFace);
-    assert.deepStrictEqual(
-      zFace.corners({ x: 0, y: 0, z: 0 }, 0.25),
-      [
-        { x: -0.25, y: -0.25, z: -0.25 },
-        { x: 1.25, y: -0.25, z: -0.25 },
-        { x: 1.25, y: 1.25, z: -0.25 },
-        { x: -0.25, y: 1.25, z: -0.25 }
-      ]
-    );
-  });
-});
-
-describe("CellFace.parse", () => {
   test("reads a face id into its shared instance and rejects the rest", () => {
     assert.equal(CellFace.parse("-z"), CellFace.NegZ);
     assert.equal(JSON.stringify(CellFace.NegZ), "\"-z\"");

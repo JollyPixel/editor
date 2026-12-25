@@ -1,18 +1,18 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import {
+  describe,
+  test
+} from "node:test";
 
 // Import Third-party Dependencies
 import * as THREE from "three";
 
 // Import Internal Dependencies
-import {
-  ShadowTexelSnap
-} from "../../../src/scene/environment/ShadowTexelSnap.ts";
+import { ShadowTexelSnap } from "../../../src/scene/environment/ShadowTexelSnap.ts";
 
 // CONSTANTS
 const kEpsilon = 1e-6;
-const kSunDistance = 96;
 const kSunDirections = [
   new THREE.Vector3(10, 20, 10).normalize(),
   new THREE.Vector3(-0.62, 0.55, 0.56).normalize()
@@ -28,56 +28,40 @@ function shadowCameraAt(
   sunDirection: THREE.Vector3
 ): THREE.OrthographicCamera {
   const camera = new THREE.OrthographicCamera();
-  camera.position.copy(focus).addScaledVector(sunDirection, kSunDistance);
+  camera.position.copy(focus).addScaledVector(sunDirection, 96);
   camera.lookAt(focus);
   camera.updateMatrixWorld();
 
   return camera;
 }
 
-function isWholeTexels(
-  value: number,
-  texelSize: number
-): boolean {
-  const texels = value / texelSize;
-
-  return Math.abs(texels - Math.round(texels)) < kEpsilon;
-}
-
 describe("ShadowTexelSnap", () => {
+  const snap = new ShadowTexelSnap(96, 2048);
+
   test("derives the texel size from the frustum and map sizes", () => {
-    assert.equal(new ShadowTexelSnap(96, 2048).texelSize, 0.046875);
+    assert.equal(snap.texelSize, 0.046875);
   });
 
-  for (const sunDirection of kSunDirections) {
-    test(`shadow frusta of snapped foci differ by whole texels (sun ${sunDirection.toArray()})`, () => {
-      const snap = new ShadowTexelSnap(96, 2048);
-      const origin = snap.apply(new THREE.Vector3(), sunDirection);
-      const reference = shadowCameraAt(origin, sunDirection);
+  test("moves a focus by half a texel diagonal at most, to a whole texel of the shadow map", () => {
+    for (const sunDirection of kSunDirections) {
+      const reference = shadowCameraAt(
+        snap.apply(new THREE.Vector3(), sunDirection),
+        sunDirection
+      );
 
       for (const point of kFocusPoints) {
         const focus = snap.apply(point.clone(), sunDirection);
-        const offset = shadowCameraAt(focus, sunDirection).position.clone()
-          .applyMatrix4(reference.matrixWorldInverse);
+        assert.ok(focus.distanceTo(point) <= (snap.texelSize * Math.SQRT1_2) + kEpsilon);
 
-        assert.ok(isWholeTexels(offset.x, snap.texelSize), `x ${offset.x}`);
-        assert.ok(isWholeTexels(offset.y, snap.texelSize), `y ${offset.y}`);
+        const offset = shadowCameraAt(focus, sunDirection).position
+          .applyMatrix4(reference.matrixWorldInverse)
+          .divideScalar(snap.texelSize);
+        for (const texels of [offset.x, offset.y]) {
+          assert.ok(Math.abs(texels - Math.round(texels)) < kEpsilon, `${texels}`);
+        }
+
+        assert.ok(snap.apply(focus.clone(), sunDirection).distanceTo(focus) < kEpsilon);
       }
-    });
-  }
-
-  test("moves a point by at most half a texel diagonal and is idempotent", () => {
-    const snap = new ShadowTexelSnap(96, 2048);
-    const [sunDirection] = kSunDirections;
-
-    for (const point of kFocusPoints) {
-      const snapped = snap.apply(point.clone(), sunDirection);
-      const again = snap.apply(snapped.clone(), sunDirection);
-
-      assert.ok(
-        snapped.distanceTo(point) <= (snap.texelSize * Math.SQRT1_2) + kEpsilon
-      );
-      assert.ok(again.distanceTo(snapped) < kEpsilon);
     }
   });
 });

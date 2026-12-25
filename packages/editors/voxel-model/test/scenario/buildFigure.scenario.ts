@@ -124,13 +124,14 @@ const kBrim: ModelNodeRow = {
 };
 
 function dressed(
-  node: ModelNodeRow,
-  material: string
-): ModelNodeRow {
-  return {
-    ...node,
-    material
-  };
+  nodes: readonly ModelNodeRow[],
+  materials: Record<string, string>
+): ModelNodeRow[] {
+  return nodes.map((node) => {
+    const material = materials[node.path];
+
+    return material === undefined ? node : { ...node, material };
+  });
 }
 
 const kBlank: ModelExpectation = {
@@ -161,17 +162,11 @@ const kTextured: ModelExpectation = {
 };
 const kClothed: ModelExpectation = {
   ...kTextured,
-  nodes: [
-    dressed(kBody, "Shirt"),
-    kPlacedHead,
-    kHat,
-    kBrim,
-    kLimbs,
-    dressed(kPlacedLeg, "Pants"),
-    dressed(kRightLeg, "Pants"),
-    kPlacedArm,
-    kRightArm
-  ],
+  nodes: dressed(kTextured.nodes, {
+    Body: "Shirt",
+    "Body/Limbs/Leg": "Pants",
+    "Body/Limbs/Leg R": "Pants"
+  }),
   materials: [
     {
       name: "Shirt",
@@ -185,17 +180,13 @@ const kClothed: ModelExpectation = {
 };
 const kDressed: ModelExpectation = {
   ...kClothed,
-  nodes: [
-    dressed(kBody, "Shirt"),
-    dressed(kPlacedHead, "Skin"),
-    dressed(kHat, "Metal"),
-    dressed(kBrim, "Metal"),
-    kLimbs,
-    dressed(kPlacedLeg, "Pants"),
-    dressed(kRightLeg, "Pants"),
-    dressed(kPlacedArm, "Skin"),
-    dressed(kRightArm, "Skin")
-  ],
+  nodes: dressed(kClothed.nodes, {
+    "Body/Head": "Skin",
+    "Body/Head/Hat": "Metal",
+    "Body/Head/Hat/Brim": "Metal",
+    "Body/Limbs/Arm": "Skin",
+    "Body/Limbs/Arm R": "Skin"
+  }),
   materials: [
     {
       name: "Skin",

@@ -1,8 +1,5 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
@@ -11,73 +8,56 @@ import { FrameRate } from "@jolly-pixel/runtime";
 // Import Internal Dependencies
 import {
   HOST_PARAMS,
-  offlineQuery
+  offlineQuery,
+  type HostParams
 } from "#src/launch/HostParams.ts";
+import { QueryParams } from "#src/launch/QueryParams.ts";
+
+// CONSTANTS
+const kAbsent: HostParams = {
+  frameRate: undefined,
+  samples: undefined,
+  gpuTime: false,
+  bootCapture: false,
+  username: undefined,
+  offline: undefined,
+  render: undefined
+};
 
 describe("HOST_PARAMS", () => {
-  test("reads every host parameter", () => {
-    assert.deepEqual(
-      HOST_PARAMS.read(
-        "?max-fps=10&samples=0&gpu-time&boot-capture&username=Ada&offline=%20demo%20"
-      ),
-      {
-        frameRate: FrameRate.capped(10),
-        samples: 0,
-        gpuTime: true,
-        bootCapture: true,
-        username: "Ada",
-        offline: {
-          name: "demo"
-        },
-        render: undefined
-      }
-    );
-  });
+  test("reads each parameter, dropping absent ones and values the runtime cannot use", () => {
+    const cases: [string, Partial<HostParams>][] = [
+      ["", {}],
+      ["?max-fps=10", { frameRate: FrameRate.capped(10) }],
+      ["?max-fps=0", {}],
+      ["?max-fps=-5", {}],
+      ["?max-fps=Infinity", {}],
+      ["?samples=0", { samples: 0 }],
+      ["?samples=1.5", {}],
+      ["?samples=-1", {}],
+      ["?gpu-time&boot-capture", { gpuTime: true, bootCapture: true }],
+      ["?username=%20Ada", { username: "Ada" }],
+      ["?username=%20", {}],
+      ["?offline=%20demo%20", { offline: { name: "demo" } }],
+      ["?offline=%20", { offline: { name: undefined } }],
+      [`?${new URLSearchParams(offlineQuery("studio"))}`, { offline: { name: "studio" } }],
+      ["?render=continuous", { render: "continuous" }],
+      ["?render=%20on-demand", { render: "on-demand" }],
+      ["?render=always", {}]
+    ];
 
-  test("absent parameters are undefined or false", () => {
-    assert.deepEqual(HOST_PARAMS.read(""), {
-      frameRate: undefined,
-      samples: undefined,
-      gpuTime: false,
-      bootCapture: false,
-      username: undefined,
-      offline: undefined,
-      render: undefined
-    });
+    for (const [search, expected] of cases) {
+      assert.deepEqual(HOST_PARAMS.read(search), { ...kAbsent, ...expected }, search);
+    }
   });
+});
 
-  test("drops values the runtime cannot use", () => {
-    assert.deepEqual(
-      HOST_PARAMS.read("?max-fps=0&samples=1.5&username=%20&offline=%20"),
-      {
-        frameRate: undefined,
-        samples: undefined,
-        gpuTime: false,
-        bootCapture: false,
-        username: undefined,
-        offline: {
-          name: undefined
-        },
-        render: undefined
-      }
-    );
-    assert.equal(HOST_PARAMS.read("?max-fps=-5").frameRate, undefined);
-    assert.equal(HOST_PARAMS.read("?max-fps=Infinity").frameRate, undefined);
-    assert.equal(HOST_PARAMS.read("?samples=-1").samples, undefined);
-  });
+test("QueryParams falls back when a number is missing or malformed", () => {
+  const params = new QueryParams((query) => [
+    query.number("samples", 4),
+    query.number("max-fps", 60),
+    query.number("max-fps")
+  ]);
 
-  test("render reads continuous or on-demand only", () => {
-    assert.equal(HOST_PARAMS.read("?render=continuous").render, "continuous");
-    assert.equal(HOST_PARAMS.read("?render=%20on-demand").render, "on-demand");
-    assert.equal(HOST_PARAMS.read("?render=always").render, undefined);
-  });
-
-  test("offlineQuery reads back as named offline data", () => {
-    const query = new URLSearchParams(offlineQuery("studio"));
-    const params = HOST_PARAMS.read(`?${query}`);
-
-    assert.deepEqual(params.offline, {
-      name: "studio"
-    });
-  });
+  assert.deepEqual(params.read("?samples=oops"), [4, 60, undefined]);
 });

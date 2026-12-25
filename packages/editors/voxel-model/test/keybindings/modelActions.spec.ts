@@ -20,136 +20,97 @@ import {
 } from "#src/features/transform/index.ts";
 import { selectionShortcuts } from "#src/features/selection/index.ts";
 import { viewShortcuts } from "#src/features/view/viewShortcuts.ts";
-import { createModelFixture } from "../fixtures/model.ts";
+import { BlockSelectionStore } from "#src/state/index.ts";
 
 // CONSTANTS
 const kMod: KeyboardEventInit = isApplePlatform() ?
   { metaKey: true } :
   { ctrlKey: true };
+const kChords: [call: string, chord: KeyboardEventInit][] = [
+  ["undo", { code: "KeyZ", key: "z", ...kMod }],
+  ["redo", { code: "KeyY", key: "y", ...kMod }],
+  ["redo", { code: "KeyZ", key: "Z", shiftKey: true, ...kMod }],
+  ["key arm", { code: "KeyK", key: "k" }],
+  ["duplicate", { code: "KeyD", key: "d", ...kMod }],
+  ["delete", { code: "Delete", key: "Delete" }],
+  ["delete", { code: "Backspace", key: "Backspace" }],
+  ["frame", { code: "KeyF", key: "f" }],
+  ["snap", { code: "KeyG", key: "g" }],
+  ["mode size", { code: "Digit3", key: "&" }],
+  ["mode pivot", { code: "Digit4", key: "&" }],
+  ["mode scale", { code: "Digit5", key: "&" }],
+  ["mode angle", { code: "Digit2", key: "&" }],
+  ["mode pos", { code: "Digit1", key: "&" }],
+  ["look front", { code: "Numpad1", key: "1" }],
+  ["look back", { code: "Numpad1", key: "1", ...kMod }],
+  ["look right", { code: "Numpad3", key: "3" }],
+  ["look left", { code: "Numpad3", key: "3", ...kMod }],
+  ["look top", { code: "Numpad7", key: "7" }],
+  ["look bottom", { code: "Numpad7", key: "7", ...kMod }],
+  ["look threeQuarter", { code: "Numpad0", key: "0" }]
+];
 
 function setup() {
   const preferences = new Preferences();
   const keyboard = new KeyBindings();
   const calls: string[] = [];
-  const { selection, addBlock } = createModelFixture();
-  const arm = addBlock({ name: "Arm" }).uuid;
-  selection.select(arm);
-  const tool = { mode: "pos" as TransformMode };
+  const selection = new BlockSelectionStore();
+  selection.select("arm");
+
+  function call(
+    name: string
+  ): boolean {
+    return calls.push(name) > 0;
+  }
+
   followKeyBindings(preferences, VOXEL_MODEL_KEYBINDINGS).bind(keyboard, {
     ...historyShortcuts({
       history: {
-        undo: () => calls.push("undo") > 0,
-        redo: () => calls.push("redo") > 0
+        undo: () => call("undo"),
+        redo: () => call("redo")
       }
     }),
     ...animationShortcuts({
       selection,
-      keyer: {
-        keyBlock: (id) => calls.push(`key ${id}`) > 0
-      }
+      keyer: { keyBlock: (id) => call(`key ${id}`) }
     }),
-    "edit.duplicate": () => {
-      calls.push("duplicate");
-    },
-    "edit.delete": () => {
-      calls.push("delete");
-    },
+    "edit.duplicate": () => void call("duplicate"),
+    "edit.delete": () => void call("delete"),
     ...transformShortcuts({
-      tool,
-      snapping: {
-        toggle: () => {
-          calls.push("snap");
+      tool: {
+        set mode(mode: TransformMode) {
+          call(`mode ${mode}`);
         }
-      }
+      },
+      snapping: { toggle: () => void call("snap") }
     }),
     ...selectionShortcuts({ selection }),
     ...viewShortcuts({
       framing: {
-        frameFocus: () => {
-          calls.push("frame");
-        },
-        lookFrom: (angle) => {
-          calls.push(`look ${angle}`);
-        }
+        frameFocus: () => void call("frame"),
+        lookFrom: (angle) => void call(`look ${angle}`)
       }
     })
   });
 
-  function press(
-    init: KeyboardEventInit
-  ): boolean {
-    return keyboard.dispatch(new KeyboardEvent("keydown", {
-      cancelable: true,
-      ...init
-    }));
-  }
-
-  return { preferences, calls, selection, tool, press, arm };
+  return {
+    preferences,
+    calls,
+    selection,
+    press: (init: KeyboardEventInit) => keyboard.dispatch(
+      new KeyboardEvent("keydown", { cancelable: true, ...init })
+    )
+  };
 }
 
 describe("voxel-model key bindings", () => {
-  test("undoes, redoes and keys the selected block on the default chords", () => {
-    const { calls, press, arm } = setup();
-
-    press({ code: "KeyZ", key: "z", ...kMod });
-    press({ code: "KeyY", key: "y", ...kMod });
-    press({ code: "KeyZ", key: "Z", shiftKey: true, ...kMod });
-    press({ code: "KeyK", key: "k" });
-
-    assert.deepEqual(calls, ["undo", "redo", "redo", `key ${arm}`]);
-  });
-
-  test("duplicates, deletes and frames on the default chords", () => {
+  test("run each action on its default chords", () => {
     const { calls, press } = setup();
 
-    press({ code: "KeyD", key: "d", ...kMod });
-    press({ code: "Delete", key: "Delete" });
-    press({ code: "Backspace", key: "Backspace" });
-    press({ code: "KeyF", key: "f" });
-
-    assert.deepEqual(calls, ["duplicate", "delete", "delete", "frame"]);
-  });
-
-  test("picks a transform mode with the digit row", () => {
-    const { tool, press } = setup();
-    const modes: TransformMode[] = [];
-
-    for (const code of ["Digit3", "Digit4", "Digit5", "Digit2", "Digit1"]) {
-      press({ code, key: "&" });
-      modes.push(tool.mode);
+    for (const [call, chord] of kChords) {
+      press(chord);
+      assert.deepEqual(calls.splice(0), [call], `${chord.code} ${chord.key}`);
     }
-
-    assert.deepEqual(modes, ["size", "pivot", "scale", "angle", "pos"]);
-  });
-
-  test("looks from each camera angle with the numpad", () => {
-    const { calls, press } = setup();
-
-    press({ code: "Numpad1", key: "1" });
-    press({ code: "Numpad1", key: "1", ...kMod });
-    press({ code: "Numpad3", key: "3" });
-    press({ code: "Numpad3", key: "3", ...kMod });
-    press({ code: "Numpad7", key: "7" });
-    press({ code: "Numpad7", key: "7", ...kMod });
-    press({ code: "Numpad0", key: "0" });
-
-    assert.deepEqual(calls, [
-      "look front",
-      "look back",
-      "look right",
-      "look left",
-      "look top",
-      "look bottom",
-      "look threeQuarter"
-    ]);
-  });
-
-  test("toggles snapping on G", () => {
-    const { calls, press } = setup();
-
-    press({ code: "KeyG", key: "g" });
-
-    assert.deepEqual(calls, ["snap"]);
   });
 
   test("Escape clears the selection, then passes the key on", () => {
@@ -160,15 +121,13 @@ describe("voxel-model key bindings", () => {
     assert.equal(press({ code: "Escape", key: "Escape" }), false);
   });
 
-  test("follows a rebind made in the Settings tab", () => {
-    const { preferences, calls, press, arm } = setup();
+  test("follow a rebind made in the Settings tab", () => {
+    const { preferences, calls, press } = setup();
 
-    preferences.receive("voxel-model-keybindings", {
-      "animation.key": ["j"]
-    });
+    preferences.receive("voxel-model-keybindings", { "animation.key": ["j"] });
     press({ code: "KeyK", key: "k" });
     press({ code: "KeyJ", key: "j" });
 
-    assert.deepEqual(calls, [`key ${arm}`]);
+    assert.deepEqual(calls, ["key arm"]);
   });
 });

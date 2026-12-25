@@ -1,9 +1,9 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-
-// Import Third-party Dependencies
-import type { MenuSession } from "@jolly-pixel/ui";
+import {
+  describe,
+  it
+} from "node:test";
 
 // Import Internal Dependencies
 import {
@@ -13,18 +13,21 @@ import {
 import { choices } from "../../helpers/menus.ts";
 
 // CONSTANTS
-const kPoint = { x: 0, y: 0 };
+const kPoint = {
+  x: 0,
+  y: 0
+};
 
 function open(
-  overrides: Partial<MaterialMenuTarget> = {},
+  target: Partial<MaterialMenuTarget> = {},
   exists = true
-): { session: MenuSession; ran: string[]; } {
+) {
   const ran: string[] = [];
   const session = new MaterialMenu({
     editable: true,
     pristine: false,
     blockUse: "apply",
-    ...overrides
+    ...target
   }).session({
     exists: () => exists,
     run: (command) => {
@@ -32,40 +35,25 @@ function open(
     }
   });
 
-  return { session, ran };
+  return {
+    session,
+    ran
+  };
 }
 
 describe("MaterialMenu", () => {
-  it("offers applying, editing and deleting an editable material", () => {
-    assert.deepEqual(choices(open().session.items), [
-      "apply",
-      "rename",
-      "duplicate",
-      "reset",
-      "delete"
-    ]);
-  });
+  it("offers what the material, its blockset and the selected block allow", () => {
+    const edits = ["rename", "duplicate", "reset", "delete"];
 
-  it("follows the selected block: remove when it uses the material, nothing when blocked", () => {
-    assert.deepEqual(
-      choices(open({ blockUse: "unapply" }).session.items).slice(0, 1),
-      ["unapply"]
-    );
-    assert.equal(
-      choices(open({ blockUse: "blocked" }).session.items).includes("apply"),
-      false
-    );
-  });
-
-  it("only applies a material of a read-only blockset", () => {
-    assert.deepEqual(choices(open({ editable: false }).session.items), ["apply"]);
-  });
-
-  it("offers no reset for a material already at the default finish", () => {
-    assert.equal(
-      choices(open({ pristine: true }).session.items).includes("reset"),
-      false
-    );
+    for (const [target, expected] of [
+      [{}, ["apply", ...edits]],
+      [{ blockUse: "unapply" }, ["unapply", ...edits]],
+      [{ blockUse: "blocked" }, edits],
+      [{ editable: false }, ["apply"]],
+      [{ pristine: true }, ["apply", "rename", "duplicate", "delete"]]
+    ] as const) {
+      assert.deepEqual(choices(open(target).session.items), expected, JSON.stringify(target));
+    }
   });
 
   it("runs only the commands it shows, while the material exists", async() => {

@@ -5,137 +5,93 @@ import {
   test
 } from "node:test";
 
-// Import Third-party Dependencies
-import { VoxelWorld } from "@jolly-pixel/voxel.renderer";
-
 // Import Internal Dependencies
-import { ActivePlacement } from "../../../src/features/placement/ActivePlacement.ts";
-import { CellRegion } from "../../../src/features/placement/CellRegion.ts";
-import { Placement } from "../../../src/features/placement/Placement.ts";
-import { RegionSource } from "../../../src/features/placement/RegionSource.ts";
 import {
-  LayerSource,
-  TemplateSource
-} from "../../../src/features/placement/PlacementSource.ts";
-
-function setup() {
-  const world = new VoxelWorld();
-  world.addLayer("Draft");
-  world.placeVoxelBulk("Draft", [
-    {
-      position: { x: 0, y: 0, z: 0 },
-      blockId: 1
-    }
-  ]);
-  const template = world.templates.createFromLayer("Draft", {
-    name: "House"
-  });
-  assert.ok(template);
-  const layerSource = LayerSource.capture(world, "Draft");
-  assert.ok(layerSource);
-
-  return {
-    template,
-    templatePlacement: Placement.at(
-      new TemplateSource(template.id),
-      { x: 0, y: 0, z: 0 }
-    ),
-    layerSource,
-    layerPlacement: Placement.at(layerSource, { x: 0, y: 0, z: 0 })
-  };
-}
+  LOWER_CORNER,
+  PlacementSession
+} from "../../helpers/placement/PlacementSession.ts";
+import { cell } from "../../helpers/voxels.ts";
 
 describe("ActivePlacement", () => {
-  test("names the template and the layer it lands in", () => {
-    const { template, templatePlacement } = setup();
-
-    const active = new ActivePlacement(templatePlacement, template, "Ground");
-
-    assert.strictEqual(active.icon, "template");
-    assert.strictEqual(active.savable, false);
-    assert.strictEqual(active.caption, "House → Ground");
-    assert.strictEqual(active.committable, true);
-    assert.strictEqual(
-      active.commitLabel("Enter"),
-      "Commit into Ground (Enter)"
-    );
-  });
-
-  test("a template without a target layer cannot be committed", () => {
-    const { template, templatePlacement } = setup();
-
-    const active = new ActivePlacement(templatePlacement, template, null);
-
-    assert.strictEqual(active.caption, "House");
-    assert.strictEqual(active.committable, false);
-    assert.strictEqual(
-      active.commitLabel("Enter"),
-      "Commit (add a voxel layer first)"
-    );
-  });
-
-  test("a layer transform names the layer once", () => {
-    const { layerSource, layerPlacement } = setup();
-
-    const active = new ActivePlacement(
-      layerPlacement,
-      layerSource.snapshot,
-      "Draft"
-    );
-
-    assert.strictEqual(active.icon, "voxel-layer");
-    assert.strictEqual(active.caption, "Draft");
-  });
-  test("a turned selection saves as a turned snapshot named after its layer", () => {
-    const world = new VoxelWorld();
-    world.addLayer("Draft");
-    world.placeVoxelBulk("Draft", [
+  const cases: [string, (session: PlacementSession) => void, object][] = [
+    [
+      "a template",
+      (session) => session.placeHouse(),
       {
-        position: { x: 0, y: 0, z: 0 },
-        blockId: 1
+        icon: "template",
+        caption: "House → Ground",
+        savable: false,
+        deletable: false,
+        templateName: "House"
+      }
+    ],
+    [
+      "a layer, named once",
+      ({ placement }) => placement.transformLayer("Draft"),
+      {
+        icon: "voxel-layer",
+        caption: "Draft",
+        savable: true,
+        deletable: false,
+        templateName: "Draft"
+      }
+    ],
+    [
+      "a region, saved under the name of its layer",
+      ({ placement }) => placement.liftRegion("Draft", LOWER_CORNER),
+      {
+        icon: "marquee",
+        caption: "Selection → Draft",
+        savable: true,
+        deletable: true,
+        templateName: "Draft selection"
+      }
+    ],
+    [
+      "a pasted copy",
+      (session) => {
+        session.placeHouse();
+        session.placement.copy();
+        session.placement.paste(cell(0, 0, 0));
       },
       {
-        position: { x: 1, y: 0, z: 0 },
-        blockId: 1
+        icon: "paste",
+        caption: "House → Ground",
+        savable: true,
+        deletable: false,
+        templateName: "House"
       }
-    ]);
-    const source = RegionSource.capture(
-      world,
-      "Draft",
-      CellRegion.spanning({ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 })
-    );
-    assert.ok(source);
-    const placement = Placement.at(source, source.pivot).turnedBy({
-      rotation: 1
+    ]
+  ];
+
+  for (const [title, start, expected] of cases) {
+    test(`describes ${title}`, () => {
+      const session = new PlacementSession();
+      start(session);
+
+      const { icon, caption, savable, deletable, templateName } = session.current;
+      assert.deepEqual({ icon, caption, savable, deletable, templateName }, expected);
     });
+  }
 
-    const active = new ActivePlacement(placement, source.snapshot, "Draft");
+  test("can only be committed into a target layer", () => {
+    const session = new PlacementSession();
+    session.placeHouse();
+    assert.equal(session.current.committable, true);
+    assert.equal(session.current.commitLabel("Enter"), "Commit into Ground (Enter)");
 
-    assert.strictEqual(active.savable, true);
-    assert.strictEqual(active.templateName, "Draft selection");
-    assert.deepEqual(active.snapshot().size, { x: 1, y: 1, z: 2 });
+    session.world.removeLayer("Draft");
+    session.world.removeLayer("Ground");
+    assert.equal(session.current.committable, false);
+    assert.equal(session.current.commitLabel("Enter"), "Commit (add a voxel layer first)");
+    assert.equal(session.current.caption, "House");
   });
 
-  test("equals compares the placement, the resolved template and the target", () => {
-    const { template, templatePlacement } = setup();
-    const active = new ActivePlacement(templatePlacement, template, "Ground");
+  test("snapshots its voxels as turned", () => {
+    const session = new PlacementSession();
+    session.placement.liftConnected("Draft", cell(0, 0, 0));
+    session.placement.turn({ rotation: 1 });
 
-    assert.equal(
-      active.equals(new ActivePlacement(templatePlacement, template, "Ground")),
-      true
-    );
-    assert.equal(
-      active.equals(new ActivePlacement(templatePlacement, template, "Roof")),
-      false
-    );
-    assert.equal(
-      active.equals(new ActivePlacement(
-        templatePlacement,
-        template.withPatch({ name: "Hut" }),
-        "Ground"
-      )),
-      false
-    );
-    assert.equal(active.equals(null), false);
+    assert.deepEqual(session.current.snapshot().size, cell(1, 1, 3));
   });
 });

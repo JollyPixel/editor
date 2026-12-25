@@ -10,230 +10,113 @@ import { PeerMarks } from "@jolly-pixel/ui";
 // Import Internal Dependencies
 import { HighlightBridge } from "#src/features/selection/HighlightBridge.ts";
 import type { ModelBlock } from "#src/scene/blocks/index.ts";
-import { PresenceStore } from "#src/state/index.ts";
+import {
+  PresenceStore,
+  type BlockSelectionStore
+} from "#src/state/index.ts";
+import {
+  pivotMarker,
+  selectionGhost
+} from "../../fixtures/blocks.ts";
 import { createModelFixture } from "../../fixtures/model.ts";
+import { BOB } from "../../fixtures/peers.ts";
 
-function stubRenderer(): THREE.WebGPURenderer {
-  return { render: () => void 0 } as unknown as THREE.WebGPURenderer;
+type MarkBlock = (
+  stores: { selection: BlockSelectionStore; presence: PresenceStore; },
+  uuid: string | null
+) => void;
+
+// CONSTANTS
+const kMarks: [string, MarkBlock][] = [
+  ["selection", ({ selection }, uuid) => selection.select(uuid)],
+  ["hover", ({ selection }, uuid) => selection.hover(uuid)],
+  ["emphasis", ({ selection }, uuid) => selection.emphasize(uuid === null ? [] : [uuid])],
+  ["peer selection", ({ presence }, uuid) => {
+    presence.blockSelections = peerMarks(uuid);
+  }],
+  ["peer hover", ({ presence }, uuid) => {
+    presence.blockHovers = peerMarks(uuid);
+  }]
+];
+
+function peerMarks(
+  uuid: string | null
+): PeerMarks<string> {
+  return new PeerMarks(uuid === null ? [] : [[BOB, uuid]]);
 }
 
-function findPivotMarker(
-  block: ModelBlock
-): THREE.Sprite | undefined {
-  return block.node.children.find(
-    (child): child is THREE.Sprite => child.name === "pivot_visual"
-  );
-}
-
-function findOverlay(
-  block: ModelBlock
-): HighlightSilhouette | undefined {
-  return block.mesh.children.find(
-    (child): child is HighlightSilhouette => child instanceof HighlightSilhouette
-  );
+function outlined(
+  blocks: ModelBlock[]
+): boolean[] {
+  return blocks.map(({ mesh }) => mesh.children.some((child) => child instanceof HighlightSilhouette));
 }
 
 function createHarness() {
   const { scene, blocks, selection, addBlock } = createModelFixture();
   const presence = new PresenceStore();
-  const highlight = new HighlightBridge({
-    renderer: stubRenderer(),
-    scene,
-    camera: new THREE.PerspectiveCamera(),
-    blocks,
+
+  return {
     selection,
-    presence
-  });
-
-  return { selection, addBlock, presence, highlight };
-}
-
-function peerMarks(
-  uuid: string,
-  clientId = "bob",
-  color = "#ff0000"
-): PeerMarks<string> {
-  return new PeerMarks([
-    [{ clientId, displayName: "Bob", color }, uuid]
-  ]);
-}
-
-describe("HighlightBridge local selection", () => {
-  test("shows the selection ghost and a box outline on the selected block", () => {
-    const { selection, addBlock } = createHarness();
-    const block = addBlock();
-
-    selection.select(block.uuid);
-
-    assert.ok(block.mesh.children.some((child) => child.name === "selection-texture-ghost"));
-    assert.ok(findOverlay(block));
-  });
-
-  test("hides the ghost again once a different block is selected", () => {
-    const { selection, addBlock } = createHarness();
-    const first = addBlock();
-    const second = addBlock();
-
-    selection.select(first.uuid);
-    selection.select(second.uuid);
-
-    assert.ok(!first.mesh.children.some((child) => child.name === "selection-texture-ghost"));
-  });
-});
-
-describe("HighlightBridge local hover", () => {
-  test("shows a box outline on the hovered block", () => {
-    const { selection, addBlock } = createHarness();
-    const block = addBlock();
-
-    selection.hover(block.uuid);
-
-    assert.ok(findOverlay(block));
-  });
-});
-
-describe("HighlightBridge peer selection", () => {
-  test("shows a box outline for the peer's selected block without touching the local pivot marker", () => {
-    const { addBlock, presence } = createHarness();
-    const block = addBlock();
-
-    presence.blockSelections = peerMarks(block.uuid);
-
-    assert.ok(findOverlay(block));
-    assert.equal(findPivotMarker(block)?.visible, false);
-  });
-
-  test("clears the outline once the peer's mark drops out", () => {
-    const { addBlock, presence } = createHarness();
-    const block = addBlock();
-    presence.blockSelections = peerMarks(block.uuid);
-
-    presence.blockSelections = new PeerMarks();
-
-    assert.equal(findOverlay(block)?.uuid, undefined);
-  });
-
-  test("moves the outline when the peer selects a different block", () => {
-    const { addBlock, presence } = createHarness();
-    const first = addBlock();
-    const second = addBlock();
-    presence.blockSelections = peerMarks(first.uuid);
-
-    presence.blockSelections = peerMarks(second.uuid);
-
-    assert.equal(findOverlay(first)?.uuid, undefined);
-    assert.ok(findOverlay(second));
-  });
-});
-
-describe("HighlightBridge peer hover", () => {
-  test("shows a box outline for the peer's hovered block", () => {
-    const { addBlock, presence } = createHarness();
-    const block = addBlock();
-
-    presence.blockHovers = peerMarks(block.uuid);
-
-    assert.ok(findOverlay(block));
-  });
-
-  test("clears the outline once the peer stops hovering", () => {
-    const { addBlock, presence } = createHarness();
-    const block = addBlock();
-    presence.blockHovers = peerMarks(block.uuid);
-
-    presence.blockHovers = new PeerMarks();
-
-    assert.equal(findOverlay(block)?.uuid, undefined);
-  });
-});
-
-describe("HighlightBridge block lifecycle", () => {
-  test("registers blocks that already existed before construction", () => {
-    const { scene, blocks, selection, addBlock } = createModelFixture();
-    const block = addBlock();
-    const presence = new PresenceStore();
-
-    new HighlightBridge({
-      renderer: stubRenderer(),
+    addBlock,
+    presence,
+    bridge: () => new HighlightBridge({
+      renderer: { render: () => undefined } as unknown as THREE.WebGPURenderer,
       scene,
       camera: new THREE.PerspectiveCamera(),
       blocks,
       selection,
       presence
+    })
+  };
+}
+
+describe("HighlightBridge", () => {
+  for (const [name, mark] of kMarks) {
+    test(`outlines the block under a ${name}, except while hidden`, () => {
+      const harness = createHarness();
+      const { addBlock, bridge } = harness;
+      const early = addBlock();
+      mark(harness, early.uuid);
+      const highlight = bridge();
+      const pair = [early, addBlock()];
+
+      assert.deepEqual(outlined(pair), [true, false], "marked before the bridge");
+      mark(harness, pair[1].uuid);
+      assert.deepEqual(outlined(pair), [false, true], "moved to a block added later");
+
+      highlight.shown = false;
+      assert.deepEqual(outlined(pair), [false, false], "hidden");
+      mark(harness, early.uuid);
+      assert.deepEqual(outlined(pair), [false, false], "marked while hidden");
+      highlight.shown = true;
+      assert.deepEqual(outlined(pair), [true, false], "shown again");
+
+      mark(harness, null);
+      assert.deepEqual(outlined(pair), [false, false], "cleared");
+      assert.equal(pivotMarker(early).visible, false);
+
+      highlight.dispose();
+      mark(harness, early.uuid);
+      assert.deepEqual(outlined(pair), [false, false], "disposed");
     });
-    selection.select(block.uuid);
+  }
 
-    assert.ok(findOverlay(block));
-  });
+  test("shows the ghost of the selected block only", () => {
+    const { selection, addBlock, bridge } = createHarness();
+    const pair = [addBlock(), addBlock()];
+    const highlight = bridge();
+    function ghosts() {
+      return pair.map((block) => selectionGhost(block) !== undefined);
+    }
 
-  test("registers blocks added after construction", () => {
-    const { selection, addBlock } = createHarness();
-
-    const block = addBlock();
-    selection.select(block.uuid);
-
-    assert.ok(findOverlay(block));
-  });
-});
-
-describe("HighlightBridge shown", () => {
-  test("hides the local selection, its ghost and the local hover while hidden", () => {
-    const { selection, addBlock, highlight } = createHarness();
-    const selected = addBlock();
-    const hovered = addBlock();
-    selection.select(selected.uuid);
-    selection.hover(hovered.uuid);
-
+    selection.hover(pair[0].uuid);
+    selection.select(pair[0].uuid);
+    assert.deepEqual(ghosts(), [true, false]);
+    selection.select(pair[1].uuid);
+    assert.deepEqual(ghosts(), [false, true]);
     highlight.shown = false;
-
-    assert.equal(findOverlay(selected)?.uuid, undefined);
-    assert.equal(findOverlay(hovered)?.uuid, undefined);
-    assert.ok(!selected.mesh.children.some((child) => child.name === "selection-texture-ghost"));
-  });
-
-  test("hides peer marks, including those that arrive while hidden", () => {
-    const { addBlock, presence, highlight } = createHarness();
-    const first = addBlock();
-    const second = addBlock();
-    presence.blockSelections = peerMarks(first.uuid);
-
-    highlight.shown = false;
-    presence.blockHovers = peerMarks(second.uuid);
-
-    assert.equal(findOverlay(first)?.uuid, undefined);
-    assert.equal(findOverlay(second)?.uuid, undefined);
-  });
-
-  test("brings back the current selection and peer marks once shown again", () => {
-    const { selection, addBlock, presence, highlight } = createHarness();
-    const selected = addBlock();
-    const peerSelected = addBlock();
-    highlight.shown = false;
-    selection.select(selected.uuid);
-    presence.blockSelections = peerMarks(peerSelected.uuid);
-
+    assert.deepEqual(ghosts(), [false, false]);
     highlight.shown = true;
-
-    assert.ok(findOverlay(selected));
-    assert.ok(selected.mesh.children.some((child) => child.name === "selection-texture-ghost"));
-    assert.ok(findOverlay(peerSelected));
-  });
-});
-
-describe("HighlightBridge dispose", () => {
-  test("stops forwarding further block and presence changes", () => {
-    const { selection, addBlock, presence, highlight } = createHarness();
-    const block = addBlock();
-
-    highlight.dispose();
-
-    assert.doesNotThrow(() => selection.select(block.uuid));
-    assert.doesNotThrow(() => selection.hover(block.uuid));
-    assert.doesNotThrow(() => {
-      presence.blockSelections = peerMarks(block.uuid);
-    });
-    assert.doesNotThrow(() => {
-      presence.blockHovers = peerMarks(block.uuid);
-    });
+    assert.deepEqual(ghosts(), [false, true]);
   });
 });

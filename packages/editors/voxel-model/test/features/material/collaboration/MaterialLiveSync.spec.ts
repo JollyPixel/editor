@@ -2,190 +2,142 @@
 import assert from "node:assert/strict";
 import {
   describe,
-  test
+  test,
+  type TestContext
 } from "node:test";
 
 // Import Third-party Dependencies
-import { MaterialSurface } from "@jolly-pixel/asset.voxel-model/client";
+import {
+  MaterialSurface,
+  type MaterialSurfaceJSON
+} from "@jolly-pixel/asset.voxel-model/client";
 
 // Import Internal Dependencies
 import { MaterialLiveSync } from "#src/features/material/collaboration/MaterialLiveSync.ts";
-import { createRoomHarness } from "../../../collaboration/roomHarness.ts";
 import { createModelFixture } from "../../../fixtures/model.ts";
+import { createRoom } from "../../../fixtures/room.ts";
 
-function createHarness() {
-  const room = createRoomHarness();
-  room.addPeer("bob");
-  const fixture = createModelFixture();
-  const glass = fixture.document.addMaterial({ name: "Glass" });
-  assert.ok(glass !== null);
-  const block = fixture.addBlock({ materialId: glass });
-  const sync = new MaterialLiveSync({
-    room: room.room,
-    document: fixture.document,
-    previews: fixture.previews
-  });
+function createHarness(
+  t: TestContext
+) {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });
+  const room = createRoom();
+  room.seedPeer("bob");
+  const { document, previews, addBlock } = createModelFixture();
+  const materialId = document.addMaterial({ name: "Glass" });
+  assert.ok(materialId !== null);
+  const block = addBlock({ materialId });
+  const sync = new MaterialLiveSync({ room, document, previews });
+  t.after(() => sync.dispose());
+
+  function receive(
+    materialLive: unknown
+  ): void {
+    room.patchPeerPresence("bob", { materialLive });
+  }
 
   return {
-    ...room,
-    ...fixture,
-    glass,
-    block,
-    sync
+    document,
+    previews,
+    room,
+    materialId,
+    receive,
+    stream: (changes: object, options: object = {}) => receive({ materialId, changes, ...options }),
+    preview: (changes: Partial<MaterialSurfaceJSON>) => previews.set(materialId, null, changes),
+    sent: () => room.presencePatches.map(({ materialLive }) => materialLive),
+    assertShown(
+      changes: Partial<MaterialSurfaceJSON>,
+      layer: object | undefined
+    ): void {
+      assert.deepEqual(block.surface, MaterialSurface.create(changes));
+      assert.deepEqual(previews.layer(materialId, "bob"), layer);
+    }
   };
 }
 
-function streamFromBob(
-  harness: ReturnType<typeof createHarness>,
-  value: unknown
-): void {
-  harness.emit("peer-presence", {
-    clientId: "bob",
-    patch: { materialLive: value }
-  });
-}
-
-function sent(
-  harness: ReturnType<typeof createHarness>
-): unknown[] {
-  return harness.published
-    .filter((patch) => "materialLive" in patch)
-    .map((patch) => patch.materialLive);
-}
-
 describe("MaterialLiveSync receiving", () => {
-  test("shows a peer's dragged fields as that peer's layer until they stop", () => {
-    const harness = createHarness();
+  test("shows a peer's dragged fields as that peer's layer until they stop or leave", (t) => {
+    const { room, receive, stream, assertShown } = createHarness(t);
 
-    streamFromBob(harness, { materialId: harness.glass, changes: { roughness: 0.3 } });
+    stream({ roughness: 0.3 });
+    assertShown({ roughness: 0.3 }, { roughness: 0.3 });
+    receive(null);
+    assertShown({}, undefined);
 
-    assert.deepEqual(harness.previews.layer(harness.glass, "bob"), { roughness: 0.3 });
-    assert.deepEqual(harness.block.surface, MaterialSurface.create({ roughness: 0.3 }));
-
-    streamFromBob(harness, null);
-
-    assert.equal(harness.previews.layer(harness.glass, "bob"), undefined);
-    assert.deepEqual(harness.block.surface, MaterialSurface.create());
-    harness.sync.dispose();
+    stream({ opacity: 0.2 });
+    assertShown({ opacity: 0.2 }, { opacity: 0.2 });
+    room.removePeer("bob");
+    assertShown({}, undefined);
   });
 
-  test("keeps a saved stream showing until its command arrives", () => {
-    const harness = createHarness();
-    streamFromBob(harness, { materialId: harness.glass, changes: { metalness: 0.8 } });
+  test("ends a saved stream with its command, whichever comes first", (t) => {
+    const { document, materialId, stream, assertShown } = createHarness(t);
 
-    streamFromBob(harness, { materialId: harness.glass, changes: { metalness: 0.8 }, saved: true });
+    stream({ metalness: 0.8 });
+    stream({ metalness: 0.8 }, { saved: true });
+    assertShown({ metalness: 0.8 }, { metalness: 0.8 });
+    document.changeMaterial(materialId, { metalness: 0.8 });
+    assertShown({ metalness: 0.8 }, undefined);
 
-    assert.deepEqual(harness.block.surface, MaterialSurface.create({ metalness: 0.8 }));
-    assert.notEqual(harness.previews.layer(harness.glass, "bob"), undefined);
-
-    harness.document.changeMaterial(harness.glass, { metalness: 0.8 });
-
-    assert.deepEqual(harness.block.surface, MaterialSurface.create({ metalness: 0.8 }));
-    assert.equal(harness.previews.layer(harness.glass, "bob"), undefined);
-    harness.sync.dispose();
-  });
-
-  test("ends a saved stream at once when its command came first", () => {
-    const harness = createHarness();
-    streamFromBob(harness, { materialId: harness.glass, changes: { metalness: 0.8 } });
-    harness.document.changeMaterial(harness.glass, { metalness: 0.8 });
-
-    streamFromBob(harness, { materialId: harness.glass, changes: { metalness: 0.8 }, saved: true });
-
-    assert.deepEqual(harness.block.surface, MaterialSurface.create({ metalness: 0.8 }));
-    assert.equal(harness.previews.layer(harness.glass, "bob"), undefined);
-    harness.sync.dispose();
+    stream({ metalness: 0.2 });
+    document.changeMaterial(materialId, { metalness: 0.2 });
+    assertShown({ metalness: 0.2 }, { metalness: 0.2 });
+    stream({ metalness: 0.2 }, { saved: true });
+    assertShown({ metalness: 0.2 }, undefined);
   });
 
   test("drops a saved stream whose command never arrives after 3 seconds", (t) => {
-    t.mock.timers.enable({ apis: ["setTimeout"] });
-    const harness = createHarness();
-    streamFromBob(harness, { materialId: harness.glass, changes: { metalness: 0.8 }, saved: true });
+    const { stream, assertShown } = createHarness(t);
 
+    stream({ metalness: 0.8 }, { saved: true });
     t.mock.timers.tick(2999);
-    assert.notEqual(harness.previews.layer(harness.glass, "bob"), undefined);
-
+    assertShown({ metalness: 0.8 }, { metalness: 0.8 });
     t.mock.timers.tick(1);
-    assert.equal(harness.previews.layer(harness.glass, "bob"), undefined);
-    assert.deepEqual(harness.block.surface, MaterialSurface.create());
-    harness.sync.dispose();
+    assertShown({}, undefined);
   });
 
-  test("drops the stream of a peer who leaves mid-drag", () => {
-    const harness = createHarness();
-    streamFromBob(harness, { materialId: harness.glass, changes: { opacity: 0.2 } });
+  test("ignores a stream with an invalid field", (t) => {
+    const { stream, assertShown } = createHarness(t);
 
-    harness.removePeer("bob");
-    harness.emit("peer-left", { clientId: "bob" });
-
-    assert.equal(harness.previews.layer(harness.glass, "bob"), undefined);
-    assert.deepEqual(harness.block.surface, MaterialSurface.create());
-    harness.sync.dispose();
-  });
-
-  test("ignores a stream with an invalid field", () => {
-    const harness = createHarness();
-
-    streamFromBob(harness, { materialId: harness.glass, changes: { opacity: 3 } });
-    streamFromBob(harness, { materialId: harness.glass, changes: { shine: 1 } });
-
-    assert.equal(harness.previews.layer(harness.glass, "bob"), undefined);
-    assert.deepEqual(harness.block.surface, MaterialSurface.create());
-    harness.sync.dispose();
+    for (const changes of [{ opacity: 3 }, { shine: 1 }]) {
+      stream(changes);
+      assertShown({}, undefined);
+    }
   });
 });
 
 describe("MaterialLiveSync sending", () => {
   test("streams this person's layer at most every 50 ms, ending on its latest fields", (t) => {
-    t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });
-    const harness = createHarness();
+    const { previews, materialId, preview, sent } = createHarness(t);
 
-    harness.previews.set(harness.glass, null, { metalness: 0.1 });
-    harness.previews.set(harness.glass, null, { metalness: 0.2 });
-    harness.previews.set(harness.glass, null, { metalness: 0.3 });
-    harness.previews.set(harness.glass, "bob", { roughness: 0.5 });
-    assert.deepEqual(sent(harness), [
-      { materialId: harness.glass, changes: { metalness: 0.1 } }
-    ]);
+    preview({ metalness: 0.1 });
+    preview({ metalness: 0.2 });
+    preview({ metalness: 0.3 });
+    previews.set(materialId, "bob", { roughness: 0.5 });
+    assert.deepEqual(sent(), [{ materialId, changes: { metalness: 0.1 } }]);
 
     t.mock.timers.tick(50);
-    assert.deepEqual(sent(harness), [
-      { materialId: harness.glass, changes: { metalness: 0.1 } },
-      { materialId: harness.glass, changes: { metalness: 0.3 } }
-    ]);
-    harness.sync.dispose();
+    assert.deepEqual(sent().slice(1), [{ materialId, changes: { metalness: 0.3 } }]);
   });
 
-  test("ends as saved when the stored surface holds the layer's fields", (t) => {
-    t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });
-    const harness = createHarness();
+  test("ends as saved when the stored surface holds the layer's fields, and as dropped otherwise", (t) => {
+    const { document, previews, materialId, preview, sent } = createHarness(t);
 
-    harness.previews.set(harness.glass, null, { metalness: 0.1 });
-    harness.previews.set(harness.glass, null, { metalness: 0.2 });
-    harness.document.changeMaterial(harness.glass, { metalness: 0.2 });
-    harness.previews.end(harness.glass, null);
+    preview({ metalness: 0.1 });
+    preview({ metalness: 0.2 });
+    document.changeMaterial(materialId, { metalness: 0.2 });
+    previews.end(materialId, null);
+    t.mock.timers.tick(50);
+    preview({ metalness: 0.3 });
+    preview({ metalness: 0.4 });
+    previews.end(materialId, null);
     t.mock.timers.tick(50);
 
-    assert.deepEqual(sent(harness), [
-      { materialId: harness.glass, changes: { metalness: 0.1 } },
-      { materialId: harness.glass, changes: { metalness: 0.2 }, saved: true }
-    ]);
-    harness.sync.dispose();
-  });
-
-  test("ends as dropped when the layer ends without being stored", (t) => {
-    t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });
-    const harness = createHarness();
-
-    harness.previews.set(harness.glass, null, { metalness: 0.1 });
-    harness.previews.set(harness.glass, null, { metalness: 0.2 });
-    harness.previews.end(harness.glass, null);
-    t.mock.timers.tick(50);
-
-    assert.deepEqual(sent(harness), [
-      { materialId: harness.glass, changes: { metalness: 0.1 } },
+    assert.deepEqual(sent(), [
+      { materialId, changes: { metalness: 0.1 } },
+      { materialId, changes: { metalness: 0.2 }, saved: true },
+      { materialId, changes: { metalness: 0.3 } },
       null
     ]);
-    harness.sync.dispose();
   });
 });

@@ -5,24 +5,16 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import type { AssetReferenceData } from "@jolly-pixel/asset";
-import type { AssetKindDescriptor } from "@jolly-pixel/asset-server";
-
 // Import Internal Dependencies
 import {
   AssetChoices,
-  type AssetChoiceNode
+  type AssetChoiceNode,
+  type AssetChoicesOptions
 } from "#src/session/picker/AssetChoices.ts";
 import { FakeSessionCatalog } from "../helpers/session/catalog.ts";
 
 // CONSTANTS
-const kVoxelMap: AssetKindDescriptor = {
-  kind: "voxelmap",
-  label: "Voxel map",
-  extension: ".voxelmap.json"
-};
-const kForest: AssetReferenceData = {
+const kForest = {
   id: "forest",
   kind: "voxelmap"
 };
@@ -38,51 +30,33 @@ function outline(
 }
 
 function setup(
-  current: AssetReferenceData | null = null,
-  accepts?: (reference: AssetReferenceData) => boolean
+  options: Partial<AssetChoicesOptions> = {}
 ) {
   const catalog = new FakeSessionCatalog([
-    {
-      id: "forest",
-      kind: "voxelmap",
-      path: "maps/forest.voxelmap.json"
-    },
-    {
-      id: "deep",
-      kind: "voxelmap",
-      path: "maps/caves/deep.voxelmap.json"
-    },
-    {
-      id: "map10",
-      kind: "voxelmap",
-      path: "map10.voxelmap.json"
-    },
-    {
-      id: "map2",
-      kind: "voxelmap",
-      path: "map2.voxelmap.json"
-    },
-    {
-      id: "stone",
-      kind: "blockset",
-      path: "blocks/stone.blockset.json"
-    },
-    {
-      id: "tex",
-      kind: "pixelart",
-      path: "tex.pixelart.json"
-    }
-  ]);
-  const choices = new AssetChoices({
-    catalog,
-    kinds: [kVoxelMap],
-    current,
-    accepts
-  });
+    "maps/forest.voxelmap",
+    "maps/caves/deep.voxelmap",
+    "map10.voxelmap",
+    "map2.voxelmap",
+    "blocks/stone.blockset"
+  ].map((path) => {
+    const [id, kind] = path.slice(path.lastIndexOf("/") + 1).split(".");
+
+    return { id, kind, path };
+  }));
 
   return {
     catalog,
-    choices
+    choices: new AssetChoices({
+      catalog,
+      kinds: [
+        {
+          kind: "voxelmap",
+          label: "Voxel map",
+          extension: ".voxelmap"
+        }
+      ],
+      ...options
+    })
   };
 }
 
@@ -91,12 +65,7 @@ describe("AssetChoices", () => {
     const { choices } = setup();
 
     assert.deepEqual(choices.nodes.map(outline), [
-      {
-        maps: [
-          { caves: ["deep"] },
-          "forest"
-        ]
-      },
+      { maps: [{ caves: ["deep"] }, "forest"] },
       "map2",
       "map10"
     ]);
@@ -104,62 +73,44 @@ describe("AssetChoices", () => {
   });
 
   test("leaves out the assets it is told not to accept", () => {
-    const { choices } = setup(null, ({ id }) => id !== "forest" && id !== "map2");
+    const { choices } = setup({
+      accepts: ({ id }) => id !== "forest" && id !== "map2"
+    });
 
-    assert.deepEqual(choices.nodes.map(outline), [
-      { maps: [{ caves: ["deep"] }] },
-      "map10"
-    ]);
+    assert.deepEqual(choices.nodes.map(outline), [{ maps: [{ caves: ["deep"] }] }, "map10"]);
   });
 
-  test("preselects the current asset and chooses only an asset row", () => {
-    const { choices } = setup(kForest);
-
+  test("preselects a current asset still in the catalog, and chooses only an asset row", () => {
+    const { choices } = setup({ current: kForest });
     assert.deepEqual(choices.selected, ["asset:forest"]);
     assert.deepEqual(choices.chosen, kForest);
 
     choices.select(["folder:maps/"]);
     assert.deepEqual(choices.selected, ["folder:maps/"]);
     assert.equal(choices.chosen, null);
-  });
 
-  test("ignores a current asset that is no longer in the catalog", () => {
-    const { choices } = setup({
-      id: "gone",
-      kind: "voxelmap"
+    const { choices: stale } = setup({
+      current: {
+        id: "gone",
+        kind: "voxelmap"
+      }
     });
-
-    assert.deepEqual(choices.selected, []);
-    assert.equal(choices.chosen, null);
+    assert.deepEqual(stale.selected, []);
+    assert.equal(stale.chosen, null);
   });
 
-  test("follows catalog changes and drops the selection of a removed asset", async() => {
-    const { catalog, choices } = setup(kForest);
+  test("follows catalog changes until disposed, and drops a removed selection", async() => {
+    const { catalog, choices } = setup({ current: kForest });
     let changes = 0;
-    choices.on("change", () => {
-      changes++;
-    });
+    choices.on("change", () => changes++);
 
     await catalog.remove("forest");
     assert.equal(choices.chosen, null);
-    assert.deepEqual(choices.nodes.map(outline), [
-      { maps: [{ caves: ["deep"] }] },
-      "map2",
-      "map10"
-    ]);
-
-    catalog.assets.push({
-      id: "lake",
-      kind: "voxelmap",
-      path: "lake.voxelmap.json"
-    });
-    catalog.emit("change");
-    assert.ok(choices.nodes.some((node) => node.label === "lake"));
-    assert.equal(changes, 2);
+    assert.deepEqual(choices.nodes.map(outline), [{ maps: [{ caves: ["deep"] }] }, "map2", "map10"]);
 
     choices.dispose();
-    catalog.emit("change");
-    assert.equal(changes, 2);
+    await catalog.remove("deep");
+    assert.equal(changes, 1);
   });
 
   test("activating a folder toggles it and activating an asset chooses it", () => {
@@ -167,6 +118,8 @@ describe("AssetChoices", () => {
 
     assert.equal(choices.activate("folder:maps/"), null);
     assert.deepEqual(choices.expanded, ["folder:maps/caves/"]);
+    choices.activate("folder:maps/");
+    assert.equal(choices.expanded.length, 2);
 
     assert.deepEqual(choices.activate("asset:forest"), kForest);
     assert.deepEqual(choices.chosen, kForest);

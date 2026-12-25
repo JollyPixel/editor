@@ -2,86 +2,118 @@
 import type { TestContext } from "node:test";
 
 // Import Third-party Dependencies
+import { oggContentFromAudio } from "@jolly-pixel/asset.sound";
+import { SoundDocument } from "@jolly-pixel/asset.sound/client";
 import { PeerFollow } from "@jolly-pixel/editor.host";
-import type { SoundDocument } from "@jolly-pixel/asset.sound/client";
-import type {
-  FakeNetwork,
-  FakeRoom
+import {
+  FakeGrants,
+  FakeNetwork
 } from "@jolly-pixel/network/testing";
 
 // Import Internal Dependencies
+import { SOUND_CAPABILITY_TABLE } from "#src/access/SoundAccess.ts";
 import { SoundCollaboration } from "#src/collaboration/SoundCollaboration.ts";
-import type { SoundPlayer } from "#src/player/SoundPlayer.ts";
-import type { LiveSettings } from "#src/settings/LiveSettings.ts";
-import type { FakeAudioContext } from "./FakeAudioContext.ts";
-import { followingPlayer } from "./followingPlayer.ts";
-import type { TestSoundAccess } from "./soundAccess.ts";
+import { SoundPlayer } from "#src/player/SoundPlayer.ts";
+import { Chime } from "#src/seed/Chime.ts";
+import { LiveSettings } from "#src/settings/LiveSettings.ts";
+import { FakeAudioContext } from "./FakeAudioContext.ts";
 
 // CONSTANTS
 const kStepMs = 10;
+const kChimeBytes = await oggContentFromAudio(new Chime().waveFile());
+export const OTHER_SOUND = new Uint8Array([0x4F, 0x67, 0x67, 0x53, 0x00]);
 
-export interface Listener {
-  room: FakeRoom;
-  context: FakeAudioContext;
-  document: SoundDocument;
-  access: TestSoundAccess;
-  settings: LiveSettings;
-  player: SoundPlayer;
-  follow: PeerFollow;
-  collaboration: SoundCollaboration;
-}
+export type Listener = Awaited<ReturnType<typeof connect>>;
 
-export async function connect(
-  network: FakeNetwork,
-  clientId: string
-): Promise<Listener> {
-  const room = network.connect(clientId);
-  const {
+export async function followingPlayer(
+  context = new FakeAudioContext(),
+  bytes: Uint8Array | null = kChimeBytes
+) {
+  const player = new SoundPlayer(context.asAudioContext());
+  const document = new SoundDocument();
+  if (bytes !== null) {
+    document.load(bytes);
+  }
+  const access = new FakeGrants(SOUND_CAPABILITY_TABLE);
+  const settings = new LiveSettings(document, access);
+  await player.follow(settings);
+
+  return {
     context,
     document,
     access,
     settings,
     player
-  } = await followingPlayer();
-  const follow = new PeerFollow();
-  const collaboration = new SoundCollaboration({
-    room,
-    player,
-    follow
-  });
-
-  return {
-    room,
-    context,
-    document,
-    access,
-    settings,
-    player,
-    follow,
-    collaboration
   };
 }
 
-export function clock(
+export async function connect(
+  network = new FakeNetwork(),
+  clientId = "alice"
+) {
+  const room = network.connect(clientId);
+  const following = await followingPlayer();
+  const follow = new PeerFollow();
+
+  return {
+    ...following,
+    room,
+    follow,
+    collaboration: new SoundCollaboration({
+      room,
+      player: following.player,
+      follow
+    })
+  };
+}
+
+export async function gather(
   t: TestContext,
-  listeners: Listener[]
-): (milliseconds: number) => void {
+  ...clientIds: string[]
+) {
+  const network = new FakeNetwork();
+  const listeners: Listener[] = [];
+  async function join(
+    clientId: string
+  ): Promise<Listener> {
+    const listener = await connect(network, clientId);
+    listeners.push(listener);
+
+    return listener;
+  }
+  for (const clientId of clientIds) {
+    await join(clientId);
+  }
   t.mock.timers.enable({
     apis: ["Date", "setInterval"],
     now: 1_000
   });
 
-  return (milliseconds) => {
-    for (let passed = 0; passed < milliseconds; passed += kStepMs) {
-      const step = Math.min(kStepMs, milliseconds - passed);
-      for (const { context } of listeners) {
-        if (context.state === "running") {
-          context.currentTime = Math.round(
-            (context.currentTime + step / 1000) * 1e6
-          ) / 1e6;
+  return {
+    listeners,
+    join,
+    advance: (milliseconds: number) => {
+      for (let passed = 0; passed < milliseconds; passed += kStepMs) {
+        for (const { context } of listeners) {
+          if (context.state === "running") {
+            context.currentTime = Math.round(
+              (context.currentTime + kStepMs / 1000) * 1e6
+            ) / 1e6;
+          }
         }
+        t.mock.timers.tick(kStepMs);
       }
-      t.mock.timers.tick(step);
     }
   };
+}
+
+export function nextSound(
+  player: SoundPlayer
+): Promise<void> {
+  return new Promise((resolve) => {
+    const unsubscribe = player.subscribe("sound", () => {
+      unsubscribe();
+      resolve();
+    });
+  });
 }

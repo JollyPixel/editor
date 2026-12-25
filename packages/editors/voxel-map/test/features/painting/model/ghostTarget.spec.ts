@@ -8,132 +8,106 @@ import {
 // Import Third-party Dependencies
 import {
   VoxelRotation,
-  type VoxelCoord
+  VoxelTransform
 } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
 import {
+  createPartGhost,
   resolveGhostTarget,
+  type GhostTarget,
   type GhostTargetOptions
 } from "../../../../src/features/painting/model/ghostTarget.ts";
+import type { VoxelPaint } from "../../../../src/features/painting/model/BrushStroke.ts";
+import { cell } from "../../../helpers/voxels.ts";
 
 // CONSTANTS
-const kPlace = {
-  x: 0,
-  y: 1,
-  z: 0
+const kPlace = cell(0, 1, 0);
+const kRemove = cell(0, 0, 0);
+const kPaint: VoxelPaint = {
+  blockId: 3,
+  rotation: VoxelRotation.CCW90,
+  flipY: true
 };
-const kRemove = {
-  x: 0,
-  y: 0,
-  z: 0
+const kFrozenPaint: VoxelPaint = {
+  blockId: 7,
+  rotation: VoxelRotation.Deg180,
+  flipY: false
 };
 
-function createOptions(
-  patch: Partial<GhostTargetOptions> = {}
-): GhostTargetOptions {
+function ghost(
+  position: GhostTarget["position"],
+  { blockId, ...transform } = kPaint,
+  overlay = false
+): GhostTarget {
   return {
-    size: 1,
-    mode: "build",
-    aim: {
-      place: kPlace,
-      remove: kRemove
-    },
-    stroke: null,
-    paint: {
-      blockId: 3,
-      rotation: VoxelRotation.CCW90,
-      flipY: true
-    },
-    occupied: (position: VoxelCoord) => position.y === 0,
-    ...patch
+    position,
+    blockId,
+    transform: new VoxelTransform(transform),
+    overlay
   };
 }
 
 describe("resolveGhostTarget", () => {
-  test("puts the ghost on the place cell with the brush orientation", () => {
-    const target = resolveGhostTarget(createOptions());
-
-    assert.ok(target !== null);
-    assert.deepEqual(target.position, kPlace);
-    assert.equal(target.blockId, 3);
-    assert.equal(target.transform.rotation, 1);
-    assert.equal(target.transform.flipY, true);
-    assert.equal(target.overlay, false);
-  });
-
-  test("overlays the aimed block in replace mode", () => {
-    const target = resolveGhostTarget(createOptions({ mode: "replace" }));
-
-    assert.ok(target !== null);
-    assert.deepEqual(target.position, kRemove);
-    assert.equal(target.overlay, true);
-  });
-
-  test("shows nothing for a brush larger than one voxel", () => {
-    assert.equal(resolveGhostTarget(createOptions({ size: 2 })), null);
-  });
-
-  test("shows nothing without an aim", () => {
-    assert.equal(resolveGhostTarget(createOptions({ aim: null })), null);
-  });
-
-  test("skips an occupied place cell and an empty replace cell", () => {
-    assert.equal(
-      resolveGhostTarget(createOptions({ occupied: () => true })),
+  const cases: [string, Partial<GhostTargetOptions>, GhostTarget | null][] = [
+    ["puts the ghost on the place cell with the brush orientation", {}, ghost(kPlace)],
+    [
+      "overlays the aimed block in replace mode",
+      { mode: "replace" },
+      ghost(kRemove, kPaint, true)
+    ],
+    [
+      "keeps the frozen stroke orientation over the camera one",
+      { aim: null, stroke: { center: kPlace, paint: kFrozenPaint } },
+      ghost(kPlace, kFrozenPaint)
+    ],
+    [
+      "overlays a cell the stroke already painted",
+      { stroke: { center: kRemove, paint: kPaint } },
+      ghost(kRemove, kPaint, true)
+    ],
+    ["shows nothing for a brush larger than one voxel", { size: 2 }, null],
+    ["shows nothing without an aim", { aim: null }, null],
+    ["skips an occupied place cell", { occupied: () => true }, null],
+    ["skips an empty replace cell", { mode: "replace", occupied: () => false }, null],
+    [
+      "shows nothing during a remove stroke",
+      { stroke: { center: kRemove, paint: undefined } },
       null
-    );
-    assert.equal(
-      resolveGhostTarget(createOptions({
-        mode: "replace",
-        occupied: () => false
-      })),
-      null
-    );
-  });
+    ]
+  ];
 
-  test("keeps the frozen stroke orientation over the camera one", () => {
-    const target = resolveGhostTarget(createOptions({
-      aim: null,
-      stroke: {
-        center: kPlace,
-        paint: {
-          blockId: 7,
-          rotation: VoxelRotation.Deg180,
-          flipY: false
-        }
-      }
-    }));
+  for (const [title, options, expected] of cases) {
+    test(title, () => {
+      assert.deepEqual(
+        resolveGhostTarget({
+          size: 1,
+          mode: "build",
+          aim: {
+            place: kPlace,
+            remove: kRemove
+          },
+          stroke: null,
+          paint: kPaint,
+          occupied: ({ y }) => y === 0,
+          ...options
+        }),
+        expected
+      );
+    });
+  }
+});
 
-    assert.ok(target !== null);
-    assert.deepEqual(target.position, kPlace);
-    assert.equal(target.blockId, 7);
-    assert.equal(target.transform.rotation, 2);
-    assert.equal(target.transform.flipY, false);
-    assert.equal(target.overlay, false);
-  });
+describe("createPartGhost", () => {
+  test("overlays a placed part with its own block and transform", () => {
+    const { blockId, ...transform } = kPaint;
 
-  test("overlays a cell the stroke already painted", () => {
-    const target = resolveGhostTarget(createOptions({
-      stroke: {
-        center: kRemove,
-        paint: createOptions().paint
-      }
-    }));
-
-    assert.ok(target !== null);
-    assert.equal(target.overlay, true);
-  });
-
-  test("shows nothing during a remove stroke", () => {
-    assert.equal(
-      resolveGhostTarget(createOptions({
-        stroke: {
-          center: kRemove,
-          paint: undefined
-        }
-      })),
-      null
+    assert.deepEqual(
+      createPartGhost(kRemove, {
+        blockId,
+        transform: new VoxelTransform(transform).packed
+      }),
+      ghost(kRemove, kPaint, true)
     );
   });
 });

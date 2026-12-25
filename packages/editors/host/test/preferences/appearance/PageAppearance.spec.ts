@@ -14,88 +14,80 @@ import {
 } from "#src/preferences/appearance/PageAppearance.ts";
 
 function scope(
-  attributes: Record<string, string> = {}
+  attributes: Record<string, string> = {},
+  root: HTMLElement = document.body
 ): HTMLElement {
   const element = document.createElement("jolly-scope");
   for (const [name, value] of Object.entries(attributes)) {
     element.setAttribute(name, value);
   }
-  document.body.append(element);
+  root.append(element);
 
   return element;
 }
 
 describe("PageAppearance", () => {
-  afterEach(() => {
-    document.body.replaceChildren();
-  });
+  afterEach(() => document.body.replaceChildren());
 
-  test("reads the first scope, auto and default when unset", () => {
+  test("reads the first scope and applies to all of them, on a page that has any", () => {
     const appearance = new PageAppearance();
+    appearance.apply({
+      theme: "light",
+      density: "compact"
+    });
     assert.deepEqual(appearance.toJSON(), {
       theme: "auto",
       density: "default"
     });
 
-    scope({ theme: "light", density: "compact" });
-    scope({ theme: "dark" });
+    const scopes = [
+      scope({ theme: "light", density: "compact" }),
+      scope({ theme: "dark" })
+    ];
     assert.deepEqual(appearance.toJSON(), {
       theme: "light",
       density: "compact"
     });
-  });
 
-  test("apply writes every scope and removes the theme for auto", () => {
-    const first = scope({ theme: "dark" });
-    const second = scope();
-
-    new PageAppearance().apply({
+    appearance.apply({
       theme: "auto",
       density: "comfortable"
     });
-
-    for (const element of [first, second]) {
+    for (const element of scopes) {
       assert.equal(element.hasAttribute("theme"), false);
       assert.equal(element.getAttribute("density"), "comfortable");
     }
   });
 
-  test("apply on a page without scope changes nothing", () => {
-    assert.doesNotThrow(() => new PageAppearance().apply({
-      theme: "light",
-      density: "compact"
-    }));
-  });
-
-  test("reads the scopes of the root it was given", () => {
+  test("reads and writes only the scopes of the root it was given", () => {
     const root = document.createElement("div");
-    root.append(document.createElement("jolly-scope"));
-    scope({ theme: "light" });
+    const inner = scope({}, root);
+    const outer = scope({ theme: "light" });
 
-    const appearance = new PageAppearance(root);
-    appearance.theme = "dark";
+    new PageAppearance(root).theme = "dark";
 
-    assert.equal(appearance.theme, "dark");
-    assert.equal(document.body.querySelector("jolly-scope")?.getAttribute("theme"), "light");
+    assert.equal(inner.getAttribute("theme"), "dark");
+    assert.equal(outer.getAttribute("theme"), "light");
   });
 
   test("watch reports appearance changes of any scope until aborted", async() => {
-    const first = scope({ theme: "dark" });
+    const [first, second] = [scope({ theme: "dark" }), scope()];
+    const bystander = document.body.appendChild(document.createElement("div"));
     const received: Appearance[] = [];
     const listening = new AbortController();
-    new PageAppearance().watch((appearance) => {
-      received.push(appearance);
-    }, listening.signal);
+    new PageAppearance().watch((appearance) => received.push(appearance), listening.signal);
+    new PageAppearance().watch(() => assert.fail(), AbortSignal.abort());
 
-    first.setAttribute("theme", "light");
-    await setImmediate();
-    first.setAttribute("title", "ignored");
-    document.body.appendChild(
-      document.createElement("div")
-    ).setAttribute("theme", "ignored");
-    await setImmediate();
-    scope().setAttribute("density", "compact");
-    await setImmediate();
+    for (const [element, name, value, reports] of [
+      [first, "theme", "light", 1],
+      [first, "title", "ignored", 1],
+      [bystander, "theme", "ignored", 1],
+      [second, "density", "compact", 2]
+    ] as const) {
+      element.setAttribute(name, value);
+      await setImmediate();
+      assert.equal(received.length, reports, name);
+    }
     listening.abort();
     first.setAttribute("theme", "dark");
     await setImmediate();

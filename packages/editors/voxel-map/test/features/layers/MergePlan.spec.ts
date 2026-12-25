@@ -5,81 +5,44 @@ import {
   test
 } from "node:test";
 
-// Import Third-party Dependencies
-import { VoxelWorld } from "@jolly-pixel/voxel.renderer";
-
 // Import Internal Dependencies
 import { MergePlan } from "../../../src/features/layers/MergePlan.ts";
+import { createLayeredWorld } from "../../helpers/mapLayers.ts";
+import { createWorld } from "../../helpers/voxels.ts";
 
-function makeWorld(): VoxelWorld {
-  const world = new VoxelWorld(4);
-  world.addLayer("A");
-  world.addLayer("B");
-  world.addLayer("C");
-
-  return world;
-}
-
-describe("MergePlan targets", () => {
-  test("offers every layer but the source, top first", () => {
-    assert.deepEqual(MergePlan.planMerge(makeWorld(), "B").targets, ["C", "A"]);
-  });
-
-  test("never offers a template draft as a target", () => {
-    const world = makeWorld();
+describe("MergePlan", () => {
+  test("offers every map layer but the source, top first", () => {
+    const world = createLayeredWorld();
     world.addLayer("House draft", { id: "template-draft:house" });
 
     assert.deepEqual(MergePlan.planMerge(world, "B").targets, ["C", "A"]);
+    assert.deepEqual(MergePlan.planMerge(createWorld({ Only: {} }), "Only").targets, []);
   });
 
-  test("has no target in a single-layer world", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("Only");
+  test("plans nothing for an unknown source", () => {
+    const { targets, warnings } = MergePlan.planMerge(createLayeredWorld(), "NoSuch");
 
-    assert.deepEqual(MergePlan.planMerge(world, "Only").targets, []);
+    assert.deepEqual([targets, warnings], [[], []]);
   });
 
-  test("has no target when the source is unknown", () => {
-    assert.deepEqual(MergePlan.planMerge(makeWorld(), "NoSuch").targets, []);
-  });
-});
+  test("warns about folded properties and a hidden layer becoming visible", () => {
+    const hidden = { visible: false };
+    const custom = { properties: { biome: "forest" } };
 
-describe("MergePlan warnings", () => {
-  test("says nothing about a plain visible layer", () => {
-    assert.deepEqual(MergePlan.planMerge(makeWorld(), "B").warnings, []);
-  });
+    for (const [patch, expected] of [
+      [{}, []],
+      [custom, [/custom propertie/]],
+      [hidden, [/hidden/]],
+      [{ ...hidden, ...custom }, [/./, /./]]
+    ] as const) {
+      const world = createLayeredWorld();
+      world.updateLayer("B", patch);
+      const { warnings } = MergePlan.planMerge(world, "B");
 
-  test("warns that custom properties are folded in", () => {
-    const world = makeWorld();
-    world.updateLayer("B", { properties: { biome: "forest" } });
-
-    const warnings = MergePlan.planMerge(world, "B").warnings;
-
-    assert.equal(warnings.length, 1);
-    assert.match(warnings[0], /custom propertie/);
-  });
-
-  test("warns that a hidden layer becomes visible", () => {
-    const world = makeWorld();
-    world.updateLayer("B", { visible: false });
-
-    const warnings = MergePlan.planMerge(world, "B").warnings;
-
-    assert.equal(warnings.length, 1);
-    assert.match(warnings[0], /hidden/);
-  });
-
-  test("reports both reasons at once", () => {
-    const world = makeWorld();
-    world.updateLayer("B", {
-      visible: false,
-      properties: { biome: "forest" }
-    });
-
-    assert.equal(MergePlan.planMerge(world, "B").warnings.length, 2);
-  });
-
-  test("says nothing about an unknown layer", () => {
-    assert.deepEqual(MergePlan.planMerge(makeWorld(), "NoSuch").warnings, []);
+      assert.equal(warnings.length, expected.length, JSON.stringify(patch));
+      for (const [index, pattern] of expected.entries()) {
+        assert.match(warnings[index], pattern);
+      }
+    }
   });
 });

@@ -1,6 +1,9 @@
 // Import Node.js Dependencies
-import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import {
+  describe,
+  it
+} from "node:test";
 
 // Import Third-party Dependencies
 import {
@@ -31,16 +34,19 @@ function setup() {
     open: (assetId) => sources.open(assetId)
   });
 
-  return { document, sources, blocksets };
+  return {
+    document,
+    sources,
+    blocksets
+  };
 }
 
 describe("LinkedBlocksets", () => {
-  it("projects each blockset once and loads its atlas into every attached view", () => {
+  it("projects each blockset once and loads its atlas into every view, until detached", () => {
     const { document, sources, blocksets } = setup();
-    const first = makeView(document);
-    const second = makeView(document);
+    const [first, second] = [makeView(document), makeView(document)];
 
-    blocksets.attach(first);
+    const detach = blocksets.attach(first);
     blocksets.attach(second);
 
     assert.deepEqual([...sources.opened.keys()], ["terrain"]);
@@ -48,36 +54,22 @@ describe("LinkedBlocksets", () => {
     assert.ok(first.atlases.get("terrain"));
     assert.ok(second.atlases.get("terrain"));
     assert.notEqual(first.atlases.get("terrain"), second.atlases.get("terrain"));
-  });
-
-  it("follows the blocksets the document links and unlinks", () => {
-    const { document, sources, blocksets } = setup();
-    const view = makeView(document);
-    blocksets.attach(view);
-
-    document.addBlockset(ROCK_BLOCKSET);
-
-    assert.ok(view.atlases.get("rock"));
-    assert.equal(document.blocks.has(composeBlockId(2, 1)), true);
-
-    document.removeBlockset("rock");
-
-    assert.deepEqual(sources.released, ["asset-rock"]);
-    assert.equal(document.blocks.has(composeBlockId(2, 1)), false);
-  });
-
-  it("loads no later blockset into a detached view", () => {
-    const { document, blocksets } = setup();
-    const detached = makeView(document);
-    const attached = makeView(document);
-    const detach = blocksets.attach(detached);
-    blocksets.attach(attached);
 
     detach();
     document.addBlockset(ROCK_BLOCKSET);
+    assert.equal(first.atlases.get("rock"), undefined);
+    assert.ok(second.atlases.get("rock"));
+  });
 
-    assert.equal(detached.atlases.get("rock"), undefined);
-    assert.ok(attached.atlases.get("rock"));
+  it("follows the blocksets the document links and unlinks", () => {
+    const { document, sources } = setup();
+
+    document.addBlockset(ROCK_BLOCKSET);
+    assert.equal(document.blocks.has(composeBlockId(2, 1)), true);
+
+    document.removeBlockset("rock");
+    assert.deepEqual(sources.released, ["asset-rock"]);
+    assert.equal(document.blocks.has(composeBlockId(2, 1)), false);
   });
 
   it("signals the materials a blockset brings, changes and takes away", () => {
@@ -95,9 +87,8 @@ describe("LinkedBlocksets", () => {
     editorMap.subscribe("materialGroupsChanged", () => {
       glowing.push([...document.materialGroups].some((group) => group.glows));
     });
-    const terrain = sources.opened.get("terrain");
-    assert.ok(terrain);
-    const { blockset } = terrain;
+    const blockset = sources.opened.get("terrain")?.blockset;
+    assert.ok(blockset);
     const light = new MaterialGroup({
       id: "light",
       emissive: "#ff8800",

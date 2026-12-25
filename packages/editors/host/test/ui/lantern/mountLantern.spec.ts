@@ -1,46 +1,32 @@
 // Import Node.js Dependencies
 import {
-  afterEach,
   describe,
-  test
+  test,
+  type TestContext
 } from "node:test";
 import assert from "node:assert/strict";
+import { setImmediate } from "node:timers/promises";
 
 // Import Third-party Dependencies
 import { CommandConsole } from "@jolly-pixel/console";
-import { Tour } from "@jolly-pixel/lantern";
 import {
   MemoryStorageAdapter,
   type NotificationInit
 } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
-import {
-  mountLantern,
-  type PageLantern
-} from "#src/ui/lantern/mountLantern.ts";
-import { captureLogs } from "../../helpers/logs.ts";
+import { mountLantern } from "#src/ui/lantern/mountLantern.ts";
+import { silentLogger } from "../../helpers/logs.ts";
+import { stubProperty } from "../../helpers/stub.ts";
+import { tour } from "../../helpers/ui/lantern.ts";
 
-// CONSTANTS
-const kTour = new Tour({
-  id: "host.test",
-  version: 1,
-  title: "Test tour",
-  steps: [
-    {
-      id: "welcome",
-      title: "Welcome",
-      body: "Hello"
-    }
-  ]
-});
-
-let mounted: PageLantern | undefined;
-let notices: NotificationInit[] = [];
-
-function mount(): PageLantern {
-  mounted = mountLantern({
-    commands: new CommandConsole(),
+function mount(
+  context: TestContext
+) {
+  const commands = new CommandConsole();
+  const notices: NotificationInit[] = [];
+  const page = mountLantern({
+    commands,
     notifications: {
       notify: (init) => {
         notices.push(init);
@@ -52,53 +38,54 @@ function mount(): PageLantern {
         };
       }
     },
-    logger: captureLogs().logger,
+    logger: silentLogger(),
     storage: new MemoryStorageAdapter()
   });
-
-  return mounted;
-}
-
-async function settle(): Promise<void> {
-  await import("@jolly-pixel/lantern/element");
-  await new Promise((resolve) => {
-    setImmediate(resolve);
-  });
-}
-
-describe("mountLantern", () => {
-  afterEach(() => {
-    mounted?.dispose();
-    mounted = undefined;
-    notices = [];
+  context.after(() => {
+    page.dispose();
     document.body.replaceChildren();
   });
 
-  test("appends no overlay before a tour starts", async() => {
-    mount();
-    await settle();
+  return {
+    page,
+    commands,
+    notices
+  };
+}
 
-    assert.equal(document.querySelector("jolly-lantern"), null);
+describe("mountLantern", () => {
+  test("appends its overlay once a tour starts, unless disposed while it loads", async(t) => {
+    t.after(stubProperty(HTMLElement.prototype, "showPopover", () => undefined));
+    for (const name of ["requestAnimationFrame", "cancelAnimationFrame"]) {
+      t.after(stubProperty(globalThis, name, () => 0));
+    }
+    for (const disposed of [true, false]) {
+      const { page, commands } = mount(t);
+      await import("@jolly-pixel/lantern/element");
+      assert.equal(document.querySelector("jolly-lantern"), null);
+
+      page.lantern.start(tour("basics"));
+      if (disposed) {
+        page.dispose();
+      }
+      await setImmediate();
+
+      assert.equal(document.querySelector("jolly-lantern") === null, disposed);
+      const [entry] = await commands.submit("/tour.list");
+      assert.equal(entry.kind === "error", disposed);
+      assert.equal(page.lantern.current === null, disposed);
+    }
   });
 
-  test("mounts nothing when disposed while the overlay loads", async() => {
-    const { lantern } = mount();
-    lantern.start(kTour);
-    mounted?.dispose();
-    mounted = undefined;
-    await settle();
-
-    assert.equal(document.querySelector("jolly-lantern"), null);
-  });
-
-  test("notifies each tour offered while offers are muted, once", () => {
-    const { lantern } = mount();
-    lantern.register(kTour);
+  test("notifies each tour offered while offers are muted, once", (t) => {
+    const { page: { lantern }, notices } = mount(t);
+    const basics = tour("basics");
+    lantern.register(basics);
     lantern.seen.mute();
 
-    lantern.offer(kTour);
-    lantern.offer(kTour);
+    lantern.offer(basics);
+    lantern.offer(basics);
 
-    assert.deepEqual(notices.map((notice) => notice.title), ["Tour available: Test tour"]);
+    assert.deepEqual(notices.map((notice) => notice.title), ["Tour available: Tour basics"]);
   });
 });

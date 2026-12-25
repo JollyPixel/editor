@@ -8,26 +8,16 @@ import * as THREE from "three";
 // Import Internal Dependencies
 import { KeyLightShadow } from "#src/scene/KeyLightShadow.ts";
 
-type Caster = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-
-function boxAt(
-  x: number,
-  y: number,
-  z: number
-): Caster {
-  const mesh = new THREE.Mesh(
+function createShadow(
+  ...position: THREE.Vector3Tuple
+) {
+  const light = new THREE.DirectionalLight();
+  const caster = new THREE.Mesh(
     new THREE.BoxGeometry(2, 2, 2),
     new THREE.MeshStandardMaterial({ map: new THREE.Texture() })
   );
-  mesh.position.set(x, y, z);
-
-  return mesh;
-}
-
-function createShadow(
-  casters: Caster[]
-) {
-  const light = new THREE.DirectionalLight();
+  caster.position.set(...position);
+  const casters = [caster];
   const shadow = new KeyLightShadow({
     light,
     casters: () => casters
@@ -36,100 +26,73 @@ function createShadow(
 
   return {
     light,
-    shadow
+    shadow,
+    caster,
+    casters,
+    redraws(): boolean {
+      light.shadow.needsUpdate = false;
+      shadow.update();
+
+      return light.shadow.needsUpdate;
+    }
   };
-}
-
-function keyDirection(
-  light: THREE.DirectionalLight
-): THREE.Vector3 {
-  return light.position.clone().sub(light.target.position).normalize();
-}
-
-function redraws(
-  light: THREE.DirectionalLight,
-  shadow: KeyLightShadow
-): boolean {
-  light.shadow.needsUpdate = false;
-  shadow.update();
-
-  return light.shadow.needsUpdate;
 }
 
 describe("KeyLightShadow", () => {
   test("switches with the shadow intensity, never with what the materials compile against", () => {
-    const { light, shadow } = createShadow([]);
-    assert.equal(light.castShadow, true);
-    assert.equal(light.shadow.intensity, 0);
+    const { light, shadow } = createShadow(0, 1, 0);
 
-    shadow.enabled = true;
-    assert.equal(light.shadow.intensity, 1);
-
-    shadow.enabled = false;
-    assert.equal(light.shadow.intensity, 0);
-    assert.equal(light.castShadow, true);
+    for (const enabled of [false, true, false]) {
+      shadow.enabled = enabled;
+      assert.deepEqual([light.castShadow, light.shadow.intensity], [true, enabled ? 1 : 0]);
+    }
   });
 
   test("fits the shadow camera around the casters without turning the light", () => {
-    const { light, shadow } = createShadow([boxAt(3, 1, 3)]);
+    const { light, shadow } = createShadow(3, 1, 3);
     shadow.enabled = true;
-    const before = keyDirection(light);
-
     shadow.update();
 
-    const { camera } = light.shadow;
+    const { near, far, right, top } = light.shadow.camera;
     const radius = Math.sqrt(3);
-    const distance = light.position.distanceTo(light.target.position);
+    const direction = light.position.clone().sub(light.target.position);
+    const distance = direction.length();
     assert.deepEqual(light.target.position.toArray(), [3, 1, 3]);
-    assert.ok(keyDirection(light).distanceTo(before) < 1e-9);
-    assert.ok(camera.right >= radius && camera.top >= radius);
-    assert.ok(camera.near <= distance - radius && camera.far >= distance + radius);
+    assert.ok(direction.normalize().distanceTo(new THREE.Vector3(4, 6, 5).normalize()) < 1e-9);
+    assert.ok(right >= radius && top >= radius);
+    assert.ok(near <= distance - radius && far >= distance + radius);
   });
 
-  test("redraws the shadow map only after a caster moves, reshapes or repaints", () => {
-    const caster = boxAt(0, 1, 0);
-    const { light, shadow } = createShadow([caster]);
-    assert.equal(redraws(light, shadow), false);
+  test("redraws the shadow map once per change of a caster, the light or an invalidation", () => {
+    const { shadow, caster, casters, redraws } = createShadow(0, 1, 0);
+    assert.equal(redraws(), false, "disabled");
 
-    shadow.enabled = true;
-    assert.equal(redraws(light, shadow), true);
-    assert.equal(redraws(light, shadow), false);
-
-    caster.rotation.y = 1;
-    assert.equal(redraws(light, shadow), true);
-    assert.equal(redraws(light, shadow), false);
-
-    caster.geometry = new THREE.BoxGeometry(1, 3, 1);
-    assert.equal(redraws(light, shadow), true);
-
-    assert.ok(caster.material.map);
-    caster.material.map.needsUpdate = true;
-    assert.equal(redraws(light, shadow), true);
-    assert.equal(redraws(light, shadow), false);
+    const changes: [string, () => void][] = [
+      ["enabled", () => {
+        shadow.enabled = true;
+      }],
+      ["moved", () => {
+        caster.rotation.y = 1;
+      }],
+      ["reshaped", () => {
+        caster.geometry = new THREE.BoxGeometry(1, 3, 1);
+      }],
+      ["repainted", () => {
+        assert.ok(caster.material.map);
+        caster.material.map.needsUpdate = true;
+      }],
+      ["aimed", () => shadow.aim([0, 8, 1])],
+      ["invalidated", () => shadow.invalidate()],
+      ["removed", () => casters.pop()]
+    ];
+    for (const [name, change] of changes) {
+      change();
+      assert.equal(redraws(), true, name);
+      assert.equal(redraws(), false, `${name}, once`);
+    }
 
     shadow.aim([0, 8, 1]);
-    assert.equal(redraws(light, shadow), true);
-  });
-
-  test("keeps the shadow map when the same direction and state are applied again", () => {
-    const { light, shadow } = createShadow([boxAt(0, 1, 0)]);
     shadow.enabled = true;
-    assert.equal(redraws(light, shadow), true);
-
-    shadow.aim([4, 6, 5]);
-    shadow.enabled = true;
-
-    assert.equal(redraws(light, shadow), false);
-  });
-
-  test("redraws the unchanged shadow map once invalidated", () => {
-    const { light, shadow } = createShadow([boxAt(0, 1, 0)]);
-    shadow.enabled = true;
-    assert.equal(redraws(light, shadow), true);
-    assert.equal(redraws(light, shadow), false);
-
-    shadow.invalidate();
-    assert.equal(redraws(light, shadow), true);
-    assert.equal(redraws(light, shadow), false);
+    assert.equal(redraws(), false, "same direction and state");
   });
 });

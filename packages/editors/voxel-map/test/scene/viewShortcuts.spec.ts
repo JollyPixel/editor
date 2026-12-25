@@ -7,53 +7,26 @@ import {
 
 // Import Third-party Dependencies
 import { Preferences } from "@jolly-pixel/preferences";
-import * as THREE from "three";
-import {
-  KeyBindings,
-  type KeyCode
-} from "@jolly-pixel/controls";
-import { VoxelWorld } from "@jolly-pixel/voxel.renderer";
+import type * as THREE from "three";
 
 // Import Internal Dependencies
-import { defaultKeyBindings } from "../helpers/shortcuts.ts";
-import { createEditorMap } from "../helpers/editorMap.ts";
-import { mapAccess } from "../helpers/mapAccess.ts";
-import { MapLayers } from "../../src/features/layers/MapLayers.ts";
 import { viewShortcuts } from "../../src/scene/viewShortcuts.ts";
 import {
-  EditContext,
   ObjectLayerRef,
-  SelectionStore,
   ViewStore
 } from "../../src/state/index.ts";
+import { setupLayers } from "../helpers/mapLayers.ts";
+import { ShortcutSession } from "../helpers/shortcuts.ts";
+import { createWorld } from "../helpers/voxels.ts";
 
 function setup() {
-  const keyboard = new KeyBindings();
-  const world = new VoxelWorld();
-  world.addLayer("Ground");
-  world.addLayer("Tower");
-  world.addLayer("Hidden");
-  world.placeVoxelBulk("Ground", [
-    {
-      position: { x: 0, y: 0, z: 0 },
-      blockId: 1
-    }
-  ]);
-  world.placeVoxelBulk("Tower", [
-    {
-      position: { x: 4, y: 3, z: 2 },
-      blockId: 1
-    }
-  ]);
-  world.placeVoxelBulk("Hidden", [
-    {
-      position: { x: 40, y: 0, z: 0 },
-      blockId: 1
-    }
-  ]);
-  const hiddenLayer = world.findLayer("Hidden");
-  assert.ok(hiddenLayer);
-  hiddenLayer.visible = false;
+  const keyboard = new ShortcutSession();
+  const world = createWorld({
+    Ground: { "0,0,0": 1 },
+    Tower: { "4,3,2": 1 },
+    Hidden: { "40,0,0": 1 }
+  });
+  world.updateLayer("Hidden", { visible: false });
   world.objectLayers.add("Triggers");
   world.objectLayers.addObject("Triggers", {
     id: "obj_1",
@@ -63,18 +36,10 @@ function setup() {
     y: 0,
     z: 0
   });
-  const selection = new SelectionStore();
-  const layers = new MapLayers({
-    world,
-    editContext: new EditContext(),
-    selection,
-    editorMap: createEditorMap(world),
-    access: mapAccess()
-  });
+  const { selection, layers } = setupLayers(world);
   const view = new ViewStore(new Preferences());
-  const settings = defaultKeyBindings();
   const framed: Array<THREE.Box3 | null> = [];
-  settings.bind(keyboard, viewShortcuts({
+  keyboard.settings.bind(keyboard, viewShortcuts({
     view,
     camera: {
       frame: (bounds) => framed.push(bounds)
@@ -84,77 +49,46 @@ function setup() {
     selection
   }));
 
-  function press(
-    code: KeyCode
-  ): boolean {
-    return keyboard.dispatch(new KeyboardEvent("keydown", {
-      code,
-      key: code.startsWith("Key") ? code.slice(3).toLowerCase() : code,
-      cancelable: true
-    }));
-  }
-
   return {
+    keyboard,
     selection,
     layers,
     view,
-    settings,
-    framed,
-    press
+    framed
   };
 }
 
-describe("ViewShortcuts", () => {
-  test("F frames the selected voxel layer", () => {
-    const { selection, framed, press } = setup();
-    selection.selectVoxelLayer("Tower");
-
-    press("KeyF");
-
-    assert.deepEqual(framed, [
-      new THREE.Box3(
-        new THREE.Vector3(4, 3, 2),
-        new THREE.Vector3(5, 4, 3)
-      )
-    ]);
-  });
-
-  test("F frames the selected object layer like its Frame menu item", () => {
-    const { selection, layers, framed, press } = setup();
+describe("viewShortcuts", () => {
+  test("F frames the selected layer, or every visible one without a selection", () => {
+    const { keyboard, selection, layers, framed } = setup();
     const triggers = new ObjectLayerRef("Triggers");
+
+    selection.selectVoxelLayer("Tower");
+    keyboard.press("KeyF");
     selection.current = triggers;
-
-    press("KeyF");
-
-    const expected = layers.bounds(triggers);
-    assert.ok(expected !== null && expected.min.x >= 20);
-    assert.deepEqual(framed, [expected]);
-  });
-
-  test("F frames every visible layer without a selection", () => {
-    const { selection, framed, press } = setup();
+    keyboard.press("KeyF");
     selection.reconcile([]);
+    keyboard.press("KeyF");
 
-    press("KeyF");
-
-    assert.deepEqual(framed, [
-      new THREE.Box3(
-        new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(5, 4, 3)
-      )
-    ]);
+    const [tower, objects, everything] = framed;
+    assert.deepEqual([tower?.min.toArray(), tower?.max.toArray()], [[4, 3, 2], [5, 4, 3]]);
+    assert.ok(objects !== null && objects.min.x >= 20);
+    assert.deepEqual(objects, layers.bounds(triggers));
+    assert.deepEqual(
+      [everything?.min.toArray(), everything?.max.toArray()],
+      [[0, 0, 0], [5, 4, 3]]
+    );
   });
 
   test("view toggles stay unbound until a shortcut is assigned", () => {
-    const { view, settings, press } = setup();
+    const { keyboard, view } = setup();
+    assert.equal(keyboard.press("Digit1"), false);
 
-    assert.equal(press("Digit1"), false);
-
-    settings.assign("view.grid", ["Digit1"]);
-    settings.assign("view.inspector", ["Digit2"]);
-    press("Digit1");
-    press("Digit2");
-    press("Digit2");
+    keyboard.settings.assign("view.grid", ["Digit1"]);
+    keyboard.settings.assign("view.inspector", ["Digit2"]);
+    keyboard.press("Digit1");
+    keyboard.press("Digit2");
+    keyboard.press("Digit2");
 
     assert.equal(view.settings.grid, false);
     assert.equal(view.settings.inspector, "wireframe");

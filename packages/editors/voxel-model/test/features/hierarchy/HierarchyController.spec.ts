@@ -3,26 +3,19 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import {
-  NO_MIRROR,
-  readShape
-} from "../../fixtures/hierarchy.ts";
-import {
-  createHierarchyHarness,
-  selectBlock
-} from "./hierarchyHarness.ts";
 import { BLOCK_SHAPE_OPTIONS } from "#src/shared/blockShapes.ts";
+import { NO_MIRROR } from "../../fixtures/hierarchy.ts";
+import { createHierarchyHarness } from "./hierarchyHarness.ts";
 
 describe("HierarchyController.addBlock", () => {
-  test("adds the shape picked in the dialog under the selected block, then selects it", async() => {
-    const harness = createHierarchyHarness({
+  test("adds the picked shape under the selected block, selects it, and offers it next time", async() => {
+    const { controller, calls, hierarchy, addSelected, shape } = createHierarchyHarness({
       name: { name: "Arm", choice: "plane" }
     });
-    selectBlock(harness, "Body");
+    addSelected("Body");
 
-    await harness.controller.addBlock();
-
-    const [{ validate: _validate, ...context }] = harness.calls.name;
+    await controller.addBlock();
+    const [{ validate, ...context }] = calls.name;
     assert.deepEqual(context, {
       heading: "New Block",
       fieldLabel: "Block name",
@@ -33,227 +26,128 @@ describe("HierarchyController.addBlock", () => {
         value: "box"
       }
     });
-    const [body] = harness.hierarchy.nodes();
-    assert.deepEqual(readShape(harness.hierarchy.nodes()), [["Body", ["Arm"]]]);
-    assert.deepEqual(body.children[0].shape, { type: "plane" });
-    assert.deepEqual(harness.controller.selected, [body.children[0].id]);
+    assert.deepEqual(shape(), [["Body", ["Arm"]]]);
+    const [arm] = hierarchy.nodes()[0].children;
+    assert.deepEqual(arm.shape, { type: "plane" });
+    assert.deepEqual(controller.selected, [arm.id]);
+    assert.equal(validate?.("arm"), "\"Body\" already has a block named \"arm\"");
+    assert.equal(validate?.("Body"), null);
+
+    await controller.addBlock();
+    assert.equal(calls.name[1].choice?.value, "plane");
   });
 
-  test("offers the last shape picked the next time", async() => {
-    const harness = createHierarchyHarness({
-      name: { name: "Ring", choice: "torus" }
-    });
+  test("prefills a free name at the root, and adds nothing when dismissed", async() => {
+    const { controller, calls, addBlock, shape } = createHierarchyHarness();
+    addBlock({ name: "Block" });
 
-    await harness.controller.addBlock();
-    await harness.controller.addBlock();
+    await controller.addBlock();
+    await controller.addFolder();
 
-    assert.deepEqual(harness.calls.name.map(({ choice }) => choice?.value), ["box", "torus"]);
-  });
-
-  test("prefills a free name and refuses one a sibling block already has", async() => {
-    const harness = createHierarchyHarness();
-    harness.addBlock({ name: "Block" });
-
-    await harness.controller.addBlock();
-
-    const [{ defaultName, validate }] = harness.calls.name;
-    assert.equal(defaultName, "Block 2");
-    assert.equal(validate?.("block"), "A root block is already named \"block\"");
-    assert.equal(validate?.("Arm"), null);
-  });
-
-  test("adds at the root without a selection", async() => {
-    const harness = createHierarchyHarness({
-      name: { name: "Arm", choice: "box" }
-    });
-    harness.addBlock({ name: "Body" });
-
-    await harness.controller.addBlock();
-
-    assert.deepEqual(readShape(harness.hierarchy.nodes()), ["Body", "Arm"]);
-  });
-
-  test("adds nothing when the dialog is dismissed", async() => {
-    const harness = createHierarchyHarness();
-
-    await harness.controller.addBlock();
-
-    assert.deepEqual(harness.hierarchy.nodes(), []);
+    assert.equal(calls.name[0].defaultName, "Block 2");
+    assert.deepEqual(shape(), ["Block"]);
   });
 });
 
 describe("HierarchyController.addFolder", () => {
-  test("prompts for a folder without refusing any name", async() => {
-    const harness = createHierarchyHarness({
-      name: { name: "Folder" }
-    });
-
-    await harness.controller.addFolder();
-
-    assert.deepEqual(harness.calls.name, [
-      {
-        heading: "New Folder",
-        fieldLabel: "Folder name",
-        defaultName: "Folder"
-      }
-    ]);
-    const [folder] = harness.hierarchy.nodes();
-    assert.equal(folder.kind, "folder");
-    assert.equal(folder.name, "Folder");
-  });
-
-  test("adds under the selected item", async() => {
-    const harness = createHierarchyHarness({
+  test("adds under the selected item without refusing any name", async() => {
+    const { controller, calls, hierarchy, addSelected, shape } = createHierarchyHarness({
       name: { name: "Limbs" }
     });
-    selectBlock(harness, "Body");
+    addSelected("Body");
 
-    await harness.controller.addFolder();
+    await controller.addFolder();
 
-    assert.deepEqual(readShape(harness.hierarchy.nodes()), [["Body", ["Limbs"]]]);
-    assert.equal(harness.hierarchy.nodes()[0].children[0].kind, "folder");
+    assert.deepEqual(calls.name, [{
+      heading: "New Folder",
+      fieldLabel: "Folder name",
+      defaultName: "Folder"
+    }]);
+    assert.deepEqual(shape(), [["Body", ["Limbs"]]]);
+    assert.equal(hierarchy.nodes()[0].children[0].kind, "folder");
   });
 });
 
-describe("HierarchyController.validateRename", () => {
-  test("refuses a block name a sibling block has, never a folder name", () => {
-    const harness = createHierarchyHarness();
-    const arm = harness.addBlock({ name: "Arm" });
-    harness.addBlock({ name: "Leg" });
-    const folderId = harness.hierarchy.createFolder("Limbs", null);
-    assert.ok(folderId !== null);
+describe("HierarchyController rename", () => {
+  test("renames a row, refusing a block name a sibling block has, never a folder name", () => {
+    const { controller, addBlock, folder, shape } = createHierarchyHarness();
+    const { uuid: id } = addBlock({ name: "Arm" });
+    addBlock({ name: "Leg" });
+    const limbs = folder("Limbs");
 
-    assert.equal(
-      harness.controller.validateRename({ id: arm.uuid, name: "LEG" }),
-      "A root block is already named \"LEG\""
-    );
-    assert.equal(harness.controller.validateRename({ id: arm.uuid, name: "Hand" }), null);
-    assert.equal(harness.controller.validateRename({ id: folderId, name: "Leg" }), null);
+    assert.equal(controller.validateRename({ id, name: "LEG" }), "A root block is already named \"LEG\"");
+    assert.equal(controller.validateRename({ id, name: "Hand" }), null);
+    assert.equal(controller.validateRename({ id: limbs, name: "Leg" }), null);
+
+    controller.handleRename(new CustomEvent("jolly-rename", { detail: { id, name: "Hand" } }));
+    assert.deepEqual(shape(), ["Hand", "Leg", "Limbs"]);
   });
 });
 
 describe("HierarchyController.duplicateSelected", () => {
-  test("opens no dialog without a selection", async() => {
-    const harness = createHierarchyHarness();
-
-    await harness.controller.duplicateSelected();
-
-    assert.deepEqual(harness.calls.duplicate, []);
-  });
-
   test("selects and expands the copy of a subtree", async() => {
-    const harness = createHierarchyHarness({
+    const { controller, calls, selection, addBlock, addSelected, shape } = createHierarchyHarness({
       duplicate: {
         name: "Body Copy",
         includeChildren: true,
         mirrorAxes: NO_MIRROR
       }
     });
-    const bodyUuid = selectBlock(harness, "Body");
-    harness.addBlock({
-      name: "Arm",
-      parentId: bodyUuid
-    });
+    const parentId = addSelected("Body");
+    addBlock({ name: "Arm", parentId });
 
-    await harness.controller.duplicateSelected();
+    await controller.duplicateSelected();
 
-    const [{ validate, ...context }] = harness.calls.duplicate;
-    assert.deepEqual(context, {
-      defaultName: "Body Copy",
-      hasChildren: true
-    });
+    const [{ validate, ...context }] = calls.duplicate;
+    assert.deepEqual(context, { defaultName: "Body Copy", hasChildren: true });
     assert.equal(validate?.("body"), "A root block is already named \"body\"");
-    assert.deepEqual(readShape(harness.hierarchy.nodes()), [
-      ["Body", ["Arm"]],
-      ["Body Copy", ["Arm"]]
-    ]);
-    const [copyId] = harness.controller.selected;
-    assert.notEqual(copyId, bodyUuid);
-    assert.equal(harness.selection.selected, copyId);
-    assert.ok(harness.controller.expanded.includes(copyId));
+    assert.deepEqual(shape(), [["Body", ["Arm"]], ["Body Copy", ["Arm"]]]);
+    const [copyId] = controller.selected;
+    assert.notEqual(copyId, parentId);
+    assert.equal(selection.selected, copyId);
+    assert.ok(controller.expanded.includes(copyId));
   });
 
-  test("duplicates nothing when the dialog is dismissed", async() => {
-    const harness = createHierarchyHarness();
-    selectBlock(harness, "Body");
+  test("opens no dialog without a selection, and copies nothing when it is dismissed", async() => {
+    const { controller, calls, addSelected, shape } = createHierarchyHarness();
+    await controller.duplicateSelected();
+    await controller.deleteSelected();
+    assert.deepEqual([calls.duplicate, calls.delete], [[], []]);
 
-    await harness.controller.duplicateSelected();
-
-    assert.deepEqual(readShape(harness.hierarchy.nodes()), ["Body"]);
+    addSelected("Body");
+    await controller.duplicateSelected();
+    assert.deepEqual([calls.duplicate.length, shape()], [1, ["Body"]]);
   });
 });
 
 describe("HierarchyController.deleteSelected", () => {
-  test("names the dialog after the selected kind", async() => {
-    const harness = createHierarchyHarness();
-    const bodyUuid = selectBlock(harness, "Body");
-    harness.addBlock({
-      name: "Arm",
-      parentId: bodyUuid
-    });
+  test("deletes the children, keeps them or does nothing, as the dialog answers", async() => {
+    for (const [answer, left] of [
+      [null, [["Body", ["Arm"]]]],
+      [{ deleteChildren: false }, ["Arm"]],
+      [{ deleteChildren: true }, []]
+    ] as const) {
+      const { controller, calls, selection, addBlock, addSelected, shape } = createHierarchyHarness({
+        delete: answer
+      });
+      const parentId = addSelected("Body");
+      addBlock({ name: "Arm", parentId });
 
-    await harness.controller.deleteSelected();
+      await controller.deleteSelected();
 
-    assert.deepEqual(harness.calls.delete, [
-      {
-        heading: "Delete Block",
-        hasChildren: true
-      }
-    ]);
-    assert.deepEqual(readShape(harness.hierarchy.nodes()), [
-      ["Body", ["Arm"]]
-    ]);
+      assert.deepEqual(calls.delete, [{ heading: "Delete Block", hasChildren: true }]);
+      assert.deepEqual(shape(), left);
+      assert.equal(selection.selected, answer === null ? parentId : null);
+    }
   });
 
   test("does not offer to delete children that hold a lock", async() => {
-    const harness = createHierarchyHarness({
-      delete: { deleteChildren: true }
-    });
-    const bodyUuid = selectBlock(harness, "Body");
-    const arm = harness.addBlock({
-      name: "Arm",
-      parentId: bodyUuid
-    });
-    harness.hierarchy.lock(arm.uuid, true);
+    const { controller, calls, hierarchy, addBlock, addSelected } = createHierarchyHarness();
+    const parentId = addSelected("Body");
+    hierarchy.lock(addBlock({ parentId }).uuid, true);
 
-    await harness.controller.deleteSelected();
+    await controller.deleteSelected();
 
-    assert.deepEqual(harness.calls.delete, [
-      {
-        heading: "Delete Block",
-        hasChildren: false
-      }
-    ]);
-  });
-
-  test("promotes the children when they are kept", async() => {
-    const harness = createHierarchyHarness({
-      delete: { deleteChildren: false }
-    });
-    const bodyUuid = selectBlock(harness, "Body");
-    harness.addBlock({
-      name: "Arm",
-      parentId: bodyUuid
-    });
-
-    await harness.controller.deleteSelected();
-
-    assert.deepEqual(readShape(harness.hierarchy.nodes()), ["Arm"]);
-    assert.equal(harness.selection.selected, null);
-  });
-
-  test("removes the subtree when the children go too", async() => {
-    const harness = createHierarchyHarness({
-      delete: { deleteChildren: true }
-    });
-    const bodyUuid = selectBlock(harness, "Body");
-    harness.addBlock({
-      name: "Arm",
-      parentId: bodyUuid
-    });
-
-    await harness.controller.deleteSelected();
-
-    assert.deepEqual(harness.hierarchy.nodes(), []);
+    assert.deepEqual(calls.delete, [{ heading: "Delete Block", hasChildren: false }]);
   });
 });

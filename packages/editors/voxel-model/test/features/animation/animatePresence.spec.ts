@@ -7,119 +7,95 @@ import {
   AnimatePresence,
   decodeAnimateCursor
 } from "#src/features/animation/collaboration/AnimatePresence.ts";
-import { createRoomHarness } from "../../collaboration/roomHarness.ts";
+import { createRoom } from "../../fixtures/room.ts";
 import { createAnimatedModel } from "./fixtures.ts";
 
+// CONSTANTS
+const kWave = "clip:walk:wave";
+
 function createHarness() {
-  const room = createRoomHarness();
+  const room = createRoom();
   room.addPeer("bob");
   const model = createAnimatedModel();
-  const presence = new AnimatePresence({
-    room: room.room,
+  const cursors = new AnimatePresence({
+    room,
     session: model.animationSession,
     keyEditor: model.keyEditor,
     presence: model.presence
   });
-  function patch(
-    value: Record<string, unknown>
-  ): void {
-    room.emit("peer-presence", { clientId: "bob", patch: value });
-  }
 
-  return { ...room, model, presence, patch };
-}
-
-function lastPublished(
-  published: readonly Record<string, unknown>[],
-  key: string
-): unknown {
-  return published.findLast((patch) => key in patch)?.[key];
+  return {
+    ...model,
+    cursors,
+    receive: (animateCursor: unknown) => room.patchPeerPresence("bob", { animateCursor }),
+    published: () => room.presencePatches.findLast((patch) => "animateCursor" in patch)?.animateCursor
+  };
 }
 
 describe("AnimatePresence", () => {
-  test("publishes my cursor only while Animate is open", () => {
-    const { model, presence, published } = createHarness();
-    const wave = `clip:walk:${model.clipId}`;
-    assert.equal(lastPublished(published, "animateCursor"), null);
+  test("publishes my cursor only while Animate is open, a newly shown clip without waiting", () => {
+    const { tab, set, animationFocus, cursors, published } = createHarness();
+    assert.equal(published(), null);
 
-    model.tab.activate("animate");
-    assert.deepEqual(lastPublished(published, "animateCursor"), {
-      clip: wave,
-      tick: 0,
-      keys: []
-    });
+    tab.activate("animate");
+    assert.deepEqual(published(), { clip: kWave, tick: 0, keys: [] });
+    set.addClip({ id: "run", name: "Run", length: 24000 });
+    animationFocus.focusClip("walk", "run");
+    assert.deepEqual(published(), { clip: "clip:walk:run", tick: 0, keys: [] });
 
-    model.tab.activate("texture");
-    assert.equal(lastPublished(published, "animateCursor"), null);
-    presence.dispose();
+    tab.activate("texture");
+    assert.equal(published(), null);
+    cursors.dispose();
   });
 
-  test("shares peers' clips by key, unchanged while only their playhead moves", () => {
-    const { model, presence, patch } = createHarness();
-    const wave = `clip:walk:${model.clipId}`;
+  test("shares peers' cursors by client, and their clips by key, unchanged while a playhead moves", () => {
+    const { presence, cursors, receive } = createHarness();
+    const keys = [{ path: "Body/Arm", tick: 0 }];
     let focusChanges = 0;
-    model.presence.on("clipFocusesChange", () => {
+    presence.on("clipFocusesChange", () => {
       focusChanges++;
     });
 
-    patch({ animateCursor: { clip: wave, tick: 0, keys: [] } });
-    const marked = [...model.presence.clipFocuses.keys()].map((clip) => [
-      clip,
-      model.presence.clipFocuses.peersAt(clip).map(({ displayName }) => displayName)
-    ]);
-    assert.deepEqual(marked, [[wave, ["bob"]]]);
-
-    patch({ animateCursor: { clip: wave, tick: 6000, keys: [] } });
+    receive({ clip: kWave, tick: 0, keys });
+    receive({ clip: kWave, tick: 6000, keys });
+    assert.deepEqual(
+      presence.animateCursors.map(({ peer, cursor }) => [peer.displayName, cursor]),
+      [["bob", { clip: kWave, tick: 6000, keys }]]
+    );
+    assert.deepEqual(
+      [...presence.clipFocuses.keys()].map((clip) => [
+        clip,
+        presence.clipFocuses.peersAt(clip).map(({ displayName }) => displayName)
+      ]),
+      [[kWave, ["bob"]]]
+    );
     assert.equal(focusChanges, 1);
 
-    patch({ animateCursor: null });
-    assert.equal(model.presence.clipFocuses.size, 0);
-    presence.dispose();
-  });
-
-  test("shares peers' cursors by client", () => {
-    const { model, presence, patch } = createHarness();
-    const clip = `clip:walk:${model.clipId}`;
-    const keys = [{ path: "Body/Arm", tick: 0 }];
-
-    patch({ animateCursor: { clip, tick: 6000, keys } });
-    patch({ animateCursor: { clip, tick: 7000, keys } });
-
-    assert.deepEqual(
-      model.presence.animateCursors.map(({ peer, cursor }) => [peer.displayName, cursor]),
-      [["bob", { clip, tick: 7000, keys }]]
-    );
-
-    presence.dispose();
-    assert.equal(model.presence.animateCursors.length, 0);
-  });
-
-  test("sends a newly shown clip without waiting for the throttle", () => {
-    const { model, presence, published } = createHarness();
-    model.tab.activate("animate");
-    const run = model.set.addClip({ id: "run", name: "Run", length: 24000 });
-    assert.ok(run !== null);
-
-    model.animationFocus.focusClip("walk", run);
-    assert.deepEqual(lastPublished(published, "animateCursor"), {
-      clip: "clip:walk:run",
-      tick: 0,
-      keys: []
-    });
-    presence.dispose();
+    receive(null);
+    assert.equal(presence.clipFocuses.size, 0);
+    receive({ clip: kWave, tick: 0, keys });
+    cursors.dispose();
+    assert.deepEqual(presence.animateCursors, []);
   });
 
   test("rejects a malformed cursor", () => {
+    const cursor = { clip: kWave, tick: 0, keys: [{ path: "Body/Arm", tick: 0 }] };
+    assert.deepEqual(decodeAnimateCursor({ ...cursor, more: 1 }), cursor);
     assert.equal(decodeAnimateCursor(null), null);
-    assert.equal(decodeAnimateCursor({ clip: "walk:wave", tick: 0, keys: [] }), undefined);
-    assert.equal(decodeAnimateCursor({ clip: "set:walk", tick: 0, keys: [] }), undefined);
-    assert.equal(decodeAnimateCursor({ clip: "clip:walk:wave", tick: "0", keys: [] }), undefined);
-    assert.equal(decodeAnimateCursor({ clip: "clip:walk:wave", tick: 0, keys: [1] }), undefined);
-    assert.equal(decodeAnimateCursor({ clip: "clip:walk:wave", tick: 0, keys: ["0:Body/Arm"] }), undefined);
-    assert.equal(
-      decodeAnimateCursor({ clip: "clip:walk:wave", tick: 0, keys: [{ path: "Body/Arm" }] }),
-      undefined
-    );
-    assert.equal(decodeAnimateCursor({ tick: 0, keys: [] }), undefined);
+
+    for (const malformed of [
+      "clip",
+      { ...cursor, clip: "walk:wave" },
+      { ...cursor, clip: "set:walk" },
+      { ...cursor, clip: undefined },
+      { ...cursor, tick: "0" },
+      { ...cursor, tick: Number.NaN },
+      { ...cursor, keys: "0" },
+      { ...cursor, keys: [1] },
+      { ...cursor, keys: ["0:Body/Arm"] },
+      { ...cursor, keys: [{ path: "Body/Arm" }] }
+    ]) {
+      assert.equal(decodeAnimateCursor(malformed), undefined, JSON.stringify(malformed));
+    }
   });
 });

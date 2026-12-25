@@ -1,80 +1,46 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import {
-  suspendOnHover,
-  type Suspendable
-} from "#src/runtime/suspendOnHover.ts";
+import { suspendOnHover } from "#src/runtime/suspendOnHover.ts";
 
 // CONSTANTS
 const kHoverEvent = "canvas-hover-change";
 
-class FakeKeyboard implements Suspendable {
-  holders = 0;
+test("suspendOnHover holds the keyboard once while hovering, until stopped", () => {
+  const target = new EventTarget();
+  let holders = 0;
+  const stop = suspendOnHover({
+    suspend: () => {
+      holders++;
 
-  suspend(): () => void {
-    this.holders++;
+      return () => holders--;
+    }
+  }, target, kHoverEvent);
+  function dispatch(
+    detail: unknown
+  ): number {
+    target.dispatchEvent(new CustomEvent(kHoverEvent, { detail }));
 
-    return () => {
-      this.holders--;
-    };
+    return holders;
   }
-}
 
-function hover(
-  target: EventTarget,
-  hovering: boolean
-): void {
-  target.dispatchEvent(new CustomEvent(kHoverEvent, {
-    detail: { hovering }
-  }));
-}
+  target.dispatchEvent(new Event(kHoverEvent));
+  for (const [detail, expected] of [
+    ["over", 0],
+    [{ hovering: "true" }, 0],
+    [{ hovering: true }, 1],
+    [{ hovering: true }, 1],
+    [{ hovering: false }, 0],
+    [{ hovering: false }, 0],
+    [{ hovering: true }, 1]
+  ] as const) {
+    assert.equal(dispatch(detail), expected, JSON.stringify(detail));
+  }
 
-describe("suspendOnHover", () => {
-  test("suspends the keyboard once while hovering", () => {
-    const target = new EventTarget();
-    const keyboard = new FakeKeyboard();
-    suspendOnHover(keyboard, target, kHoverEvent);
-
-    hover(target, true);
-    hover(target, true);
-    assert.equal(keyboard.holders, 1);
-
-    hover(target, false);
-    hover(target, false);
-    assert.equal(keyboard.holders, 0);
-  });
-
-  test("stopping during hover releases the keyboard and is idempotent", () => {
-    const target = new EventTarget();
-    const keyboard = new FakeKeyboard();
-    const stop = suspendOnHover(keyboard, target, kHoverEvent);
-
-    hover(target, true);
-    stop();
-    stop();
-    assert.equal(keyboard.holders, 0);
-
-    hover(target, true);
-    assert.equal(keyboard.holders, 0);
-  });
-
-  test("ignores events without a hovering detail", () => {
-    const target = new EventTarget();
-    const keyboard = new FakeKeyboard();
-    suspendOnHover(keyboard, target, kHoverEvent);
-
-    target.dispatchEvent(new Event(kHoverEvent));
-    target.dispatchEvent(new CustomEvent(kHoverEvent, { detail: "over" }));
-    target.dispatchEvent(new CustomEvent(kHoverEvent, {
-      detail: { hovering: "true" }
-    }));
-
-    assert.equal(keyboard.holders, 0);
-  });
+  stop();
+  stop();
+  assert.equal(holders, 0);
+  assert.equal(dispatch({ hovering: true }), 0);
 });

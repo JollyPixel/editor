@@ -1,53 +1,28 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
-
-// Import Third-party Dependencies
-import * as THREE from "three";
+import {
+  describe,
+  test
+} from "node:test";
 
 // Import Internal Dependencies
-import {
-  nearestLayerBounds,
-  type BoundedLayer
-} from "../../../src/scene/camera/layerBounds.ts";
-
-function createBox(
-  min: THREE.Vector3Like,
-  max: THREE.Vector3Like
-): THREE.Box3 {
-  return new THREE.Box3(
-    new THREE.Vector3(min.x, min.y, min.z),
-    new THREE.Vector3(max.x, max.y, max.z)
-  );
-}
-
-function createLayer(
-  min: THREE.Vector3Like | null,
-  max: THREE.Vector3Like = { x: 0, y: 0, z: 0 },
-  visible = true
-): BoundedLayer {
-  return {
-    visible,
-    worldBounds: () => (min === null ? null : createBox(min, max))
-  };
-}
+import { nearestLayerBounds } from "../../../src/scene/camera/layerBounds.ts";
+import { createWorld } from "../../helpers/voxels.ts";
 
 describe("nearestLayerBounds", () => {
-  test("ignores empty and hidden layers", () => {
-    const bounds = nearestLayerBounds([
-      createLayer(null),
-      createLayer({ x: 40, y: 0, z: 40 }, { x: 42, y: 2, z: 42 }, false)
-    ]);
+  test("picks the layer nearest to the world origin, among the visible ones with voxels", () => {
+    const world = createWorld({
+      Empty: {},
+      Hidden: { "1,0,0": 1 },
+      Far: { "100,0,100": 1 },
+      Near: { "20,0,0": 1 }
+    });
+    world.updateLayer("Hidden", { visible: false });
 
-    assert.equal(bounds, null);
-  });
+    assert.deepEqual(nearestLayerBounds(world.layers())?.min.toArray(), [20, 0, 0]);
 
-  test("picks the layer nearest to the world origin", () => {
-    const bounds = nearestLayerBounds([
-      createLayer({ x: 100, y: 0, z: 100 }, { x: 104, y: 4, z: 104 }),
-      createLayer({ x: 20, y: 0, z: 0 }, { x: 24, y: 4, z: 4 })
-    ]);
-
-    assert.deepEqual(bounds?.min.toArray(), [20, 0, 0]);
+    world.removeLayer("Far");
+    world.removeLayer("Near");
+    assert.equal(nearestLayerBounds(world.layers()), null);
   });
 });

@@ -16,198 +16,119 @@ import {
 import { applyBrushStroke } from "../../../../src/features/painting/interaction/applyBrushStroke.ts";
 import {
   BrushStroke,
-  type VoxelPaint
+  type BrushStrokeOptions
 } from "../../../../src/features/painting/model/BrushStroke.ts";
+import { createBlock } from "../../../helpers/blockSources.ts";
+import {
+  cell,
+  fillLayer
+} from "../../../helpers/voxels.ts";
 
-function createSlabView(): VoxelView {
-  const blocks = [
-    { id: 1, shapeId: "slabBottom" },
-    { id: 2, shapeId: "slabTop" },
-    { id: 3, shapeId: "ramp" },
-    { id: 4, shapeId: "slabTop" },
-    { id: 5, shapeId: "cube" }
-  ].map((block) => {
-    return {
-      ...block,
-      name: block.shapeId,
-      faceTextures: {},
-      collidable: true,
-      properties: {}
-    };
-  });
-  const view = new VoxelView(new VoxelDocument({
+// CONSTANTS
+const kOrigin = cell(0, 0, 0);
+const kNext = cell(1, 0, 0);
+const kLower = {
+  blockId: 1,
+  transform: 0
+};
+const kUpper = {
+  blockId: 2,
+  transform: 0
+};
+
+class SlabStroke {
+  readonly view = new VoxelView(new VoxelDocument({
     chunkSize: 4,
-    layers: ["Ground"],
-    blocks
+    blocks: ["slabBottom", "slabTop", "ramp", "slabTop", "cube"].map(
+      (shapeId, index) => createBlock({ id: index + 1, shapeId })
+    )
   }));
-  view.document.world.placeVoxel("Ground", {
-    position: { x: 0, y: 0, z: 0 },
-    blockId: 1
-  });
 
-  return view;
-}
+  constructor() {
+    fillLayer(this.view.document.world, "Ground", { "0,0,0": 1, "1,0,0": 1 });
+  }
 
-function placeStroke(
-  view: VoxelView,
-  blockId: number,
-  cells: VoxelCoord[]
-): boolean {
-  const stroke = new BrushStroke({
-    mode: "place",
-    layerName: "Ground",
-    origin: cells[0],
-    paint: {
-      blockId,
-      rotation: 0,
-      flipY: false
-    }
-  });
+  static merged(): SlabStroke {
+    const slabs = new SlabStroke();
+    slabs.apply({ mode: "place" }, 2, [kOrigin, kNext]);
 
-  return applyBrushStroke(view, stroke, cells, 1);
-}
+    return slabs;
+  }
 
-function createPairView(): VoxelView {
-  const view = createSlabView();
-  placeStroke(view, 2, [{ x: 0, y: 0, z: 0 }]);
+  apply(
+    options: Pick<BrushStrokeOptions, "mode" | "aimedPart">,
+    blockId: number,
+    cells: VoxelCoord[] = [kOrigin],
+    flipY = false
+  ): boolean {
+    const stroke = new BrushStroke({
+      ...options,
+      layerName: "Ground",
+      origin: kOrigin,
+      paint: options.mode === "remove" ? undefined : {
+        blockId,
+        rotation: 0,
+        flipY
+      }
+    });
 
-  return view;
-}
+    return applyBrushStroke(this.view, stroke, cells, 1);
+  }
 
-function replaceUpperHalf(
-  view: VoxelView,
-  paint: VoxelPaint
-): boolean {
-  const origin = { x: 0, y: 0, z: 0 };
-  const stroke = new BrushStroke({
-    mode: "replace",
-    layerName: "Ground",
-    origin,
-    paint,
-    aimedPart: { blockId: 2, transform: 0 }
-  });
-
-  return applyBrushStroke(view, stroke, [origin], 1);
+  at(
+    position = kOrigin
+  ) {
+    return this.view.document.world.voxelAt(position);
+  }
 }
 
 describe("applyBrushStroke", () => {
-  test("merges the brush shape into a cell holding its complement", () => {
-    const view = createSlabView();
+  test("merges the brush shape into a cell holding its complement only", () => {
+    const slabs = new SlabStroke();
 
-    assert.ok(placeStroke(view, 2, [{ x: 0, y: 0, z: 0 }]));
-    assert.deepStrictEqual(
-      view.document.world.voxelAt({ x: 0, y: 0, z: 0 }),
-      {
-        blockId: 1,
-        transform: 0,
-        partner: { blockId: 2, transform: 0 }
-      }
-    );
-    view.dispose();
+    assert.equal(slabs.apply({ mode: "place" }, 3), false);
+    assert.deepEqual(slabs.at(), kLower);
+
+    assert.equal(slabs.apply({ mode: "place" }, 2), true);
+    assert.deepEqual(slabs.at(), { ...kLower, partner: kUpper });
   });
 
-  for (const [half, aimed, kept] of [["upper", 2, 1], ["lower", 1, 2]] as const) {
-    test(`removes the ${half} half of a merged cell and keeps the other`, () => {
-      const view = createPairView();
-      const origin = { x: 0, y: 0, z: 0 };
+  for (const [aimedPart, kept] of [[kUpper, kLower], [kLower, kUpper]]) {
+    test(`removes the aimed half ${aimedPart.blockId} at the origin, and whole cells after it`, () => {
+      const slabs = SlabStroke.merged();
 
-      const stroke = new BrushStroke({
-        mode: "remove",
-        layerName: "Ground",
-        origin,
-        aimedPart: { blockId: aimed, transform: 0 }
-      });
+      assert.equal(slabs.apply({ mode: "remove", aimedPart }, 1, [kOrigin, kNext]), true);
 
-      assert.ok(applyBrushStroke(view, stroke, [origin], 1));
-      assert.deepStrictEqual(
-        view.document.world.voxelAt(origin),
-        { blockId: kept, transform: 0 }
-      );
-      view.dispose();
+      assert.deepEqual(slabs.at(), kept);
+      assert.equal(slabs.at(kNext), undefined);
     });
   }
 
-  test("removes merged cells whole once the stroke leaves its origin", () => {
-    const view = createSlabView();
-    const origin = { x: 0, y: 0, z: 0 };
-    const next = { x: 1, y: 0, z: 0 };
-    view.document.world.placeVoxel("Ground", { position: next, blockId: 1 });
-    placeStroke(view, 2, [origin, next]);
+  test("replaces the aimed half in one patch, turned like it when its own turn does not fit", () => {
+    for (const flipY of [false, true]) {
+      const slabs = SlabStroke.merged();
+      const actions: string[] = [];
+      slabs.view.document.on("command", (command) => actions.push(command.action));
 
-    const stroke = new BrushStroke({
-      mode: "remove",
-      layerName: "Ground",
-      origin,
-      aimedPart: { blockId: 2, transform: 0 }
-    });
-
-    assert.ok(applyBrushStroke(view, stroke, [origin, next], 1));
-    assert.deepStrictEqual(
-      view.document.world.voxelAt(origin),
-      { blockId: 1, transform: 0 }
-    );
-    assert.strictEqual(view.document.world.voxelAt(next), undefined);
-    view.dispose();
-  });
-
-  test("replaces the aimed half with a brush shape that fits, in one patch", () => {
-    const view = createPairView();
-    const actions: string[] = [];
-    view.document.on("command", (command) => actions.push(command.action));
-
-    assert.ok(replaceUpperHalf(view, { blockId: 4, rotation: 0, flipY: false }));
-    assert.deepStrictEqual(
-      view.document.world.voxelAt({ x: 0, y: 0, z: 0 }),
-      {
-        blockId: 1,
-        transform: 0,
-        partner: { blockId: 4, transform: 0 }
-      }
-    );
-    assert.deepStrictEqual(actions, ["voxels-patched"]);
-    view.dispose();
-  });
-
-  test("turns the brush shape like the aimed half when its own turn does not fit", () => {
-    const view = createPairView();
-
-    assert.ok(replaceUpperHalf(view, { blockId: 4, rotation: 0, flipY: true }));
-    assert.deepStrictEqual(
-      view.document.world.voxelAt({ x: 0, y: 0, z: 0 })?.partner,
-      { blockId: 4, transform: 0 }
-    );
-    view.dispose();
+      assert.equal(slabs.apply({ mode: "replace", aimedPart: kUpper }, 4, [kOrigin], flipY), true);
+      assert.deepEqual(slabs.at(), { ...kLower, partner: { ...kUpper, blockId: 4 } }, `${flipY}`);
+      assert.deepEqual(actions, ["voxels-patched"]);
+    }
   });
 
   test("replaces the whole cell when the brush shape cannot fill the other half", () => {
-    const view = createPairView();
+    const slabs = SlabStroke.merged();
 
-    assert.ok(replaceUpperHalf(view, { blockId: 5, rotation: 0, flipY: false }));
-    assert.deepStrictEqual(
-      view.document.world.voxelAt({ x: 0, y: 0, z: 0 }),
-      { blockId: 5, transform: 0 }
-    );
-    view.dispose();
+    assert.equal(slabs.apply({ mode: "replace", aimedPart: kUpper }, 5), true);
+    assert.deepEqual(slabs.at(), { blockId: 5, transform: 0 });
   });
 
-  test("writes nothing when the aimed half already holds the brush block", () => {
-    const view = createPairView();
+  test("writes nothing when the cells already are what the stroke makes them", () => {
+    const slabs = SlabStroke.merged();
 
-    assert.strictEqual(
-      replaceUpperHalf(view, { blockId: 2, rotation: 0, flipY: false }),
-      false
-    );
-    view.dispose();
-  });
-
-  test("leaves an occupied cell alone when the shapes do not fill it", () => {
-    const view = createSlabView();
-
-    assert.strictEqual(placeStroke(view, 3, [{ x: 0, y: 0, z: 0 }]), false);
-    assert.strictEqual(
-      view.document.world.voxelAt({ x: 0, y: 0, z: 0 })?.partner,
-      undefined
-    );
-    view.dispose();
+    assert.equal(slabs.apply({ mode: "replace", aimedPart: kUpper }, 2), false);
+    assert.equal(slabs.apply({ mode: "remove" }, 1, [cell(0, 5, 0)]), false);
+    assert.equal(slabs.apply({ mode: "replace" }, 1, []), false);
+    assert.equal(new SlabStroke().apply({ mode: "replace" }, 1), false);
   });
 });

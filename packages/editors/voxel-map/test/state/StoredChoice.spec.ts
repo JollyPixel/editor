@@ -7,43 +7,41 @@ import {
 
 // Import Third-party Dependencies
 import { MemoryStorageAdapter } from "@jolly-pixel/ui";
+import { Preferences } from "@jolly-pixel/preferences";
 
 // Import Internal Dependencies
-import { StoredChoice } from "../../src/state/StoredChoice.ts";
+import { TemplatePreviewStore } from "../../src/state/TemplatePreviewStore.ts";
+import { UvSyncStore } from "../../src/state/UvSyncStore.ts";
 
 // CONSTANTS
-const kKey = "test:choice";
-
-function makeChoice(
-  storage: MemoryStorageAdapter
-): StoredChoice<"on" | "off"> {
-  return new StoredChoice({
-    key: kKey,
-    values: ["on", "off"],
-    fallback: "off",
-    storage
-  });
-}
+const kKey = "voxel-map:template-preview";
 
 describe("StoredChoice", () => {
   test("falls back for a missing or unknown stored value", () => {
     const storage = new MemoryStorageAdapter();
-    assert.equal(makeChoice(storage).value, "off");
+    assert.equal(new TemplatePreviewStore(storage).value, "enabled");
 
     storage.set(kKey, "maybe");
-    assert.equal(makeChoice(storage).value, "off");
+    assert.equal(new TemplatePreviewStore(storage).value, "enabled");
   });
 
   test("saves a change and announces it once", () => {
     const storage = new MemoryStorageAdapter();
-    const choice = makeChoice(storage);
+    const choice = new TemplatePreviewStore(storage);
     const changes: string[] = [];
     choice.subscribe("change", (value) => changes.push(value));
 
-    choice.value = "on";
-    choice.value = "on";
+    choice.value = "disabled";
+    choice.value = "disabled";
 
-    assert.deepEqual(changes, ["on"]);
-    assert.equal(makeChoice(storage).value, "on");
+    assert.deepEqual(changes, ["disabled"]);
+    assert.equal(storage.get(kKey), "disabled");
+    assert.equal(new TemplatePreviewStore(storage).value, "disabled");
+  });
+});
+
+describe("UvSyncStore", () => {
+  test("writes the blocks on commit by default", () => {
+    assert.equal(new UvSyncStore(new Preferences()).value, "commit");
   });
 });

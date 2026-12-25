@@ -4,158 +4,135 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import {
-  AssetId,
   AssetKindMismatchError,
-  AssetNotFoundError,
-  type AssetReferenceData
+  AssetNotFoundError
 } from "@jolly-pixel/asset";
+import { CATALOG_ROOM } from "@jolly-pixel/asset-server/client";
 
 // Import Internal Dependencies
-import { EditorLaunch } from "#src/launch/EditorLaunch.ts";
-import type { AssetDocumentKind } from "#src/lease/AssetLease.ts";
-import { fakeConnection } from "../helpers/session/connection.ts";
-import { silentLogger } from "../helpers/logs.ts";
-import { fakeDocumentKind, type FakeDocumentKind } from "../helpers/rooms.ts";
+import {
+  changedMessage,
+  fakeDocumentKind
+} from "../helpers/rooms.ts";
+import {
+  MAP,
+  SessionOpenError,
+  openSession
+} from "../helpers/session/connection.ts";
 
-function blockset(
-  id: string
-): AssetReferenceData {
-  return {
-    id,
-    kind: "pixelart"
-  };
-}
+describe("EditorSession", () => {
+  test("holds the target's room without joining it when no kind models it", async(t) => {
+    const { client, session } = await openSession(t);
+    await session.targetReady;
 
-interface OpenOptions {
-  target?: string;
-  accepts?: string;
-  kinds?: AssetDocumentKind<unknown>[];
-  dependencies?: Record<string, AssetReferenceData[]>;
-  resolveDocuments?: FakeDocumentKind;
-  launch?: EditorLaunch;
-}
-
-async function startOpen(
-  options: OpenOptions
-) {
-  const { client, connection } = await fakeConnection({
-    dependencies: options.dependencies
-  });
-  const pending = connection.openSession({
-    launch: options.launch ?? new EditorLaunch(
-      new AssetId(options.target ?? "map")
-    ),
-    kinds: options.kinds ?? [],
-    accepts: options.accepts ?? "voxelmap",
-    logger: silentLogger()
-  });
-  pending.catch(() => undefined);
-
-  return {
-    client,
-    pending
-  };
-}
-
-async function open(
-  options: OpenOptions = {}
-) {
-  const { client, pending } = await startOpen(options);
-  options.resolveDocuments?.resolveAll();
-
-  return {
-    client,
-    session: await pending
-  };
-}
-
-describe("EditorSession open", () => {
-  test("releases acquired models when a later factory throws", async() => {
-    const kind = fakeDocumentKind("pixelart");
-    const failure = new Error("factory failed");
-    const audio: AssetDocumentKind<unknown> = {
-      kind: "audio",
-      syncDocument: () => {
-        throw failure;
-      }
-    };
-    const { client, pending } = await startOpen({
-      kinds: [kind, audio],
-      dependencies: {
-        map: [blockset("grass"), { id: "sound", kind: "audio" }]
-      }
-    });
-
-    await assert.rejects(pending, failure);
-    assert.equal(kind.documents[0].disposed, true);
-    assert.equal(client.fakeRoom("pixelart:grass").leaves, 1);
-    assert.equal(client.fakeRoom("voxelmap:map").leaves, 1);
-  });
-
-  test("leases the target room-only without joining it", async() => {
-    const { client, session } = await open();
-
-    assert.equal(session.target.record.id, "map");
-    assert.equal(client.fakeRoom("voxelmap:map").joins, 0);
     assert.equal(session.identity.username, "alice");
-    session.dispose();
+    assert.equal(client.fakeRoom("voxelmap:map").joins, 0);
+    assert.equal("document" in session.target, false);
+
+    client.fakeRoom(CATALOG_ROOM).receive(changedMessage("map", {
+      ...MAP,
+      path: "maps/overworld.voxelmap.json"
+    }));
+    assert.equal(session.targetRecord.path, "maps/overworld.voxelmap.json");
+    assert.equal(session.target.record.path, MAP.path);
   });
 
-  test("rejects a missing target and a target of another kind", async() => {
-    await assert.rejects(
-      open({ target: "nope" }),
-      AssetNotFoundError
-    );
-    await assert.rejects(
-      open({ target: "grass", accepts: "voxelmap" }),
-      AssetKindMismatchError
-    );
+  test("leases the target as a document of its own kind until it closes", async(t) => {
+    for (const [target, tag, room] of [
+      ["map", null, "voxelmap:map"],
+      ["map", "v1", "voxelmap@v1:map"],
+      ["grass", null, "pixelart:grass"]
+    ] as const) {
+      const kinds = [fakeDocumentKind("voxelmap"), fakeDocumentKind("pixelart")] as const;
+      const [modelling, other] = target === "map" ? kinds : [kinds[1], kinds[0]];
+      const { client, session } = await openSession(t, {
+        target,
+        tag,
+        kinds: [...kinds],
+        settle: modelling.resolveAll
+      });
+      await session.targetReady;
+      const lease = session.targetLease(...kinds);
+
+      assert.deepEqual([modelling.documents.length, other.documents.length], [1, 0], room);
+      assert.equal(lease.document, modelling.documents[0]);
+      assert.equal(lease.document.room, client.fakeRoom(room));
+      assert.equal(client.fakeRoom(room).joins, 1);
+
+      session.dispose();
+      assert.equal(lease.document.disposed, true);
+      assert.equal(client.fakeRoom(room).leaves, 1);
+    }
   });
 
-  test("leases every modelled dependency and resolves once all are ready", async() => {
+  test("holds another asset leased on request until it closes", async(t) => {
+    const { client, session } = await openSession(t);
     const kind = fakeDocumentKind("pixelart");
-    const { client, session } = await open({
+    const lease = session.lease(kind, "grass");
+    assert.equal(client.fakeRoom("pixelart:grass").leaves, 0);
+
+    session.dispose();
+
+    assert.equal(lease.document.disposed, true);
+    assert.equal(client.fakeRoom("pixelart:grass").leaves, 1);
+    assert.throws(() => session.lease(kind, "grass"), /disposed/);
+  });
+
+  test("leases the modelled assets of the target's transitive closure", async(t) => {
+    const kind = fakeDocumentKind("pixelart");
+    const { client, session } = await openSession(t, {
       kinds: [kind],
       dependencies: {
-        map: [blockset("grass"), blockset("stone"), { id: "sound", kind: "audio" }]
+        map: ["grass", "sound"],
+        grass: ["stone"],
+        stone: ["grass"]
       },
-      resolveDocuments: kind
+      settle: kind.resolveAll
     });
 
-    const leased = [...session.dependencies()].map((lease) => lease.record.id);
-    assert.deepEqual(leased.sort(), ["grass", "stone"]);
+    assert.deepEqual(Array.from(session.dependencies(), ({ record }) => record.id), ["grass", "stone"]);
+    assert.equal(session.dependency("stone")?.document, kind.documents[1]);
     assert.equal(client.fakeRoom("pixelart:grass").joins, 1);
     assert.equal(client.rooms.has("audio:sound"), false);
-    session.dispose();
   });
 
-  test("leaves every room when a dependency fails to get ready", async() => {
-    const kind = fakeDocumentKind("pixelart");
-    const { client, pending } = await startOpen({
-      kinds: [kind],
-      dependencies: { map: [blockset("grass")] }
-    });
-    kind.rejectAll(new Error("sync failed"));
-
-    await assert.rejects(pending, /sync failed/);
-    assert.equal(kind.documents[0].disposed, true);
-    assert.equal(client.fakeRoom("voxelmap:map").leaves, 1);
+  test("rejects a missing target, or one of another kind", async(t) => {
+    for (const [target, error] of [
+      ["nope", AssetNotFoundError],
+      ["grass", AssetKindMismatchError]
+    ] as const) {
+      await assert.rejects(
+        openSession(t, { target }),
+        ({ cause }) => cause instanceof error
+      );
+    }
   });
 
-  test("follows the transitive closure of the target", async() => {
-    const kind = fakeDocumentKind("pixelart");
-    const { session } = await open({
-      kinds: [kind],
-      dependencies: {
-        map: [blockset("grass")],
-        grass: [blockset("stone")],
-        stone: [blockset("grass")]
-      },
-      resolveDocuments: kind
-    });
+  test("leaves every room when a document cannot be built or never gets ready", async(t) => {
+    const failure = new Error("sync failed");
+    for (const broken of ["factory", "pixelart", "voxelmap"]) {
+      const kind = fakeDocumentKind(broken === "voxelmap" ? broken : "pixelart");
+      const audio = {
+        kind: "audio",
+        syncDocument: () => {
+          throw failure;
+        }
+      };
 
-    assert.equal(session.dependency("stone")?.record.id, "stone");
-    assert.equal(kind.documents.length, 2);
-    session.dispose();
+      await assert.rejects(openSession(t, {
+        kinds: broken === "factory" ? [kind, audio] : [kind],
+        dependencies: { map: ["grass", "sound"] },
+        settle: broken === "factory" ? undefined : () => kind.rejectAll(failure)
+      }), (error) => {
+        assert.ok(error instanceof SessionOpenError);
+        assert.equal(error.cause, failure);
+        assert.equal(kind.documents[0].disposed, true, broken);
+        assert.equal(error.client.fakeRoom("voxelmap:map").leaves, 1, broken);
+        assert.equal(kind.documents[0].room, error.client.fakeRoom(kind.documents[0].room.id));
+        assert.equal(error.client.fakeRoom(kind.documents[0].room.id).leaves, 1, broken);
+
+        return true;
+      });
+    }
   });
 });

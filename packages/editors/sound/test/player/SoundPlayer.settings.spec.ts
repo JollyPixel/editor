@@ -7,10 +7,10 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { Volume } from "#src/player/volume/Volume.ts";
-import { followingPlayer } from "../helpers/followingPlayer.ts";
+import { followingPlayer } from "../helpers/listeners.ts";
 
 describe("SoundPlayer with the sound settings applied", () => {
-  test("plays at the pitch, volume and loop region of the settings, past the monitor volume", async() => {
+  test("plays at the pitch, volume and loop region of the settings only once applied", async() => {
     const { context, settings, player } = await followingPlayer();
     player.volume = new Volume(0.25);
     settings.preview({
@@ -20,30 +20,20 @@ describe("SoundPlayer with the sound settings applied", () => {
       loopStart: 0.5,
       loopEnd: 1.5
     });
-    player.retune(player.mode.withApplySettings(true));
     player.play();
-    context.currentTime = 1;
-
     const [source] = context.sources;
-    assert.equal(source.playbackRate.value, 2);
-    assert.equal(source.loop, true);
-    assert.equal(source.loopStart, 0.5);
-    assert.equal(source.loopEnd, 1.5);
-    assert.equal(context.level.gain.value, 0.5);
-    assert.equal(context.output.gain.value, 1);
-    assert.equal(player.elapsed, 1);
-  });
-
-  test("ignores the settings until they are applied", async() => {
-    const { context, settings, player } = await followingPlayer();
-    settings.preview({
-      pitch: 2,
-      volume: 0.5
-    });
-    player.play();
-
-    assert.equal(context.sources[0].playbackRate.value, 1);
+    assert.deepEqual([source.playbackRate.value, source.loop], [1, false]);
     assert.equal(context.level.gain.value, 1);
+
+    player.retune(player.mode.withApplySettings(true));
+    context.currentTime = 1;
+    assert.deepEqual(
+      [source.playbackRate.value, source.loop, source.loopStart, source.loopEnd],
+      [2, true, 0.5, 1.5]
+    );
+    assert.equal(context.level.gain.value, 0.5);
+    assert.equal(context.output.gain.value, 1, "past the monitor volume");
+    assert.equal(player.elapsed, 1);
   });
 
   test("enters the loop region at its start when played past its end", async() => {
@@ -59,6 +49,7 @@ describe("SoundPlayer with the sound settings applied", () => {
 
     assert.equal(context.sources[0].offset, 0.5);
     assert.equal(player.elapsed, 0.5);
+    assert.equal(player.loopRegion?.length, 1);
   });
 
   test("retunes the playing sound while a setting is being edited", async() => {
@@ -82,12 +73,10 @@ describe("SoundPlayer with the sound settings applied", () => {
     player.play();
     random.mock.mockImplementation(() => 0);
     player.seek(0.5);
-
     assert.equal(context.sources[1].playbackRate.value, 1.1);
 
     player.pause();
     player.play();
-
     assert.equal(context.sources[2].playbackRate.value, 0.8);
   });
 });
@@ -97,16 +86,11 @@ describe("SoundPlayer trigger", () => {
     const { context, settings, player } = await followingPlayer();
     settings.preview({ cooldown: 0.5 });
 
-    player.trigger();
-    context.currentTime = 0.2;
-    player.trigger();
-
-    assert.equal(context.sources.length, 1);
-
-    context.currentTime = 0.6;
-    player.trigger();
-
-    assert.equal(context.sources.length, 2);
+    for (const [time, voices] of [[0, 1], [0.2, 1], [0.6, 2]]) {
+      context.currentTime = time;
+      player.trigger();
+      assert.equal(context.sources.length, voices, `at ${time}`);
+    }
   });
 
   test("stops the oldest voice once Max at once is reached", async() => {
@@ -122,11 +106,12 @@ describe("SoundPlayer trigger", () => {
     );
   });
 
-  test("plays each voice at its own random pitch, without looping", async(t) => {
+  test("plays each voice at its own random pitch and the settings volume, without looping", async(t) => {
     const { context, settings, player } = await followingPlayer();
     const random = t.mock.method(Math, "random", () => 1);
     settings.preview({
       loop: true,
+      volume: 0.5,
       pitchVariation: 0.5
     });
     player.trigger();
@@ -137,5 +122,6 @@ describe("SoundPlayer trigger", () => {
       context.sources.map((source) => [source.playbackRate.value, source.loop]),
       [[1.5, false], [0.5, false]]
     );
+    assert.equal(context.gains.at(-1)?.gain.value, 0.5);
   });
 });

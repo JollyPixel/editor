@@ -23,7 +23,6 @@ import type { TextureImportPolicy } from "../../src/index.ts";
 export { expect } from "@playwright/test";
 
 // CONSTANTS
-const kRuntimeMaxFps = 1;
 const kTransparent = {
   r: 0,
   g: 0,
@@ -33,7 +32,6 @@ const kTransparent = {
 
 export interface PlaygroundOptions {
   runtime?: boolean;
-  maxFps?: number;
   importPolicy?: TextureImportPolicy;
   addDelay?: number;
 }
@@ -43,7 +41,6 @@ export function playground(
 ): OpenEditorOptions {
   const {
     runtime = false,
-    maxFps = kRuntimeMaxFps,
     importPolicy = "replace",
     addDelay = 0
   } = options;
@@ -60,7 +57,7 @@ export function playground(
   }
 
   return {
-    maxFps: runtime ? maxFps : undefined,
+    maxFps: runtime ? 1 : undefined,
     query
   };
 }

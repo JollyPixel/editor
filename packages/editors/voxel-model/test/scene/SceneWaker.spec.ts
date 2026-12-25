@@ -15,87 +15,56 @@ import {
 } from "#src/state/index.ts";
 import { TransformLock } from "#src/features/transform/collaboration/TransformLock.ts";
 import { createModelFixture } from "../fixtures/model.ts";
-import { createRoomHarness } from "../collaboration/roomHarness.ts";
-
-function createHarness() {
-  const { document, previews } = createModelFixture();
-  const pixels = new PixelDocument({ size: { x: 16, y: 16 } });
-  const presence = new PresenceStore();
-  const room = createRoomHarness();
-  const lock = new TransformLock({ room: room.room });
-  const view = new ViewSettingsStore(new Preferences());
-  const frames = { requested: 0 };
-  const waker = new SceneWaker({
-    document,
-    previews,
-    pixels,
-    presence,
-    lock,
-    view,
-    requestFrame: () => frames.requested++
-  });
-
-  return {
-    document,
-    previews,
-    pixels,
-    presence,
-    room,
-    lock,
-    view,
-    frames,
-    waker
-  };
-}
+import { createRoom } from "../fixtures/room.ts";
 
 describe("SceneWaker", () => {
-  test("requests a frame on model changes and snapshot resets", () => {
-    const { document, frames } = createHarness();
-
-    document.addBlock({ name: "Block" });
-    document.load({ nodes: [], materials: [], animationSets: [], referenceImage: null });
-
-    assert.equal(frames.requested, 2);
-  });
-
-  test("requests a frame on peer presence and view changes", () => {
-    const { presence, view, frames } = createHarness();
-
-    presence.peers = [];
-    presence.blockSelections = new PeerMarks();
-    presence.blockHovers = new PeerMarks();
-    view.update({ lighting: view.settings.lighting === "flat" ? "studio" : "flat" });
-
-    assert.equal(frames.requested, 4);
-  });
-
-  test("requests a frame on texture pixel changes", () => {
-    const { pixels, frames } = createHarness();
-
-    pixels.resize({ x: 32, y: 32 });
-
-    assert.equal(frames.requested, 1);
-  });
-
-  test("requests a frame when a peer takes a transform lock", () => {
-    const { room, frames } = createHarness();
-
-    room.addPeer("bob", {
-      profile: { username: "Bob", peerId: "bob" },
-      presence: { transformLock: "uuid-1" }
+  test("requests a frame on each change the scene shows, until disposed", () => {
+    const { document, previews } = createModelFixture();
+    const size = { x: 16, y: 16 };
+    const pixels = new PixelDocument({ size });
+    const presence = new PresenceStore();
+    const room = createRoom();
+    const view = new ViewSettingsStore(new Preferences());
+    let frames = 0;
+    const waker = new SceneWaker({
+      document,
+      previews,
+      pixels,
+      presence,
+      lock: new TransformLock({ room }),
+      view,
+      requestFrame: () => frames++
     });
-    room.emitSync();
+    room.seedPeer("bob");
+    const changes: Record<string, () => void> = {
+      edit: () => document.addBlock({ name: "Block" }),
+      reset: () => document.load({ nodes: [], materials: [], animationSets: [], referenceImage: null }),
+      "material preview": () => previews.set("glass", null, { opacity: 0.5 }),
+      paint: () => pixels.paintPixels([{ x: 1, y: 1 }], { r: 255, g: 0, b: 0, a: 255 }),
+      resize: () => pixels.resize({ x: 32, y: 32 }),
+      peers: () => {
+        presence.peers = [];
+      },
+      "peer selections": () => {
+        presence.blockSelections = new PeerMarks();
+      },
+      "peer hovers": () => {
+        presence.blockHovers = new PeerMarks();
+      },
+      "transform lock": () => room.patchPeerPresence("bob", { transformLock: `uuid-${frames}` }),
+      "view settings": () => view.update({ grid: !view.settings.grid })
+    };
 
-    assert.equal(frames.requested, 1);
-  });
-
-  test("stops requesting frames once disposed", () => {
-    const { document, presence, waker, frames } = createHarness();
+    for (const [name, change] of Object.entries(changes)) {
+      frames = 0;
+      change();
+      assert.equal(frames, 1, name);
+    }
 
     waker.dispose();
-    document.addBlock({ name: "Block" });
-    presence.peers = [];
-
-    assert.equal(frames.requested, 0);
+    for (const change of Object.values(changes)) {
+      change();
+    }
+    assert.equal(frames, 1);
   });
 });

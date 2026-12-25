@@ -6,96 +6,76 @@ import assert from "node:assert/strict";
 import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
-import type { ModelBlock } from "#src/scene/blocks/ModelBlock.ts";
-import { createBlock } from "./blockHelpers.ts";
+import {
+  mirrorRotation,
+  mirrorSignFromAxes,
+  mirrorVector
+} from "#src/scene/blocks/mirrorTransform.ts";
+import type {
+  ModelBlock,
+  ModelBlockOptions
+} from "#src/scene/blocks/ModelBlock.ts";
+import { TRANSFORM_MODES } from "#src/features/transform/transformModes.ts";
+import {
+  assertCloseTo,
+  createBlock
+} from "../../fixtures/blocks.ts";
 
 // CONSTANTS
-const kEpsilon = 1e-6;
+const kDegree = Math.PI / 180;
 
-function assertEulerClose(
-  actual: THREE.Euler,
-  expected: THREE.Euler
-): void {
-  assert.ok(Math.abs(actual.x - expected.x) < kEpsilon, `x: ${actual.x} !== ${expected.x}`);
-  assert.ok(Math.abs(actual.y - expected.y) < kEpsilon, `y: ${actual.y} !== ${expected.y}`);
-  assert.ok(Math.abs(actual.z - expected.z) < kEpsilon, `z: ${actual.z} !== ${expected.z}`);
+function rotatedBlock(
+  options: Partial<ModelBlockOptions>
+): ModelBlock {
+  const block = createBlock({
+    position: new THREE.Vector3(2, 0, 0),
+    rotation: new THREE.Euler(0, Math.PI / 4, Math.PI / 6),
+    ...options
+  });
+  new THREE.Scene().add(block.node);
+  block.node.updateMatrixWorld(true);
+
+  return block;
 }
 
-describe("ModelBlock rotation space", () => {
-  test("world rotation matches local rotation without a rotated ancestor", () => {
-    const block = createBlock();
-    const rotation = new THREE.Euler(
-      THREE.MathUtils.degToRad(15),
-      THREE.MathUtils.degToRad(30),
-      0
-    );
+function boxCenter(
+  block: ModelBlock
+): [number, number, number] {
+  return block.mesh.getWorldPosition(new THREE.Vector3()).toArray();
+}
 
-    block.rotation = rotation;
+function readVertices(
+  block: ModelBlock,
+  name = "position"
+): number[][] {
+  const attribute = block.mesh.geometry.getAttribute(name);
 
-    assertEulerClose(block.worldRotation, rotation);
-  });
+  return Array.from(
+    { length: attribute.count },
+    (_, index) => [attribute.getX(index), attribute.getY(index), attribute.getZ(index)]
+  );
+}
 
-  test("world rotation composes the parent's rotation on top of the local one", () => {
+describe("ModelBlock transform", () => {
+  test("composes its parent's rotation into the world one, read and written", () => {
     const parent = createBlock();
     const child = createBlock();
     parent.node.add(child.node);
+    parent.worldRotation = new THREE.Euler(0, 90 * kDegree, 0);
+    child.rotation = new THREE.Euler(45 * kDegree, 0, 0);
+    const composed = new THREE.Quaternion()
+      .setFromEuler(parent.rotation)
+      .multiply(new THREE.Quaternion().setFromEuler(child.rotation));
 
-    const parentRotation = new THREE.Euler(0, THREE.MathUtils.degToRad(90), 0);
-    const childRotation = new THREE.Euler(THREE.MathUtils.degToRad(45), 0, 0);
-    parent.rotation = parentRotation;
-    child.rotation = childRotation;
+    const { x, y, z } = new THREE.Euler().setFromQuaternion(composed);
+    assertCloseTo(child.worldRotation, [x, y, z]);
 
-    const expectedQuaternion = new THREE.Quaternion()
-      .setFromEuler(parentRotation)
-      .multiply(new THREE.Quaternion().setFromEuler(childRotation));
-
-    assertEulerClose(child.worldRotation, new THREE.Euler().setFromQuaternion(expectedQuaternion));
+    child.worldRotation = new THREE.Euler(20 * kDegree, 10 * kDegree, 0);
+    assertCloseTo(child.worldRotation, [20 * kDegree, 10 * kDegree, 0]);
+    assert.ok(Math.abs(child.rotation.y - (10 * kDegree)) > 1e-6);
   });
 
-  test("worldRotation round-trips through a rotated parent", () => {
-    const parent = createBlock();
-    const child = createBlock();
-    parent.node.add(child.node);
-    parent.rotation = new THREE.Euler(0, THREE.MathUtils.degToRad(60), 0);
-
-    const desiredWorld = new THREE.Euler(
-      THREE.MathUtils.degToRad(20),
-      THREE.MathUtils.degToRad(10),
-      0
-    );
-    child.worldRotation = desiredWorld;
-
-    assertEulerClose(child.worldRotation, desiredWorld);
-    const local = child.rotation;
-    assert.ok(
-      Math.abs(local.x - desiredWorld.x) > kEpsilon ||
-      Math.abs(local.y - desiredWorld.y) > kEpsilon ||
-      Math.abs(local.z - desiredWorld.z) > kEpsilon,
-      "local rotation should differ from world rotation under a rotated parent"
-    );
-  });
-});
-
-describe("ModelBlock accessors", () => {
-  test("returns copies, so mutating a read value leaves the block unchanged", () => {
-    const block = createBlock({ position: new THREE.Vector3(1, 2, 3) });
-
-    block.position.x = 99;
-
-    assert.equal(block.position.x, 1);
-  });
-
-  test("moveBoxAroundPivot shifts the mesh and keeps the pivot in place", () => {
-    const block = createBlock();
-
-    block.moveBoxAroundPivot(new THREE.Vector3(0.5, 0, 0));
-
-    assert.equal(block.position.x, 0);
-
-    assert.equal(block.mesh.position.x, -0.5);
-  });
-
-  test("transform round-trips every component", () => {
+  test("round-trips every component, and hands out copies", () => {
     const source = createBlock({
       position: new THREE.Vector3(1, 2, 3),
       pivotOffset: new THREE.Vector3(0.5, 0, 0),
@@ -106,150 +86,170 @@ describe("ModelBlock accessors", () => {
     const target = createBlock();
 
     target.transform = source.transform;
+    source.position.x = 99;
+    source.scale.x = 99;
+    source.rotation.x = 99;
 
     assert.deepEqual(target.transform, source.transform);
+    assert.equal(source.position.x, 1);
+    assert.equal(target.mesh.position.x, -0.5);
+  });
+
+  test("movePivot and movePivotTo leave a rotated box where it is", () => {
+    const block = rotatedBlock({ pivotOffset: new THREE.Vector3(0.5, 0, 0) });
+    const before = boxCenter(block);
+
+    block.movePivot(new THREE.Vector3(0.25, -0.5, 0.1));
+    assert.deepEqual(block.pivotOffset.toArray(), [0.25, -0.5, 0.1]);
+    assertCloseTo(block.mesh.getWorldPosition(new THREE.Vector3()), before);
+
+    block.movePivotTo(new THREE.Vector3(3, 1, -1));
+    assertCloseTo(block.worldPosition, [3, 1, -1]);
+    assertCloseTo(block.mesh.getWorldPosition(new THREE.Vector3()), before);
+  });
+
+  test("resizing keeps a centred pivot on the centre of mass, and a moved one where it is", () => {
+    const shape = { type: "cone", sides: 8 } as const;
+    const size = new THREE.Vector3(1, 4, 1);
+
+    const centred = rotatedBlock({ shape, pivotOffset: new THREE.Vector3(0, -0.25, 0) });
+    const before = boxCenter(centred);
+    centred.resizeKeepingCentroidPivot(size);
+    assert.deepEqual(centred.pivotOffset.toArray(), [0, -1, 0]);
+    assertCloseTo(centred.mesh.getWorldPosition(new THREE.Vector3()), before);
+
+    const moved = rotatedBlock({ shape, pivotOffset: new THREE.Vector3(0, 0.5, 0) });
+    moved.resizeKeepingCentroidPivot(size);
+    assert.deepEqual(moved.pivotOffset.toArray(), [0, 0.5, 0]);
+    assert.deepEqual(moved.position.toArray(), [2, 0, 0]);
   });
 });
 
-describe("ModelBlock pivot placement", () => {
-  function rotatedBlock(): ModelBlock {
-    const block = createBlock({
-      position: new THREE.Vector3(2, 0, 0),
-      pivotOffset: new THREE.Vector3(0.5, 0, 0),
-      rotation: new THREE.Euler(0, Math.PI / 4, Math.PI / 6)
-    });
-    new THREE.Scene().add(block.node);
-    block.node.updateMatrixWorld(true);
+describe("TRANSFORM_MODES", () => {
+  test("read back what they write, in the parent's space or the world's", () => {
+    const value = new THREE.Vector3(10, 20, 30);
+    const cases = [
+      ["pos", "position"],
+      ["pos", "worldPosition"],
+      ["angle", "rotation"],
+      ["angle", "worldRotation"],
+      ["size", "size"],
+      ["pivot", "pivotOffset"],
+      ["pivot", "worldPosition"],
+      ["scale", "scale"]
+    ] as const;
 
-    return block;
-  }
+    for (const [mode, property] of cases) {
+      const block = createBlock();
+      rotatedBlock({}).node.add(block.node);
+      block.node.updateWorldMatrix(true, false);
+      const { read, write } = TRANSFORM_MODES[mode];
+      const world = property.startsWith("world");
+      const unit = mode === "angle" ? kDegree : 1;
 
-  test("movePivot keeps a rotated box where it is and stores the offset as given", () => {
-    const block = rotatedBlock();
-    const before = block.mesh.matrixWorld.clone();
+      write(block, value, world);
 
-    block.movePivot(new THREE.Vector3(0.25, -0.5, 0.1));
-    block.node.updateMatrixWorld(true);
-
-    assert.deepEqual(block.pivotOffset.toArray(), [0.25, -0.5, 0.1]);
-    block.mesh.matrixWorld.elements.forEach((value, index) => {
-      assert.ok(Math.abs(value - before.elements[index]) < kEpsilon, `element ${index}`);
-    });
-  });
-
-  test("movePivotTo puts the pivot on a world point without moving the box", () => {
-    const block = rotatedBlock();
-    const before = block.mesh.getWorldPosition(new THREE.Vector3());
-    const target = new THREE.Vector3(3, 1, -1);
-
-    block.movePivotTo(target);
-    block.node.updateMatrixWorld(true);
-
-    assert.ok(block.worldPosition.distanceTo(target) < kEpsilon);
-    assert.ok(block.mesh.getWorldPosition(new THREE.Vector3()).distanceTo(before) < kEpsilon);
+      assertCloseTo(read(block, world), [10, 20, 30], `${mode} ${property}`);
+      assertCloseTo(block[property], [10 * unit, 20 * unit, 30 * unit], property);
+    }
   });
 });
 
 describe("ModelBlock shape", () => {
-  function readVertices(
-    geometry: THREE.BufferGeometry,
-    name: string
-  ): number[][] {
-    const attribute = geometry.getAttribute(name);
-
-    return Array.from(
-      { length: attribute.count },
-      (_, index) => [attribute.getX(index), attribute.getY(index), attribute.getZ(index)]
-    );
-  }
-
   test("a plane is one upward quad filling the size in X and Z", () => {
     const block = createBlock({
       shape: { type: "plane" },
       size: new THREE.Vector3(2, 3, 4)
     });
-    const { geometry } = block.mesh;
 
     assert.deepEqual(
-      readVertices(geometry, "position").map(([x, y, z]) => [Math.abs(x), y, Math.abs(z)]),
+      readVertices(block).map(([x, y, z]) => [Math.abs(x), y, Math.abs(z)]),
       Array.from({ length: 4 }, () => [1, 0, 2])
     );
-    assert.deepEqual(readVertices(geometry, "normal"), Array.from({ length: 4 }, () => [0, 1, 0]));
-    assert.equal(geometry.getIndex()?.count, 6);
+    assert.deepEqual(readVertices(block, "normal"), Array.from({ length: 4 }, () => [0, 1, 0]));
+    assert.equal(block.mesh.geometry.getIndex()?.count, 6);
   });
 
   test("a reflected round block stays reflected through a resize", () => {
     const shape = { type: "cone", sides: 5 } as const;
-    const block = createBlock({ shape, size: new THREE.Vector3(1, 1, 1) });
+    const block = createBlock({ shape });
+    const plain = createBlock({ shape });
 
     block.rebuild({ flip: { x: true, y: false, z: false } });
     block.resize(new THREE.Vector3(2, 1, 1));
+    plain.resize(new THREE.Vector3(2, 1, 1));
 
-    const plain = createBlock({ shape, size: new THREE.Vector3(2, 1, 1) });
-    assert.deepEqual(
-      readVertices(block.mesh.geometry, "position"),
-      readVertices(plain.mesh.geometry, "position").map(([x, y, z]) => [0 - x, y, z])
-    );
+    assert.deepEqual(readVertices(block), readVertices(plain).map(([x, y, z]) => [0 - x, y, z]));
   });
 
   test("restores the base UVs a texture binding overwrote", () => {
     const block = createBlock({ shape: { type: "cylinder", sides: 4 } });
     const uv = block.mesh.geometry.getAttribute("uv");
     const base = Array.from(uv.array);
-    uv.setXY(0, 0.25, 0.75);
 
+    uv.setXY(0, 0.25, 0.75);
     block.restoreBaseUv();
 
     assert.deepEqual(Array.from(uv.array), base);
   });
 
-  test("reshaping swaps the geometry only for a new shape, and later resizes keep it", () => {
-    const block = createBlock({ size: new THREE.Vector3(1, 1, 1) });
-    const box = block.mesh.geometry;
+  test("swaps the geometry only for a new shape, and resizes it in place with its UVs", () => {
+    const block = createBlock();
+    block.showSelectionGhost();
+    const { geometry } = block.mesh;
+    const vertices = readVertices(block);
+    geometry.getAttribute("uv").setXY(0, 0.25, 0.75);
 
     assert.equal(block.rebuild({ shape: { type: "box" } }), false);
-    assert.equal(block.mesh.geometry, box);
+    block.resize(new THREE.Vector3(1, 1, 1));
+    assert.deepEqual(readVertices(block), vertices);
+    block.resize(new THREE.Vector3(2, 1, 1));
+    assert.equal(block.mesh.geometry, geometry);
+    assert.deepEqual([block.size.x, geometry.boundingBox?.max.x], [2, 1]);
+    assert.deepEqual(readVertices(block, "uv")[0].slice(0, 2), [0.25, 0.75]);
 
     assert.equal(block.rebuild({ shape: { type: "plane" } }), true);
-    block.resize(new THREE.Vector3(2, 1, 1));
-
-    assert.notEqual(block.mesh.geometry, box);
+    assert.notEqual(block.mesh.geometry, geometry);
     assert.deepEqual(block.shape, { type: "plane" });
-    assert.equal(block.mesh.geometry.getAttribute("position").count, 4);
+    assert.equal(readVertices(block).length, 4);
     assert.equal(block.mesh.geometry.boundingBox?.max.x, 1);
   });
 });
 
-describe("ModelBlock resize", () => {
-  test("keeps the geometry and its vertices when the size is unchanged", () => {
-    const block = createBlock({ size: new THREE.Vector3(1, 1, 1) });
-    const geometry = block.mesh.geometry;
-    const before = [...geometry.getAttribute("position").array];
+describe("mirrorTransform", () => {
+  function footprint(
+    corner: (vector: THREE.Vector3) => THREE.Vector3
+  ): string[] {
+    const { geometry } = createBlock().mesh;
+    const position = geometry.getAttribute("position");
 
-    block.resize(new THREE.Vector3(1, 1, 1));
+    return Array.from({ length: position.count }, (_, index) => {
+      const { x, y, z } = corner(new THREE.Vector3().fromBufferAttribute(position, index));
 
-    assert.equal(block.mesh.geometry, geometry);
-    assert.deepEqual([...geometry.getAttribute("position").array], before);
+      return [x, y, z].map((value) => (value + 10).toFixed(4)).join();
+    }).sort();
+  }
+
+  test("turns a box onto the footprint of its world-axis reflection", () => {
+    const cases = [
+      [{ x: true, y: false, z: false }, new THREE.Euler(0, Math.PI / 2, 0.3)],
+      [{ x: true, y: true, z: false }, new THREE.Euler(0.4, -0.6, 0.2)]
+    ] as const;
+    for (const [axes, rotation] of cases) {
+      const sign = mirrorSignFromAxes(axes);
+      const mirrored = mirrorRotation(rotation, sign);
+
+      assert.deepEqual(
+        new Set(footprint((corner) => corner.applyEuler(mirrored))),
+        new Set(footprint((corner) => corner.applyEuler(rotation).multiply(sign))),
+        JSON.stringify(axes)
+      );
+    }
   });
 
-  test("reshapes the same geometry in place when the size changes", () => {
-    const block = createBlock({ size: new THREE.Vector3(1, 1, 1) });
-    const geometry = block.mesh.geometry;
+  test("negates only the selected axes of a vector", () => {
+    const sign = mirrorSignFromAxes({ x: true, y: false, z: true });
 
-    block.resize(new THREE.Vector3(2, 1, 1));
-
-    assert.equal(block.mesh.geometry, geometry);
-    assert.equal(block.size.x, 2);
-    assert.equal(geometry.boundingBox?.max.x, 1);
-  });
-
-  test("preserves a custom UV mapping when the size changes", () => {
-    const block = createBlock({ size: new THREE.Vector3(1, 1, 1) });
-    block.mesh.geometry.getAttribute("uv").setXY(0, 0.25, 0.25);
-
-    block.resize(new THREE.Vector3(2, 1, 1));
-
-    assert.equal(block.mesh.geometry.getAttribute("uv").getX(0), 0.25);
-    assert.equal(block.mesh.geometry.getAttribute("uv").getY(0), 0.25);
+    assert.deepEqual(mirrorVector(new THREE.Vector3(2, 3, 4), sign).toArray(), [-2, 3, -4]);
   });
 });

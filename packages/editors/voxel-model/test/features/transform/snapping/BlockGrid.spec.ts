@@ -4,7 +4,10 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import * as THREE from "three";
-import { BlockTransform } from "@jolly-pixel/asset.voxel-model/client";
+import {
+  BlockTransform,
+  type AddBlockOptions
+} from "@jolly-pixel/asset.voxel-model/client";
 import type { TransformSnapOptions } from "@jolly-pixel/three";
 
 // Import Internal Dependencies
@@ -24,81 +27,68 @@ const kPivot: SnapSteps = {
   ...kFaces,
   to: "pivot"
 };
+const kTilt = Math.PI / 6;
+
+type Vector = [number, number, number];
 
 function assertVector(
   actual: TransformSnapOptions["grid"],
-  expected: [number, number, number]
+  expected: Vector,
+  message = ""
 ): void {
   assert.ok(actual instanceof THREE.Vector3);
   const distance = actual.distanceTo(new THREE.Vector3(...expected));
-  assert.ok(distance < 1e-6, `expected [${expected}], received [${actual.toArray()}]`);
+  assert.ok(distance < 1e-6, `${message} expected [${expected}], received [${actual.toArray()}]`);
 }
 
 describe("BlockGrid", () => {
-  test("offsets the grid from the pivot to the low faces, or not at all for the pivot", () => {
-    const block = createModelFixture().addBlock({
-      transform: BlockTransform.create({
-        position: { x: 3, y: 0, z: 0 },
-        pivotOffset: { x: 0, y: 0.5, z: 0 },
-        size: { x: 1, y: 2, z: 0.6 }
-      })
+  test("offsets the world grid from the pivot to the low faces, or not at all for the pivot", () => {
+    const raised = BlockTransform.create({
+      position: { x: 3, y: 0, z: 0 },
+      pivotOffset: { x: 0, y: 0.5, z: 0 },
+      size: { x: 1, y: 2, z: 0.6 }
     });
-
-    assertVector(new BlockGrid(block, kFaces).move("world").grid, [0.5, 1.5, 0.3]);
-    assertVector(new BlockGrid(block, kPivot).move("world").grid, [0, 0, 0]);
-  });
-
-  test("reads the turned size of a block on its side", () => {
-    const block = createModelFixture().addBlock({
-      transform: BlockTransform.create({
-        size: { x: 1, y: 2, z: 3 },
-        rotation: { x: 0, y: 0, z: Math.PI / 2 }
-      })
+    const onItsSide = BlockTransform.create({
+      size: { x: 1, y: 2, z: 3 },
+      rotation: { x: 0, y: 0, z: Math.PI / 2 }
     });
-
-    assertVector(new BlockGrid(block, kFaces).move("world").grid, [1, 0.5, 1.5]);
-  });
-
-  test("falls back to the pivot only on the axes a rotation leaves without a flat side", () => {
-    const block = createModelFixture().addBlock({
-      transform: BlockTransform.create({
-        size: { x: 1, y: 2, z: 1 },
-        rotation: { x: 0, y: Math.PI / 6, z: 0 }
-      })
+    const turned = BlockTransform.create({
+      size: { x: 1, y: 2, z: 1 },
+      rotation: { x: 0, y: kTilt, z: 0 }
     });
+    const cases: [string, Partial<AddBlockOptions>, SnapSteps, Vector][] = [
+      ["faces", { transform: raised }, kFaces, [0.5, 1.5, 0.3]],
+      ["pivot", { transform: raised }, kPivot, [0, 0, 0]],
+      ["the turned size of a block on its side", { transform: onItsSide }, kFaces, [1, 0.5, 1.5]],
+      ["the pivot on axes without a flat side", { transform: turned }, kFaces, [0, 1, 0]],
+      ["the surface of a plane", { shape: { type: "plane" } }, kFaces, [0.5, 0, 0.5]]
+    ];
 
-    assertVector(new BlockGrid(block, kFaces).move("world").grid, [0, 1, 0]);
-  });
-
-  test("rests a plane on the grid by its surface", () => {
-    const block = createModelFixture().addBlock({ shape: { type: "plane" } });
-
-    assertVector(new BlockGrid(block, kFaces).move("world").grid, [0.5, 0, 0.5]);
+    for (const [name, options, steps, expected] of cases) {
+      const block = createModelFixture().addBlock(options);
+      assertVector(new BlockGrid(block, steps).move("world").grid, expected, name);
+    }
   });
 
   test("counts from the pivot of a tilted parent, and from the world under a straight one", () => {
-    const tilt = Math.PI / 6;
-    const cases: [number, [number, number, number]][] = [
+    const cases: [number, Vector][] = [
       [0, [0, 0, 0]],
-      [tilt, [0.4 * Math.cos(tilt), -0.4 * Math.sin(tilt), 0]]
+      [kTilt, [0.4 * Math.cos(kTilt), -0.4 * Math.sin(kTilt), 0]]
     ];
-
     for (const [angle, expected] of cases) {
       const { addBlock } = createModelFixture();
       const parent = addBlock({
-        name: "Parent",
         transform: BlockTransform.create({
           position: { x: 0.4, y: 0, z: 0.3 },
           rotation: { x: 0, y: 0, z: angle }
         })
       });
       const child = addBlock({
-        name: "Child",
         parentId: parent.uuid,
         transform: BlockTransform.create({ position: { x: 1, y: 0, z: 0 } })
       });
 
-      assertVector(new BlockGrid(child, kPivot).move("local").grid, expected);
+      assertVector(new BlockGrid(child, kPivot).move("local").grid, expected, `tilted by ${angle}`);
     }
   });
 
@@ -120,9 +110,8 @@ describe("BlockGrid", () => {
   test("rounds the size itself for a tilted block, the pivot setting or every axis at once", () => {
     const { addBlock } = createModelFixture();
     const position = { x: 0.1, y: 0, z: 0 };
-    const straight = addBlock({ name: "Straight", transform: BlockTransform.create({ position }) });
+    const straight = addBlock({ transform: BlockTransform.create({ position }) });
     const tilted = addBlock({
-      name: "Tilted",
       transform: BlockTransform.create({ position, rotation: { x: 0, y: 0.3, z: 0 } })
     });
     const side = { axis: "x", direction: 1 } as const;

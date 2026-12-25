@@ -7,201 +7,111 @@ import {
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { BlockUvBridge } from "../../../../src/features/texture/bridge/BlockUvBridge.ts";
 import type { UvSyncMode } from "../../../../src/state/index.ts";
-import {
-  makeBlock,
-  makeFakeVoxelEngine,
-  makeUv,
-  blocksetSlot
-} from "./blockUvFixtures.ts";
 import { FakeFrames } from "../../../helpers/frames.ts";
+import {
+  atlasBlock,
+  BridgeSession,
+  rect,
+  tile
+} from "./BridgeSession.ts";
 
 function setup(
   t: TestContext,
-  mode: UvSyncMode = "commit"
+  mode: UvSyncMode
 ) {
   const frames = new FakeFrames(t);
-  const engine = makeFakeVoxelEngine();
-  engine.view.document.blocks.register(
-    makeBlock(1, { col: 0, row: 0, blocksetId: "atlas" })
-  );
-  engine.bridgeOptions.uvSync.value = mode;
-  const uv = makeUv();
-  const bridge = new BlockUvBridge(uv, engine.view, engine.bridgeOptions);
-  bridge.activateBlockset(blocksetSlot("atlas"), 16);
+  const session = new BridgeSession([
+    atlasBlock(),
+    atlasBlock({ id: 2, defaultTexture: tile(1, 0) })
+  ], mode);
 
-  return { ...engine, uv, bridge, frames };
+  return {
+    frames,
+    session,
+    uv: session.uv
+  };
 }
 
-describe("BlockUvBridge / region-dragging in live mode", () => {
-  it("writes the latest dragged rect once per frame", (t) => {
-    const { view, dirtyReasons, uv, bridge, frames } = setup(t, "live");
-    try {
-      uv.previewMove("block-1", { x: 16, y: 0, width: 16, height: 16 });
-      uv.previewMove("block-1", { x: 32, y: 0, width: 16, height: 16 });
-      uv.previewMove("block-1", { x: 48, y: 16, width: 16, height: 16 });
-      assert.deepEqual(dirtyReasons, []);
+describe("BlockUvBridge drag in live mode", () => {
+  it("writes the latest rect of every dragged region once per frame", (t) => {
+    const { frames, session, uv } = setup(t, "live");
 
-      frames.run();
+    uv.previewMove("block-1", rect(16, 0));
+    uv.previewMoveGroup([
+      { id: "block-1", rect: rect(48, 16), slot: null },
+      { id: "block-2", rect: rect(16, 16), slot: null }
+    ]);
+    assert.deepEqual(session.writes, []);
 
-      assert.deepEqual(dirtyReasons, ["block-defined"]);
-      assert.deepEqual(view.document.blocks.get(1)?.defaultTexture, {
-        col: 3,
-        row: 1,
-        blocksetId: "atlas"
-      });
-    }
-    finally {
-      bridge.dispose();
-    }
-  });
+    frames.run();
 
-  it("writes every region dragged in the same frame once", (t) => {
-    const frames = new FakeFrames(t);
-    const engine = makeFakeVoxelEngine();
-    engine.view.document.blocks.register(
-      makeBlock(1, { col: 0, row: 0, blocksetId: "atlas" })
-    );
-    engine.view.document.blocks.register(
-      makeBlock(2, { col: 1, row: 0, blocksetId: "atlas" })
-    );
-    const uv = makeUv();
-    engine.bridgeOptions.uvSync.value = "live";
-    const bridge = new BlockUvBridge(uv, engine.view, engine.bridgeOptions);
-    bridge.activateBlockset(blocksetSlot("atlas"), 16);
-    engine.dirtyReasons.length = 0;
-    try {
-      uv.previewMoveGroup([
-        { id: "block-1", rect: { x: 0, y: 16, width: 16, height: 16 }, slot: null },
-        { id: "block-2", rect: { x: 16, y: 16, width: 16, height: 16 }, slot: null }
-      ]);
-      assert.deepEqual(engine.dirtyReasons, []);
-
-      frames.run();
-
-      assert.deepEqual(engine.dirtyReasons, ["block-defined", "block-defined"]);
-      assert.deepEqual(
-        [1, 2].map((id) => engine.view.document.blocks.get(id)?.defaultTexture?.row),
-        [1, 1]
-      );
-    }
-    finally {
-      bridge.dispose();
-    }
+    assert.deepEqual(session.writes, [1, 2]);
+    assert.deepEqual(session.block.defaultTexture, tile(3, 1));
+    assert.deepEqual(session.blocks.get(2)?.defaultTexture, tile(1, 1));
   });
 
   it("skips the frame when the drag is back on the block's rect", (t) => {
-    const { dirtyReasons, uv, bridge, frames } = setup(t, "live");
-    try {
-      uv.previewMove("block-1", { x: 16, y: 0, width: 16, height: 16 });
-      uv.previewMove("block-1", { x: 0, y: 0, width: 16, height: 16 });
-      frames.run();
+    const { frames, session, uv } = setup(t, "live");
 
-      assert.deepEqual(dirtyReasons, []);
-    }
-    finally {
-      bridge.dispose();
-    }
+    uv.previewMove("block-1", rect(16, 0));
+    uv.previewMove("block-1", rect(0, 0));
+    frames.run();
+
+    assert.deepEqual(session.writes, []);
   });
 
   it("lets the drop win over a pending frame", (t) => {
-    const { view, dirtyReasons, uv, bridge, frames } = setup(t, "live");
-    try {
-      uv.previewMove("block-1", { x: 16, y: 0, width: 16, height: 16 });
-      uv.move("block-1", { x: 32, y: 0, width: 16, height: 16 });
-      frames.run();
+    const { frames, session, uv } = setup(t, "live");
 
-      assert.deepEqual(dirtyReasons, ["block-defined"]);
-      assert.equal(view.document.blocks.get(1)?.defaultTexture?.col, 2);
-    }
-    finally {
-      bridge.dispose();
-    }
-  });
-
-  it("writes the pending rect as soon as the drag ends", (t) => {
-    const { view, uv, bridge, frames } = setup(t, "live");
-    try {
-      uv.previewMove("block-1", { x: 16, y: 0, width: 16, height: 16 });
-      uv.emit("region-drag-ended", { id: "block-1", committed: false });
-
-      assert.equal(view.document.blocks.get(1)?.defaultTexture?.col, 1);
-      assert.equal(frames.length, 0);
-    }
-    finally {
-      bridge.dispose();
-    }
-  });
-
-  it("drops the pending frame on dispose", (t) => {
-    const { dirtyReasons, uv, bridge, frames } = setup(t, "live");
-    uv.previewMove("block-1", { x: 16, y: 0, width: 16, height: 16 });
-    bridge.dispose();
+    uv.previewMove("block-1", rect(16, 0));
+    uv.move("block-1", rect(32, 0));
     frames.run();
 
-    assert.deepEqual(dirtyReasons, []);
+    assert.deepEqual(session.writes, [1]);
+    assert.deepEqual(session.block.defaultTexture, tile(2, 0));
+  });
+
+  it("writes the pending rect as soon as the drag ends, and drops it on dispose", (t) => {
+    const { frames, session, uv } = setup(t, "live");
+
+    uv.previewMove("block-1", rect(16, 0));
+    uv.emit("region-drag-ended", { id: "block-1", committed: false });
+    assert.deepEqual(session.block.defaultTexture, tile(1, 0));
+    assert.equal(frames.length, 0);
+
+    uv.previewMove("block-1", rect(32, 0));
+    session.bridge.dispose();
+    frames.run();
+    assert.deepEqual(session.writes, [1]);
   });
 });
 
-describe("BlockUvBridge / region-dragging in commit mode", () => {
-  it("writes nothing while the region is dragged", (t) => {
-    const { view, dirtyReasons, uv, bridge, frames } = setup(t);
-    try {
-      uv.previewMove("block-1", { x: 16, y: 0, width: 16, height: 16 });
-      uv.previewMove("block-1", { x: 32, y: 0, width: 16, height: 16 });
-      frames.run();
+describe("BlockUvBridge drag in commit mode", () => {
+  it("writes only the dropped rect, once", (t) => {
+    const { frames, session, uv } = setup(t, "commit");
 
-      assert.deepEqual(dirtyReasons, []);
-      assert.equal(frames.length, 0);
-      assert.equal(view.document.blocks.get(1)?.defaultTexture?.col, 0);
-    }
-    finally {
-      bridge.dispose();
-    }
+    uv.previewMove("block-1", rect(16, 0));
+    assert.equal(frames.length, 0);
+    assert.deepEqual(session.writes, []);
+
+    uv.move("block-1", rect(32, 0));
+    uv.endPreview("block-1", true);
+    assert.deepEqual(session.writes, [1]);
+    assert.deepEqual(session.block.defaultTexture, tile(2, 0));
   });
 
-  it("writes the dropped rect once", (t) => {
-    const { view, dirtyReasons, uv, bridge } = setup(t);
-    try {
-      uv.previewMove("block-1", { x: 16, y: 0, width: 16, height: 16 });
-      uv.move("block-1", { x: 32, y: 0, width: 16, height: 16 });
-      uv.endPreview("block-1", true);
+  it("writes nothing for a cancelled drag, then follows a switch to live mode", (t) => {
+    const { frames, session, uv } = setup(t, "commit");
 
-      assert.deepEqual(dirtyReasons, ["block-defined"]);
-      assert.equal(view.document.blocks.get(1)?.defaultTexture?.col, 2);
-    }
-    finally {
-      bridge.dispose();
-    }
-  });
+    uv.previewMove("block-1", rect(16, 0));
+    uv.previewMove("block-1", rect(0, 0));
+    uv.endPreview("block-1", false);
+    assert.deepEqual(session.writes, []);
 
-  it("writes nothing for a cancelled drag", (t) => {
-    const { view, dirtyReasons, uv, bridge } = setup(t);
-    try {
-      uv.previewMove("block-1", { x: 16, y: 0, width: 16, height: 16 });
-      uv.previewMove("block-1", { x: 0, y: 0, width: 16, height: 16 });
-      uv.endPreview("block-1", false);
-
-      assert.deepEqual(dirtyReasons, []);
-      assert.equal(view.document.blocks.get(1)?.defaultTexture?.col, 0);
-    }
-    finally {
-      bridge.dispose();
-    }
-  });
-
-  it("follows a switch to live mode on the next drag", (t) => {
-    const { view, uv, bridgeOptions, bridge, frames } = setup(t);
-    try {
-      bridgeOptions.uvSync.value = "live";
-      uv.previewMove("block-1", { x: 16, y: 0, width: 16, height: 16 });
-      frames.run();
-
-      assert.equal(view.document.blocks.get(1)?.defaultTexture?.col, 1);
-    }
-    finally {
-      bridge.dispose();
-    }
+    session.uvSync.value = "live";
+    uv.previewMove("block-1", rect(16, 0));
+    frames.run();
+    assert.deepEqual(session.writes, [1]);
   });
 });

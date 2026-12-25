@@ -7,131 +7,79 @@ import * as THREE from "three/webgpu";
 import { MaterialSurface } from "@jolly-pixel/asset.voxel-model/client";
 
 // Import Internal Dependencies
-import { ModelBlock } from "#src/scene/blocks/ModelBlock.ts";
 import { FlatShading } from "#src/scene/blocks/FlatShading.ts";
 import { NEUTRAL_HIGHLIGHT_COLOR } from "#src/scene/blocks/PivotMarker.ts";
-import { createBlock } from "./blockHelpers.ts";
+import {
+  createBlock,
+  pivotMarker,
+  selectionGhost
+} from "../../fixtures/blocks.ts";
 
-type TexturedMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardNodeMaterial>;
+function ghosted(
+  flatShading = new FlatShading()
+) {
+  const block = createBlock({ flatShading });
+  block.showSelectionGhost();
+  const ghost = selectionGhost(block);
+  assert.ok(ghost);
 
-function findPivotMarker(
-  block: ModelBlock
-): THREE.Sprite | undefined {
-  return block.node.children.find(
-    (child): child is THREE.Sprite => child.name === "pivot_visual"
-  );
-}
-
-function findTextureGhost(
-  block: ModelBlock
-): TexturedMesh | undefined {
-  return block.mesh.children.find(
-    (child): child is TexturedMesh => child.name === "selection-texture-ghost"
-  );
+  return {
+    block,
+    ghost,
+    versions: () => [block.mesh.material.version, ghost.material.version]
+  };
 }
 
 describe("ModelBlock selection ghost", () => {
-  test("adds a dimmed front-face duplicate drawn only where occluded", () => {
-    const block = createBlock();
+  test("adds one dimmed front-face duplicate drawn only where occluded, removed on hide", () => {
+    const { block, ghost } = ghosted();
+    const { side, depthTest, depthFunc, depthWrite, opacity } = ghost.material;
 
+    assert.deepEqual(
+      { side, depthTest, depthFunc, depthWrite, opacity },
+      {
+        side: THREE.FrontSide,
+        depthTest: true,
+        depthFunc: THREE.GreaterDepth,
+        depthWrite: false,
+        opacity: 0.35
+      }
+    );
     block.showSelectionGhost();
-
-    const ghost = findTextureGhost(block);
-    assert.equal(ghost?.material.side, THREE.FrontSide);
-    assert.equal(ghost?.material.depthTest, true);
-    assert.equal(ghost?.material.depthFunc, THREE.GreaterDepth);
-    assert.equal(ghost?.material.depthWrite, false);
-    assert.equal(ghost?.material.opacity, 0.35);
-    assert.equal(ghost?.geometry, block.mesh.geometry);
-  });
-
-  test("keeps a single ghost when shown twice", () => {
-    const block = createBlock();
-
-    block.showSelectionGhost();
-    const first = findTextureGhost(block);
-    block.showSelectionGhost();
-
-    assert.equal(findTextureGhost(block), first);
-  });
-
-  test("is removed on hide", () => {
-    const block = createBlock();
-    block.showSelectionGhost();
-    const ghost = findTextureGhost(block);
+    assert.equal(block.mesh.children.length, 1);
+    block.rebuild({ shape: { type: "plane" } });
+    assert.equal(ghost.geometry, block.mesh.geometry);
 
     block.hideSelectionGhost();
-
-    assert.equal(findTextureGhost(block), undefined);
-    assert.equal(ghost?.parent, null);
+    assert.equal(ghost.parent, null);
   });
 
-  test("follows texture changes while shown", () => {
-    const block = createBlock();
-    block.showSelectionGhost();
+  test("follows the block's texture and material, hidden while fully transparent", () => {
+    const { block, ghost } = ghosted();
     const texture = new THREE.Texture();
 
     block.texture = texture;
-
-    assert.equal(findTextureGhost(block)?.material.map, texture);
-  });
-
-  test("skips fully transparent ghosts and restores them on repaint", () => {
-    const block = createBlock();
-    block.showSelectionGhost();
-    const ghost = findTextureGhost(block);
-    assert.ok(ghost);
+    block.surface = MaterialSurface.create({ opacity: 0.5, metalness: 0.7 });
+    assert.equal(ghost.material.map, texture);
+    assert.equal(ghost.material.opacity, 0.5 * 0.35);
+    assert.equal(ghost.material.metalness, 0.7);
+    assert.equal(ghost.material.depthFunc, THREE.GreaterDepth);
 
     block.surface = MaterialSurface.create({ opacity: 0 });
-
     assert.equal(ghost.visible, false);
-
     block.surface = null;
     assert.equal(ghost.visible, true);
-
-    block.dispose();
   });
 
-  test("takes the block material while shown", () => {
-    const block = createBlock();
-    block.showSelectionGhost();
+  test("repaints values and flattens its shading without rebuilding any shader", () => {
+    const shading = new FlatShading();
+    const { block, versions } = ghosted(shading);
+    const before = versions();
 
-    block.surface = MaterialSurface.create({
-      opacity: 0.5,
-      metalness: 0.7
-    });
+    block.surface = MaterialSurface.create({ color: "#336699", roughness: 0.2, metalness: 0.5 });
+    shading.flat = true;
 
-    const ghost = findTextureGhost(block);
-    assert.equal(ghost?.material.opacity, 0.5 * 0.35);
-    assert.equal(ghost?.material.metalness, 0.7);
-    assert.equal(ghost?.material.depthFunc, THREE.GreaterDepth);
-  });
-
-  test("repaints material values in place, without rebuilding any shader", () => {
-    const block = createBlock();
-    block.showSelectionGhost();
-    const ghostMaterial = findTextureGhost(block)?.material;
-    const versions = [block.mesh.material.version, ghostMaterial?.version];
-
-    block.surface = MaterialSurface.create({
-      color: "#336699",
-      roughness: 0.2,
-      metalness: 0.5
-    });
-
-    assert.ok(findTextureGhost(block)?.material === ghostMaterial);
-    assert.deepEqual(
-      [block.mesh.material.version, ghostMaterial?.version],
-      versions
-    );
-  });
-
-  test("emphasize does not create a ghost", () => {
-    const block = createBlock();
-
-    block.emphasize(0x00ff00);
-
-    assert.equal(findTextureGhost(block), undefined);
+    assert.deepEqual(versions(), before);
   });
 });
 
@@ -145,93 +93,55 @@ describe("ModelBlock material", () => {
       emissive: "#00ff00",
       emissiveIntensity: 2
     });
+    function look() {
+      const { color, opacity, transparent, depthWrite, roughness, emissive } = block.mesh.material;
+
+      return [
+        color.getHexString(),
+        opacity,
+        transparent,
+        depthWrite,
+        roughness,
+        emissive.getHexString(),
+        block.glows
+      ];
+    }
 
     block.surface = surface;
-
-    const target = block.mesh.material;
     assert.deepEqual(block.surface, surface);
-    assert.equal(target.color.getHexString(), "ff0000");
-    assert.equal(target.opacity, 0.4);
-    assert.equal(target.transparent, true);
-    assert.equal(target.depthWrite, false);
-    assert.equal(target.roughness, 0.2);
-    assert.equal(target.emissive.getHexString(), "00ff00");
-    assert.equal(target.emissiveIntensity, 2);
+    assert.deepEqual(look(), ["ff0000", 0.4, true, false, 0.2, "00ff00", true]);
+    assert.equal(block.mesh.material.emissiveIntensity, 2);
+
+    block.surface = { ...surface, emissiveIntensity: 0 };
+    assert.equal(block.glows, false);
 
     block.surface = null;
-
     assert.equal(block.surface, null);
-    assert.equal(target.color.getHexString(), "ffffff");
-    assert.equal(target.opacity, 1);
-    assert.equal(target.transparent, false);
-    assert.equal(target.depthWrite, true);
-    assert.equal(target.roughness, 1);
-  });
-});
-
-describe("ModelBlock shading", () => {
-  test("switches to flat without rebuilding its materials", () => {
-    const shading = new FlatShading();
-    const block = new ModelBlock({ flatShading: shading });
-    block.showSelectionGhost();
-    const ghost = findTextureGhost(block);
-    const versions = [block.mesh.material.version, ghost?.material.version];
-
-    shading.flat = true;
-
-    assert.deepEqual(
-      [block.mesh.material.version, ghost?.material.version],
-      versions
-    );
-  });
-
-  test("glows only with an emissive colour and intensity", () => {
-    const block = createBlock();
-    assert.equal(block.glows, false);
-
-    block.surface = MaterialSurface.create({ emissive: "#ff8800", emissiveIntensity: 2 });
-    assert.equal(block.glows, true);
-
-    block.surface = MaterialSurface.create({ emissive: "#ff8800", emissiveIntensity: 0 });
-    assert.equal(block.glows, false);
+    assert.deepEqual(look(), ["ffffff", 1, false, true, 1, "000000", false]);
   });
 });
 
 describe("ModelBlock emphasis", () => {
-  test("shows and tints the pivot marker on emphasize, hides it again on clear", () => {
+  test("tints the pivot marker for the last peer left, then gives it back to its owner", () => {
     const block = createBlock();
-    assert.equal(findPivotMarker(block)?.visible, false);
+    const marker = pivotMarker(block);
+    function shown() {
+      return marker.visible && marker.material.color.getHex();
+    }
 
-    block.emphasize(0x00ff00);
-    assert.equal(findPivotMarker(block)?.visible, true);
-    assert.equal(findPivotMarker(block)?.material.color.getHex(), 0x00ff00);
-
-    block.clearEmphasis();
-    assert.equal(findPivotMarker(block)?.visible, false);
-  });
-
-  test("keeps the local pivot marker visible after a peer's emphasis clears", () => {
-    const block = createBlock();
-
-    block.pivotMarkerVisible = true;
-    block.emphasize(0x00ff00, "bob");
-    block.clearEmphasis("bob");
-
-    assert.equal(block.pivotMarkerVisible, true);
-    assert.equal(findPivotMarker(block)?.visible, true);
-    assert.equal(findPivotMarker(block)?.material.color.getHex(), NEUTRAL_HIGHLIGHT_COLOR);
-  });
-
-  test("falls back to the remaining peer's color when one of two peers clears", () => {
-    const block = createBlock();
-
+    assert.equal(shown(), false);
     block.emphasize(0xff0000, "bob");
     block.emphasize(0x0000ff, "cleo");
+    assert.equal(shown(), 0x0000ff);
+    assert.equal(selectionGhost(block), undefined);
     block.clearEmphasis("cleo");
+    assert.equal(shown(), 0xff0000);
 
-    assert.equal(findPivotMarker(block)?.material.color.getHex(), 0xff0000);
-
+    block.pivotMarkerVisible = true;
     block.clearEmphasis("bob");
-    assert.equal(findPivotMarker(block)?.visible, false);
+    assert.equal(block.pivotMarkerVisible, true);
+    assert.equal(shown(), NEUTRAL_HIGHLIGHT_COLOR);
+    block.pivotMarkerVisible = false;
+    assert.equal(shown(), false);
   });
 });

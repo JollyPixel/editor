@@ -1,9 +1,5 @@
 // Import Node.js Dependencies
-import {
-  afterEach,
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
 
@@ -13,189 +9,59 @@ import { BINARY_KIND } from "@jolly-pixel/asset-server";
 // Import Internal Dependencies
 import { mountStandalone } from "#src/boot/mountStandalone.ts";
 import { DEBUG_HANDLE } from "#src/boot/StandaloneEditor.ts";
-import type { HostLogger } from "#src/debug/readDebugLogger.ts";
+import { IDENTITY_STORAGE_KEY } from "#src/connection/server.ts";
+import type { EditorDefinition, EditorHandle } from "#src/contract/EditorDefinition.ts";
+import type { EditorLaunch } from "#src/launch/EditorLaunch.ts";
 import { LaunchNotFoundError } from "#src/launch/errors/LaunchNotFoundError.ts";
 import { EditorRuntime } from "#src/runtime/EditorRuntime.ts";
-import { editorHandle } from "../helpers/editorHandle.ts";
-import {
-  captureLogs,
-  silentLogger
-} from "../helpers/logs.ts";
+import { captureLogs } from "../helpers/logs.ts";
+import { fakeShell } from "../helpers/shell.ts";
 import {
   ASSET_ID,
-  definition,
+  OTHER_ASSET_ID,
+  StandalonePage,
   editorState,
-  offlineOptions,
-  openServer,
-  resetStandalonePage,
-  trackedConnection
+  launching,
+  resetStandalonePage
 } from "../helpers/standalone.ts";
 
-describe("mountStandalone", () => {
-  afterEach(resetStandalonePage);
+function debugHandles(): unknown[] {
+  return [DEBUG_HANDLE, "hostTestHandle"].map((name) => Reflect.get(globalThis, name));
+}
 
-  test("rejects before any session when no launch source names a target", async() => {
-    let mounted = false;
-    const editor = definition(() => {
-      mounted = true;
-
-      return Promise.reject(new Error("unreachable"));
-    });
-
-    await assert.rejects(
-      mountStandalone(editor, {
-        sources: [{ read: () => Promise.resolve(undefined) }],
-        logger: silentLogger()
-      }),
-      LaunchNotFoundError
-    );
-    assert.equal(mounted, false);
-    assert.equal(editorState(), "failed");
-  });
-
-  test("walks booting to ready and publishes the handle once ready", async() => {
-    const server = await openServer();
+describe("mountStandalone boot", () => {
+  test("walks booting to ready and publishes the handle once ready, in dev only", async(t) => {
+    const page = await StandalonePage.open(t);
     const ready = Promise.withResolvers<void>();
-    const mounted = Promise.withResolvers<void>();
+    const options = { debugHandle: "hostTestHandle" };
 
-    let shell: unknown = "unset";
-    const pending = mountStandalone(definition((context) => {
-      shell = context.shell;
-      mounted.resolve();
-
-      return Promise.resolve(editorHandle(context.session, ready.promise));
-    }), {
-      ...offlineOptions(server),
-      dev: true,
-      debugHandle: "hostTestHandle"
+    const pending = page.mount({ ...options, dev: true }, () => {
+      return { ready: ready.promise };
     });
-    assert.equal(editorState(), "booting");
-
-    await mounted.promise;
+    while (page.contexts.length === 0) {
+      assert.equal(editorState(), "booting");
+      await setImmediate();
+    }
     await setImmediate();
     assert.equal(editorState(), "booting");
-    assert.equal(Reflect.get(globalThis, DEBUG_HANDLE), undefined);
+    assert.deepEqual(debugHandles(), [undefined, undefined]);
 
     ready.resolve();
-    const editor = await pending;
-    try {
-      assert.equal(editorState(), "ready");
-      assert.equal(Reflect.get(globalThis, DEBUG_HANDLE), editor.handle);
-      assert.equal(Reflect.get(globalThis, "hostTestHandle"), editor.handle);
-      assert.equal(shell, null);
-    }
-    finally {
-      editor.dispose();
-      await server.close();
-    }
-  });
-
-  test("publishes no handle outside dev", async() => {
-    const server = await openServer();
-
-    const editor = await mountStandalone(definition(
-      (context) => Promise.resolve(editorHandle(context.session))
-    ), {
-      ...offlineOptions(server),
-      debugHandle: "hostTestHandle"
-    });
-
+    const { handle } = await pending;
     assert.equal(editorState(), "ready");
-    assert.equal(Reflect.get(globalThis, DEBUG_HANDLE), undefined);
-    assert.equal(Reflect.get(globalThis, "hostTestHandle"), undefined);
+    assert.deepEqual(debugHandles(), [handle, handle]);
+    assert.equal(page.contexts[0].shell, null);
 
-    editor.dispose();
-    await server.close();
+    resetStandalonePage();
+    await page.mount(options);
+    assert.deepEqual(debugHandles(), [undefined, undefined]);
   });
 
-  test("a page kept in the back/forward cache leaves its rooms and reloads when restored", async(t) => {
-    const server = await openServer();
-    const reload = t.mock.method(location, "reload", () => undefined);
-    let disposed = 0;
-    let destroyed = false;
-    await mountStandalone(definition((context) => Promise.resolve({
-      ...editorHandle(context.session),
-      dispose: () => {
-        disposed++;
-      }
-    })), {
-      ...offlineOptions(server),
-      connect: () => trackedConnection(server, () => {
-        destroyed = true;
-      })
-    });
+  test("traces each boot step in order", async(t) => {
+    const page = await StandalonePage.open(t);
+    const { logger, lines, metas } = captureLogs(["host.boot", "host.session"]);
 
-    window.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: true }));
-    window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
-    await setImmediate();
-
-    assert.equal(disposed, 1);
-    assert.equal(destroyed, true);
-    assert.ok(reload.mock.callCount() >= 1);
-    await server.close();
-  });
-
-  test("marks the page failed when mount throws", async() => {
-    const server = await openServer();
-
-    await assert.rejects(
-      mountStandalone(definition(
-        () => Promise.reject(new Error("mount failed"))
-      ), offlineOptions(server)),
-      /mount failed/
-    );
-    assert.equal(editorState(), "failed");
-
-    await server.close();
-  });
-
-  test("disposes the handle and fails when ready rejects", async() => {
-    const server = await openServer();
-    let disposed = false;
-
-    await assert.rejects(
-      mountStandalone(definition((context) => {
-        const handle = editorHandle(
-          context.session,
-          Promise.reject(new Error("scene failed"))
-        );
-
-        return Promise.resolve({
-          ...handle,
-          dispose: () => {
-            disposed = true;
-            handle.dispose();
-          }
-        });
-      }), {
-        ...offlineOptions(server),
-        dev: true
-      }),
-      /scene failed/
-    );
-    assert.equal(disposed, true);
-    assert.equal(editorState(), "failed");
-    assert.equal(Reflect.get(globalThis, DEBUG_HANDLE), undefined);
-
-    await server.close();
-  });
-
-  test("traces each boot step in order", async() => {
-    const server = await openServer();
-    const { logger, lines, metas } = captureLogs([
-      "host.boot",
-      "host.session"
-    ]);
-
-    let editorLogger: HostLogger | undefined;
-    const editor = await mountStandalone(definition((context) => {
-      editorLogger = context.logger;
-
-      return Promise.resolve(editorHandle(context.session));
-    }), {
-      ...offlineOptions(server),
-      logger
-    });
+    await page.mount({ logger });
 
     assert.deepEqual(lines, [
       "[DEBUG] [host.boot] state booting",
@@ -215,69 +81,144 @@ describe("mountStandalone", () => {
       "[DEBUG] [host.boot] ready done",
       "[DEBUG] [host.boot] state ready"
     ]);
-    assert.deepEqual(metas[lines.indexOf(
-      "[DEBUG] [host.session] target started"
-    )], {
+    assert.deepEqual(metas[lines.indexOf("[DEBUG] [host.session] target started")], {
       kind: BINARY_KIND,
       id: ASSET_ID
     });
-    assert.equal(editorLogger?.namespace, "editor");
-
-    editor.dispose();
-    await server.close();
+    assert.equal(page.contexts[0].logger.namespace, "editor");
   });
 
-  test("names the boot step that failed", async() => {
-    const server = await openServer();
-    const { logger, lines, metas } = captureLogs(["host.boot"]);
-    const error = new Error("mount failed");
+  test("rejects before any session when no launch source names a target", async(t) => {
+    const page = await StandalonePage.open(t);
 
-    await assert.rejects(
-      mountStandalone(definition(() => Promise.reject(error)), {
-        ...offlineOptions(server),
-        logger
-      }),
-      error
-    );
-    assert.deepEqual(lines.slice(-2), [
-      "[ERROR] [host.boot] mount failed",
-      "[DEBUG] [host.boot] state failed"
-    ]);
-    assert.equal(metas.at(-2)?.error, error);
-
-    await server.close();
-  });
-
-  test("disposes the session when the declared runtime cannot be created", async() => {
-    const server = await openServer();
-    let mounted = false;
-    let destroyed = false;
-
-    await assert.rejects(
-      mountStandalone({
-        accepts: BINARY_KIND,
-        identity: { title: "never prompted" },
-        kinds: [],
-        createRuntime: (logger) => EditorRuntime.create("#missing-canvas", {
-          logger
-        }),
-        mount: () => {
-          mounted = true;
-
-          return Promise.reject(new Error("unreachable"));
-        }
-      }, {
-        ...offlineOptions(server),
-        connect: () => trackedConnection(server, () => {
-          destroyed = true;
-        })
-      }),
-      /missing-canvas/
-    );
-    assert.equal(mounted, false);
-    assert.equal(destroyed, true);
+    await assert.rejects(page.mount({ sources: [] }), LaunchNotFoundError);
+    assert.deepEqual([page.connections, page.contexts.length], [0, 0]);
     assert.equal(editorState(), "failed");
+  });
 
-    await server.close();
+  test("a failed step is named and releases the session, the handle and the page", async(t) => {
+    const error = new Error("boot failed");
+    const failures: [
+      step: string,
+      disposed: string[],
+      (page: StandalonePage) => EditorDefinition<EditorHandle>
+    ][] = [
+      ["mount", [], (page) => page.definition(() => {
+        throw error;
+      })],
+      ["mount", [], (page) => {
+        return {
+          ...page.definition(),
+          createRuntime: () => EditorRuntime.create("#missing-canvas")
+        };
+      }],
+      ["ready", [ASSET_ID], (page) => page.definition(() => {
+        return { ready: Promise.reject(error) };
+      })]
+    ];
+    for (const [step, disposed, define] of failures) {
+      const page = await StandalonePage.open(t);
+      const { logger, lines, metas } = captureLogs(["host.boot"]);
+      const thrown: unknown[] = [];
+
+      await mountStandalone(define(page), {
+        sources: launching(ASSET_ID),
+        connect: page.connect,
+        dev: true,
+        logger
+      }).catch((reason: unknown) => thrown.push(reason));
+      await setImmediate();
+
+      assert.match(String(thrown[0]), /boot failed|missing-canvas/);
+      assert.deepEqual(lines.slice(-2), [
+        `[ERROR] [host.boot] ${step} failed`,
+        "[DEBUG] [host.boot] state failed"
+      ]);
+      assert.equal(metas.at(-2)?.error, thrown[0]);
+      assert.deepEqual(page.disposed, disposed, step);
+      assert.equal(page.destroyed, 1, step);
+      assert.equal(editorState(), "failed");
+      assert.deepEqual(debugHandles(), [undefined, undefined]);
+      assert.equal(document.querySelector("jolly-console"), null);
+    }
+  });
+
+  test("a page kept in the back/forward cache leaves its rooms and reloads when restored", async(t) => {
+    const page = await StandalonePage.open(t);
+    const reload = t.mock.method(location, "reload", () => undefined);
+    await page.mount();
+
+    window.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: true }));
+    window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    await setImmediate();
+
+    assert.deepEqual(page.disposed, [ASSET_ID]);
+    assert.equal(page.destroyed, 1);
+    assert.ok(reload.mock.callCount() >= 1);
+  });
+
+  test("hands the editor the console mounted on the page, unless a shell framed it", async(t) => {
+    const page = await StandalonePage.open(t);
+    await page.mount({ sources: launching(ASSET_ID, fakeShell().shell) });
+    await page.mount();
+    const [framed, { commands }] = page.contexts;
+
+    const opened = Promise.withResolvers<void>();
+    commands.subscribe("opened", opened.resolve);
+    framed.commands.open();
+    commands.open();
+    await opened.promise;
+
+    const elements = document.querySelectorAll("jolly-console");
+    assert.equal(elements.length, 1);
+    assert.equal(elements[0].console, commands);
+    for (const name of ["theme", "density"]) {
+      assert.notEqual(commands.registry.resolveVariable(name), undefined);
+      assert.equal(framed.commands.registry.resolveVariable(name), undefined);
+    }
+  });
+});
+
+describe("mountStandalone page query", () => {
+  test("stores the username query param as the identity in dev only", async(t) => {
+    const page = await StandalonePage.open(t);
+    window.history.replaceState(null, "", "/?username=Ada");
+
+    for (const [dev, stored] of [[false, null], [true, "Ada"]] as const) {
+      await page.mount({ dev });
+      assert.equal(sessionStorage.getItem(IDENTITY_STORAGE_KEY), stored);
+    }
+  });
+
+  test("opens the query target while the launch is read, keeping the connection for another", async(t) => {
+    for (const target of [ASSET_ID, OTHER_ASSET_ID]) {
+      const page = await StandalonePage.open(t);
+      window.history.replaceState(null, "", `/?target=${ASSET_ID}`);
+      const launch = Promise.withResolvers<EditorLaunch | undefined>();
+
+      const mounting = page.mount({
+        sources: [{ read: () => launch.promise }]
+      });
+      await setImmediate();
+      assert.equal(page.connections, 1);
+      launch.resolve(await launching(target)[0].read());
+      const { session } = (await mounting).handle;
+      await setImmediate();
+
+      assert.equal(session.target.record.id, target);
+      assert.equal(session.assets.has(ASSET_ID), target === ASSET_ID);
+      assert.equal(page.connections, 1);
+    }
+  });
+
+  test("views the tag of the page URL only for the target it names", async(t) => {
+    const page = await StandalonePage.open(t);
+
+    for (const target of [ASSET_ID, OTHER_ASSET_ID]) {
+      window.history.replaceState(null, "", `/?target=${target}&tag=v1`);
+      await page.mount();
+    }
+
+    assert.deepEqual(page.contexts.map(({ launch }) => launch.tag), ["v1", null]);
   });
 });

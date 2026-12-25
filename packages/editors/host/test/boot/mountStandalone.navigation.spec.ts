@@ -1,113 +1,129 @@
 // Import Node.js Dependencies
-import {
-  afterEach,
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate } from "node:timers/promises";
+
+// Import Third-party Dependencies
+import type { Runtime } from "@jolly-pixel/backend.three";
 
 // Import Internal Dependencies
-import type { EditorContext } from "#src/contract/EditorDefinition.ts";
-import { mountStandalone } from "#src/boot/mountStandalone.ts";
-import type { OfflineServer } from "#src/offline/server/OfflineServer.ts";
+import { StandaloneEditor } from "#src/boot/StandaloneEditor.ts";
 import { CAMERA_PREFERENCES } from "#src/preferences/hostPreferences.ts";
-import { editorHandle } from "../helpers/editorHandle.ts";
+import { PeerFollow } from "#src/shell/PeerFollow.ts";
+import { EditorVisibility } from "#src/viewport/EditorVisibility.ts";
+import { silentLogger } from "../helpers/logs.ts";
+import { fakeShell } from "../helpers/shell.ts";
 import {
   ASSET_ID,
   OTHER_ASSET_ID,
-  definition,
+  StandalonePage,
   editorState,
-  offlineOptions,
-  openServer,
-  resetStandalonePage
+  launching,
+  untilReady
 } from "../helpers/standalone.ts";
 
-async function mountTracked(
-  server: OfflineServer
-) {
-  const contexts: EditorContext[] = [];
-  const disposed: string[] = [];
-  let connections = 0;
-  const editor = await mountStandalone(definition((context) => {
-    contexts.push(context);
-    const target = context.session.target.record.id;
-
-    return Promise.resolve({
-      ...editorHandle(context.session),
-      dispose: () => {
-        disposed.push(target);
-      }
-    });
-  }), {
-    ...offlineOptions(server),
-    connect: () => {
-      connections++;
-
-      return server.connect();
-    }
-  });
-
-  return {
-    editor,
-    contexts,
-    disposed,
-    connections: () => connections
-  };
-}
-
-function queriedTarget(): string | null {
-  return new URL(location.href).searchParams.get("target");
-}
-
-async function untilReady(): Promise<void> {
-  do {
-    await setImmediate();
-  } while (editorState() !== "ready");
-}
-
 describe("mountStandalone navigation", () => {
-  afterEach(resetStandalonePage);
+  test("opening another target remounts the editor on the same connection and follows history", async(t) => {
+    const page = await StandalonePage.open(t);
+    const editor = await page.mount();
+    const seen: string[] = [];
+    page.contexts[0].preferences.subscribe((scope) => seen.push(`first ${scope}`));
 
-  test("opening another target remounts the editor on the same connection and follows history", async() => {
-    const server = await openServer();
-    const { editor, contexts, disposed, connections } = await mountTracked(
-      server
-    );
+    await page.contexts[0].toolbar.targets?.open(OTHER_ASSET_ID);
 
-    await contexts[0].toolbar.targets?.open(OTHER_ASSET_ID);
-
-    assert.deepEqual(disposed, [ASSET_ID]);
+    assert.deepEqual(page.disposed, [ASSET_ID]);
     assert.equal(editor.handle.session.target.record.id, OTHER_ASSET_ID);
     assert.equal(editor.handle.session.assets.has(ASSET_ID), false);
-    assert.equal(connections(), 1);
-    assert.equal(queriedTarget(), OTHER_ASSET_ID);
+    assert.equal(page.connections, 1);
+    assert.equal(new URL(location.href).searchParams.get("target"), OTHER_ASSET_ID);
     assert.equal(editorState(), "ready");
+
+    const { preferences } = page.contexts[1];
+    preferences.subscribe((scope) => seen.push(`second ${scope}`));
+    preferences.assign(CAMERA_PREFERENCES, "invertY", true);
+    assert.deepEqual(seen, [`second ${CAMERA_PREFERENCES.name}`]);
 
     window.history.replaceState(null, "", `/?target=${ASSET_ID}`);
     window.dispatchEvent(new Event("popstate"));
     await untilReady();
 
     assert.equal(editor.handle.session.target.record.id, ASSET_ID);
-    assert.deepEqual(disposed, [ASSET_ID, OTHER_ASSET_ID]);
+    assert.deepEqual(page.disposed, [ASSET_ID, OTHER_ASSET_ID]);
+  });
+});
 
-    editor.dispose();
-    await server.close();
+describe("mountStandalone under a shell", () => {
+  test("a retried mount reports each editor state once, then unsaved changes", async(t) => {
+    const page = await StandalonePage.open(t);
+    const { shell, posted } = fakeShell();
+    window.history.replaceState(null, "", `/?target=${ASSET_ID}`);
+    const sources = launching(ASSET_ID, shell);
+    const editor = new StandaloneEditor(page.definition(), silentLogger());
+    page.own(editor);
+
+    await assert.rejects(
+      editor.mount({
+        sources,
+        connect: () => Promise.reject(new Error("server down"))
+      }),
+      /server down/
+    );
+    posted.length = 0;
+    await editor.mount({ sources, connect: page.connect });
+    editor.handle.session.assets.emit("unsaved", true);
+
+    assert.deepEqual(posted, [
+      { type: "jolly-editor-state", state: "booting" },
+      { type: "jolly-editor-state", state: "ready" },
+      { type: "jolly-unsaved", unsaved: true }
+    ]);
   });
 
-  test("a switch stops what the previous editor watched through its preferences", async() => {
-    const server = await openServer();
-    const { editor, contexts } = await mountTracked(server);
-    const seen: string[] = [];
-    contexts[0].preferences.subscribe((scope) => seen.push(`first ${scope}`));
+  test("follows the project, visibility, person and version the shell pushes", async(t) => {
+    const page = await StandalonePage.open(t);
+    const layers = { render: [], collision: [] };
+    function project(
+      regions: string
+    ) {
+      return {
+        layers,
+        runtimeOptions: { voxelmap: { regions } }
+      };
+    }
+    const { shell, push } = fakeShell({ project: project("y") });
+    let frames = 0;
+    const world = {
+      context: { runtimeOptions: undefined },
+      invalidate: () => {
+        frames++;
+      }
+    };
+    await page.mount({ sources: launching(ASSET_ID, shell) }, () => {
+      return {
+        runtime: {
+          world,
+          compiledFrame: () => Promise.resolve()
+        } as unknown as Runtime
+      };
+    });
 
-    await contexts[0].toolbar.targets?.open(OTHER_ASSET_ID);
-    contexts[1].preferences.subscribe((scope) => seen.push(`second ${scope}`));
-    contexts[1].preferences.assign(CAMERA_PREFERENCES, "invertY", true);
+    assert.deepEqual(world.context.runtimeOptions, project("y").runtimeOptions);
+    push({ type: "jolly-project", project: project("xy") });
+    assert.deepEqual(world.context.runtimeOptions, project("xy").runtimeOptions);
+    assert.equal(frames, 2);
 
-    assert.deepEqual(seen, [`second ${CAMERA_PREFERENCES.name}`]);
+    const joined: string[] = [];
+    PeerFollow.page.onJoin((personId) => joined.push(personId), t.signal);
+    push({ type: "jolly-join-peer", personId: "bob" });
+    push({ type: "jolly-visibility", visible: false });
+    push({ type: "jolly-follow-peer", personId: "ada" });
+    assert.deepEqual(joined, ["bob"]);
+    assert.equal(EditorVisibility.page.shown, false);
+    assert.equal(PeerFollow.page.personId, "ada");
+    push({ type: "jolly-visibility", visible: true });
+    push({ type: "jolly-follow-peer", personId: null });
 
-    editor.dispose();
-    await server.close();
+    push({ type: "jolly-view", tag: "v1" });
+    await untilReady();
+    assert.deepEqual(page.contexts.map(({ launch }) => launch.tag), [null, "v1"]);
   });
 });

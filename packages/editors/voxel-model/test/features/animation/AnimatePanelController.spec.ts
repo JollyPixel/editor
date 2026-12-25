@@ -2,288 +2,259 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import type { MenuSession } from "@jolly-pixel/ui";
-
 // Import Internal Dependencies
-import { animationKey } from "#src/state/index.ts";
 import { ANIMATION_LIBRARY } from "#src/features/history/index.ts";
+import { animationKey } from "#src/state/index.ts";
+import { BOB } from "../../fixtures/peers.ts";
 import {
   MENU_POINT,
-  clipLabels,
-  createPanelHarness,
   createSetSource,
-  createSharedSetSource
-} from "./panelHarness.ts";
+  menuStates
+} from "./fixtures.ts";
+import { createPanelHarness } from "./panelHarness.ts";
+
+function createSharedClip() {
+  const harness = createPanelHarness();
+  harness.animations.link("shared");
+  const document = harness.source.document("shared");
+  document.addClip({ id: "wave", name: "Wave" });
+  harness.animationFocus.focusClip("shared", "wave");
+
+  return { ...harness, sharedSet: document };
+}
 
 describe("AnimatePanelController", () => {
   test("badges a clip row with the peers who have it open", () => {
-    const { controller, animations, presence } = createPanelHarness();
-    animations.link("shared");
-    const sharedSet = animations.set("shared");
-    assert.ok(sharedSet);
-    const clipId = sharedSet.document.addClip({ name: "Wave" });
-    assert.ok(clipId !== null);
-    const peer = { clientId: "bob", displayName: "Bob", color: "#ff0000" };
-    const clip = animationKey("shared", clipId);
-    function badges() {
-      return controller.state.sharedSets[0].children?.[0]?.badges;
-    }
+    const { controller, presence, row } = createSharedClip();
+    const clip = animationKey("shared", "wave");
 
-    presence.animateCursors = [{ peer, cursor: { clip, tick: 0, keys: [] } }];
+    presence.animateCursors = [{ peer: BOB, cursor: { clip, tick: 0, keys: [] } }];
     const { state } = controller;
-    assert.deepEqual(badges(), [{ color: "#ff0000", title: "Bob" }]);
-
-    presence.animateCursors = [{ peer, cursor: { clip, tick: 6000, keys: [] } }];
+    assert.deepEqual(row("Wave").badges, [{ color: "#ff0000", title: "Bob" }]);
+    presence.animateCursors = [{ peer: BOB, cursor: { clip, tick: 6000, keys: [] } }];
     assert.equal(controller.state, state, "a moving playhead leaves the rows alone");
-
     presence.animateCursors = [];
-    assert.deepEqual(badges(), []);
+    assert.deepEqual(row("Wave").badges, []);
   });
 
-  test("falls back to the set and names the peer who deleted the open clip", () => {
-    const { controller, animations, animationFocus, presence } = createPanelHarness();
-    animations.link("shared");
-    const sharedSet = animations.set("shared");
-    assert.ok(sharedSet);
-    const { document } = sharedSet;
-    const clipId = document.addClip({ name: "Wave" });
-    assert.ok(clipId !== null);
-    animationFocus.focusClip("shared", clipId);
-    presence.peers = [{ clientId: "bob", displayName: "Bob", color: "#ff0000" }];
+  test("falls back to the set and names the peer who deleted the open clip, until the focus moves", () => {
+    const { controller, animationFocus, presence, sharedSet } = createSharedClip();
+    sharedSet.addClip({ id: "other", name: "Other" });
+    sharedSet.applyRemote({ action: "clip-removed", id: "other" }, "bob");
+    assert.deepEqual(animationFocus.focus, { setId: "shared", clipId: "wave" });
 
-    document.applyRemote({ action: "clip-removed", id: clipId }, "bob");
-
+    sharedSet.applyRemote({ action: "clip-removed", id: "wave" }, "bob");
     assert.deepEqual(animationFocus.focus, { setId: "shared", clipId: null });
+    assert.equal(controller.state.notice, "A peer deleted the clip you had open.");
+    presence.peers = [BOB];
     assert.equal(controller.state.notice, "Bob deleted the clip you had open.");
-
-    controller.handleSelect(new CustomEvent("jolly-select", {
-      detail: {
-        selected: [animationKey("shared")],
-        id: animationKey("shared")
-      }
-    }));
+    const id = animationKey("shared");
+    controller.handleSelect(new CustomEvent("jolly-select", { detail: { selected: [id], id } }));
     assert.equal(controller.state.notice, null, "picking the set it fell back to clears the notice");
 
-    document.addClip({ id: "again", name: "Again" });
+    sharedSet.addClip({ id: "again", name: "Again" });
     animationFocus.focusClip("shared", "again");
-    document.applyRemote({ action: "clip-removed", id: "again" }, "bob");
+    sharedSet.applyRemote({ action: "clip-removed", id: "again" }, "bob");
     animationFocus.focusSet(null);
-    assert.equal(controller.state.notice, null);
-
     animationFocus.focusSet("shared");
     assert.equal(controller.state.notice, null, "coming back to the set does not bring the notice back");
   });
 
-  test("names the peer who deleted the open clip once the roster knows them", () => {
-    const { controller, animations, animationFocus, presence } = createPanelHarness();
-    animations.link("shared");
-    const sharedSet = animations.set("shared");
-    assert.ok(sharedSet);
-    const { document } = sharedSet;
-    const clipId = document.addClip({ name: "Wave" });
-    assert.ok(clipId !== null);
-    animationFocus.focusClip("shared", clipId);
-
-    document.applyRemote({ action: "clip-removed", id: clipId }, "bob");
-    assert.equal(controller.state.notice, "A peer deleted the clip you had open.");
-
-    presence.peers = [{ clientId: "bob", displayName: "Bob", color: "#ff0000" }];
-    assert.equal(controller.state.notice, "Bob deleted the clip you had open.");
-  });
-
-  test("a new clip of the model goes to its own set, even with a shared set focused", async() => {
-    const { controller, animations, pick, names } = createPanelHarness();
-    assert.ok(controller.actions);
-    controller.actions.linkSet(MENU_POINT);
+  test("a new clip goes to the model's own set, or to the shared set picked from the menu", async() => {
+    const {
+      controller, actions, animations, animationFocus, calls, names, pick, sectionAction,
+      ownLabels, sharedLabels
+    } = createPanelHarness();
+    actions.newSharedClip(MENU_POINT);
+    await assert.rejects(pick("In Humanoid"), /no "In Humanoid"/);
+    await sectionAction("shared", "Link set…");
     await pick("Humanoid");
+    assert.equal(controller.state.set?.id, "shared");
+
     names.push("Idle");
+    await sectionAction("own", "New Clip…");
+    assert.equal(controller.state.set?.id, animations.ownSet()?.id);
+    assert.equal(controller.state.clip?.clip.name, "Idle");
+    assert.deepEqual([ownLabels(), sharedLabels(), controller.state.canShare], [["Idle"], [], true]);
 
-    await controller.actions.newClip(null);
-
-    const { set, clip, ownClips, sharedSets, canShare } = controller.state;
-    assert.equal(set?.id, animations.ownSet()?.id);
-    assert.equal(clip?.clip.name, "Idle");
-    assert.deepEqual(clipLabels(ownClips), ["Idle"]);
-    assert.deepEqual(sharedSets[0].children, []);
-    assert.equal(canShare, true);
+    actions.newSharedClip(MENU_POINT);
+    await pick("In Humanoid");
+    assert.equal(calls.prompts.at(-1)?.heading, "New Clip in Humanoid");
+    assert.deepEqual([ownLabels(), sharedLabels()], [["Idle"], ["Clip 1"]]);
+    assert.equal(controller.state.sharedSets[0].children?.[0].detail, "1.0s");
+    assert.deepEqual(animationFocus.focus, { setId: "shared", clipId: controller.state.clip?.clip.id });
   });
 
-  test("a new clip in a shared set goes there, picked from the set menu", async() => {
-    const { controller, animationFocus, pick, prompts } = createPanelHarness();
-    assert.ok(controller.actions);
-    controller.actions.linkSet(MENU_POINT);
-    await pick("Humanoid");
+  test("selects a clip row, and opens or closes a set's row", () => {
+    const { controller, animationFocus, row } = createSharedClip();
+    const clip = row("Wave").id;
+    const id = row("Humanoid").id;
+    animationFocus.focusSet(null);
 
-    controller.actions.newSharedClip(MENU_POINT);
-    await pick("In Humanoid");
-
-    const { set, clip, sharedSets, ownClips } = controller.state;
-    assert.equal(prompts.at(-1)?.heading, "New Clip in Humanoid");
-    assert.equal(set?.id, "shared");
-    assert.deepEqual(animationFocus.focus, { setId: "shared", clipId: clip?.clip.id });
-    assert.deepEqual(
-      sharedSets[0].children?.map(({ label, detail }) => [label, detail]),
-      [["Clip 1", "1.0s"]]
-    );
-    assert.deepEqual(ownClips, []);
+    controller.handleSelect(new CustomEvent("jolly-select", { detail: { selected: [clip], id: clip } }));
+    assert.deepEqual(animationFocus.focus, { setId: "shared", clipId: "wave" });
+    for (const expanded of [true, false]) {
+      controller.handleToggleExpand(new CustomEvent("jolly-toggle-expand", { detail: { id, expanded } }));
+      assert.equal(controller.state.expanded.includes(id), expanded);
+    }
   });
 
   test("refuses a clip name its target already has, ignoring case and spaces", async() => {
-    const { controller, prompts, names } = createPanelHarness();
-    names.push("Walk");
-    assert.ok(controller.actions);
-    await controller.actions.newClip(null);
+    const { controller, calls, addClips, rowAction, row, ownLabels } = createPanelHarness();
+    await addClips(null, "Walk", "Run");
+    const [, { defaultName, validate }] = calls.prompts;
+    const taken = "A clip named \"walk\" already exists in this model";
+    assert.equal(defaultName, "Clip 1");
+    assert.deepEqual([validate?.(" walk "), validate?.("Jump")], [taken, null]);
 
-    await controller.actions.newClip(null);
-    const [, second] = prompts;
+    const { id } = row("Run");
+    assert.equal(controller.validateRename({ id, name: "walk" }), taken);
+    assert.equal(controller.validateRename({ id, name: "RUN" }), null);
+    controller.renameFocused("walk");
+    assert.equal(controller.state.error, taken);
+    controller.renameFocused(" Sprint ");
+    assert.equal(controller.state.error, null);
+    assert.deepEqual(ownLabels(), ["Walk", "Sprint"]);
 
-    assert.equal(second.defaultName, "Clip 1");
-    assert.equal(second.validate?.(" walk "), "A clip named \"walk\" already exists in this model");
-    assert.equal(second.validate?.("Run"), null);
+    controller.handleRename(new CustomEvent("jolly-rename", { detail: { id, name: "Jump" } }));
+    assert.deepEqual(ownLabels(), ["Walk", "Jump"]);
+    await rowAction("Jump", "Rename");
+    assert.deepEqual(calls.renames, [id]);
   });
 
-  test("an inline rename refuses a name another clip of its set has", async() => {
-    const { controller, names } = createPanelHarness();
-    names.push("Walk", "Run");
-    assert.ok(controller.actions);
-    await controller.actions.newClip(null);
-    await controller.actions.newClip(null);
-    const [walk, run] = controller.state.ownClips;
+  test("deleting a clip asks first, warns when models share it, and keeps the model's own set", async() => {
+    const { controller, animations, dialogs, calls, addClips, rowAction, ownLabels } = createPanelHarness();
+    animations.link("shared");
+    await addClips("shared", "Wave");
+    await addClips(null, "Idle");
 
-    assert.match(controller.validateRename({ id: run.id, name: "WALK" }) ?? "", /already exists/);
-    assert.equal(controller.validateRename({ id: walk.id, name: "walk" }), null);
-  });
-
-  test("deleting the focused clip asks first and keeps the model's own set", async() => {
-    const { controller, deletes, animations } = createPanelHarness();
-    assert.ok(controller.actions);
-    await controller.actions.newClip(null);
-
+    dialogs.confirmDelete = false;
     await controller.deleteFocused();
+    assert.deepEqual(ownLabels(), ["Idle"]);
+    dialogs.confirmDelete = true;
+    await controller.deleteFocused();
+    await rowAction("Wave", "Delete");
 
-    assert.deepEqual(deletes, ["Delete Clip"]);
-    assert.equal(controller.state.set, null);
+    const context = { heading: "Delete Clip", hasChildren: false };
+    assert.deepEqual(calls.deletes, [
+      context,
+      context,
+      { ...context, message: "\"Wave\" is deleted for the 3 models using \"Humanoid\"." }
+    ]);
+    assert.deepEqual([controller.state.clip, controller.state.canShare], [null, false]);
     assert.equal(animations.ownSet()?.document.set.size, 0);
-    assert.equal(controller.state.canShare, false);
   });
 
-  test("unlinks a shared set from its row menu", async() => {
-    const { controller, animations, pick, rowAction } = createPanelHarness();
-    assert.ok(controller.actions);
-    controller.actions.linkSet(MENU_POINT);
-    await pick("Humanoid");
+  test("a shared set's menus rename, export, import and unlink it", async() => {
+    const {
+      controller, animations, names, calls, addClips, rowAction, sectionAction, source
+    } = createSharedClip();
 
-    await rowAction("Humanoid", "Unlink from this model");
-
-    assert.deepEqual(animations.sets(), []);
-    assert.equal(controller.state.set, null);
-  });
-
-  test("exports a shared set from its row menu and imports one from the shared section", async() => {
-    const { controller, archiveCalls, pick, rowAction, sectionAction } = createPanelHarness();
-    assert.ok(controller.actions);
-    controller.actions.linkSet(MENU_POINT);
-    await pick("Humanoid");
-
-    await rowAction("Humanoid", "Export…");
+    names.push(null, "Humans");
+    await rowAction("Humanoid", "Rename…");
+    assert.equal(source.records()[0].name, "Humanoid");
+    await rowAction("Humanoid", "Rename…");
+    assert.equal(source.records()[0].name, "Humans");
+    source.notify();
+    await rowAction("Humans", "Export…");
     await sectionAction("shared", "Import set…");
+    assert.deepEqual(calls.archives, ["export shared", "import voxelanimation"]);
 
-    assert.deepEqual(archiveCalls, ["export shared", "import voxelanimation"]);
+    await addClips(null, "Idle");
+    await rowAction("Humans", "Unlink from this model");
+    assert.deepEqual(animations.sets().map(({ own }) => own), [true]);
+    assert.equal(controller.state.clip?.clip.name, "Idle", "another set's clip stays open");
   });
 
-  test("shares the own clips as a named set", async() => {
-    const { controller, names } = createPanelHarness();
-    assert.ok(controller.actions);
-    await controller.actions.newClip(null);
-    names.push("Run");
+  test("shares the own clips as a named set, unless dismissed", async() => {
+    const { controller, actions, names, calls, addClips, sectionAction, ownLabels } = createPanelHarness();
+    await actions.shareOwnSet();
+    assert.deepEqual(calls.prompts, [], "there is nothing to share");
+    await addClips(null, "Idle");
 
-    await controller.actions.shareOwnSet();
+    names.push(null, "Run");
+    await sectionAction("own", "Share as set…");
+    assert.deepEqual(ownLabels(), ["Idle"]);
+    await sectionAction("own", "Share as set…");
 
-    const { ownClips, sharedSets, canShare } = controller.state;
-    assert.deepEqual(ownClips, []);
+    const { sharedSets, canShare } = controller.state;
+    assert.deepEqual(ownLabels(), []);
     assert.deepEqual(sharedSets.map(({ label, children }) => [label, children?.length]), [["Run", 1]]);
     assert.equal(canShare, false);
   });
 
-  test("changes the length in frames and keeps the duration when the fps changes", async() => {
-    const { controller } = createPanelHarness();
-    assert.ok(controller.actions);
-    await controller.actions.newClip(null);
+  test("changes clip settings in the clip's history, keeping the duration when the fps changes", async() => {
+    const { controller, history, addClips } = createPanelHarness();
+    await addClips(null, "Idle");
+    const { clip } = controller.state;
+    assert.ok(clip);
+    const scope = animationKey(clip.setId, clip.clip.id);
+    const setSteps = history.state(ANIMATION_LIBRARY).undoCount;
+
+    controller.changeClip({ loop: !clip.clip.loop });
+    assert.equal(history.state(scope).undoCount, 1);
+    assert.equal(history.state(ANIMATION_LIBRARY).undoCount, setSteps);
+    assert.equal(history.undo(scope), true);
+    assert.equal(controller.state.clip?.clip.loop, clip.clip.loop);
 
     controller.changeFrames(48);
+    controller.changeFrames(0);
+    controller.changeFrames(1.5);
     assert.equal(controller.state.clip?.frames, 48);
-
     controller.changeClip({ fps: 12 });
     assert.equal(controller.state.clip?.frames, 24);
   });
 
-  test("files clip settings in the clip's history, not its set's", async() => {
-    const { controller, history } = createPanelHarness();
-    assert.ok(controller.actions);
-    await controller.actions.newClip(null);
-    assert.ok(controller.state.clip);
-    const { setId, clip } = controller.state.clip;
-    const clipScope = animationKey(setId, clip.id);
-    const setSteps = history.state(ANIMATION_LIBRARY).undoCount;
-
-    controller.changeClip({ loop: !clip.loop });
-
-    assert.equal(history.state(clipScope).undoCount, 1);
-    assert.equal(history.state(ANIMATION_LIBRARY).undoCount, setSteps);
-    assert.equal(history.undo(clipScope), true);
-    assert.equal(controller.state.clip?.clip.loop, clip.loop);
-  });
-
-  test("greys out New set, set Rename and Share once the role loses the catalog rights", async() => {
-    const source = createSharedSetSource();
-    const { controller, pick } = createPanelHarness(source);
-    assert.ok(controller.actions);
-    controller.actions.linkSet(MENU_POINT);
-    await pick("Humanoid");
-    await controller.actions.newClip(null);
+  test("greys out what the role cannot do", async() => {
+    const { controller, access, addClips, source, row } = createSharedClip();
+    await addClips(null, "Idle");
+    const { id } = row("Humanoid");
+    const own = animationKey("shared", "wave");
 
     source.rights = { create: false, rename: false };
     source.notify();
-    const setRow = controller.state.sharedSets[0];
-    function disabled(
-      session: MenuSession,
-      label: string
-    ): boolean {
-      return session.items.some(
-        (entry) => entry !== "separator" && entry.label === label && entry.disabled === true
-      );
+    assert.deepEqual(
+      menuStates(controller.sectionMenu("shared")),
+      [["New set…", false], ["Link set…", true], ["Import set…", true]]
+    );
+    assert.deepEqual(
+      menuStates(controller.rowMenu(id)),
+      [["New Clip…", true], ["Rename…", false], ["Export…", true], ["Unlink from this model", true]]
+    );
+    assert.deepEqual(
+      menuStates(controller.sectionMenu("own")),
+      [["New Clip…", true], ["Share as set…", false]]
+    );
+
+    access.grant("hierarchy");
+    for (const menu of [controller.sectionMenu("own"), controller.rowMenu(id), controller.rowMenu(own)]) {
+      assert.ok(menu.items.length > 0 && menuStates(menu).every(([, enabled]) => !enabled));
     }
-
-    assert.equal(disabled(controller.sectionMenu("shared"), "New set…"), true);
-    assert.equal(disabled(controller.rowMenu(setRow.id), "Rename…"), true);
-    assert.equal(controller.state.canShare, false);
+    controller.changeFrames(5);
+    assert.notEqual(controller.state.clip?.frames, 5);
+    assert.deepEqual(controller.rowMenu("missing").items, []);
   });
 
-  test("creates a set from the name the user gives", async() => {
-    const { controller, names } = createPanelHarness();
+  test("creates a set from the given name, and reports a failed action until one succeeds", async() => {
+    const { controller, archives, names, source, addClips, sectionAction, rowAction } = createPanelHarness(
+      createSetSource([])
+    );
+    source.failure = new Error("disk full");
     names.push("Run");
-
-    assert.ok(controller.actions);
-    await controller.actions.newSet();
-
-    assert.equal(controller.state.set?.name, "Run");
-  });
-
-  test("reports a set that could not be created, until one is", async() => {
-    const source = createSetSource();
-    const create = source.create;
-    source.create = () => Promise.reject(new Error("disk full"));
-    const { controller, names } = createPanelHarness(source);
-    names.push("Run", "Run");
-
-    assert.ok(controller.actions);
-    await controller.actions.newSet();
+    await sectionAction("shared", "New set…");
     assert.equal(controller.state.error, "Could not create \"Run\": disk full");
-    assert.equal(controller.state.set, null);
+    await addClips(null, "Idle");
+    assert.equal(controller.state.error, "Could not add \"Idle\": disk full");
 
-    source.create = create;
-    await controller.actions.newSet();
-    assert.equal(controller.state.error, null);
+    source.failure = null;
+    names.push(null, "Run");
+    await sectionAction("shared", "New set…");
+    assert.deepEqual(source.records(), [], "the dialog was dismissed");
+    await sectionAction("shared", "New set…");
+    assert.deepEqual([controller.state.set?.name, controller.state.error], ["Run", null]);
+
+    archives.downloadAsset = () => Promise.reject(new Error("offline"));
+    await rowAction("Run", "Export…");
+    assert.equal(controller.state.error, "Could not export \"Run\": offline");
   });
 });

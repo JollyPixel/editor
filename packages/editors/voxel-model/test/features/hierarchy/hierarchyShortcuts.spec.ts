@@ -7,99 +7,63 @@ import { hierarchyShortcuts } from "#src/features/hierarchy/hierarchyShortcuts.t
 import { TabStore } from "#src/state/index.ts";
 import { createHierarchyFixture } from "../../fixtures/hierarchy.ts";
 
-// CONSTANTS
-const kKey = new KeyboardEvent("keydown");
-
 function setup() {
   const fixture = createHierarchyFixture();
   const tab = new TabStore();
   const shortcuts = hierarchyShortcuts({
-    hierarchy: fixture.hierarchy,
+    ...fixture,
     tree: fixture.document.tree,
-    selection: fixture.selection,
     tab
   });
+  const key = new KeyboardEvent("keydown");
+  const arm = fixture.addBlock({ name: "Arm" }).uuid;
+  fixture.addBlock({ name: "Hand", parentId: arm });
+  fixture.selection.select(arm);
 
   return {
     ...fixture,
+    arm,
     tab,
-    duplicate: () => shortcuts["edit.duplicate"](kKey),
-    remove: () => shortcuts["edit.delete"](kKey)
+    duplicate: () => shortcuts["edit.duplicate"](key),
+    remove: () => shortcuts["edit.delete"](key)
   };
 }
 
 describe("hierarchyShortcuts", () => {
-  test("duplicates the selected block with its children and selects the copy", () => {
-    const { addBlock, selection, blocks, document, duplicate } = setup();
-    const arm = addBlock({ name: "Arm" });
-    addBlock({ name: "Hand", parentId: arm.uuid });
-    selection.select(arm.uuid);
+  test("duplicates the selected block with its children under a free name and selects the copy", () => {
+    const { selection, arm, read, duplicate, shape } = setup();
 
     assert.equal(duplicate(), true);
+    assert.ok(selection.selected !== null);
+    assert.equal(read(selection.selected).name, "Arm Copy");
+    selection.select(arm);
+    assert.equal(duplicate(), true);
 
-    const copyId = selection.selected;
-    assert.ok(copyId !== null && copyId !== arm.uuid);
-    assert.equal(blocks.get(copyId)?.name, "Arm Copy");
-    assert.deepEqual(
-      document.tree.nodes.listChildren(copyId).map((child) => child.name),
-      ["Hand"]
-    );
+    assert.deepEqual(shape(), [["Arm", ["Hand"]], ["Arm Copy 2", ["Hand"]], ["Arm Copy", ["Hand"]]]);
   });
 
-  test("names a second copy apart from the first", () => {
-    const { addBlock, selection, blocks, duplicate } = setup();
-    const arm = addBlock({ name: "Arm" });
+  test("deletes the selected block with its children and clears the selection, unless it is locked", () => {
+    const { selection, hierarchy, arm, remove, shape } = setup();
 
-    selection.select(arm.uuid);
-    duplicate();
-    const first = selection.selected;
-    selection.select(arm.uuid);
-    duplicate();
-    const second = selection.selected;
-
-    assert.ok(first !== null && second !== null);
-    assert.notEqual(blocks.get(second)?.name, blocks.get(first)?.name);
+    hierarchy.lock(arm, true);
+    assert.deepEqual([remove(), selection.selected], [false, arm]);
+    hierarchy.lock(arm, false);
+    assert.deepEqual([remove(), selection.selected], [true, null]);
+    assert.deepEqual(shape(), []);
   });
 
-  test("deletes the selected block with its children and clears the selection", () => {
-    const { addBlock, selection, document, remove } = setup();
-    const arm = addBlock({ name: "Arm" });
-    const hand = addBlock({ name: "Hand", parentId: arm.uuid });
-    selection.select(arm.uuid);
+  test("passes the keys on without a selection, the Texture tab or the hierarchy grant", () => {
+    const blockers: ((fixture: ReturnType<typeof setup>) => void)[] = [
+      ({ selection }) => selection.select(null),
+      ({ tab }) => tab.activate("animate"),
+      ({ access }) => access.grant("transforms")
+    ];
 
-    assert.equal(remove(), true);
-
-    assert.equal(document.tree.nodes.get(arm.uuid), undefined);
-    assert.equal(document.tree.nodes.get(hand.uuid), undefined);
-    assert.equal(selection.selected, null);
-  });
-
-  test("passes the keys on without a selection", () => {
-    const { addBlock, duplicate, remove, blocks } = setup();
-    addBlock({ name: "Arm" });
-
-    assert.equal(duplicate(), false);
-    assert.equal(remove(), false);
-    assert.equal(Array.from(blocks.values()).length, 1);
-  });
-
-  test("passes the keys on outside the Texture tab", () => {
-    const { addBlock, selection, tab, duplicate, remove, blocks } = setup();
-    selection.select(addBlock({ name: "Arm" }).uuid);
-    tab.activate("animate");
-
-    assert.equal(duplicate(), false);
-    assert.equal(remove(), false);
-    assert.equal(Array.from(blocks.values()).length, 1);
-  });
-
-  test("passes the keys on without the hierarchy grant", () => {
-    const { addBlock, selection, access, duplicate, remove, blocks } = setup();
-    selection.select(addBlock({ name: "Arm" }).uuid);
-    access.grant("transforms");
-
-    assert.equal(duplicate(), false);
-    assert.equal(remove(), false);
-    assert.equal(Array.from(blocks.values()).length, 1);
+    for (const block of blockers) {
+      const fixture = setup();
+      block(fixture);
+      assert.deepEqual([fixture.duplicate(), fixture.remove()], [false, false], String(block));
+      assert.deepEqual(fixture.shape(), [["Arm", ["Hand"]]], String(block));
+    }
   });
 });

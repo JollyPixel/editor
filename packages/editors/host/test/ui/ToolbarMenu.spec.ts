@@ -4,14 +4,9 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import {
-  Lantern,
-  Tour,
-  Welcome
-} from "@jolly-pixel/lantern";
-import {
-  MemoryStorageAdapter,
-  type MenuEntry
-} from "@jolly-pixel/ui";
+  CATALOG_DELETE,
+  CATALOG_RENAME
+} from "@jolly-pixel/asset-server/client";
 
 // Import Internal Dependencies
 import {
@@ -19,119 +14,120 @@ import {
   type ToolbarAction,
   type ToolbarMenuSources
 } from "#src/ui/ToolbarMenu.ts";
-import { EditorTargets } from "#src/session/EditorTargets.ts";
 import { windowShortcutLabel } from "#src/shell/windowShortcut.ts";
 import { record } from "../helpers/rooms.ts";
-import { createToolbarArchives } from "../helpers/session/archives.ts";
 import {
-  FakeNavigator,
-  FakeSessionCatalog
-} from "../helpers/session/catalog.ts";
+  createLantern,
+  tour,
+  welcome
+} from "../helpers/ui/lantern.ts";
+import {
+  createToolbarArchives,
+  fakeTargets
+} from "../helpers/ui/toolbar.ts";
 
-function tour(
-  id: string
-): Tour {
-  return new Tour({
-    id,
-    version: 1,
-    title: `Tour ${id}`,
-    steps: [
-      {
-        id: "welcome",
-        title: "Welcome",
-        body: ""
-      }
-    ]
-  });
-}
-
-function emptyLantern(): Lantern {
-  return new Lantern({ storage: new MemoryStorageAdapter() });
-}
-
-function targets(): EditorTargets {
-  return new EditorTargets({
-    catalog: new FakeSessionCatalog([record("forest", "voxelmap")]),
-    accepts: "voxelmap",
-    current: "forest",
-    navigator: new FakeNavigator()
-  });
-}
+// CONSTANTS
+const kForest = record("forest", "voxelmap");
+const kCave = record("cave", "voxelmap");
 
 function buildMenu(
   sources: Partial<ToolbarMenuSources>
-): ToolbarMenu {
-  const menu = ToolbarMenu.from({
+): ToolbarMenu | null {
+  return ToolbarMenu.from({
     targets: null,
-    archives: createToolbarArchives({ canImport: false }),
-    lantern: emptyLantern(),
+    archives: createToolbarArchives(),
+    lantern: createLantern().lantern,
     shell: null,
     ...sources
   });
-  assert.ok(menu !== null);
-
-  return menu;
 }
 
-function ids(
-  entries: readonly MenuEntry<ToolbarAction>[]
-): string[] {
-  return entries.map((entry) => (entry === "separator" ? entry : entry.id));
+function entryIds(
+  sources: Partial<ToolbarMenuSources>
+): string[] | undefined {
+  return buildMenu(sources)?.entries.map(
+    (entry) => (entry === "separator" ? "-" : `${entry.id}${entry.disabled ? " off" : ""}`)
+  );
 }
 
 describe("ToolbarMenu", () => {
-  test("is null without assets, tours or a shell", () => {
-    const menu = ToolbarMenu.from({
-      targets: null,
-      archives: createToolbarArchives(),
-      lantern: emptyLantern(),
-      shell: null
-    });
+  test("puts the window and tours above the asset actions the session allows", () => {
+    const refused = fakeTargets([kForest, kCave]);
+    refused.catalog.refuse(CATALOG_RENAME, CATALOG_DELETE);
+    const shell = {
+      framed: true,
+      toggleWindow: () => undefined
+    };
 
-    assert.equal(menu, null);
+    assert.equal(buildMenu({}), null);
+    for (const [sources, expected] of [
+      [
+        {
+          shell,
+          lantern: createLantern(tour("basics")).lantern,
+          targets: fakeTargets([kForest]).targets
+        },
+        ["window", "tours", "-", "rename", "export", "-", "delete off"]
+      ],
+      [
+        {
+          targets: fakeTargets([kForest, kCave]).targets,
+          archives: createToolbarArchives({
+            canImport: true,
+            canReset: true
+          })
+        },
+        ["rename", "export", "import", "-", "delete", "reset"]
+      ],
+      [{ targets: refused.targets }, ["rename off", "export", "-", "delete off"]]
+    ] as const) {
+      assert.deepEqual(entryIds(sources), expected);
+    }
   });
 
-  test("puts the window and tours above the asset actions", () => {
-    const lantern = emptyLantern();
-    lantern.register(tour("basics"));
+  test("runs the picked action", async(t) => {
+    const archives = createToolbarArchives();
+    const { targets } = fakeTargets([kForest]);
+    t.mock.method(targets, "renameCurrent", async() => void archives.calls.push("rename"));
+    t.mock.method(targets, "removeCurrent", async() => void archives.calls.push("remove"));
     const menu = buildMenu({
-      targets: targets(),
-      lantern,
+      targets,
+      archives,
       shell: {
         framed: true,
-        toggleWindow: () => undefined
+        toggleWindow: () => archives.calls.push("window")
       }
     });
 
-    assert.deepEqual(ids(menu.entries), [
-      "window",
-      "tours",
-      "separator",
-      "rename",
-      "export",
-      "separator",
-      "delete"
-    ]);
+    const actions: Record<string, ToolbarAction> = {
+      window: "window",
+      rename: "rename",
+      download: "export",
+      "download stone": "dependency:stone",
+      import: "import",
+      remove: "delete",
+      reset: "reset"
+    };
+    for (const action of Object.values(actions)) {
+      await menu?.run(action);
+    }
+
+    assert.deepEqual(archives.calls, Object.keys(actions));
   });
 
-  for (const [framed, icon, label] of [
-    [true, "pop-out", "Open in new window"],
-    [false, "pop-in", "Move back to the studio"]
-  ] as const) {
-    test(`offers "${label}" with its shortcut and asks the shell to toggle`, async() => {
-      let toggles = 0;
+  test("names the window action after where it leads", () => {
+    for (const [framed, icon, label] of [
+      [true, "pop-out", "Open in new window"],
+      [false, "pop-in", "Move back to the studio"]
+    ] as const) {
       const menu = buildMenu({
         shell: {
           framed,
-          toggleWindow: () => {
-            toggles += 1;
-          }
+          toggleWindow: () => undefined
         }
       });
 
-      await menu.run("window");
-
-      assert.deepEqual(menu.entries, [
+      assert.deepEqual(menu?.entries, [
         {
           id: "window",
           label,
@@ -139,26 +135,53 @@ describe("ToolbarMenu", () => {
           shortcut: windowShortcutLabel()
         }
       ]);
-      assert.equal(toggles, 1);
-    });
-  }
+    }
+  });
 
-  test("lists tours in a submenu, checks the ones taken and starts the picked one", async() => {
-    const lantern = emptyLantern();
+  test("offers each dependency for export in a submenu", () => {
+    const menu = buildMenu({
+      targets: fakeTargets([kForest]).targets,
+      archives: createToolbarArchives({
+        dependencies: [
+          {
+            ...record("stone", "blockset"),
+            path: "blocksets/stone.blockset.json"
+          }
+        ]
+      })
+    });
+
+    assert.deepEqual(menu?.entries[2], {
+      id: "dependencies",
+      label: "Export dependency",
+      icon: "asset-export",
+      items: [
+        {
+          id: "dependency:stone",
+          label: "blocksets/stone"
+        }
+      ]
+    });
+  });
+
+  test("lists the welcome and the tours, checks the ones taken and starts the picked one", async() => {
     const basics = tour("basics");
-    lantern.register(basics);
-    lantern.register(tour("brushes"));
+    const { lantern, shown } = createLantern(basics, tour("brushes"));
+    lantern.greet(welcome());
     lantern.seen.record(basics);
     const menu = buildMenu({ lantern });
 
-    await menu.run("tour:brushes");
-
-    assert.deepEqual(menu.entries, [
+    assert.deepEqual(menu?.entries, [
       {
         id: "tours",
         label: "Tours",
         icon: "help",
         items: [
+          {
+            id: "lantern:welcome",
+            label: "Welcome…"
+          },
+          "separator",
           {
             id: "tour:basics",
             label: "Tour basics",
@@ -171,56 +194,10 @@ describe("ToolbarMenu", () => {
         ]
       }
     ]);
+
+    await menu?.run("lantern:welcome");
+    assert.deepEqual(shown, ["editor.welcome"]);
+    await menu?.run("tour:brushes");
     assert.equal(lantern.current?.tour.id, "brushes");
-  });
-
-  test("puts the welcome above the tours and shows it", async() => {
-    const welcomes: string[] = [];
-    const lantern = new Lantern({
-      storage: new MemoryStorageAdapter(),
-      autoStart: false,
-      presentWelcome: (welcome) => {
-        welcomes.push(welcome.id);
-
-        return Promise.resolve(null);
-      }
-    });
-    const basics = tour("basics");
-    lantern.register(basics);
-    lantern.greet(new Welcome({
-      id: "editor.welcome",
-      version: 1,
-      title: "Welcome",
-      body: "",
-      paths: [
-        {
-          id: "quick",
-          title: "Quick",
-          body: "",
-          tours: [basics]
-        }
-      ]
-    }));
-    const menu = buildMenu({ lantern });
-
-    await menu.run("lantern:welcome");
-
-    const [tours] = menu.entries;
-    assert.ok(tours !== "separator" && tours.items !== undefined);
-    assert.deepEqual(ids(tours.items.slice(0, 2)), ["lantern:welcome", "separator"]);
-    assert.equal(lantern.current, null);
-    assert.deepEqual(welcomes, ["editor.welcome"]);
-  });
-
-  test("runs an asset action through the asset menu", async() => {
-    const archives = createToolbarArchives();
-    const menu = buildMenu({
-      targets: targets(),
-      archives
-    });
-
-    await menu.run("export");
-
-    assert.deepEqual(archives.calls, ["download"]);
   });
 });

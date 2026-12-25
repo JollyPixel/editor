@@ -9,236 +9,169 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import type { Systems } from "@jolly-pixel/ecs";
 import { Preferences } from "@jolly-pixel/preferences";
-import type {
-  Profiler,
-  ProfilerOptions
-} from "@jolly-pixel/runtime";
+import type { ProfilerOptions } from "@jolly-pixel/runtime";
 import {
   FrameRate,
   Runtime,
-  type RuntimeLoadOptions,
   type RuntimeOptions
 } from "@jolly-pixel/backend.three";
 
 // Import Internal Dependencies
-import { EditorRuntime } from "#src/runtime/EditorRuntime.ts";
+import {
+  EditorRuntime,
+  type EditorRuntimeCreateOptions
+} from "#src/runtime/EditorRuntime.ts";
 import { HOST_PARAMS } from "#src/launch/HostParams.ts";
-import type { RenderCap } from "#src/runtime/EnergySaving.ts";
 import { captureLogs } from "../helpers/logs.ts";
 import { createProfilerPage } from "../helpers/runtime/profilerPage.ts";
 
-function profilingRuntime(
-  mounts: ProfilerOptions[]
-): EditorRuntime {
-  const runtime = {
-    loop: uncappedLoop(),
-    viewHelper: null,
-    metrics: {
-      hud: null,
-      mountProfiler: (options: ProfilerOptions) => {
-        mounts.push(options);
-
-        return Promise.withResolvers<Profiler>().promise;
-      }
-    }
-  };
-
-  return new EditorRuntime(
-    runtime as Runtime,
-    HOST_PARAMS.read("")
-  );
-}
-
-function uncappedLoop(): { scheduler: RenderCap; } {
-  return {
-    scheduler: {
-      maxFps: Infinity
-    }
-  };
-}
-
-function recordingRuntime(
-  loads: Array<RuntimeLoadOptions>
+function fakeRuntime(
+  members: object = {}
 ): Runtime {
-  const runtime: Pick<Runtime, "load"> & {
-    loop: { scheduler: RenderCap; };
-  } = {
-    loop: uncappedLoop(),
-    load: (options = {}) => {
-      loads.push(options);
-
-      return Promise.resolve();
-    }
-  };
-
-  return runtime as Runtime;
-}
-
-function recordCreates(
-  t: TestContext
-): Array<RuntimeOptions | undefined> {
-  const created: Array<RuntimeOptions | undefined> = [];
-  const runtime = {
-    loop: uncappedLoop(),
+  return {
+    loop: {
+      scheduler: {
+        maxFps: Infinity
+      }
+    },
     world: {
       input: {
         keyboard: {
           addGuard: () => undefined
         }
       }
-    }
+    },
+    ...members
   } as unknown as Runtime;
-  t.mock.method(Runtime, "create", (_canvas: unknown, options?: RuntimeOptions) => {
-    created.push(options);
+}
 
-    return Promise.resolve(runtime);
-  });
+function setup(
+  t: TestContext
+) {
+  const created = t.mock.method(
+    Runtime,
+    "create",
+    (_canvas: unknown, _options?: RuntimeOptions) => Promise.resolve(fakeRuntime())
+  );
 
-  return created;
+  return async(
+    search: string,
+    options: EditorRuntimeCreateOptions = {}
+  ) => {
+    const { samples } = await EditorRuntime.create("canvas", {
+      params: HOST_PARAMS.read(search),
+      ...options
+    });
+
+    return {
+      samples,
+      options: created.mock.calls.at(-1)?.arguments[1]
+    };
+  };
 }
 
 describe("EditorRuntime", () => {
-  const scene = {} as Systems.Scene;
-
   test("renders on demand only inside a shell or when the render param asks for it", async(t) => {
-    const created = recordCreates(t);
-
-    await EditorRuntime.create("canvas", {
-      params: HOST_PARAMS.read(""),
-      inShell: true
-    });
-    await EditorRuntime.create("canvas", {
-      params: HOST_PARAMS.read("?render=continuous"),
-      inShell: true
-    });
-    await EditorRuntime.create("canvas", {
-      params: HOST_PARAMS.read(""),
-      inShell: true,
-      renderOnDemand: false
-    });
-    await EditorRuntime.create("canvas", {
-      params: HOST_PARAMS.read(""),
-      inShell: false
-    });
-    await EditorRuntime.create("canvas", {
-      params: HOST_PARAMS.read("?render=on-demand"),
-      inShell: false
-    });
-
-    assert.deepEqual(
-      created.map((options) => options?.renderOnDemand),
-      [true, false, false, false, true]
-    );
+    const create = setup(t);
+    for (const [search, options, expected] of [
+      ["", { inShell: true }, true],
+      ["?render=continuous", { inShell: true }, false],
+      ["", { inShell: true, renderOnDemand: false }, false],
+      ["", { inShell: false }, false],
+      ["?render=on-demand", { inShell: false }, true]
+    ] as const) {
+      const created = await create(search, options);
+      assert.equal(created.options?.renderOnDemand, expected, `${search} ${JSON.stringify(options)}`);
+    }
   });
 
   test("the gpu-time param turns on timestamps and keeps the editor renderer options", async(t) => {
-    const created = recordCreates(t);
-    const renderer = {
-      webgpu: {
-        antialias: false
-      }
-    };
-
-    await EditorRuntime.create("canvas", {
-      params: HOST_PARAMS.read("?gpu-time"),
-      inShell: true,
-      renderer
-    });
-    await EditorRuntime.create("canvas", {
-      params: HOST_PARAMS.read(""),
-      inShell: true,
-      renderer
-    });
-
-    assert.deepEqual(
-      created.map((options) => options?.renderer?.webgpu),
-      [
-        {
-          antialias: false,
-          trackTimestamp: true
-        },
-        {
-          antialias: false
+    const create = setup(t);
+    for (const [search, expected] of [
+      ["?gpu-time", { antialias: false, trackTimestamp: true }],
+      ["", { antialias: false }]
+    ] as const) {
+      const { options } = await create(search, {
+        renderer: {
+          webgpu: {
+            antialias: false
+          }
         }
-      ]
-    );
+      });
+      assert.deepEqual(options?.renderer?.webgpu, expected);
+    }
   });
 
   test("renders at the display rate, the frameRate option, or the max-fps param over both", async(t) => {
-    const created = recordCreates(t);
-
-    const capped = await EditorRuntime.create("canvas", {
-      params: HOST_PARAMS.read("?max-fps=10&samples=0"),
-      frameRate: FrameRate.adaptive()
-    });
-    const uncapped = await EditorRuntime.create("canvas", {
-      params: HOST_PARAMS.read("")
-    });
-    await EditorRuntime.create("canvas", {
-      params: HOST_PARAMS.read(""),
-      frameRate: FrameRate.adaptive()
-    });
-
-    assert.deepEqual(
-      created.map((options) => options?.frameRate),
-      [FrameRate.capped(10), FrameRate.display(), FrameRate.adaptive()]
-    );
-    assert.equal(capped.samples, 0);
-    assert.equal(uncapped.samples, undefined);
+    const create = setup(t);
+    const frameRate = FrameRate.adaptive();
+    for (const [search, options, expected, samples] of [
+      ["", {}, FrameRate.display(), undefined],
+      ["", { frameRate }, frameRate, undefined],
+      ["?max-fps=10&samples=0", { frameRate }, FrameRate.capped(10), 0]
+    ] as const) {
+      const created = await create(search, options);
+      assert.deepEqual(created.options?.frameRate, expected);
+      assert.equal(created.samples, samples);
+    }
   });
 
-  test("loads the scene behind no loading screen", async() => {
-    const loads: Array<RuntimeLoadOptions> = [];
-    const editorRuntime = new EditorRuntime(
-      recordingRuntime(loads),
-      HOST_PARAMS.read("")
-    );
+  test("loads behind no loading screen, or swaps the scene of a running runtime", async() => {
+    const calls: unknown[] = [];
+    const scene = {} as Systems.Scene;
+    for (const running of [false, true]) {
+      await new EditorRuntime(fakeRuntime({
+        running,
+        load: async(options: unknown) => void calls.push(options),
+        nextFrame: async() => void calls.push("frame"),
+        world: {
+          sceneManager: {
+            loadScene: (loaded: unknown) => {
+              return { done: Promise.resolve(calls.push(loaded)) };
+            }
+          }
+        }
+      }), HOST_PARAMS.read("")).load(scene);
+    }
 
-    await editorRuntime.load(scene);
-
-    assert.deepEqual(loads, [{
+    assert.deepEqual(calls, [
+      {
+        scene,
+        skipLoadingScreen: true
+      },
       scene,
-      skipLoadingScreen: true
-    }]);
+      "frame"
+    ]);
   });
 
-  test("persists the profiler dock's toggle in the runtime preferences", () => {
+  test("shows the profiler dock as the preferences say, and persists its toggle", () => {
     const mounts: ProfilerOptions[] = [];
-    const editorRuntime = profilingRuntime(mounts);
-    const preferences = new Preferences();
+    const editorRuntime = new EditorRuntime(fakeRuntime({
+      viewHelper: null,
+      metrics: {
+        hud: null,
+        mountProfiler: (options: ProfilerOptions) => {
+          mounts.push(options);
+
+          return Promise.withResolvers().promise;
+        }
+      }
+    }), HOST_PARAMS.read(""));
+    const preferences = new Preferences({
+      overrides: [["runtime", { profiler: true }]]
+    });
     editorRuntime.widgets.follow(preferences);
     const page = createProfilerPage();
 
-    const detach = editorRuntime.profiler.attach({
+    editorRuntime.profiler.attach({
       root: page.root,
       logger: captureLogs().logger
     });
-    assert.equal(page.dock.hidden, true);
+    assert.equal(page.dock.hidden, false);
+    assert.equal(mounts[0].target, page.frame);
 
     editorRuntime.profiler.toggle();
-    assert.equal(page.dock.hidden, false);
-    assert.deepEqual(preferences.overrides("runtime"), { profiler: true });
-    const [{ target, signal }] = mounts;
-    assert.strictEqual(target, page.frame);
-
-    detach();
-    assert.equal(signal?.aborted, true);
     assert.equal(page.dock.hidden, true);
-  });
-
-  test("shows the profiler dock on attach when the preferences ask for it", () => {
-    const mounts: ProfilerOptions[] = [];
-    const editorRuntime = profilingRuntime(mounts);
-    editorRuntime.widgets.follow(new Preferences({
-      overrides: [["runtime", { profiler: true }]]
-    }));
-
-    editorRuntime.profiler.attach({
-      root: createProfilerPage().root,
-      logger: captureLogs().logger
-    });
-
-    assert.equal(editorRuntime.profiler.state, "shown");
-    assert.equal(mounts.length, 1);
+    assert.equal(preferences.overrides("runtime")?.profiler ?? false, false);
   });
 });

@@ -1,23 +1,33 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import {
+  describe,
+  test
+} from "node:test";
 
 // Import Third-party Dependencies
 import { Preferences } from "@jolly-pixel/preferences";
 
 // Import Internal Dependencies
+import { ViewSettings } from "../../src/state/ViewSettings.ts";
 import { ViewStore } from "../../src/state/ViewStore.ts";
-import {
-  ViewSettings,
-  type ViewSettingsJSON
-} from "../../src/state/ViewSettings.ts";
+
+function setup() {
+  const preferences = new Preferences();
+  const store = new ViewStore(preferences);
+  const seen: ViewSettings[] = [];
+  store.on("change", (settings) => seen.push(settings));
+
+  return {
+    preferences,
+    store,
+    seen
+  };
+}
 
 describe("ViewStore", () => {
-  test("starts from the defaults with every effect off but block light, glow and grid", () => {
-    const store = new ViewStore(new Preferences());
-
-    assert.deepEqual(store.settings, ViewSettings.DEFAULT);
-    assert.deepEqual(store.settings.toJSON(), {
+  test("starts with every effect off but block light, glow and grid", () => {
+    assert.deepEqual(setup().store.settings.toJSON(), {
       lighting: "studio",
       reflections: false,
       ambientOcclusion: false,
@@ -30,45 +40,27 @@ describe("ViewStore", () => {
     });
   });
 
-  test("follows a preference changed in the Settings tab", () => {
-    const preferences = new Preferences();
-    const store = new ViewStore(preferences);
-    const seen: boolean[] = [];
-    store.on("change", (settings) => seen.push(settings.shadows));
-
-    preferences.receive("voxel-map", { shadows: true });
-    assert.equal(store.settings.toJSON().shadows, true);
-    preferences.receive("voxel-map", {});
-    assert.deepEqual(seen, [true, false]);
-  });
-
   test("writes an update to the preferences and emits the new settings once", () => {
-    const preferences = new Preferences();
-    const store = new ViewStore(preferences);
-    const seen: ViewSettingsJSON[] = [];
-    store.on("change", (settings) => seen.push({ ...settings }));
+    const { preferences, store, seen } = setup();
 
     store.update({ reflections: true });
     store.update({ reflections: true });
 
-    assert.equal(seen.length, 1);
-    assert.equal(seen[0].reflections, true);
+    assert.deepEqual(seen.map(({ reflections }) => reflections), [true]);
     assert.deepEqual(preferences.overrides("voxel-map"), {
       reflections: true
     });
   });
 
-  test("follows preferences changed elsewhere, such as the Settings tab", () => {
-    const preferences = new Preferences();
-    const store = new ViewStore(preferences);
-    const seen: string[] = [];
-    store.on("change", (settings) => seen.push(settings.lighting));
+  test("follows its preferences changed elsewhere, such as the Settings tab", () => {
+    const { preferences, store, seen } = setup();
 
     preferences.receive("voxel-map", { lighting: "night", uvSync: "live" });
     preferences.receive("voxel-map", { lighting: "night" });
-
-    assert.deepEqual(seen, ["night"]);
     assert.equal(store.settings.lighting, "night");
+    preferences.receive("voxel-map", {});
+
+    assert.deepEqual(seen.map(({ lighting }) => lighting), ["night", "studio"]);
   });
 });
 

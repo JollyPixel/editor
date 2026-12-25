@@ -9,53 +9,23 @@ import assert from "node:assert/strict";
 import { PadScale } from "#src/panes/spatial/PadScale.ts";
 
 describe("PadScale", () => {
-  for (const { distance, extent } of [
-    {
-      distance: 3,
-      extent: 10
-    },
-    {
-      distance: 18,
-      extent: 100
-    },
-    {
-      distance: 100,
-      extent: 100
-    },
-    {
-      distance: 150,
-      extent: 1_000
+  test("puts the pad edge on the decade that covers a distance, from 10 units", () => {
+    for (const [distance, extent] of [[0, 10], [3, 10], [18, 100], [100, 100], [150, 1_000]]) {
+      assert.equal(PadScale.covering(distance).extent, extent, `${distance} units`);
     }
-  ]) {
-    test(`covers ${distance} units with a pad edge at ${extent} units`, () => {
-      assert.equal(PadScale.covering(distance).extent, extent);
-    });
-  }
-
-  test("keeps the same edge while the covered distance stays in its decade", () => {
-    assert.equal(
-      PadScale.covering(16).extent,
-      PadScale.covering(32).extent
-    );
   });
 
-  test("places the listener at the centre and the edge distance on the rim", () => {
+  test("spreads distances from the listener at the centre to the edge on the rim", () => {
     const scale = new PadScale(99);
 
-    assert.equal(scale.radius(0), 0);
-    assert.equal(scale.radius(99), 1);
-    assert.equal(scale.radius(9), 0.5);
+    assert.deepEqual([0, 9, 99].map((distance) => scale.radius(distance)), [0, 0.5, 1]);
   });
 
   test("maps a pad point back to the world along the same direction", () => {
-    const world = new PadScale(99).toWorld({
-      x: 0,
-      z: -0.5
-    });
+    const scale = new PadScale(99);
+    const { x, z } = scale.toWorld({ x: 0, z: -0.5 });
 
-    assert.deepEqual(
-      [Math.round(world.x * 1e9) / 1e9 + 0, Math.round(world.z * 1e9) / 1e9],
-      [0, -9]
-    );
+    assert.deepEqual([x + 0, Math.round(z * 1e9) / 1e9], [0, -9]);
+    assert.deepEqual(scale.toWorld({ x: 0, z: 0 }), { x: 0, z: 0 });
   });
 });

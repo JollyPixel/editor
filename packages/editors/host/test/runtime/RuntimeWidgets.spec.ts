@@ -1,8 +1,5 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
@@ -12,36 +9,27 @@ import { Preferences } from "@jolly-pixel/preferences";
 import { RuntimeWidgets } from "#src/runtime/RuntimeWidgets.ts";
 import { createWidgetHost } from "../helpers/runtime/widgetHost.ts";
 
-describe("RuntimeWidgets", () => {
-  test("shows the widgets as the preferences say and follows their changes", () => {
-    const host = createWidgetHost();
-    const preferences = new Preferences({
-      overrides: [["runtime", { stats: false, profiler: true }]]
-    });
-
-    new RuntimeWidgets(host).follow(preferences);
-
-    assert.equal(host.metrics.hud?.hidden, true);
-    assert.equal(host.profiler.hidden, false);
-    assert.equal(host.viewHelper?.hidden, false);
-
-    preferences.receive("runtime", {});
-
-    assert.equal(host.metrics.hud?.hidden, false);
-    assert.equal(host.profiler.hidden, true);
+test("RuntimeWidgets follows the preferences, and keeps in them what the console shows or hides", () => {
+  const host = createWidgetHost();
+  const preferences = new Preferences({
+    overrides: [["runtime", { stats: false, profiler: true }]]
   });
+  const widgets = new RuntimeWidgets(host);
+  function hidden() {
+    return [host.metrics.hud, host.profiler, host.viewHelper].map((widget) => widget?.hidden);
+  }
 
-  test("keeps a widget shown or hidden from the console in the preferences", () => {
-    const preferences = new Preferences();
-    const widgets = new RuntimeWidgets(createWidgetHost());
-    widgets.follow(preferences);
+  widgets.follow(preferences);
+  assert.deepEqual(hidden(), [true, false, false]);
 
-    widgets.show("stats", false);
-    widgets.show("profiler", true);
+  preferences.receive("runtime", {});
+  assert.deepEqual(hidden(), [false, true, false]);
 
-    assert.deepEqual(preferences.overrides("runtime"), {
-      stats: false,
-      profiler: true
-    });
+  widgets.show("stats", false);
+  widgets.show("profiler", true);
+  assert.deepEqual(hidden(), [true, false, false]);
+  assert.deepEqual(preferences.overrides("runtime"), {
+    stats: false,
+    profiler: true
   });
 });

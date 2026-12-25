@@ -1,18 +1,17 @@
 // Import Node.js Dependencies
+import assert from "node:assert/strict";
 import {
   afterEach,
   describe,
   test
 } from "node:test";
-import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import { Preferences } from "@jolly-pixel/preferences";
 import type {
   Button,
   ContextMenu,
-  ContextMenuEntry,
-  ContextMenuItem
+  ContextMenuEntry
 } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
@@ -41,47 +40,46 @@ async function mountViewBar(
   });
   await bar.updateComplete;
 
+  function query<TElement extends Element>(
+    selector: string
+  ): TElement {
+    const element = bar.renderRoot.querySelector<TElement>(selector);
+    assert.ok(element, selector);
+
+    return element;
+  }
+
   return {
     view,
     bar,
-    button(
-      tool: string
-    ): Button {
-      const button = bar.renderRoot.querySelector<Button>(`jolly-button[data-tool="${tool}"]`);
-      assert.ok(button);
-
-      return button;
-    },
-    items(
-      id: string
-    ): readonly ContextMenuEntry[] {
-      const menu = bar.renderRoot.querySelector<ContextMenu>(`#${id}`);
-      assert.ok(menu);
-
-      return menu.items;
-    },
+    button: (tool: string) => query<Button>(`jolly-button[data-tool="${tool}"]`),
+    items: (menu: string) => describeItems(query<ContextMenu>(`#${menu}-menu`).items),
     async choose(
-      id: string,
-      action: string
+      menu: string,
+      id: string
     ): Promise<void> {
-      const element = bar.renderRoot.querySelector(`#${id}`);
-      assert.ok(element);
-      element.dispatchEvent(
-        new CustomEvent("jolly-context-action", { detail: { id: action } })
+      query(`#${menu}-menu`).dispatchEvent(
+        new CustomEvent("jolly-context-action", { detail: { id } })
       );
       await bar.updateComplete;
     }
   };
 }
 
-function item(
-  entries: readonly ContextMenuEntry[],
-  id: string
-): ContextMenuItem {
-  const found = entries.find((entry) => entry !== "separator" && entry.id === id);
-  assert.ok(found !== undefined && found !== "separator", `no "${id}" item`);
+function describeItems(
+  entries: readonly ContextMenuEntry[]
+): string[] {
+  return entries.flatMap((entry) => {
+    if (entry === "separator") {
+      return ["-"];
+    }
+    const { id, checked = false, shortcut, items = [] } = entry;
 
-  return found;
+    return [
+      [id, checked && "on", shortcut].filter(Boolean).join(" "),
+      ...describeItems(items)
+    ];
+  });
 }
 
 afterEach(() => {
@@ -89,67 +87,72 @@ afterEach(() => {
 });
 
 describe("voxel-map ViewBar", () => {
-  test("switches the lighting from its menu and names the button after it", async() => {
+  test("names the lighting button after the chosen light, or the linked environment", async() => {
     const { view, button, choose } = await mountViewBar();
 
-    await choose("lighting-menu", "day");
-
+    await choose("lighting", "day");
     assert.equal(view.settings.lighting, "day");
     assert.equal(button("lighting").title, "Lighting: Day");
+    assert.equal(button("lighting").disabled, false);
+
+    const linked = await mountViewBar(true);
+    assert.equal(linked.button("lighting").disabled, true);
+    assert.equal(
+      linked.button("lighting").title,
+      "Lighting comes from the linked environment"
+    );
   });
 
   test("opens every menu on hover, below its button and toward the right", async() => {
     const { bar } = await mountViewBar();
 
-    for (const menu of bar.renderRoot.querySelectorAll<ContextMenu>("jolly-context-menu")) {
-      assert.equal(menu.hover, true, menu.id);
-      assert.equal(menu.align, "start", menu.id);
-    }
-  });
-
-  test("disables the lighting button while an environment is linked", async() => {
-    const { button } = await mountViewBar(true);
-
-    assert.equal(button("lighting").disabled, true);
+    assert.deepEqual(
+      Array.from(
+        bar.renderRoot.querySelectorAll<ContextMenu>("jolly-context-menu"),
+        ({ id, hover, align }) => [id, hover, align]
+      ),
+      ["lighting-menu", "effects-menu", "overlays-menu"].map((id) => [id, true, "start"])
+    );
   });
 
   test("toggles the grid and shows it pressed while it is on", async() => {
     const { view, bar, button } = await mountViewBar();
-    const grid = view.settings.grid;
+    assert.equal(button("grid").pressed, true);
 
     button("grid").click();
     await bar.updateComplete;
 
-    assert.equal(view.settings.grid, !grid);
-    assert.equal(button("grid").pressed, !grid);
+    assert.equal(view.settings.grid, false);
+    assert.equal(button("grid").pressed, false);
   });
 
-  test("lists every effect as a checked item, with its shortcut, and flips the chosen one", async() => {
+  test("checks the effects and overlays that are on, and flips the chosen one", async() => {
     const { view, items, choose } = await mountViewBar();
-    const occlusion = view.settings.ambientOcclusion;
+    assert.deepEqual(items("effects"), [
+      "shadows",
+      "ambientOcclusion",
+      "blockLight on",
+      "glow on G",
+      "reflections"
+    ]);
 
+    await choose("effects", "ambientOcclusion");
+    await choose("effects", "glow");
+    await choose("overlays", "chunkBounds");
+    await choose("overlays", "inspector:wireframe");
+    await choose("overlays", "unknown");
+
+    const { ambientOcclusion, glow, chunkBounds, inspector } = view.settings;
     assert.deepEqual(
-      items("effects-menu").map((entry) => (entry === "separator" ? entry : entry.id)),
-      ["shadows", "ambientOcclusion", "blockLight", "glow", "reflections"]
+      [ambientOcclusion, glow, chunkBounds, inspector],
+      [true, false, true, "wireframe"]
     );
-    assert.equal(item(items("effects-menu"), "glow").shortcut, "G");
-    await choose("effects-menu", "ambientOcclusion");
-
-    assert.equal(view.settings.ambientOcclusion, !occlusion);
-    assert.equal(item(items("effects-menu"), "ambientOcclusion").checked, !occlusion);
-  });
-
-  test("toggles chunk bounds and picks the voxel inspector mode from its submenu", async() => {
-    const { view, items, choose } = await mountViewBar();
-
-    await choose("overlays-menu", "chunkBounds");
-    await choose("overlays-menu", "inspector:wireframe");
-
-    assert.equal(view.settings.chunkBounds, true);
-    assert.equal(view.settings.inspector, "wireframe");
-    const inspector = item(items("overlays-menu"), "inspector").items;
-    assert.ok(inspector);
-    assert.equal(item(inspector, "inspector:wireframe").checked, true);
-    assert.equal(item(inspector, "inspector:off").checked, false);
+    assert.ok(items("effects").includes("ambientOcclusion on"));
+    assert.ok(items("effects").includes("glow G"));
+    assert.ok(items("overlays").includes("chunkBounds on"));
+    assert.deepEqual(
+      items("overlays").filter((item) => item.startsWith("inspector:") && item.endsWith(" on")),
+      ["inspector:wireframe on"]
+    );
   });
 });

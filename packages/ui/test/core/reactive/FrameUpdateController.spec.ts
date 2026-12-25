@@ -52,6 +52,7 @@ describe("FrameUpdateController", () => {
   test("updates the host once per frame however often it is scheduled", () => {
     const host = recordingHost();
     const frame = new FrameUpdateController(host);
+    frame.hostConnected();
 
     frame.schedule();
     frame.schedule();
@@ -62,14 +63,22 @@ describe("FrameUpdateController", () => {
     assert.equal(host.updates, 2);
   });
 
-  test("drops the pending update when the host disconnects", () => {
+  test("requests no frame while the host is disconnected, and resumes once it reconnects", () => {
     const host = recordingHost();
     const frame = new FrameUpdateController(host);
+    frame.hostConnected();
 
     frame.schedule();
     frame.hostDisconnected();
-    runFrame();
+    frame.schedule();
+    assert.equal(frames.size, 0);
 
-    assert.equal(host.updates, 0);
+    frame.hostConnected();
+    runFrame();
+    assert.equal(host.updates, 1);
+
+    frame.hostDisconnected();
+    frame.hostConnected();
+    assert.equal(frames.size, 0);
   });
 });

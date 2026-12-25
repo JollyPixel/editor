@@ -2,246 +2,90 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import { Emitter } from "@openally/emitt";
-import {
-  ColorPalette,
-  type PixelArtCanvas,
-  type RGBA8
-} from "@jolly-pixel/pixel-draw.renderer";
-
 // Import Internal Dependencies
-import { ColorController } from "../../src/color/ColorController.ts";
-import type { ColorChangeDetail } from "../../src/color/ColorSwatch.ts";
-import type { TextureSetEvents } from "../../src/textures/TextureSet.ts";
-import { createElementHost as createHost } from "../fixtures/host.ts";
-import { FakeColorOptions } from "./fixtures/paletteCanvas.ts";
+import {
+  color,
+  ColorSession
+} from "./fixtures/colorSession.ts";
 
-class FakeDocument {
-  palette = ColorPalette.create();
-  readonly #listeners = new Set<(index: number | null) => void>();
-
-  subscribe(
-    _event: "palette-changed",
-    listener: (index: number | null) => void
-  ): () => void {
-    this.#listeners.add(listener);
-
-    return () => this.#listeners.delete(listener);
-  }
-
-  changePaletteColor(
-    index: number,
-    color: RGBA8
-  ): void {
-    this.palette = this.palette.withColor(index, color);
-    for (const listener of this.#listeners) {
-      listener(index);
-    }
-  }
-}
-
-class FakeBrushColor {
-  hex: string;
-  opacity: number;
-
-  constructor(
-    hex: string,
-    opacity = 1
-  ) {
-    this.hex = hex;
-    this.opacity = opacity;
-  }
-
-  set(
-    hex: string,
-    opacity = 1
-  ): void {
-    this.hex = hex;
-    this.opacity = opacity;
-  }
-
-  asString(): string {
-    return this.hex;
-  }
-}
-
-interface FakeBrush {
-  primary: FakeBrushColor;
-  secondary: FakeBrushColor;
-  swapColors(): void;
-}
-
-function makeCanvas(): {
-  canvas: PixelArtCanvas;
-  brush: FakeBrush;
-  doc: FakeDocument;
-} {
-  const brush: FakeBrush = {
-    primary: new FakeBrushColor("#111111"),
-    secondary: new FakeBrushColor("#eeeeee", 0.5),
-    swapColors() {
-      [brush.primary, brush.secondary] = [brush.secondary, brush.primary];
-    }
-  };
-  const doc = new FakeDocument();
-  const element = document.createElement("canvas");
-  const canvas = {
-    brush,
-    document: doc,
-    canvas: () => element
-  } as unknown as PixelArtCanvas;
-
-  return {
-    canvas,
-    brush,
-    doc
-  };
-}
-
-function color(
-  hex: string,
-  opacity = 1
-): ColorChangeDetail {
-  return {
-    hex,
-    opacity
-  };
-}
-
-function setup() {
-  const host = createHost();
-  const { canvas, brush, doc } = makeCanvas();
-  const controller = new ColorController(
-    host,
-    () => canvas,
-    new Emitter<TextureSetEvents>(),
-    new FakeColorOptions()
-  );
-
-  return {
-    host,
-    controller,
-    brush,
-    doc
-  };
-}
+// CONSTANTS
+const kForeground = color("#111111");
+const kBackground = color("#eeeeee", 0.5);
 
 describe("UI.ColorController", () => {
-  test("reads the brush colors of the active canvas", () => {
-    const { controller, brush } = setup();
+  test("reads the brush of the active canvas, or defaults without one", () => {
+    const session = new ColorSession();
+    session.canvas.brush.primary.set("#abcdef", 0.25);
+    assert.deepEqual(session.colors, [color("#abcdef", 0.25), kBackground]);
 
-    brush.primary.set("#abcdef", 0.25);
-
-    assert.deepEqual(controller.foreground, color("#abcdef", 0.25));
-    assert.deepEqual(controller.background, color("#eeeeee", 0.5));
+    session.active = null;
+    assert.deepEqual(session.colors, [color("#000000"), color("#ffffff")]);
   });
 
-  test("reads default colors without a canvas", () => {
-    const controller = new ColorController(
-      createHost(),
-      () => null,
-      new Emitter<TextureSetEvents>(),
-      new FakeColorOptions()
-    );
+  test("undocked, each change writes its own slot and swap exchanges them", () => {
+    const session = new ColorSession();
+    const { controller, canvas } = session;
 
-    assert.deepEqual(controller.foreground, color("#000000"));
-    assert.deepEqual(controller.background, color("#ffffff"));
-  });
-
-  test("docking copies the foreground into both brush slots", () => {
-    const { host, controller, brush } = setup();
-
-    controller.docked = true;
-
-    assert.equal(controller.docked, true);
-    assert.equal(brush.secondary.hex, "#111111");
-    assert.equal(brush.secondary.opacity, 1);
-    assert.deepEqual(controller.background, controller.foreground);
-    assert.equal(host.updateCount, 1);
-  });
-
-  test("a foreground change writes both slots while docked", () => {
-    const { controller, brush } = setup();
-    controller.docked = true;
-
-    controller.changeForeground(color("#ff6600", 0.8));
-
-    assert.equal(brush.primary.hex, "#ff6600");
-    assert.equal(brush.secondary.hex, "#ff6600");
-    assert.equal(brush.secondary.opacity, 0.8);
-  });
-
-  test("a foreground change writes only the primary slot when undocked", () => {
-    const { controller, brush } = setup();
+    controller.adopt();
+    assert.deepEqual(session.colors, [kForeground, kBackground]);
 
     controller.changeForeground(color("#ff6600"));
+    assert.deepEqual(session.colors, [color("#ff6600"), kBackground]);
 
-    assert.equal(brush.primary.hex, "#ff6600");
-    assert.equal(brush.secondary.hex, "#eeeeee");
-  });
-
-  test("undocking restores the background held before docking", () => {
-    const { controller, brush } = setup();
-    controller.docked = true;
-    controller.changeActive(color("#00ff00"));
-
-    controller.docked = false;
-
-    assert.equal(brush.primary.hex, "#00ff00");
-    assert.equal(brush.secondary.hex, "#eeeeee");
-    assert.equal(brush.secondary.opacity, 0.5);
-    assert.deepEqual(controller.background, color("#eeeeee", 0.5));
-  });
-
-  test("docking before a canvas exists applies once the canvas is adopted", () => {
-    const { canvas, brush } = makeCanvas();
-    let current: PixelArtCanvas | null = null;
-    const controller = new ColorController(
-      createHost(),
-      () => current,
-      new Emitter<TextureSetEvents>(),
-      new FakeColorOptions()
-    );
-
-    controller.docked = true;
-    current = canvas;
-    controller.adopt();
-
-    assert.equal(brush.secondary.hex, "#111111");
-
-    controller.docked = false;
-
-    assert.equal(brush.secondary.hex, "#eeeeee");
-    assert.equal(brush.secondary.opacity, 0.5);
-  });
-
-  test("adopting while undocked leaves the brush untouched", () => {
-    const { controller, brush } = setup();
-
-    controller.adopt();
-
-    assert.equal(brush.primary.hex, "#111111");
-    assert.equal(brush.secondary.hex, "#eeeeee");
-  });
-
-  test("swap exchanges the brush colors when undocked", () => {
-    const { controller } = setup();
+    controller.pickSecondary("#00ff00");
+    assert.deepEqual(session.colors, [color("#ff6600"), color("#00ff00")]);
 
     controller.swap();
+    assert.deepEqual(session.colors, [color("#00ff00"), color("#ff6600")]);
 
-    assert.equal(controller.foreground.hex, "#eeeeee");
-    assert.equal(controller.background.hex, "#111111");
+    canvas.brush.secondary.set("#222222");
+    controller.onColorPicked({ ...color("#3355ff"), slot: "secondary" });
+    assert.deepEqual(session.colors, [color("#00ff00"), color("#3355ff")]);
+    controller.onColorPicked(color("#123456"));
+    assert.deepEqual(session.colors, [color("#123456"), color("#3355ff")]);
   });
 
-  test("swap and background changes are ignored while docked", () => {
-    const { controller, brush } = setup();
+  test("docked, every change writes both slots and undocking restores the background", () => {
+    const session = new ColorSession();
+    const { controller, host } = session;
+
+    controller.docked = false;
+    assert.equal(host.updateCount, 0, "same docked state");
     controller.docked = true;
+    assert.equal(host.updateCount, 1);
+    assert.deepEqual(session.colors, [kForeground, kForeground]);
 
     controller.swap();
     controller.changeBackground(color("#0000ff"));
+    controller.pickSecondary("#0000ff");
+    assert.deepEqual(session.colors, [kForeground, kForeground]);
 
-    assert.equal(brush.primary.hex, "#111111");
-    assert.equal(brush.secondary.hex, "#111111");
+    controller.changeForeground(color("#ff6600", 0.8));
+    assert.deepEqual(session.colors, [color("#ff6600", 0.8), color("#ff6600", 0.8)]);
+
+    controller.onColorPicked({ ...color("#3355ff"), slot: "secondary" });
+    assert.deepEqual(session.colors, [color("#3355ff"), color("#3355ff")]);
+
+    controller.previewActive(color("#111111"));
+    controller.previewActive(color("#222222"));
+    controller.cancelDraft();
+    assert.deepEqual(session.colors, [color("#3355ff"), color("#3355ff")]);
+
+    controller.docked = false;
+    assert.deepEqual(session.colors, [color("#3355ff"), kBackground]);
+  });
+
+  test("docking before a canvas exists applies once the canvas is adopted", () => {
+    const session = new ColorSession();
+    const { controller, active } = session;
+    session.active = null;
+    controller.docked = true;
+
+    session.active = active;
+    controller.adopt();
+    assert.deepEqual(session.colors, [kForeground, kForeground]);
+
+    controller.docked = false;
+    assert.deepEqual(session.colors, [kForeground, kBackground]);
   });
 });

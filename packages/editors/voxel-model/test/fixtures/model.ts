@@ -14,16 +14,6 @@ import {
   BlockSelectionStore,
   MaterialPreviews
 } from "#src/state/index.ts";
-import type {
-  BlockLocks,
-  HierarchyRecorder
-} from "#src/model/index.ts";
-import type { EditorHistory } from "#src/features/history/index.ts";
-
-// CONSTANTS
-export const NO_LOCKS: BlockLocks = {
-  lockedBy: () => null
-};
 
 export interface ModelFixture {
   document: ModelDocument;
@@ -64,13 +54,5 @@ export function createModelFixture(): ModelFixture {
 
       return block;
     }
-  };
-}
-
-export function recordHierarchyEdits(
-  history: Pick<EditorHistory, "record">
-): HierarchyRecorder {
-  return {
-    record: (label, edit) => history.record("texture", label, edit)
   };
 }

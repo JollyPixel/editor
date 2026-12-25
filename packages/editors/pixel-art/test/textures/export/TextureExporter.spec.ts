@@ -8,130 +8,101 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import { render } from "lit";
 import { decodePng } from "@jolly-pixel/image";
-import {
-  IslandMap,
-  NormalMap,
-  NormalMapConfig,
-  type PixelArtCanvas
-} from "@jolly-pixel/pixel-draw.renderer";
+import type { PixelArtCanvas } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
-import { TextureExporter } from "../../../src/textures/export/TextureExporter.ts";
-import { TestHost } from "../../fixtures/host.ts";
-import { FakeFrames } from "../../fixtures/frames.ts";
+import {
+  TextureExporter,
+  type TextureExportFormat
+} from "../../../src/textures/export/TextureExporter.ts";
+import { FakeCanvas } from "../../fixtures/canvas.ts";
+import { createHost } from "../../fixtures/host.ts";
 
 // CONSTANTS
-const kSize = {
-  x: 2,
-  y: 1
-};
-const kAlbedo = new Uint8ClampedArray([255, 0, 0, 255, 0, 0, 255, 128]);
+const kAlbedo = [255, 0, 0, 255, 0, 0, 255, 128];
 
-function makeCanvas(
-  hasNormalMap: boolean
-): PixelArtCanvas {
-  const flat = new Uint8ClampedArray(kSize.x * kSize.y * 4).fill(255);
-  const normals = new NormalMap({
-    size: () => kSize,
-    pixels: () => flat,
-    islands: () => IslandMap.fromFaces(kSize, []),
-    config: () => NormalMapConfig.create(),
-    connect: () => () => undefined
-  });
-  const texture = {
-    width: kSize.x,
-    height: kSize.y,
-    getContext: () => {
+function open(
+  hasNormalMap: boolean,
+  offersNormalMap = true
+) {
+  const canvas = Object.assign(new FakeCanvas(), {
+    textureCanvas: () => {
       return {
-        getImageData: () => {
-          return { data: kAlbedo };
+        width: 2,
+        height: 1,
+        getContext: () => {
+          return {
+            getImageData: () => {
+              return { data: new Uint8ClampedArray(kAlbedo) };
+            }
+          };
         }
       };
     }
+  });
+  if (hasNormalMap) {
+    canvas.document.enableNormalMap();
+  }
+  const session = {
+    active: canvas.asCanvas() as PixelArtCanvas | null
   };
+  const exporter = new TextureExporter(createHost(), {
+    canvas: () => session.active,
+    normalMap: () => offersNormalMap
+  });
 
   return {
-    textureCanvas: () => texture,
-    document: {
-      normalMap: hasNormalMap ? {} : null,
-      normals
+    session,
+    normals: canvas.document.normals,
+    exporter,
+    async decode(format: TextureExportFormat) {
+      const file = await exporter.capture(format);
+      assert.ok(file);
+      const { width, height, data } = await decodePng(file.bytes);
+
+      return [file.name, width, height, [...data]];
+    },
+    parts(): (string | null)[] {
+      const container = document.createElement("div");
+      render(exporter.render(), container);
+
+      return [...container.querySelectorAll("button")]
+        .map((button) => button.getAttribute("part"));
     }
-  } as unknown as PixelArtCanvas;
-}
-
-function setup(
-  options: { hasNormalMap: boolean; normalMap: boolean; }
-) {
-  const canvas = makeCanvas(options.hasNormalMap);
-
-  return new TextureExporter(new TestHost(), {
-    canvas: () => canvas,
-    normalMap: () => options.normalMap
-  });
-}
-
-function exportParts(
-  exporter: TextureExporter
-): (string | null)[] {
-  const container = document.createElement("div");
-  render(exporter.render(), container);
-
-  return [...container.querySelectorAll("button")]
-    .map((button) => button.getAttribute("part"));
+  };
 }
 
 describe("TextureExporter", () => {
-  test("captures the albedo pixels as texture.png", async() => {
-    const exporter = setup({
-      hasNormalMap: false,
-      normalMap: true
-    });
+  test("captures the albedo pixels as texture.png, and nothing without a canvas", async() => {
+    const { session, exporter, decode } = open(false);
 
-    const file = await exporter.capture("albedo");
-    assert.ok(file);
-    const image = await decodePng(file.bytes);
-
-    assert.equal(file.name, "texture.png");
-    assert.deepEqual([image.width, image.height], [2, 1]);
-    assert.deepEqual(Array.from(image.data), Array.from(kAlbedo));
+    assert.deepEqual(await decode("albedo"), ["texture.png", 2, 1, kAlbedo]);
+    session.active = null;
+    assert.equal(await exporter.capture("albedo"), null);
   });
 
-  test("captures the DirectX normal map with its green channel inverted", async(t) => {
-    new FakeFrames(t);
-    const exporter = setup({
-      hasNormalMap: true,
-      normalMap: true
-    });
+  test("captures the normal map, its green channel inverted for DirectX only, and releases it", async() => {
+    const { normals, decode } = open(true);
+    const release = normals.retain();
 
-    const file = await exporter.capture("normal-directx");
-    assert.ok(file);
-    const image = await decodePng(file.bytes);
-
-    assert.equal(file.name, "texture.normal.png");
     assert.deepEqual(
-      Array.from(image.data),
-      [128, 127, 255, 255, 128, 127, 255, 255]
+      await decode("normal-directx"),
+      ["texture.normal.png", 2, 1, [128, 127, 255, 255, 128, 127, 255, 255]]
     );
+    assert.deepEqual(
+      await decode("normal-opengl"),
+      ["texture.normal.png", 2, 1, [128, 128, 255, 255, 128, 128, 255, 255]]
+    );
+    release();
+    assert.equal(normals.retained, false);
   });
 
   test("offers normal map formats only when the panel enables them and the document has one", async() => {
-    const disabled = setup({
-      hasNormalMap: true,
-      normalMap: false
-    });
-    const missing = setup({
-      hasNormalMap: false,
-      normalMap: true
-    });
-    const enabled = setup({
-      hasNormalMap: true,
-      normalMap: true
-    });
-
-    assert.deepEqual(exportParts(disabled), ["export-button"]);
-    assert.deepEqual(exportParts(missing), ["export-button"]);
-    assert.equal(await disabled.capture("normal-opengl"), null);
-    assert.deepEqual(exportParts(enabled), [
+    for (const unavailable of [open(true, false), open(false)]) {
+      assert.deepEqual(unavailable.parts(), ["export-button"]);
+      assert.equal(await unavailable.exporter.capture("normal-opengl"), null);
+    }
+    assert.deepEqual(open(true).parts(), [
       "export-button",
       "export-albedo-button",
       "export-normal-opengl",

@@ -2,71 +2,54 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import type { PeerFrustumPose } from "@jolly-pixel/three/network";
-
 // Import Internal Dependencies
 import { CameraChase } from "#src/viewport/CameraChase.ts";
 
-function poseAt(
-  x: number
-): PeerFrustumPose {
+function createChase() {
+  const chase = new CameraChase();
+
   return {
-    position: { x, y: 0, z: 0 },
-    quaternion: { x: 0, y: 0, z: 0, w: 1 }
+    chase,
+    aim: (x: number) => chase.aim({
+      position: { x, y: 0, z: 0 },
+      quaternion: { x: 0, y: 0, z: 0, w: 1 }
+    }),
+    step: () => chase.step(0.016)?.position.x ?? null
   };
 }
 
 describe("CameraChase", () => {
-  test("lands on the first pose in one step", () => {
-    const chase = new CameraChase();
+  test("lands in one step on the first pose, and on the first after a release", () => {
+    const { chase, aim, step } = createChase();
 
-    chase.aim(poseAt(10));
-    const pose = chase.step(0.016);
-
-    assert.equal(pose?.position.x, 10);
+    aim(10);
+    assert.equal(step(), 10);
     assert.equal(chase.moving, false);
-    assert.equal(chase.step(0.016), null);
+    assert.equal(step(), null);
+
+    aim(10);
+    assert.equal(chase.moving, false);
+    assert.equal(step(), null);
+
+    chase.release();
+    aim(20);
+    assert.equal(step(), 20);
   });
 
   test("glides toward a later pose, then lands on it", () => {
-    const chase = new CameraChase();
-    chase.aim(poseAt(0));
-    chase.step(0.016);
+    const { chase, aim, step } = createChase();
+    aim(0);
+    step();
 
-    chase.aim(poseAt(10));
-    const first = chase.step(0.016);
-    const second = chase.step(0.016);
-    let last = second;
-    for (let frame = 0; frame < 200 && chase.moving; frame++) {
-      last = chase.step(0.016);
+    aim(10);
+    const path = [0];
+    while (chase.moving && path.length < 200) {
+      path.push(step() ?? 0);
     }
 
-    assert.ok(first !== null && first.position.x > 0 && first.position.x < 10);
-    assert.ok(second !== null && second.position.x > first.position.x);
-    assert.equal(last?.position.x, 10);
+    assert.ok(path.length > 3);
+    assert.ok(path.every((x, index) => index === 0 || x > path[index - 1]));
+    assert.equal(path.at(-1), 10);
     assert.equal(chase.moving, false);
-  });
-
-  test("lands at once on the pose aimed after a release", () => {
-    const chase = new CameraChase();
-    chase.aim(poseAt(0));
-    chase.step(0.016);
-
-    chase.release();
-    chase.aim(poseAt(10));
-
-    assert.equal(chase.step(0.016)?.position.x, 10);
-  });
-
-  test("stays at rest when aimed again at the pose it holds", () => {
-    const chase = new CameraChase();
-    chase.aim(poseAt(10));
-    chase.step(0.016);
-
-    chase.aim(poseAt(10));
-
-    assert.equal(chase.moving, false);
-    assert.equal(chase.step(0.016), null);
   });
 });

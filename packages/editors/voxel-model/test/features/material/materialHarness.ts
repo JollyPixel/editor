@@ -2,139 +2,105 @@
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import {
+  MaterialSurface,
+  type AddMaterialOptions
+} from "@jolly-pixel/asset.voxel-model/client";
 import { Preferences } from "@jolly-pixel/preferences";
-import type { ReactiveControllerHost } from "lit";
-import { MaterialSurface } from "@jolly-pixel/asset.voxel-model/client";
-import type { MenuPoint } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
-import {
-  MaterialLibraryController,
-  type MaterialLibraryPrompts
-} from "#src/features/material/library/MaterialLibraryController.ts";
-import { MaterialSurfaceController } from "#src/features/material/surface/MaterialSurfaceController.ts";
+import { createEditorHistory } from "#src/features/history/index.ts";
 import {
   MATERIAL_PRESETS,
   type MaterialPreset
 } from "#src/features/material/library/materialPresets.ts";
+import { MaterialLibraryController } from "#src/features/material/library/MaterialLibraryController.ts";
+import { MaterialSurfaceController } from "#src/features/material/surface/MaterialSurfaceController.ts";
+import type { DeleteResult } from "#src/shared/dialogs/DeleteDialog.ts";
 import {
   MaterialFocusStore,
   PresenceStore,
   ViewSettingsStore
 } from "#src/state/index.ts";
-import type {
-  DeleteContext,
-  DeleteResult
-} from "#src/shared/dialogs/DeleteDialog.ts";
-import { createEditorHistory } from "#src/features/history/index.ts";
+import { createHost } from "../../fixtures/host.ts";
 import { createModelFixture } from "../../fixtures/model.ts";
 import { modelAccess } from "../../fixtures/modelAccess.ts";
 
 // CONSTANTS
 export const GLASS_SURFACE = MaterialSurface.create({ opacity: 0.4 });
-export const METAL_SURFACE = MaterialSurface.create({ metalness: 0.8 });
 
-export interface MaterialHarnessOptions {
-  deleteAnswer?: DeleteResult | null;
-  clipboard?: string | null;
-}
-
-export function createMaterialHarness(
-  options: MaterialHarnessOptions = {}
-) {
+export function createMaterialHarness() {
   const fixture = createModelFixture();
-  const materialFocus = new MaterialFocusStore();
-  const presence = new PresenceStore();
-  const host: ReactiveControllerHost = {
-    addController: (controller) => controller.hostConnected?.(),
-    removeController: () => undefined,
-    requestUpdate: () => undefined,
-    updateComplete: Promise.resolve(true)
+  const { document } = fixture;
+  const prompts: unknown[][] = [];
+  const answers = {
+    delete: null as DeleteResult | null,
+    clipboard: null as string | null
   };
-  const calls = {
-    deletes: [] as DeleteContext[],
-    renamed: [] as string[],
-    written: [] as string[],
-    presetPoints: [] as MenuPoint[]
-  };
-  const prompts: MaterialLibraryPrompts = {
+  const controller = new MaterialLibraryController(createHost(), {
     promptDelete(context) {
-      calls.deletes.push(context);
+      prompts.push(["delete", context]);
 
-      return Promise.resolve(options.deleteAnswer ?? null);
+      return Promise.resolve(answers.delete);
     },
-    beginRename(id) {
-      calls.renamed.push(id);
-    },
+    beginRename: (id) => void prompts.push(["rename", id]),
     choosePreset(choose, point) {
-      calls.presetPoints.push(point);
+      prompts.push(["preset", point]);
       choose(preset("metal"));
     },
     writeClipboard(text) {
-      calls.written.push(text);
+      answers.clipboard = text;
 
       return Promise.resolve();
     },
-    readClipboard() {
-      return Promise.resolve(options.clipboard ?? null);
-    }
-  };
-  const controller = new MaterialLibraryController(host, prompts);
-  const surface = new MaterialSurfaceController(host);
-  const view = new ViewSettingsStore(new Preferences());
-  const access = modelAccess();
+    readClipboard: () => Promise.resolve(answers.clipboard)
+  });
+  const surface = new MaterialSurfaceController(createHost());
   const editing = {
     ...fixture,
-    access,
-    history: createEditorHistory({ document: fixture.document }),
-    materialFocus,
-    presence,
-    view
+    access: modelAccess(),
+    history: createEditorHistory({ document }),
+    materialFocus: new MaterialFocusStore(),
+    presence: new PresenceStore(),
+    view: new ViewSettingsStore(new Preferences())
   };
   controller.attach(editing);
   surface.attach(editing);
 
+  function addMaterial(
+    name: string,
+    options: Omit<AddMaterialOptions, "name"> = {}
+  ): string {
+    const id = document.addMaterial({ name, ...options });
+    assert.ok(id !== null);
+
+    return id;
+  }
+  const glass = addMaterial("Glass", { surface: GLASS_SURFACE });
+  const metal = addMaterial("Metal");
   const actions: string[] = [];
-  fixture.document.on("change", (change) => actions.push(change.command.action));
-  const glass = fixture.document.addMaterial({ name: "Glass", surface: GLASS_SURFACE });
-  assert.ok(glass !== null);
-  actions.length = 0;
+  document.on("change", ({ command }) => actions.push(command.action));
 
   return {
-    ...fixture,
-    access,
-    materialFocus,
-    presence,
-    view,
+    ...editing,
     controller,
     surface,
-    calls,
+    prompts,
+    answers,
     actions,
-    glass
+    addMaterial,
+    glass,
+    metal,
+    names: () => Array.from(document.tree.materials.values(), ({ name }) => name),
+    stored: (id: string) => document.tree.materials.material(id)?.surface,
+    drop: (
+      id: string,
+      targetId: string,
+      where: "above" | "below"
+    ) => controller.handleReparent(new CustomEvent("jolly-reparent", {
+      detail: { movedIds: [id], targetId, where }
+    }))
   };
-}
-
-export type MaterialHarness = ReturnType<typeof createMaterialHarness>;
-
-export function listMaterialNames(
-  harness: MaterialHarness
-): string[] {
-  return [...harness.document.tree.materials.values()].map(({ name }) => name);
-}
-
-export function dropMaterials(
-  harness: MaterialHarness,
-  movedIds: string[],
-  targetId: string,
-  where: "above" | "below"
-): void {
-  harness.controller.handleReparent(new CustomEvent("jolly-reparent", {
-    detail: {
-      movedIds,
-      targetId,
-      where
-    }
-  }));
 }
 
 export function preset(

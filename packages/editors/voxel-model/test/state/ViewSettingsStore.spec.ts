@@ -3,14 +3,11 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { type PreferenceChange, Preferences } from "@jolly-pixel/preferences";
+import { Preferences } from "@jolly-pixel/preferences";
 
 // Import Internal Dependencies
 import { VOXEL_MODEL_PREFERENCES } from "#src/preferences.ts";
-import {
-  ViewSettingsStore,
-  type ViewSettings
-} from "#src/state/index.ts";
+import { ViewSettingsStore } from "#src/state/index.ts";
 
 describe("ViewSettingsStore", () => {
   test("starts from the defaults without stored settings", () => {
@@ -27,57 +24,34 @@ describe("ViewSettingsStore", () => {
     });
   });
 
-  test("writes an update to the preferences and emits it once", () => {
-    const preferences = new Preferences();
+  test("writes and emits an update once, unless it changes nothing or is not a view setting", () => {
+    let writes = 0;
+    const preferences = new Preferences({ write: () => writes++ });
     const store = new ViewSettingsStore(preferences);
-    const emitted: ViewSettings[] = [];
-    store.on("change", (settings) => emitted.push(settings));
+    const emitted: string[] = [];
+    store.on("change", ({ lighting, keyLight }) => emitted.push(`${lighting} ${keyLight}`));
 
     store.update({ lighting: "night", keyLight: "top" });
+    store.update({ keyLight: "top" });
+    store.update({ keyLight: "top", lighting: "night" });
+    assert.equal(writes, 1);
+    preferences.update(VOXEL_MODEL_PREFERENCES, { snap: false });
 
-    assert.equal(emitted.length, 1);
-    assert.equal(emitted[0].lighting, "night");
+    assert.deepEqual(emitted, ["night top"]);
     assert.deepEqual(preferences.overrides("voxel-model"), {
       lighting: "night",
-      keyLight: "top"
+      keyLight: "top",
+      snap: false
     });
-  });
-
-  test("neither writes nor emits a patch that changes nothing", () => {
-    const writes: PreferenceChange[] = [];
-    const store = new ViewSettingsStore(new Preferences({
-      write: (change) => writes.push(change)
-    }));
-    let emitted = 0;
-    store.on("change", () => emitted++);
-
-    store.update({ keyLight: "top" });
-    store.update({ keyLight: "top" });
-    store.update({ keyLight: "top", lighting: "studio" });
-    store.update({ keyLight: "front-left" });
-
-    assert.equal(writes.length, 2);
-    assert.equal(emitted, 2);
-  });
-
-  test("ignores the snapping preferences of the same scope", () => {
-    const preferences = new Preferences();
-    const store = new ViewSettingsStore(preferences);
-    let emitted = 0;
-    store.on("change", () => emitted++);
-
-    preferences.update(VOXEL_MODEL_PREFERENCES, { snap: false, snapMove: 1 });
-
-    assert.equal(emitted, 0);
-    assert.equal("snapMove" in store.settings, false);
+    assert.equal("snap" in store.settings, false);
   });
 
   test("follows the settings from now until unsubscribed", () => {
     const preferences = new Preferences();
     const store = new ViewSettingsStore(preferences);
     const lightings: string[] = [];
-
     const unfollow = store.follow((settings) => lightings.push(settings.lighting));
+
     store.update({ lighting: "flat" });
     preferences.receive("voxel-model", { lighting: "day" });
     unfollow();

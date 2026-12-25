@@ -15,53 +15,49 @@ import {
   Placement,
   type PlacedSession
 } from "#src/boot/Placement.ts";
-import { readDebugLogger } from "#src/debug/readDebugLogger.ts";
-import { EditorLaunch } from "#src/launch/EditorLaunch.ts";
-import { parseFrameMessage } from "#src/shell/protocol.ts";
-import type { ShellChannel } from "#src/shell/ShellChannel.ts";
-import { PageState } from "#src/mount/PageState.ts";
 import type { OfflineMode } from "#src/connection/OfflineMode.ts";
+import { EditorLaunch } from "#src/launch/EditorLaunch.ts";
 import { LAST_OPENED_STORAGE_PREFIX } from "#src/launch/sources/LastOpenedLaunchSource.ts";
+import { PageState } from "#src/mount/PageState.ts";
+import type { ShellChannel } from "#src/shell/ShellChannel.ts";
+import { silentLogger } from "../helpers/logs.ts";
 import {
   fakeDocumentKind,
   record
 } from "../helpers/rooms.ts";
-import { createToolbarArchives } from "../helpers/session/archives.ts";
 import {
   FakeNavigator,
   FakeSessionCatalog
 } from "../helpers/session/catalog.ts";
 import { fakeConnection } from "../helpers/session/connection.ts";
-import { shellChannel } from "../helpers/shell.ts";
+import { fakeShell } from "../helpers/shell.ts";
 import { resetStandalonePage } from "../helpers/standalone.ts";
+import { createToolbarArchives } from "../helpers/ui/toolbar.ts";
 
 // CONSTANTS
-const kShell = shellChannel();
 const kOffline: OfflineMode = {
   persistent: true,
   reset: () => Promise.resolve()
 };
-
 const kReleases: Array<() => void> = [];
 
+function mapLaunch(
+  shell: ShellChannel | null = null
+): EditorLaunch {
+  return new EditorLaunch(new AssetId("map"), shell);
+}
+
 function place(
-  launch: EditorLaunch,
+  launch = mapLaunch(),
   page = new PageState()
 ): Placement {
   const placement = new Placement(launch, {
     page,
-    logger: readDebugLogger()
+    logger: silentLogger()
   });
   kReleases.push(() => placement.dispose());
 
   return placement;
-}
-
-function leaveAll(): void {
-  for (const release of kReleases.splice(0).reverse()) {
-    release();
-  }
-  resetStandalonePage();
 }
 
 function placedSession(
@@ -79,16 +75,19 @@ function placedSession(
   };
 }
 
-function toolbar(
-  launch: EditorLaunch,
-  offline: OfflineMode | null = null
+async function guardedMap(
+  shell: ShellChannel | null = null
 ) {
-  return place(launch).context({
-    launch,
-    session: placedSession(offline),
-    navigator: new FakeNavigator(),
-    own: (release) => kReleases.push(release)
-  }, { archives: createToolbarArchives() }).toolbar;
+  const { connection } = await fakeConnection();
+  kReleases.push(() => connection.dispose());
+  const placement = place(mapLaunch(shell));
+  placement.guardUnsaved(connection.assets);
+  const { document } = connection.assets.open(fakeDocumentKind("voxelmap"), "map");
+
+  return {
+    placement,
+    changes: document.changes
+  };
 }
 
 function unload(): boolean {
@@ -98,174 +97,166 @@ function unload(): boolean {
   return event.defaultPrevented;
 }
 
-describe("Placement toolbar", () => {
-  afterEach(leaveAll);
-
-  test("a standalone page switches between targets of its kind and views the launch tag", () => {
-    const { targets, tags } = toolbar(
-      new EditorLaunch(new AssetId("map")).viewing("v1")
-    );
-
-    assert.equal(targets?.accepts, "voxelmap");
-    assert.equal(targets?.current, "map");
-    assert.equal(tags?.assetId, "map");
-    assert.equal(tags?.viewing, "v1");
+describe("Placement", () => {
+  afterEach(() => {
+    for (const release of kReleases.splice(0).reverse()) {
+      release();
+    }
+    resetStandalonePage();
   });
 
-  for (const { title, launch, offline, hasTargets, hasTags } of [
-    {
-      title: "a shell picks the target itself but offers tags",
-      launch: new EditorLaunch(new AssetId("map"), kShell),
-      offline: null,
-      hasTargets: false,
-      hasTags: true
-    },
-    {
-      title: "a share link offers neither",
-      launch: new EditorLaunch(new AssetId("map"), null, {
-        token: "token",
-        socket: null
-      }),
-      offline: null,
-      hasTargets: false,
-      hasTags: false
-    },
-    {
-      title: "offline mode offers targets but no tags",
-      launch: new EditorLaunch(new AssetId("map")),
-      offline: kOffline,
-      hasTargets: true,
-      hasTags: false
-    }
-  ]) {
-    test(title, () => {
-      const { targets, tags } = toolbar(launch, offline);
-
-      assert.equal(targets !== null, hasTargets);
-      assert.equal(tags !== null, hasTags);
+  test("offers targets and tags of the opened asset where the page may switch between them", () => {
+    const { shell } = fakeShell();
+    const shared = new EditorLaunch(new AssetId("map"), null, {
+      token: "token",
+      socket: null
     });
-  }
-});
+    for (const [name, launch, offline, targeted, tagged] of [
+      ["standalone", mapLaunch().viewing("v1"), null, true, true],
+      ["shell", mapLaunch(shell), null, false, true],
+      ["share link", shared, null, false, false],
+      ["offline", mapLaunch(), kOffline, true, false]
+    ] as const) {
+      const { targets, tags } = place(launch).context({
+        launch,
+        session: placedSession(offline),
+        navigator: new FakeNavigator(),
+        own: (release) => kReleases.push(release)
+      }, { archives: createToolbarArchives() }).toolbar;
 
-describe("Placement unsaved guard", () => {
-  afterEach(leaveAll);
+      assert.deepEqual(
+        [targets?.accepts, targets?.current],
+        targeted ? ["voxelmap", "map"] : [undefined, undefined],
+        name
+      );
+      assert.deepEqual(
+        [tags?.assetId, tags?.viewing],
+        tagged ? ["map", launch.tag] : [undefined, undefined],
+        name
+      );
+    }
+  });
+
+  test("the toolbar stops following the catalog once the editor is unmounted", async() => {
+    const launch = mapLaunch();
+    const session = {
+      ...placedSession(),
+      catalog: new FakeSessionCatalog([record("map", "voxelmap")])
+    };
+    const releases: Array<() => void> = [];
+    const { targets } = place(launch).context({
+      launch,
+      session,
+      navigator: new FakeNavigator(),
+      own: (release) => releases.push(release)
+    }, { archives: createToolbarArchives() }).toolbar;
+    let changes = 0;
+    targets?.on("change", () => changes++);
+
+    await session.catalog.rename("map", "world.voxelmap");
+    assert.equal(changes, 1);
+    for (const release of releases) {
+      release();
+    }
+    await session.catalog.rename("map", "map.voxelmap");
+    assert.equal(changes, 1);
+  });
 
   test("reports unsaved to the shell at once, and saved once the documents stay settled", async(t) => {
-    const posted: unknown[] = [];
-    const shell = shellChannel({
-      port: { postMessage: (message) => posted.push(message) }
-    });
-    const { connection } = await fakeConnection();
+    const { shell, posted } = fakeShell();
     t.mock.timers.enable({ apis: ["setTimeout"] });
-    const placement = place(new EditorLaunch(new AssetId("map"), shell));
-    placement.guardUnsaved(connection.assets);
-    const map = connection.assets.open(fakeDocumentKind("voxelmap"), "map");
+    const { placement, changes } = await guardedMap(shell);
+    posted.length = 0;
 
-    map.document.changes.edit();
-    map.document.changes.acknowledge();
-    t.mock.timers.tick(100);
-    map.document.changes.edit();
-    map.document.changes.acknowledge();
-    t.mock.timers.tick(1_000);
-    map.document.changes.edit();
-    map.document.changes.acknowledge();
-    placement.dispose();
-    t.mock.timers.tick(1_000);
-    connection.dispose();
-
-    assert.deepEqual(
-      posted.filter((message) => parseFrameMessage(message)?.type === "jolly-unsaved"),
-      [true, false, true].map((unsaved) => {
-        return {
-          type: "jolly-unsaved",
-          unsaved
-        };
-      })
-    );
-  });
-
-  test("asks before unloading while unsaved when no shell framed the page", async() => {
-    const { connection } = await fakeConnection();
-    const placement = place(new EditorLaunch(new AssetId("map")));
-    placement.guardUnsaved(connection.assets);
-    const map = connection.assets.open(fakeDocumentKind("voxelmap"), "map");
-
-    assert.equal(unload(), false);
-    map.document.changes.edit();
-    assert.equal(unload(), true);
-    map.document.changes.acknowledge();
-    assert.equal(unload(), false);
-
-    map.document.changes.edit();
-    placement.dispose();
-    assert.equal(unload(), false);
-    connection.dispose();
-  });
-
-  test("asks before unloading while unsaved in its own window, not in a frame", async() => {
-    async function unloadWhileUnsaved(
-      shell: ShellChannel
-    ): Promise<boolean> {
-      const { connection } = await fakeConnection();
-      const placement = place(new EditorLaunch(new AssetId("map"), shell));
-      placement.guardUnsaved(connection.assets);
-      connection.assets.open(fakeDocumentKind("voxelmap"), "map")
-        .document.changes.edit();
-      const prevented = unload();
-      placement.dispose();
-      connection.dispose();
-
-      return prevented;
+    for (const settledMs of [100, 1_000, 0]) {
+      changes.edit();
+      changes.acknowledge();
+      t.mock.timers.tick(settledMs);
     }
+    placement.dispose();
+    t.mock.timers.tick(1_000);
 
-    assert.equal(await unloadWhileUnsaved(shellChannel({ framed: false })), true);
-    assert.equal(await unloadWhileUnsaved(kShell), false);
+    assert.deepEqual(posted, [true, false, true].map((unsaved) => {
+      return {
+        type: "jolly-unsaved",
+        unsaved
+      };
+    }));
   });
-});
 
-describe("Placement opened target", () => {
-  afterEach(leaveAll);
+  test("asks before unloading while unsaved, unless a studio frame holds the page", async() => {
+    for (const [shell, asks] of [
+      [null, true],
+      [fakeShell({ framed: false }).shell, true],
+      [fakeShell().shell, false]
+    ] as const) {
+      const { placement, changes } = await guardedMap(shell);
+
+      assert.equal(unload(), false);
+      changes.edit();
+      assert.equal(unload(), asks);
+      changes.acknowledge();
+      assert.equal(unload(), false);
+
+      changes.edit();
+      placement.dispose();
+      assert.equal(unload(), false);
+    }
+  });
 
   test("remembers an offline target for the next offline launch but not a server one", () => {
-    const placement = place(new EditorLaunch(new AssetId("map")));
-    function remembered(): string | null {
-      return localStorage.getItem(`${LAST_OPENED_STORAGE_PREFIX}voxelmap`);
+    const placement = place();
+
+    for (const [offline, remembered] of [[null, null], [kOffline, "map"]] as const) {
+      placement.rememberOpened(placedSession(offline));
+      assert.equal(
+        localStorage.getItem(`${LAST_OPENED_STORAGE_PREFIX}voxelmap`),
+        remembered
+      );
     }
-
-    placement.rememberOpened(placedSession());
-    assert.equal(remembered(), null);
-
-    placement.rememberOpened(placedSession(kOffline));
-    assert.equal(remembered(), "map");
   });
-});
-
-describe("Placement state report", () => {
-  afterEach(leaveAll);
 
   test("reports the current editor state then every change to the shell until left", () => {
-    const posted: unknown[] = [];
-    const shell = shellChannel({
-      port: { postMessage: (message) => posted.push(message) }
-    });
+    const { shell, posted } = fakeShell();
     const page = new PageState();
     page.show("booting");
 
-    const placement = place(new EditorLaunch(new AssetId("map"), shell), page);
+    const placement = place(mapLaunch(shell), page);
     page.show("ready");
     page.show("switching");
     page.show("failed");
     placement.dispose();
     page.show("ready");
 
-    assert.deepEqual(
-      posted.filter((message) => parseFrameMessage(message)?.type === "jolly-editor-state"),
-      (["booting", "ready", "switching", "failed"] as const).map((state) => {
-        return {
-          type: "jolly-editor-state",
-          state
-        };
-      })
-    );
+    assert.deepEqual(posted, ["booting", "ready", "switching", "failed"].map((state) => {
+      return {
+        type: "jolly-editor-state",
+        state
+      };
+    }));
+  });
+
+  test("draws a title bar in its own window and drops the edge insets in a studio frame, until left", () => {
+    document.title = "Scene Editor";
+    function frame(): string[] {
+      const style = getComputedStyle(document.documentElement);
+
+      return [
+        document.querySelector("jolly-title-bar")?.textContent ?? "",
+        ...["--jolly-edge-top", "--jolly-edge-start", "--jolly-edge-end"]
+          .map((name) => style.getPropertyValue(name).trim())
+      ];
+    }
+
+    for (const [shell, expected] of [
+      [null, ["", "", "", ""]],
+      [fakeShell({ framed: false }).shell, ["Scene Editor", "", "", ""]],
+      [fakeShell().shell, ["", "0px", "0px", "0px"]]
+    ] as const) {
+      const placement = place(mapLaunch(shell));
+      assert.deepEqual(frame(), expected);
+      placement.dispose();
+      assert.deepEqual(frame(), ["", "", "", ""]);
+    }
   });
 });

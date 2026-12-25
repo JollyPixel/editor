@@ -1,326 +1,157 @@
 // Import Third-party Dependencies
 import {
+  CATALOG_IMPORT,
   DependencyIndex,
-  type CatalogCreateOptions,
-  type ImportConflictPolicy,
-  type ImportPlan,
-  type ImportReport
+  type ImportConflictPolicy
 } from "@jolly-pixel/asset-server/client";
-import type {
-  AssetRecordData,
-  AssetReferenceData
-} from "@jolly-pixel/asset";
+import type { AssetReferenceData } from "@jolly-pixel/asset";
 
 // Import Internal Dependencies
+import type { OfflineMode } from "#src/connection/OfflineMode.ts";
 import {
   EditorArchives,
-  type EditorArchiveBrowser,
-  type EditorArchiveCatalog,
   type EditorArchiveTarget
 } from "#src/session/EditorArchives.ts";
-import type {
-  SessionArchive,
-  SessionArchiveImportOptions
-} from "#src/session/SessionArchive.ts";
-import type { EditorToolbarArchives } from "#src/ui/EditorToolbarSources.ts";
-import type { OfflineMode } from "#src/connection/OfflineMode.ts";
-import type { LaunchNavigator } from "#src/launch/LaunchNavigator.ts";
-import { FakeNavigator } from "./catalog.ts";
 
 // CONSTANTS
-export const ARCHIVE_KIND = "voxelmodel";
-export const RESET_WARNING = "Everything is deleted.";
-export const ARCHIVE_ROOT: AssetReferenceData = {
+export const MODEL: AssetReferenceData = {
   id: "model-2",
-  kind: ARCHIVE_KIND
+  kind: "voxelmodel"
 };
-export const LIVE_ENTRY = {
-  ...ARCHIVE_ROOT,
-  path: "models/robot.voxelmodel.json"
-};
-export const TARGET_ID = "model-1";
-export const DEPENDENCY_KIND = {
-  kind: "voxelanimation",
-  extension: ".voxelanim.json",
-  folder: "animations/"
-};
-export const DEPENDENCY_ROOT: AssetReferenceData = {
+export const ANIMATION: AssetReferenceData = {
   id: "walk",
-  kind: DEPENDENCY_KIND.kind
+  kind: "voxelanimation"
 };
+const kAnimationPath = "animations/walk.voxelanim.json";
 
-export function archiveFile(): File {
-  return new File(["zip"], "robot.zip");
-}
-
-export interface CreatedAsset {
-  path: string;
-  text: string;
-  options: CatalogCreateOptions | undefined;
-}
-
-export class FakeArchiveCatalog implements EditorArchiveCatalog {
-  readonly dependencies = new DependencyIndex();
-  readonly created: CreatedAsset[] = [];
-  readonly refused = new Set<string>();
-  readonly #records: AssetRecordData[];
-
-  constructor(
-    records: AssetRecordData[] = []
-  ) {
-    this.#records = records;
-  }
-
-  can(
-    command: string
-  ): boolean {
-    return !this.refused.has(command);
-  }
-
-  record(
-    assetId: string
-  ): AssetRecordData | undefined {
-    return this.#records.find((record) => record.id === assetId);
-  }
-
-  create(
-    path: string,
-    content: Uint8Array | null,
-    options?: CatalogCreateOptions
-  ): Promise<string> {
-    this.created.push({
-      path,
-      text: new TextDecoder().decode(content ?? new Uint8Array()),
-      options
-    });
-
-    return Promise.resolve(`created-${this.created.length}`);
-  }
-}
-
-export interface FakeArchive extends SessionArchive {
-  exported: Array<string | undefined>;
-  imported: SessionArchiveImportOptions[];
-}
-
-export interface FakeArchiveOptions {
+export interface FakeArchivesOptions {
   canImport?: boolean;
+  mayImport?: boolean;
   root?: AssetReferenceData;
-  live?: ImportPlan["live"];
-  replaced?: ImportReport["replaced"];
-}
-
-export interface FakeBrowser extends EditorArchiveBrowser {
-  saved: Array<{ fileName: string; text: Promise<string>; }>;
-  asked: ImportPlan[];
-  confirmed: string[];
-  assigned: string[];
-  reloads: number;
-  picks: string[];
-}
-
-export interface FakeBrowserOptions {
+  live?: boolean;
   policy?: ImportConflictPolicy | null;
+  picked?: string | null;
   confirm?: boolean;
-  picked?: File | null;
+  offline?: Partial<OfflineMode>;
+  target?: EditorArchiveTarget;
+  used?: AssetReferenceData[];
 }
 
-export function createArchive(
-  options: FakeArchiveOptions = {}
-): FakeArchive {
+export function archiveFile(
+  name = "robot.zip"
+): File {
+  return new File(["content"], name);
+}
+
+export function fakeArchives(
+  options: FakeArchivesOptions = {}
+) {
   const {
     canImport = true,
-    live = [],
-    replaced = []
-  } = options;
-  const root = "root" in options ? options.root : ARCHIVE_ROOT;
-
-  const exported: Array<string | undefined> = [];
-  const imported: SessionArchiveImportOptions[] = [];
-
-  return {
-    canImport,
-    exported,
-    imported,
-    export(assetId) {
-      exported.push(assetId);
-
-      return Promise.resolve(new Blob(["zip"]));
-    },
-    plan() {
-      const plan: ImportPlan = {
-        root,
-        live,
-        fresh: [],
-        sharedDependents: [],
-        incompatible: []
-      };
-
-      return Promise.resolve(plan);
-    },
-    import(_file, importOptions) {
-      imported.push(importOptions);
-      const report: ImportReport = {
-        root,
-        created: [],
-        replaced,
-        kept: [],
-        failed: []
-      };
-
-      return Promise.resolve(report);
-    }
-  };
-}
-
-export function createBrowser(
-  options: FakeBrowserOptions = {}
-): FakeBrowser {
-  const {
+    mayImport = true,
+    live = false,
     policy = "replace",
+    picked = "robot.zip",
     confirm = true,
-    picked = archiveFile()
+    offline = null,
+    target = {
+      id: "model-1",
+      path: "models/robot.voxelmodel.json"
+    },
+    used = []
   } = options;
+  const root = "root" in options ? options.root : MODEL;
+  const entries = live && root !== undefined ? [{ ...root, path: kAnimationPath }] : [];
+  const log: string[] = [];
+  const dependencies = new DependencyIndex();
+  dependencies.set(target.id, used);
 
-  const browser: FakeBrowser = {
-    saved: [],
-    asked: [],
-    confirmed: [],
-    assigned: [],
-    reloads: 0,
-    picks: [],
-    location: {
-      href: "http://localhost:5173/?target=model-1&room=a",
-      assign(url) {
-        browser.assigned.push(String(url));
+  const archives = new EditorArchives({
+    session: {
+      archive: {
+        canImport,
+        export: async(assetId) => {
+          log.push(`export ${assetId}`);
+
+          return new Blob(["zip"]);
+        },
+        plan: async() => {
+          return {
+            root,
+            live: entries,
+            fresh: [],
+            sharedDependents: [],
+            incompatible: []
+          };
+        },
+        import: async(_file, { onConflict }) => {
+          log.push(`import ${onConflict}`);
+
+          return {
+            root,
+            created: [],
+            replaced: onConflict === "replace" ? entries : [],
+            kept: [],
+            failed: []
+          };
+        }
       },
-      reload() {
-        browser.reloads++;
+      offline: offline === null ? null : {
+        persistent: true,
+        reset: async() => void log.push("reset"),
+        ...offline
+      },
+      targetRecord: target,
+      catalog: {
+        dependencies,
+        can: (command) => mayImport || command !== CATALOG_IMPORT,
+        record: (id) => (id === ANIMATION.id ? { ...ANIMATION, path: kAnimationPath } : undefined),
+        create: async(path, content, created) => {
+          const text = new TextDecoder().decode(content ?? undefined);
+          log.push(`create ${path} ${created?.kind} ${created?.onConflict} ${text}`);
+
+          return "created";
+        }
       }
     },
-    pickFile(accept) {
-      browser.picks.push(accept);
-
-      return Promise.resolve(picked);
-    },
-    save(blob, fileName) {
-      browser.saved.push({
-        fileName,
-        text: blob.text()
-      });
-    },
-    askConflictPolicy(plan) {
-      browser.asked.push(plan);
-
-      return Promise.resolve(policy);
-    },
-    confirmReset(message) {
-      browser.confirmed.push(message);
-
-      return Promise.resolve(confirm);
-    }
-  };
-
-  return browser;
-}
-
-export interface CreateArchivesOptions {
-  archive?: SessionArchive;
-  browser?: EditorArchiveBrowser;
-  offline?: OfflineMode | null;
-  target?: EditorArchiveTarget;
-  navigator?: LaunchNavigator;
-  catalog?: EditorArchiveCatalog;
-}
-
-export function createArchives(
-  options: CreateArchivesOptions = {}
-): EditorArchives {
-  const {
-    archive = createArchive(),
-    browser = createBrowser(),
-    offline = null,
-    navigator = new FakeNavigator(),
-    catalog = new FakeArchiveCatalog(),
-    target = {
-      id: TARGET_ID,
-      path: "models/robot.voxelmodel.json"
-    }
-  } = options;
-
-  return new EditorArchives({
-    session: {
-      archive,
-      offline,
-      targetRecord: target,
-      catalog
-    },
-    accepts: ARCHIVE_KIND,
+    accepts: MODEL.kind,
     fallbackName: "model",
-    resetWarning: RESET_WARNING,
-    navigator,
-    browser
-  });
-}
-
-export function createOfflineMode(
-  overrides: Partial<OfflineMode> = {}
-): OfflineMode & { resets: number; } {
-  const offline = {
-    persistent: true,
-    resets: 0,
-    reset() {
-      offline.resets++;
-
-      return Promise.resolve();
+    resetWarning: "Everything is deleted.",
+    navigator: {
+      navigate: async(id, tag) => void log.push(`navigate ${id} ${tag}`)
     },
-    ...overrides
-  };
+    browser: {
+      location: {
+        href: "http://localhost:5173/?target=model-1&room=a",
+        assign: (url) => log.push(`assign ${url}`),
+        reload: () => log.push("reload")
+      },
+      pickFile: async(accept) => {
+        log.push(`pick ${accept}`);
 
-  return offline;
-}
+        return picked === null ? null : archiveFile(picked);
+      },
+      save: (blob, fileName) => log.push(`save ${fileName} ${blob.size}`),
+      askConflictPolicy: async(plan) => {
+        log.push(`ask ${plan.live.length}`);
 
-export interface FakeToolbarArchives extends EditorToolbarArchives {
-  calls: string[];
-}
+        return policy;
+      },
+      confirmReset: async(message) => {
+        log.push(`confirm ${message}`);
 
-export interface FakeToolbarArchivesOptions {
-  canImport?: boolean;
-  canReset?: boolean;
-  dependencies?: AssetRecordData[];
-}
-
-export function createToolbarArchives(
-  options: FakeToolbarArchivesOptions = {}
-): FakeToolbarArchives {
-  const {
-    canImport = true,
-    canReset = false,
-    dependencies = []
-  } = options;
-  const calls: string[] = [];
-  function call(
-    name: string
-  ): () => Promise<void> {
-    return () => {
-      calls.push(name);
-
-      return Promise.resolve();
-    };
-  }
+        return confirm;
+      }
+    }
+  });
 
   return {
-    canImport,
-    canReset,
-    calls,
-    dependencies,
-    download: call("download"),
-    downloadAsset(assetId) {
-      calls.push(`download ${assetId}`);
-
-      return Promise.resolve();
-    },
-    pickAndImport: call("import"),
-    reset: call("reset")
+    archives,
+    log,
+    acceptAnimations: () => archives.acceptDependency({
+      kind: ANIMATION.kind,
+      extension: ".voxelanim.json",
+      folder: "animations/"
+    }, ({ id, kind }) => log.push(`link ${kind}:${id}`))
   };
 }

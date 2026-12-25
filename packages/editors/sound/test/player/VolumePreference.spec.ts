@@ -15,40 +15,27 @@ import { VolumePreference } from "#src/player/volume/VolumePreference.ts";
 import { SOUND_PREFERENCES } from "#src/preferences.ts";
 import { FakeAudioContext } from "../helpers/FakeAudioContext.ts";
 
-function followingPreferences(
-  preferences: Preferences
-): SoundPlayer {
-  const player = new SoundPlayer(new FakeAudioContext().asAudioContext());
-  new VolumePreference(preferences).follow(player);
-
-  return player;
-}
-
 describe("VolumePreference", () => {
-  test("starts at half volume when nothing is saved", () => {
-    const player = followingPreferences(new Preferences());
+  test("starts at half volume, then shares each change between players and settings until unfollowed", () => {
+    const preference = new Preferences();
+    const [first, second] = Array.from(
+      { length: 2 },
+      () => new SoundPlayer(new FakeAudioContext().asAudioContext())
+    );
+    const unfollow = new VolumePreference(preference).follow(first);
+    assert.equal(first.volume.level, 0.5);
 
-    assert.equal(player.volume.level, 0.5);
-  });
-
-  test("restores the volume another player saved", () => {
-    const preferences = new Preferences();
-    const first = followingPreferences(preferences);
     first.volume = new Volume(0.3);
-
-    const second = followingPreferences(preferences);
-
+    new VolumePreference(preference).follow(second);
     assert.equal(second.volume.level, 0.3);
-  });
 
-  test("applies a volume changed from the settings while playing", () => {
-    const preferences = new Preferences();
-    const player = followingPreferences(preferences);
+    preference.update(SOUND_PREFERENCES, { volume: 80 });
+    assert.equal(first.volume.level, 0.8);
 
-    preferences.update(SOUND_PREFERENCES, {
-      volume: 80
-    });
-
-    assert.equal(player.volume.level, 0.8);
+    unfollow();
+    second.volume = new Volume(0.1);
+    assert.equal(first.volume.level, 0.8);
+    first.volume = new Volume(0.6);
+    assert.equal(preference.values(SOUND_PREFERENCES).volume, 10);
   });
 });

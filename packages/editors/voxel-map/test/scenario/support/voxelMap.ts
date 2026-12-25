@@ -1,5 +1,8 @@
 // Import Third-party Dependencies
-import type { Page } from "@playwright/test";
+import {
+  expect,
+  type Page
+} from "@playwright/test";
 import { CommandConsole } from "@jolly-pixel/e2e";
 import {
   nextFrames,
@@ -18,6 +21,7 @@ import { LayersPane } from "./layers.ts";
 import { MaterialsPane } from "./materials.ts";
 import { TemplateList } from "./templates.ts";
 import { TextureEditor } from "./texture.ts";
+import { writeTileset } from "./tileset.ts";
 import { EditToolbar } from "./toolbar.ts";
 import {
   Viewport,
@@ -94,6 +98,12 @@ export class VoxelMapPage {
     await this.viewport.hover(aim);
     await this.#page.keyboard.press(keys);
     await nextFrames(this.#page);
+  }
+
+  async importTileset(): Promise<void> {
+    await this.panes.open("Paint");
+    await this.texture.importBlockset(await writeTileset());
+    await expect(this.texture.blocksetTab("placeholder")).toBeVisible();
   }
 
   async openOffline(): Promise<void> {

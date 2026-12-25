@@ -2,7 +2,7 @@
 import type { Locator } from "@playwright/test";
 
 // Import Internal Dependencies
-import type { PixelDrawPanel } from "../../../src/index.ts";
+import { canvasManager } from "./canvasManager.ts";
 
 export class NormalMapDock {
   readonly root: Locator;
@@ -23,14 +23,8 @@ export class NormalMapDock {
     this.toggle = panel.getByRole("button", { name: "Normal map settings" });
     this.enableBox = this.root.locator("[part=normal-map-enable] input");
     this.views = panel.getByRole("radiogroup", { name: "Texture view" });
-    this.normalView = panel.getByRole("radio", {
-      name: "Normal",
-      exact: true
-    });
-    this.albedoView = panel.getByRole("radio", {
-      name: "Albedo",
-      exact: true
-    });
+    this.normalView = this.views.getByRole("radio", { name: "Normal" });
+    this.albedoView = this.views.getByRole("radio", { name: "Albedo" });
     this.exportMenu = panel.getByRole("button", { name: "Export textures" });
     this.override = panel.getByRole("button", { name: "Override normal map" });
   }
@@ -46,13 +40,10 @@ export class NormalMapDock {
     await this.enableBox.check();
   }
 
-  state() {
-    return this.#panel.evaluate((element: PixelDrawPanel) => {
-      const canvas = element.canvasManager;
-      if (canvas === null) {
-        throw new Error("The pixel-art panel has no canvas.");
-      }
+  async state() {
+    const manager = await canvasManager(this.#panel);
 
+    return manager.evaluate((canvas) => {
       return {
         view: canvas.textureView,
         mode: canvas.mode,

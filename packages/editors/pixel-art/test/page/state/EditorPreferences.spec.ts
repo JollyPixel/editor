@@ -7,71 +7,69 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import {
-  TextureGrid,
-  UVMap
-} from "@jolly-pixel/pixel-draw.renderer";
-import { Preferences } from "@jolly-pixel/preferences";
+  Preferences,
+  type PreferencesOptions
+} from "@jolly-pixel/preferences";
 import { MemoryStorageAdapter } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import {
   EditorPreferences,
-  MODE_STORAGE_KEY
+  MODE_STORAGE_KEY,
+  type RampSpaceTarget
 } from "../../../page/src/state/EditorPreferences.ts";
+import { createViewCanvas } from "../../fixtures/canvas.ts";
 
-function createPanel() {
-  return {
-    rampSpace: "oklab" as const
-  };
-}
+function open(
+  options?: PreferencesOptions
+) {
+  const preferences = new Preferences(options);
+  const panel: RampSpaceTarget = { rampSpace: "oklab" };
+  const canvas = createViewCanvas();
+  const editor = new EditorPreferences(new MemoryStorageAdapter(), preferences, panel);
+  editor.activate(canvas);
 
-function createCanvas() {
   return {
-    uv: new UVMap({
-      getCanvasSize: () => {
-        return { x: 16, y: 16 };
-      }
-    }),
-    grid: new TextureGrid()
+    preferences,
+    panel,
+    canvas,
+    editor
   };
 }
 
 describe("EditorPreferences", () => {
-  test("shows the canvas as the preferences say and restores the mode from the browser", () => {
+  test("restores the mode from the browser, paint when it is unknown", () => {
     const storage = new MemoryStorageAdapter();
-    storage.set(MODE_STORAGE_KEY, "uv");
-    const preferences = new EditorPreferences(storage, new Preferences({
+    function boot(): EditorPreferences {
+      return new EditorPreferences(storage, new Preferences(), { rampSpace: "oklab" });
+    }
+
+    boot().mode = "uv";
+    assert.equal(boot().mode, "uv");
+    storage.set(MODE_STORAGE_KEY, "unknown");
+    assert.equal(boot().mode, "paint");
+  });
+
+  test("shows the canvas as the preferences say", () => {
+    const { canvas } = open({
       overrides: [["pixel-art", { showSizeLabels: true, showGrid: true }]]
-    }), createPanel());
-    const canvas = createCanvas();
+    });
 
-    preferences.activate(canvas);
-
-    assert.equal(preferences.mode, "uv");
     assert.deepEqual(
       [canvas.uv.showAll, canvas.uv.showSizeLabels, canvas.grid.visible, canvas.grid.size],
       [false, true, true, 16]
     );
   });
 
-  test("an unknown stored mode falls back to paint", () => {
-    const storage = new MemoryStorageAdapter();
-    storage.set(MODE_STORAGE_KEY, "unknown");
-
-    assert.equal(new EditorPreferences(storage, new Preferences(), createPanel()).mode, "paint");
-  });
-
   test("grid changes on the active canvas are restored on the next canvas", () => {
-    const storage = new MemoryStorageAdapter();
-    const preferences = new Preferences();
-    const first = createCanvas();
-    new EditorPreferences(storage, preferences, createPanel()).activate(first);
+    const { canvas, editor } = open();
+    canvas.grid.visible = true;
+    canvas.grid.snap = true;
+    canvas.grid.size = 32;
 
-    first.grid.visible = true;
-    first.grid.snap = true;
-    first.grid.size = 32;
-    const next = createCanvas();
-    new EditorPreferences(storage, preferences, createPanel()).activate(next);
+    const next = createViewCanvas();
+    editor.activate(next);
+    canvas.grid.size = 8;
 
     assert.deepEqual(
       [next.grid.visible, next.grid.snap, next.grid.size],
@@ -80,19 +78,12 @@ describe("EditorPreferences", () => {
   });
 
   test("follows a change made in the Settings tab without writing it back", () => {
-    const preferences = new Preferences();
-    const canvas = createCanvas();
-    const panel = createPanel();
-    new EditorPreferences(new MemoryStorageAdapter(), preferences, panel)
-      .activate(canvas);
+    const { preferences, panel, canvas } = open();
+    const received = { showGrid: true, gridSize: 8, rampSpace: "srgb" };
 
-    preferences.receive("pixel-art", { showGrid: true, gridSize: 8, rampSpace: "srgb" });
+    preferences.receive("pixel-art", received);
 
     assert.deepEqual([canvas.grid.visible, canvas.grid.size, panel.rampSpace], [true, 8, "srgb"]);
-    assert.deepEqual(preferences.overrides("pixel-art"), {
-      showGrid: true,
-      gridSize: 8,
-      rampSpace: "srgb"
-    });
+    assert.deepEqual(preferences.overrides("pixel-art"), received);
   });
 });

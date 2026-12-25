@@ -3,161 +3,128 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import type {
-  JollyReparentDetail,
-  TreeDropWhere
-} from "@jolly-pixel/ui";
-import { AnimationDocument } from "@jolly-pixel/asset.voxel-animation/client";
+import type { TreeDropWhere } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import {
-  MENU_POINT,
-  clipLabels,
-  createPanelHarness,
+  animationKeyAt,
   createSetSource,
-  createSharedSetSource
-} from "./panelHarness.ts";
+  menuStates
+} from "./fixtures.ts";
+import { createPanelHarness } from "./panelHarness.ts";
 
 function reparent(
   movedId: string,
   targetId: string,
   where: TreeDropWhere
-): CustomEvent<JollyReparentDetail> {
+) {
   return new CustomEvent("jolly-reparent", {
-    detail: {
-      movedIds: [movedId],
-      targetId,
-      where
-    }
+    detail: { movedIds: [movedId], targetId, where }
   });
 }
 
 describe("AnimatePanelController clip rows", () => {
   test("copies a clip of the model to a shared set, keys included, and keeps the original", async() => {
-    const { controller, animations, pick, names, rowAction } = createPanelHarness();
-    assert.ok(controller.actions);
-    controller.actions.linkSet(MENU_POINT);
-    await pick("Humanoid");
-    names.push("Wave");
-    await controller.actions.newClip(null);
-    const own = animations.ownSet();
-    assert.ok(own);
-    const [wave] = own.document.set.clips();
-    own.document.writeKey(wave.id, "Body", "position", {
-      tick: 0,
-      value: { x: 1, y: 0, z: 0 },
-      interpolation: "linear"
-    });
+    const { controller, animations, source, addClips, rowAction, pick, ownLabels } = createPanelHarness();
+    animations.link("shared");
+    await addClips(null, "Wave");
+    animations.ownSet()?.document.writeKey(
+      controller.state.clip?.clip.id ?? "",
+      "Body",
+      "position",
+      animationKeyAt(0, 1)
+    );
 
     await rowAction("Wave", "Copy to…");
     await pick("Humanoid");
 
-    const sharedSet = animations.set("shared");
-    assert.ok(sharedSet);
-    const [copy] = sharedSet.document.set.clips();
-    assert.deepEqual(clipLabels(controller.state.ownClips), ["Wave"]);
-    assert.equal(copy.name, "Wave");
-    assert.deepEqual([...copy.trackPaths()], ["Body"]);
-    assert.deepEqual(controller.state.clip?.clip.id, copy.id);
+    const [copy] = source.document("shared").set.clips();
+    assert.deepEqual([ownLabels(), copy.name, [...copy.trackPaths()]], [["Wave"], "Wave", ["Body"]]);
+    assert.equal(controller.state.clip?.clip.id, copy.id);
   });
 
-  test("copying a set clip into the model forks it, asking for a free name on a clash", async() => {
-    const source = createSharedSetSource();
-    const shared = new AnimationDocument();
-    shared.addClip({ id: "walk", name: "Walk" });
-    source.documents.set("shared", shared);
-    const { controller, pick, names, prompts, rowAction } = createPanelHarness(source);
-    assert.ok(controller.actions);
-    controller.actions.linkSet(MENU_POINT);
-    await pick("Humanoid");
-    names.push("Walk");
-    await controller.actions.newClip(null);
+  test("copying a set clip into the model asks for a free name on a clash", async() => {
+    const harness = createPanelHarness();
+    const { animations, names, calls, addClips, rowAction, pick, ownLabels, sharedLabels } = harness;
+    animations.link("shared");
+    await addClips("shared", "Walk");
+    await addClips(null, "Walk");
 
+    names.push(null);
     await rowAction("Walk", "Copy to…", "shared");
     await pick("This model");
+    assert.deepEqual(ownLabels(), ["Walk"], "the dialog was dismissed");
+    await pick("This model");
 
-    assert.equal(prompts.at(-1)?.heading, "Copy \"Walk\" to this model");
-    assert.equal(prompts.at(-1)?.defaultName, "Walk 2");
-    assert.deepEqual(clipLabels(controller.state.ownClips), ["Walk", "Walk 2"]);
-    assert.deepEqual([...shared.set.clips()].map(({ name }) => name), ["Walk"]);
+    assert.equal(calls.prompts.at(-1)?.heading, "Copy \"Walk\" to this model");
+    assert.equal(calls.prompts.at(-1)?.defaultName, "Walk 2");
+    assert.deepEqual([ownLabels(), sharedLabels()], [["Walk", "Walk 2"], ["Walk"]]);
   });
 
   test("duplicates a clip next to it as a free \"Copy\" name", async() => {
-    const { controller, names, rowAction } = createPanelHarness();
-    names.push("Walk", "Run");
-    assert.ok(controller.actions);
-    await controller.actions.newClip(null);
-    await controller.actions.newClip(null);
+    const { addClips, rowAction, ownLabels } = createPanelHarness();
+    await addClips(null, "Walk", "Run");
 
     await rowAction("Walk", "Duplicate");
     await rowAction("Walk", "Duplicate");
+    await rowAction("Run", "Duplicate");
 
-    assert.deepEqual(clipLabels(controller.state.ownClips), ["Walk", "Walk Copy 2", "Walk Copy", "Run"]);
+    assert.deepEqual(ownLabels(), ["Walk", "Walk Copy 2", "Walk Copy", "Run", "Run Copy"]);
   });
 
   test("a dropped clip reorders its own set, and never lands in another set", async() => {
-    const source = createSetSource([
+    const { controller, animations, addClips, row, ownLabels } = createPanelHarness(createSetSource([
       { id: "shared", kind: "voxelanimation", name: "Humanoid" },
       { id: "props", kind: "voxelanimation", name: "Props" }
-    ]);
-    const { controller, animations, names } = createPanelHarness(source);
+    ]));
     animations.link("shared");
     animations.link("props");
-    names.push("Walk", "Run", "Spin", "Roll");
-    assert.ok(controller.actions);
-    await controller.actions.newClip(null);
-    await controller.actions.newClip(null);
-    await controller.actions.newClip("shared");
-    await controller.actions.newClip("props");
-    const [walk, run] = controller.state.ownClips;
-    const [humanoid, props] = controller.state.sharedSets;
-    assert.ok(humanoid.children);
-    const spin = humanoid.children[0];
-    const accepts = controller.acceptDrop("shared");
+    await addClips("shared", "Spin", "Jump");
+    await addClips("props", "Roll");
+    await addClips(null, "Walk", "Run");
 
-    controller.handleReparent("own", reparent(run.id, walk.id, "above"));
+    controller.handleReparent("own", reparent(row("Run").id, row("Walk").id, "above"));
+    assert.deepEqual(ownLabels(), ["Run", "Walk"]);
+    controller.handleReparent("own", reparent(row("Run").id, row("Walk").id, "below"));
+    assert.deepEqual(ownLabels(), ["Walk", "Run"]);
 
-    assert.deepEqual(clipLabels(controller.state.ownClips), ["Run", "Walk"]);
-    assert.equal(accepts(reparent(spin.id, props.id, "inside").detail), false);
-    assert.ok(props.children);
-    assert.equal(accepts(reparent(spin.id, props.children[0].id, "above").detail), false);
+    for (const [target, where, accepted] of [
+      ["Jump", "below", true],
+      ["Jump", "inside", false],
+      ["Props", "inside", false],
+      ["Roll", "above", false]
+    ] as const) {
+      const { detail } = reparent(row("Spin").id, row(target).id, where);
+      assert.equal(controller.acceptDrop("shared")(detail), accepted, `${where} ${target}`);
+    }
   });
 
-  test("a clip of a read-only set can be copied, but not renamed, moved or deleted", () => {
-    const source = createSharedSetSource();
-    const shared = new AnimationDocument();
-    shared.addClip({ id: "walk", name: "Walk" });
-    shared.addClip({ id: "run", name: "Run" });
-    source.documents.set("shared", shared);
-    const { controller, animations } = createPanelHarness(source);
+  test("a clip of a read-only set can be copied, but not renamed, moved or deleted", async() => {
+    const { controller, animations, source, addClips, row } = createPanelHarness();
     animations.link("shared");
+    await addClips("shared", "Walk", "Run");
 
-    const sharedRoom = source.rooms.get("shared");
-    assert.ok(sharedRoom);
-    sharedRoom.changeRights("read");
+    source.room("shared").changeRights("read");
 
-    assert.ok(controller.state.sharedSets[0].children);
-    const [walk, run] = controller.state.sharedSets[0].children;
-    const items = controller.rowMenu(walk.id).items.filter((entry) => entry !== "separator");
+    const { id, renamable } = row("Walk");
     assert.deepEqual(
-      items.map(({ label, disabled = false }) => [label, disabled]),
-      [["Rename", true], ["Duplicate", true], ["Copy to…", false], ["Delete", true]]
+      menuStates(controller.rowMenu(id)),
+      [["Rename", false], ["Duplicate", false], ["Copy to…", true], ["Delete", false]]
     );
-    assert.equal(walk.renamable, false);
-    assert.equal(controller.acceptDrop("shared")(reparent(run.id, walk.id, "above").detail), false);
+    assert.equal(renamable, false);
+    assert.equal(controller.acceptDrop("shared")(reparent(row("Run").id, id, "above").detail), false);
+    controller.renameFocused("Sprint");
+    await controller.deleteFocused();
+    assert.equal(row("Run").id, controller.state.selectedId);
   });
 
-  test("Copy is the only way out of a set, and disabled with nowhere to put the clip", async() => {
-    const { controller } = createPanelHarness();
-    assert.ok(controller.actions);
-    await controller.actions.newClip(null);
-    const [row] = controller.state.ownClips;
-
-    const items = controller.rowMenu(row.id).items.filter((entry) => entry !== "separator");
+  test("Copy is disabled with nowhere to put the clip", async() => {
+    const { controller, addClips, row } = createPanelHarness();
+    await addClips(null, "Idle");
 
     assert.deepEqual(
-      items.map(({ label, disabled = false }) => [label, disabled]),
-      [["Rename", false], ["Duplicate", false], ["Copy to…", true], ["Delete", false]]
+      menuStates(controller.rowMenu(row("Idle").id)),
+      [["Rename", true], ["Duplicate", true], ["Copy to…", false], ["Delete", true]]
     );
   });
 });

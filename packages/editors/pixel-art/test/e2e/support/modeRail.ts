@@ -3,7 +3,7 @@ import type { Locator } from "@playwright/test";
 import type { Mode } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
-import type { PixelDrawPanel } from "../../../src/index.ts";
+import { canvasManager } from "./canvasManager.ts";
 
 // CONSTANTS
 const kModeLabel: Record<Mode, string> = {
@@ -16,8 +16,8 @@ const kModeLabel: Record<Mode, string> = {
 };
 
 export class ModeRail {
-  readonly root: Locator;
   readonly clipBadge: Locator;
+  readonly flyouts: Locator;
   readonly brushSize: Locator;
   readonly #panel: Locator;
 
@@ -25,18 +25,15 @@ export class ModeRail {
     panel: Locator
   ) {
     this.#panel = panel;
-    this.root = panel.locator("mode-rail");
-    this.clipBadge = this.root.locator("[part=uv-clip-badge]");
+    this.clipBadge = panel.locator("mode-rail [part=uv-clip-badge]");
+    this.flyouts = panel.locator("mode-rail .rail-flyout");
     this.brushSize = panel.locator(".tool-option-overlay input[type=range]");
   }
 
   button(
     mode: Mode
   ): Locator {
-    return this.#panel.getByRole("button", {
-      name: kModeLabel[mode],
-      exact: true
-    });
+    return this.option(kModeLabel[mode]);
   }
 
   option(
@@ -45,17 +42,6 @@ export class ModeRail {
     return this.#panel.getByRole("button", {
       name,
       exact: true
-    });
-  }
-
-  flyout(
-    option: string
-  ): Locator {
-    return this.root.locator(".rail-flyout").filter({
-      has: this.#panel.page().getByRole("button", {
-        name: option,
-        exact: true
-      })
     });
   }
 
@@ -80,14 +66,9 @@ export class ModeRail {
     await this.brushSize.fill(String(size));
   }
 
-  active(): Promise<Mode> {
-    return this.#panel.evaluate((element: PixelDrawPanel) => {
-      const canvasManager = element.canvasManager;
-      if (canvasManager === null) {
-        throw new Error("The pixel-art panel has no canvas.");
-      }
+  async active(): Promise<Mode> {
+    const manager = await canvasManager(this.#panel);
 
-      return canvasManager.mode;
-    });
+    return manager.evaluate((canvas) => canvas.mode);
   }
 }

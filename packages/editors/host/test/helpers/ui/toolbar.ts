@@ -2,77 +2,100 @@
 import { setTimeout } from "node:timers/promises";
 
 // Import Third-party Dependencies
-import { Lantern } from "@jolly-pixel/lantern";
-import { MemoryStorageAdapter } from "@jolly-pixel/ui";
+import type { AssetRecordData } from "@jolly-pixel/asset";
+import type { ContextMenu } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import type { EditorToolbar } from "#src/ui/index.ts";
 import "#src/ui/index.ts";
-import type { EditorTargets } from "#src/session/EditorTargets.ts";
-import type { EditorTags } from "#src/session/EditorTags.ts";
 import {
   EditorToolbarSources,
   type EditorToolbarArchives,
-  type EditorToolbarProfiler,
-  type EditorToolbarShell
+  type EditorToolbarSourcesOptions
 } from "#src/ui/EditorToolbarSources.ts";
-import { createToolbarArchives } from "../session/archives.ts";
+import { EditorTargets } from "#src/session/EditorTargets.ts";
+import {
+  FakeNavigator,
+  FakeSessionCatalog
+} from "../session/catalog.ts";
+import {
+  find,
+  fire,
+  mountElement
+} from "./elements.ts";
+import { createLantern } from "./lantern.ts";
 
-export interface MountToolbarOptions {
-  lantern?: Lantern;
-  archives?: EditorToolbarArchives;
-  shell?: EditorToolbarShell;
-  profiler?: EditorToolbarProfiler;
+export interface FakeToolbarArchives extends EditorToolbarArchives {
+  calls: string[];
+}
+
+export function createToolbarArchives(
+  overrides: Partial<EditorToolbarArchives> = {}
+): FakeToolbarArchives {
+  const calls: string[] = [];
+  async function call(
+    name: string
+  ): Promise<void> {
+    calls.push(name);
+  }
+
+  return {
+    calls,
+    canImport: false,
+    canReset: false,
+    dependencies: [],
+    download: () => call("download"),
+    downloadAsset: (assetId) => call(`download ${assetId}`),
+    pickAndImport: () => call("import"),
+    reset: () => call("reset"),
+    ...overrides
+  };
+}
+
+export function fakeTargets(
+  records: AssetRecordData[]
+) {
+  const catalog = new FakeSessionCatalog(records);
+  const navigator = new FakeNavigator();
+
+  return {
+    catalog,
+    navigator,
+    targets: new EditorTargets({
+      catalog,
+      accepts: "voxelmap",
+      current: "forest",
+      navigator
+    })
+  };
 }
 
 export async function mountToolbar(
-  targets: EditorTargets | null,
-  tags: EditorTags | null,
-  options: MountToolbarOptions = {}
+  sources: Partial<EditorToolbarSourcesOptions> = {}
 ): Promise<EditorToolbar> {
-  const {
-    lantern = new Lantern({ storage: new MemoryStorageAdapter() }),
-    archives = createToolbarArchives(),
-    shell = null,
-    profiler = null
-  } = options;
-  const element = document.createElement("jolly-editor-toolbar");
-  element.sources = new EditorToolbarSources({
-    targets,
-    tags,
-    archives,
-    lantern,
-    shell,
-    profiler
+  const element = await mountElement("jolly-editor-toolbar", {
+    sources: new EditorToolbarSources({
+      targets: null,
+      tags: null,
+      archives: createToolbarArchives(),
+      lantern: createLantern().lantern,
+      ...sources
+    })
   });
-  document.body.append(element);
   await setTimeout();
   await element.updateComplete;
 
   return element;
 }
 
-export function query<TElement extends Element = HTMLElement>(
+export async function pickMenuItem(
   element: EditorToolbar,
-  selector: string
-): TElement | null {
-  return element.renderRoot.querySelector<TElement>(selector);
-}
+  id: string
+): Promise<ContextMenu["items"]> {
+  const menu = find<ContextMenu>(element, "#toolbar-menu");
+  fire(menu, "jolly-context-action", { id });
+  await setTimeout();
+  await element.updateComplete;
 
-export function queryBanner<TElement extends Element = HTMLElement>(
-  element: EditorToolbar,
-  selector: string
-): TElement | null {
-  const banner = query(element, "jolly-editor-version-banner");
-
-  return banner?.shadowRoot?.querySelector<TElement>(selector) ?? null;
-}
-
-export function pick(
-  select: Element,
-  value: string
-): void {
-  select.dispatchEvent(new CustomEvent("jolly-change", {
-    detail: { value }
-  }));
+  return menu.items;
 }

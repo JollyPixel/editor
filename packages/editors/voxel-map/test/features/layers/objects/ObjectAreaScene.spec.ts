@@ -5,77 +5,92 @@ import {
   test
 } from "node:test";
 
-// Import Third-party Dependencies
-import type { Actor } from "@jolly-pixel/ecs";
-import { VoxelWorld } from "@jolly-pixel/voxel.renderer";
-
 // Import Internal Dependencies
-import {
-  ObjectAreaScene
-} from "../../../../src/features/layers/objects/ObjectAreaScene.ts";
-import { MapObject } from "../../../../src/features/layers/objects/MapObject.ts";
+import { ObjectAreaScene } from "../../../../src/features/layers/objects/ObjectAreaScene.ts";
+import { LayerVisibilityStore } from "../../../../src/features/layers/LayerVisibilityStore.ts";
 import { ObjectRef } from "../../../../src/state/index.ts";
+import { sceneActor } from "../../../helpers/actors.ts";
 import {
-  LayerVisibilityStore
-} from "../../../../src/features/layers/LayerVisibilityStore.ts";
+  createLayeredWorld,
+  DOOR,
+  TRIGGERS
+} from "../../../helpers/mapLayers.ts";
+import { cell } from "../../../helpers/voxels.ts";
 
 function setup() {
-  const world = new VoxelWorld(4);
-  world.objectLayers.add("Triggers");
-  const object = MapObject.create("Door", { x: 0, y: 0, z: 0 });
-  world.objectLayers.addObject("Triggers", object);
-
+  const world = createLayeredWorld();
+  const actor = sceneActor();
   const visibility = new LayerVisibilityStore();
+  const removing: string[] = [];
   const scene = new ObjectAreaScene({
-    actor: {} as Actor,
+    actor,
     world,
-    visibility
+    visibility,
+    onRemoving: (key) => removing.push(key)
   });
 
   return {
     world,
     visibility,
+    removing,
     scene,
-    key: new ObjectRef("Triggers", object.id).key
+    drawn: () => actor.node.object3D.children.length
   };
 }
 
-describe("ObjectAreaScene.shown", () => {
-  test("shows an object when its layer and itself are visible", () => {
-    const { scene, key } = setup();
+describe("ObjectAreaScene", () => {
+  test("shows a known object only while its layer and itself are visible", () => {
+    const { world, visibility, scene } = setup();
+    assert.equal(scene.shown(DOOR.key), true);
+    assert.equal(scene.shown(new ObjectRef("Triggers", "missing").key), false);
 
-    assert.strictEqual(scene.shown(key), true);
-  });
+    for (const key of [TRIGGERS.key, DOOR.key]) {
+      visibility.override(key, false);
+      assert.equal(scene.shown(DOOR.key), false, key);
+      visibility.override(key, true);
+    }
 
-  test("hides an object whose layer is hidden locally", () => {
-    const { scene, visibility, key } = setup();
-    visibility.override("object:Triggers", false);
-
-    assert.strictEqual(scene.shown(key), false);
-  });
-
-  test("hides an object hidden locally", () => {
-    const { scene, visibility, key } = setup();
-    visibility.override(key, false);
-
-    assert.strictEqual(scene.shown(key), false);
-  });
-
-  test("shows a saved hidden object shown locally", () => {
-    const { world, scene, visibility, key } = setup();
     world.objectLayers.update("Triggers", { visible: false });
-    visibility.override("object:Triggers", true);
-    visibility.override(key, true);
-
-    assert.strictEqual(scene.shown(key), true);
+    assert.equal(scene.shown(DOOR.key), true);
   });
 
-  test("never shows an unknown object", () => {
-    const { scene } = setup();
+  test("draws one area per object, follows its edits and drops it once gone", () => {
+    const { world, removing, scene, drawn } = setup();
+    scene.syncAll();
+    const area = scene.area(DOOR.key);
+    assert.equal(drawn(), 1);
 
-    assert.strictEqual(
-      scene.shown(new ObjectRef("Triggers", "missing").key),
-      false
+    DOOR.update(world, { x: 5, width: 3, name: "Gate" });
+    scene.syncLayer("Triggers", DOOR.key);
+    assert.equal(area?.position.x, 0);
+    scene.syncLayer("Triggers");
+    assert.equal(scene.area(DOOR.key), area);
+    assert.deepEqual(
+      [area?.position.x, area?.size.x, area?.displayName],
+      [5, 3, "Gate"]
     );
+
+    DOOR.removeFrom(world);
+    scene.syncLayer("Triggers");
+    assert.deepEqual([drawn(), removing], [0, [DOOR.key]]);
+  });
+
+  test("drops the areas of a removed layer, and every area on dispose", () => {
+    const { world, scene, drawn } = setup();
+    world.objectLayers.addObject("Spawns", {
+      id: "spawn",
+      name: "Spawn",
+      visible: true,
+      ...cell(0, 0, 0)
+    });
+    scene.syncAll();
+    assert.equal(drawn(), 2);
+
+    world.objectLayers.remove("Triggers");
+    scene.syncAll();
+    assert.deepEqual([...scene.entries].map(([key]) => key), ["obj:Spawns/spawn"]);
+
+    scene.dispose();
+    assert.equal(drawn(), 0);
   });
 });

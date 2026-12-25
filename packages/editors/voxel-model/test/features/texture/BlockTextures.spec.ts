@@ -3,256 +3,242 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { PixelDocument } from "@jolly-pixel/pixel-draw.renderer";
 import {
+  BlockNet,
   BlockTransform,
-  BlockNet
+  type BlockNodeJSON,
+  type UVLayoutData
 } from "@jolly-pixel/asset.voxel-model/client";
 
 // Import Internal Dependencies
-import { BlockTextures } from "#src/features/texture/BlockTextures.ts";
-import { createModelFixture } from "../../fixtures/model.ts";
-import { modelAccess } from "../../fixtures/modelAccess.ts";
+import { blockRegionId } from "#src/features/texture/blockRegionId.ts";
 import {
   TEXTURE_SIZE,
-  TORSO_REGION_ID,
   createTextureHarness,
-  readRegionId,
-  stackedAt,
-  torsoSnapshot,
-  readUv
+  readUv,
+  stackedAt
 } from "./textureHarness.ts";
 
-describe("BlockTextures texture", () => {
-  test("shares one texture across existing and future blocks", () => {
-    const pixels = new PixelDocument({ size: TEXTURE_SIZE });
-    const { document, blocks, selection, addBlock } = createModelFixture();
-    const before = addBlock();
-    new BlockTextures({
-      pixels,
-      document,
-      blocks,
-      selection,
-      access: modelAccess()
-    });
-    const after = addBlock();
+// CONSTANTS
+const kTorso = { uuid: "torso" };
+const kTorsoRegion = blockRegionId(kTorso.uuid);
 
-    assert.ok(before.texture);
-    assert.equal(after.texture, before.texture);
+function torso(
+  uv: UVLayoutData
+): BlockNodeJSON {
+  return {
+    kind: "block",
+    id: kTorso.uuid,
+    parentId: null,
+    name: "Torso",
+    transform: BlockTransform.create(),
+    flipAxes: { x: false, y: false, z: false },
+    shape: { type: "box" },
+    uv
+  };
+}
+
+function createSnapshotHarness() {
+  const harness = createTextureHarness();
+
+  return {
+    ...harness,
+    torsoUv: () => readUv(harness.blocks.get(kTorso.uuid)),
+    load: (uv: UVLayoutData) => harness.document.load({
+      nodes: [torso(uv)],
+      materials: [],
+      animationSets: [],
+      referenceImage: null
+    })
+  };
+}
+
+describe("BlockTextures texture", () => {
+  test("shares one texture across existing and future blocks until disposed", () => {
+    const { early, addBlock, blocks, textures } = createTextureHarness();
+    const { texture } = early;
+
+    assert.ok(texture);
+    assert.equal(addBlock().texture, texture);
+    textures.dispose();
+    assert.equal(blocks.texture, null);
   });
 
   test("maps many blocks without a listener leak warning", (t) => {
     const warn = t.mock.method(console, "warn", () => undefined);
-    const pixels = new PixelDocument({ size: TEXTURE_SIZE });
-    const { document, blocks, selection, addBlock } = createModelFixture();
+    const { addBlock } = createTextureHarness();
+
     for (let index = 0; index < 16; index++) {
       addBlock();
     }
-    new BlockTextures({
-      pixels,
-      document,
-      blocks,
-      selection,
-      access: modelAccess()
-    });
 
     assert.equal(warn.mock.callCount(), 0);
   });
 
-  test("owns block regions while attached and gives them back on dispose", () => {
-    const { pixels, textures } = createTextureHarness();
-    const regionId = "block-a";
-
+  test("owns block regions until disposed, and leaves the texture its own", () => {
+    const { pixels, pixelEvents, uv, regionId, textures } = createTextureHarness();
     assert.equal(pixels.ownsUvRegion(regionId), false);
     assert.equal(pixels.ownsUvRegion("texture-region"), true);
+
+    uv.create({ id: "texture-region", width: 4, height: 4 });
+    assert.deepEqual(pixelEvents.map(({ action }) => action), ["uv-region-created"]);
+
     textures.dispose();
     assert.equal(pixels.ownsUvRegion(regionId), true);
-  });
-
-  test("keeps syncing the texture's own regions", () => {
-    const { pixels, pixelEvents } = createTextureHarness();
-
-    pixels.uv.create({
-      id: "texture-region",
-      width: 4,
-      height: 4
-    });
-
-    assert.deepEqual(
-      pixelEvents.map((event) => event.action),
-      ["uv-region-created"]
-    );
   });
 });
 
 describe("BlockTextures model layouts", () => {
-  test("maps a block's stored UV layout onto the mesh", () => {
-    const { addBlock, uv } = createTextureHarness();
-    const block = addBlock({ uv: stackedAt(0) });
+  test("maps stored, added, remote and default layouts onto the meshes", () => {
+    const { document, blocks, early, regionId, addBlock, uv, actions } = createTextureHarness();
+    assert.equal(uv.get(regionId)?.name, "Block");
+    assert.deepEqual(readUv(early), [16, 0]);
+    assert.deepEqual(readUv(addBlock({ uv: stackedAt(64) })), [80, 0]);
 
-    assert.equal(uv.get(readRegionId(block))?.name, "Block");
-    assert.deepEqual(readUv(block, 1), [16 / TEXTURE_SIZE.x, 1]);
-  });
+    document.applyRemote({ action: "node-added", node: torso(stackedAt(32)) });
+    assert.deepEqual(readUv(blocks.get("torso")), [48, 0]);
 
-  test("maps a remote block added with its UV layout", () => {
-    const { document, blocks } = createTextureHarness();
-
-    document.applyRemote({
-      action: "node-added",
-      node: {
-        kind: "block",
-        id: "late",
-        parentId: null,
-        name: "Late",
-        transform: BlockTransform.create(),
-        flipAxes: { x: false, y: false, z: false },
-        shape: { type: "box" },
-        uv: stackedAt(32)
-      }
-    });
-
-    const block = blocks.get("late");
-    assert.ok(block);
-    assert.deepEqual(readUv(block, 1), [48 / TEXTURE_SIZE.x, 1]);
+    const head = uv.get(blockRegionId(addBlock({ name: "Head" }).uuid));
+    assert.deepEqual([head?.name, head?.state], ["Head", "unfolded"]);
+    assert.deepEqual(actions(), ["node-added", "node-added", "node-added"]);
   });
 
   test("rebinds a reshaped block's new mesh to the layout that came with the shape", () => {
-    const { addBlock, document, uv } = createTextureHarness();
-    const block = addBlock({ uv: stackedAt(0) });
+    const { early, regionId, document, uv } = createTextureHarness();
     const plane = { type: "plane" } as const;
 
-    document.updateShape(block.uuid, plane, BlockNet.create({ x: 32, y: 0 }, plane));
+    document.updateShape(early.uuid, plane, BlockNet.create({ x: 32, y: 0 }, plane));
 
-    assert.deepEqual(uv.get(readRegionId(block))?.slots, ["top"]);
-    assert.deepEqual(readUv(block, 1), [48 / TEXTURE_SIZE.x, 1]);
+    assert.deepEqual(uv.get(regionId)?.slots, ["top"]);
+    assert.deepEqual(readUv(early), [48, 0]);
   });
 
-  test("shows the default net of a block added without a layout", () => {
-    const { addBlock, uv, changes } = createTextureHarness();
-    const block = addBlock({ name: "Head" });
+  test("a rename of either origin renames the region in place, still mapped onto the mesh", () => {
+    const { document, early, regionId, uv } = createTextureHarness();
+    const before = uv.get(regionId)?.toJSON();
 
-    assert.equal(uv.get(readRegionId(block))?.state, "unfolded");
-    assert.equal(uv.get(readRegionId(block))?.name, "Head");
-    assert.deepEqual(
-      changes.map((change) => change.command.action),
-      ["node-added"]
-    );
+    document.rename(early.uuid, "Chest");
+    assert.deepEqual(uv.get(regionId)?.toJSON(), { ...before, name: "Chest" });
+    document.applyRemote({ action: "node-renamed", id: early.uuid, name: "Belly" });
+    assert.equal(uv.get(regionId)?.name, "Belly");
+
+    uv.move(regionId, { x: 32, y: 0, width: 16, height: 16 });
+    assert.deepEqual(readUv(early), [48, 0]);
   });
 
-  test("binds the layout of a snapshot block", () => {
-    const { document, blocks, uv } = createTextureHarness();
-    document.load(torsoSnapshot(BlockNet.create()));
+  test("a snapshot's layout wins over a region the texture carries, and stays bound to the mesh", () => {
+    const { uv, load, front, torsoUv } = createSnapshotHarness();
+    uv.create({ id: kTorsoRegion, width: 16, height: 16 });
+    uv.move(kTorsoRegion, { x: 64, y: 32, width: 16, height: 16 });
 
-    assert.equal(uv.get(TORSO_REGION_ID)?.name, "Torso");
+    load(stackedAt(32));
 
-    const block = blocks.get("torso");
-    assert.ok(block);
-    uv.move(TORSO_REGION_ID, { x: 0, y: 0, width: 48, height: 32 });
-    const [u, v] = readUv(block, 1);
-    uv.move(TORSO_REGION_ID, { x: 64, y: 0, width: 48, height: 32 });
-
-    assert.deepEqual(readUv(block, 1), [u + (64 / TEXTURE_SIZE.x), v]);
+    assert.equal(uv.get(kTorsoRegion)?.name, "Torso");
+    assert.deepEqual(front(kTorso), { x: 32, y: 0, width: 16, height: 16 });
+    assert.deepEqual(torsoUv(), [48, 0]);
+    uv.move(kTorsoRegion, { x: 0, y: 0, width: 16, height: 16 });
+    assert.deepEqual(torsoUv(), [16, 0]);
   });
 
-  test("the model layout wins over a region the texture carries", () => {
-    const { document, uv } = createTextureHarness();
-    uv.create({ id: TORSO_REGION_ID, width: 16, height: 16 });
-    uv.move(TORSO_REGION_ID, { x: 64, y: 32, width: 16, height: 16 });
-
-    document.load(torsoSnapshot(stackedAt(0)));
-
-    assert.deepEqual(
-      uv.get(TORSO_REGION_ID)?.slotGeometry("front"),
-      { x: 0, y: 0, width: 16, height: 16 }
-    );
-  });
-
-  test("updates the regions of blocks a reset keeps, without re-creating them", () => {
-    const { document, uv } = createTextureHarness();
-    document.load(torsoSnapshot(stackedAt(0)));
+  test("a snapshot drops the regions of missing blocks and updates the ones it keeps in place", () => {
+    const { uv, regionId, load, front, torsoUv } = createSnapshotHarness();
     const deleted: string[] = [];
     uv.on("region-deleted", ({ region }) => deleted.push(region.id));
-
-    document.load(torsoSnapshot(stackedAt(32)));
-
-    assert.deepEqual(deleted, []);
-    assert.deepEqual(
-      uv.get(TORSO_REGION_ID)?.slotGeometry("front"),
-      { x: 32, y: 0, width: 16, height: 16 }
-    );
-  });
-
-  test("binds a snapshot block whose region the texture already carries", () => {
-    const { document, blocks, uv } = createTextureHarness();
-    uv.create({ id: TORSO_REGION_ID, width: 16, height: 16 });
-
-    document.load(torsoSnapshot(stackedAt(32)));
-
-    const block = blocks.get("torso");
-    assert.ok(block);
-    assert.deepEqual(readUv(block, 1), [48 / TEXTURE_SIZE.x, 1]);
-  });
-
-  test("binds the meshes a second snapshot re-creates", () => {
-    const { document, blocks } = createTextureHarness();
-    document.load(torsoSnapshot(stackedAt(0)));
-
-    document.load(torsoSnapshot(stackedAt(32)));
-
-    const block = blocks.get("torso");
-    assert.ok(block);
-    assert.deepEqual(readUv(block, 1), [48 / TEXTURE_SIZE.x, 1]);
-  });
-
-  test("drops texture regions of blocks the model does not have", () => {
-    const { document, uv } = createTextureHarness();
-    uv.create({ id: "block-ghost", width: 16, height: 16 });
     uv.create({ id: "unrelated", width: 16, height: 16 });
 
-    document.load(torsoSnapshot(stackedAt(0)));
+    load(stackedAt(0));
+    load(stackedAt(32));
 
-    assert.equal(uv.get("block-ghost"), undefined);
+    assert.deepEqual(deleted, [regionId]);
     assert.ok(uv.get("unrelated"));
+    assert.deepEqual(front(kTorso), { x: 32, y: 0, width: 16, height: 16 });
+    assert.deepEqual(torsoUv(), [48, 0]);
   });
 
-  test("keeps every block region through a texture snapshot", (t) => {
+  test("keeps every block region through a texture snapshot, remapped when its size changes", (t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
-    const { pixels, addBlock, uv } = createTextureHarness();
-    const block = addBlock({ uv: stackedAt(32) });
+    const { pixels, early, front } = createTextureHarness();
+    const { x, y } = TEXTURE_SIZE;
 
-    pixels.loadSnapshot({
-      size: TEXTURE_SIZE,
-      pixels: new Uint8ClampedArray(TEXTURE_SIZE.x * TEXTURE_SIZE.y * 4)
-    });
+    pixels.loadSnapshot({ size: TEXTURE_SIZE, pixels: new Uint8ClampedArray(x * y * 4) });
+    assert.deepEqual(front(early), { x: 0, y: 0, width: 16, height: 16 });
+    assert.deepEqual(readUv(early), [16, 0]);
 
-    assert.deepEqual(
-      uv.get(readRegionId(block))?.slotGeometry("front"),
-      { x: 32, y: 0, width: 16, height: 16 }
-    );
-    assert.deepEqual(readUv(block, 1), [48 / TEXTURE_SIZE.x, 1]);
+    pixels.resize({ x: x * 2, y });
+    assert.deepEqual(readUv(early), [8, 0]);
   });
 
   test("deletes a block's region when the block is removed", () => {
-    const { document, addBlock, uv } = createTextureHarness();
-    const block = addBlock({ uv: stackedAt(0) });
-    assert.ok(uv.get(readRegionId(block)));
+    const { document, early, regionId, uv } = createTextureHarness();
 
-    document.remove(block.uuid);
+    document.remove(early.uuid);
 
-    assert.equal(uv.get(readRegionId(block)), undefined);
+    assert.equal(uv.get(regionId), undefined);
   });
 });
 
-describe("BlockTextures selection", () => {
+describe("BlockTextures selection, locks and visibility", () => {
   test("selecting a block selects its region, and the reverse", () => {
-    const { selection, addBlock, uv } = createTextureHarness();
-    const first = addBlock({ uv: stackedAt(0) });
-    const second = addBlock({ uv: stackedAt(32) });
+    const { selection, early, regionId, addBlock, uv } = createTextureHarness();
+    const other = addBlock({ uv: stackedAt(32) });
 
-    selection.select(first.uuid);
-    assert.equal(uv.selectedRegionId, readRegionId(first));
+    selection.select(early.uuid);
+    assert.equal(uv.selectedRegionId, regionId);
+    uv.select(blockRegionId(other.uuid));
+    assert.equal(selection.selected, other.uuid);
+    uv.select(null);
+    assert.equal(selection.selected, null);
+  });
 
-    uv.select(readRegionId(second));
-    assert.equal(selection.selected, second.uuid);
+  test("locks the regions of a locked block and of a locked folder's blocks, until disposed", () => {
+    const { document, uv, early, regionId, addBlock, storedUv, textures } = createTextureHarness();
+    const folder = document.addFolder({ name: "Folder" });
+    assert.ok(folder !== null);
+    const nested = addBlock({ parentId: folder, uv: stackedAt(32) });
+    function locked() {
+      return [uv.isLocked(regionId), uv.isLocked(blockRegionId(nested.uuid))];
+    }
+
+    document.lock(early.uuid, true);
+    document.lock(folder, true);
+    assert.deepEqual(locked(), [true, true]);
+    assert.equal(uv.move(regionId, { x: 64, y: 32, width: 16, height: 16 }), false);
+    assert.deepEqual(storedUv(early), stackedAt(0));
+
+    document.lock(early.uuid, false);
+    document.move(nested.uuid, null);
+    assert.deepEqual(locked(), [false, false]);
+
+    document.lock(early.uuid, true);
+    textures.dispose();
+    assert.deepEqual(locked(), [false, false]);
+  });
+
+  test("hides the regions of hidden blocks, selected or not, until shown, removed or disposed", () => {
+    const { blocks, selection, uv, early, regionId, addBlock, textures } = createTextureHarness();
+    const other = addBlock({ uv: stackedAt(32) });
+    const otherId = blockRegionId(other.uuid);
+    uv.showAll = true;
+    function visible() {
+      return [uv.isVisible(regionId), uv.isVisible(otherId)];
+    }
+
+    blocks.changeVisibility([early.uuid], false);
+    selection.select(early.uuid);
+    assert.equal(uv.selectedRegionId, regionId);
+    assert.deepEqual(visible(), [false, true]);
+    assert.equal(uv.isVisible(blockRegionId(addBlock({ uv: stackedAt(64) }).uuid)), true, "added meanwhile");
+    blocks.changeVisibility([early.uuid], true);
+    assert.deepEqual(visible(), [true, true]);
+
+    blocks.showOnly([other.uuid]);
+    assert.deepEqual(visible(), [false, true]);
+    textures.dispose();
+    assert.deepEqual(visible(), [true, true]);
+
+    const { document: model, uv: map, early: hidden, blocks: views } = createTextureHarness();
+    views.changeVisibility([hidden.uuid], false);
+    model.remove(hidden.uuid);
+    assert.deepEqual([...map.hiddenIds], []);
   });
 });

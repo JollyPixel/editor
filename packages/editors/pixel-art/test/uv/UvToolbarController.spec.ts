@@ -8,151 +8,192 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import {
   html,
-  nothing,
-  render,
-  type TemplateResult
+  render
 } from "lit";
-import type {
-  PixelArtCanvas,
-  UVNet
+import {
+  DEFAULT_UV_SLOTS,
+  type MirrorAxis
 } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
 import { UvToolbarController } from "../../src/uv/UvToolbarController.ts";
 import { UvNetController } from "../../src/uv/nets/UvNetController.ts";
-import { UvNetLibrary } from "../../src/uv/nets/UvNetLibrary.ts";
-import { TestHost } from "../fixtures/host.ts";
-import { UvNetTestDocument } from "../fixtures/uvNetDocument.ts";
+import type { UvNetDialog } from "../../src/uv/nets/UvNetDialog.ts";
+import { FakeCanvas } from "../fixtures/canvas.ts";
+import { createHost } from "../fixtures/host.ts";
 
-interface FakeCanvasOptions {
-  activeSlots?: string[];
-  editable?: boolean;
-}
-
-interface FakeCanvas {
-  canvas: PixelArtCanvas;
-  unfolded: [string, UVNet][];
-}
-
-function makeCanvas(
-  selectedRegionId: string | null,
-  options: FakeCanvasOptions = {}
-): FakeCanvas {
-  const {
-    activeSlots = ["front", "back", "left", "right", "top", "bottom"],
-    editable = true
-  } = options;
-  const unfolded: [string, UVNet][] = [];
-  const region = {
-    state: "free",
-    movementScope: "region",
-    activeSlots
-  };
-  const canvas = {
-    document: new UvNetTestDocument(),
+function open() {
+  const mirrored: MirrorAxis[] = [];
+  const canvas = Object.assign(new FakeCanvas({ x: 64, y: 64 }), {
     tools: {
-      uv: { mirrorable: false }
-    },
-    uv: {
-      selectedRegionId,
-      selectedSlot: null,
-      isEditable: () => editable,
-      get: (id: string) => (id === selectedRegionId ? region : undefined),
-      unfold: (id: string, net: UVNet) => {
-        unfolded.push([id, net]);
-
-        return true;
+      uv: {
+        mirrorable: true,
+        mirror: (axis: MirrorAxis) => mirrored.push(axis)
       }
     }
-  } as unknown as PixelArtCanvas;
-
-  return {
-    canvas,
-    unfolded
-  };
-}
-
-function makeToolbar(
-  { canvas }: FakeCanvas,
-  library = new UvNetLibrary()
-): UvToolbarController {
-  const host = new TestHost();
+  });
+  const opened: Parameters<UvNetDialog["open"]>[0][] = [];
+  const host = createHost();
   const nets = new UvNetController(host, {
-    canvas: () => canvas,
-    dialog: () => {
-      throw new Error("no dialog in unit tests");
+    canvas: () => canvas.asCanvas(),
+    async dialog() {
+      return {
+        open: async(request: typeof opened[number]) => opened.push(request)
+      } as unknown as UvNetDialog;
     },
     adopt: () => undefined
   });
-  nets.library = library;
+  nets.followActiveTexture();
+  const controller = new UvToolbarController(host, () => canvas.asCanvas(), nets);
 
-  return new UvToolbarController(host, () => canvas, nets);
-}
+  function toolbar(
+    allowCreateDelete = false
+  ): Element | null {
+    const container = document.createElement("div");
+    render(controller.render(true, allowCreateDelete), container);
 
-function renderToolbar(
-  controller: UvToolbarController,
-  extra: TemplateResult | typeof nothing = nothing
-): Element | null {
-  const container = document.createElement("div");
-  render(controller.render(true, false, extra), container);
+    return container.querySelector("[part=uv-toolbar]");
+  }
 
-  return container.querySelector("[part=uv-toolbar]");
-}
+  return {
+    uv: canvas.uv,
+    canvas,
+    mirrored,
+    opened,
+    nets,
+    controller,
+    toolbar,
+    button(selector: string): HTMLButtonElement {
+      const button = toolbar(true)?.querySelector<HTMLButtonElement>(selector);
+      assert.ok(button, selector);
 
-function netOption(
-  toolbar: Element,
-  id: string
-): HTMLButtonElement {
-  const button = toolbar.querySelector<HTMLButtonElement>(`[part=uv-net-option][data-net="${id}"]`);
-  assert.ok(button);
-
-  return button;
+      return button;
+    }
+  };
 }
 
 describe("UvToolbarController", () => {
-  test("renders no toolbar when no region is selected and no action applies", () => {
-    const controller = makeToolbar(makeCanvas(null));
+  test("renders only for an editable selected region or an extra action", () => {
+    const { uv, controller, toolbar } = open();
+    assert.equal(toolbar(), null);
+    const container = document.createElement("div");
+    render(controller.render(true, false, html`<button part="extra"></button>`), container);
+    assert.ok(container.querySelector("[part=uv-toolbar] [part=extra]"));
 
-    assert.strictEqual(renderToolbar(controller), null);
+    uv.create({ id: "block", width: 16, height: 16 });
+    uv.select("block");
+    assert.ok(toolbar()?.querySelector("[part=uv-state-button]"));
+    uv.lockedIds = new Set(["block"]);
+    assert.equal(toolbar(), null);
   });
 
-  test("renders the toolbar for a selected region or an extra action", () => {
-    const selected = makeToolbar(makeCanvas("block"));
-    const idle = makeToolbar(makeCanvas(null));
+  test("creates cubes and ramps, and deletes only an editable selected region", () => {
+    const { uv, button } = open();
+    assert.equal(button("[part=uv-delete-button]").disabled, true);
 
-    assert.ok(renderToolbar(selected)?.querySelector("[part=uv-state-button]"));
-    assert.ok(renderToolbar(idle, html`<button part="extra"></button>`)?.querySelector("[part=extra]"));
+    button("[part=uv-create-button]").click();
+    button("[part=uv-create-ramp-button]").click();
+    const [cube, ramp] = [...uv.regions];
+    assert.deepEqual([cube.name, ramp.name], ["cube-1", "ramp-2"]);
+    assert.deepEqual(ramp.activeSlots, ["back", "left", "right", "top", "bottom"]);
+    assert.equal(ramp.state, "stacked");
+    uv.applyState(ramp.id, "free");
+    const rect = { x: 16, y: 0, width: 16, height: 16 };
+    const side = { shape: "triangle", corner: "bottom-right", rect };
+    assert.deepEqual(
+      ["left", "right", "top"].map((slot) => uv.get(ramp.id)?.slotGeometry(slot)),
+      [side, side, { ...rect, height: 23 }]
+    );
+
+    uv.select(cube.id);
+    uv.lockedIds = new Set([cube.id]);
+    assert.equal(button("[part=uv-delete-button]").disabled, true);
+    uv.lockedIds = new Set();
+    button("[part=uv-delete-button]").click();
+    assert.deepEqual([...uv.regions].map(({ id }) => id), [ramp.id]);
   });
 
-  test("renders no region action for a selected region a person cannot edit", () => {
-    const frozen = makeToolbar(makeCanvas("block", { editable: false }));
+  test("changes the state and orientation of the selected region", () => {
+    const { uv, canvas, mirrored, button, toolbar } = open();
+    uv.create({ id: "block", width: 16, height: 8 });
+    uv.select("block");
+    const turns: unknown[] = [];
+    uv.on("region-reoriented", (event) => turns.push(event));
 
-    assert.strictEqual(renderToolbar(frozen), null);
+    for (const state of ["free", "unfolded", "stacked"]) {
+      button(`[part=uv-${state}-button]`).click();
+      assert.equal(uv.get("block")?.state, state);
+      assert.equal(toolbar()?.querySelector(`[part=uv-${state}-button]`), null);
+    }
+    button("[part=uv-rotate-cw-button]").click();
+    button("[part=uv-rotate-ccw-button]").click();
+    button("[part=uv-mirror-horizontal-button]").click();
+    button("[part=uv-mirror-vertical-button]").click();
+    assert.equal(turns.length, 2);
+    assert.deepEqual(mirrored, ["horizontal", "vertical"]);
+
+    canvas.tools.uv.mirrorable = false;
+    assert.equal(toolbar()?.querySelector("[part^=uv-mirror]"), null);
+  });
+
+  test("turns only the selected slot of a free region, and stacks the others on it", () => {
+    const { uv, button } = open();
+    uv.create({ id: "block", width: 16, height: 16 });
+    uv.applyState("block", "free");
+    uv.move("block", { x: 32, y: 0, width: 16, height: 16 }, "back");
+    uv.select("block", "back");
+
+    const clockwise = button("[part=uv-rotate-cw-button]");
+    assert.equal(clockwise.getAttribute("aria-label"), "Rotate slot \"back\" clockwise");
+    clockwise.click();
+    const region = uv.get("block");
+    assert.deepEqual(
+      ["front", "back"].map((slot) => region?.slotGeometry(slot).rotation ?? 0),
+      [0, 1]
+    );
+
+    button("[part=uv-stacked-button]").click();
+    assert.equal(uv.get("block")?.bounds.x, 32);
   });
 
   test("unfolds the selected region with a fitting net and greys out nets missing its slots", () => {
-    const fake = makeCanvas("block", {
-      activeSlots: ["front", "back", "left", "right", "top", "bottom", "top.1"]
+    const { uv, nets, button } = open();
+    uv.create({
+      id: "block",
+      width: 8,
+      height: 8,
+      activeSlots: [...DEFAULT_UV_SLOTS, "top.1"]
     });
-    const library = new UvNetLibrary();
-    const controller = makeToolbar(fake, library);
-    const capsOnly = library.create("Caps", [[["top", "top.1"]]]);
-    assert.ok(capsOnly);
-    const toolbar = renderToolbar(controller);
-    assert.ok(toolbar);
+    uv.select("block");
+    const caps = nets.library.create("Caps", [[["top", "top.1"]]]);
+    function option(id = ""): HTMLButtonElement {
+      return button(`[part=uv-net-option][data-net="${id}"]`);
+    }
 
-    netOption(toolbar, "cross").click();
-    netOption(toolbar, capsOnly.id).click();
-    netOption(toolbar, "packed").click();
+    option("cross").click();
+    option(caps?.id).click();
+    assert.equal(uv.get("block")?.state, "free");
+    assert.equal(option("cross").title, "Missing slots: top.1");
+    assert.equal(option("cross").getAttribute("aria-disabled"), "true");
+    assert.match(option(caps?.id).title, /^Missing slots: (?!.*top).*front/);
 
-    assert.strictEqual(netOption(toolbar, "cross").title, "Missing slots: top.1");
-    assert.strictEqual(netOption(toolbar, "cross").getAttribute("aria-disabled"), "true");
-    assert.strictEqual(
-      netOption(toolbar, capsOnly.id).title,
-      "Missing slots: front, back, left, right, bottom"
-    );
-    const packedPreset = library.get("packed");
-    assert.ok(packedPreset);
-    assert.deepStrictEqual(fake.unfolded, [["block", packedPreset.net]]);
+    option("packed").click();
+    assert.equal(uv.get("block")?.state, "unfolded");
+  });
+
+  test("opens the net editor on the selected region and applies the net it returns", async() => {
+    const { uv, nets, opened } = open();
+    await nets.openDialog();
+    uv.create({ id: "block", width: 8, height: 8 });
+    uv.select("block");
+    await nets.openDialog();
+
+    assert.deepEqual(opened.map(({ region }) => region), [null, uv.get("block")]);
+    const cross = nets.library.get("cross");
+    assert.ok(cross);
+    opened[0].apply(cross);
+    assert.equal(uv.get("block")?.state, "stacked");
+    opened[1].apply(cross);
+    assert.equal(uv.get("block")?.state, "unfolded");
   });
 });

@@ -1,11 +1,10 @@
 // Import Node.js Dependencies
 import {
-  afterEach,
   describe,
-  test
+  test,
+  type TestContext
 } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate } from "node:timers/promises";
 
 // Import Third-party Dependencies
 import {
@@ -17,109 +16,81 @@ import {
 import { FrameConsoles } from "#src/shell/FrameConsoles.ts";
 import { captureLogs } from "../helpers/logs.ts";
 
-const closers: Array<() => void> = [];
-
-function editorPort(
-  namespace: string
-): MessagePort {
+function setup(
+  context: TestContext
+) {
   const commands = new CommandConsole();
-  commands.registerNamespace(namespace);
-  const channel = new MessageChannel();
-  const server = new ConsoleServer(commands, channel.port1);
-  closers.push(() => server.close());
+  const logs = captureLogs();
+  const frames = new FrameConsoles({
+    commands,
+    logger: logs.logger
+  });
 
-  return channel.port2;
-}
+  return {
+    commands,
+    logs,
+    frames,
+    connect: (frame: string, namespace: string) => {
+      const editor = new CommandConsole();
+      editor.registerNamespace(namespace);
+      const { port1, port2 } = new MessageChannel();
+      const server = new ConsoleServer(editor, port1);
+      const disconnect = frames.connect(frame, port2);
+      context.after(() => {
+        disconnect();
+        server.close();
+      });
 
-function namespaces(
-  commands: CommandConsole
-): string[] {
-  return [...commands.registry.namespaces()].map(
-    (namespace) => namespace.name
-  );
-}
-
-async function settled(
-  commands: CommandConsole,
-  expected: string[]
-): Promise<string[]> {
-  for (
-    let attempt = 0;
-    attempt < 100 && namespaces(commands).join() !== expected.join();
-    attempt++
-  ) {
-    await setImmediate();
-  }
-
-  return namespaces(commands);
+      return disconnect;
+    },
+    shows: (...expected: string[]) => context.waitFor(() => {
+      const shown = Array.from(commands.registry.namespaces(), ({ name }) => name);
+      assert.deepEqual(shown, expected);
+    }, { interval: 1 })
+  };
 }
 
 describe("FrameConsoles", () => {
-  afterEach(() => {
-    for (const close of closers.splice(0)) {
-      close();
-    }
-  });
-
-  test("shows the namespaces of the focused frame only", async() => {
-    const commands = new CommandConsole();
-    const frames = new FrameConsoles({ commands });
-    closers.push(
-      frames.connect("map", editorPort("brush")),
-      frames.connect("sprite", editorPort("keybind"))
-    );
+  test("shows the namespaces of the focused frame only", async(t) => {
+    const { frames, connect, shows } = setup(t);
+    connect("map", "brush");
+    connect("sprite", "keybind");
 
     frames.focus("map");
-    assert.deepEqual(await settled(commands, ["brush"]), ["brush"]);
+    await shows("brush");
     frames.focus("sprite");
-    assert.deepEqual(await settled(commands, ["keybind"]), ["keybind"]);
+    await shows("keybind");
     frames.focus(null);
-    assert.deepEqual(await settled(commands, []), []);
+    await shows();
   });
 
-  test("attaches a focused frame once its launch connects", async() => {
-    const commands = new CommandConsole();
-    const frames = new FrameConsoles({ commands });
+  test("attaches a focused frame when it connects, replaces it on reconnection, drops it after", async(t) => {
+    const { frames, connect, shows } = setup(t);
 
     frames.focus("map");
-    const disconnect = frames.connect("map", editorPort("brush"));
-    assert.deepEqual(await settled(commands, ["brush"]), ["brush"]);
-    disconnect();
-
-    assert.deepEqual(namespaces(commands), []);
-  });
-
-  test("a reconnected frame replaces the namespaces of its previous page", async() => {
-    const commands = new CommandConsole();
-    const frames = new FrameConsoles({ commands });
-    frames.focus("map");
-    const first = frames.connect("map", editorPort("brush"));
-    await settled(commands, ["brush"]);
-
-    closers.push(frames.connect("map", editorPort("layers")));
+    const first = connect("map", "brush");
+    await shows("brush");
+    const second = connect("map", "layers");
     first();
-
-    assert.deepEqual(await settled(commands, ["layers"]), ["layers"]);
+    await shows("layers");
+    frames.focus(null);
+    await shows();
+    frames.focus("map");
+    await shows("layers");
+    second();
+    await shows();
   });
 
-  test("warns when a frame namespace is hidden by the shell", async() => {
-    const commands = new CommandConsole();
+  test("warns when a frame namespace is hidden by the shell", async(t) => {
+    const { commands, logs, frames, connect } = setup(t);
     commands.registerNamespace("brush");
-    const { logger, lines, metas } = captureLogs();
-    const frames = new FrameConsoles({
-      commands,
-      logger
-    });
+
     frames.focus("map");
-    closers.push(frames.connect("map", editorPort("brush")));
+    connect("map", "brush");
+    await t.waitFor(() => assert.equal(logs.lines.length, 1), { interval: 1 });
 
-    for (let attempt = 0; attempt < 100 && lines.length === 0; attempt++) {
-      await setImmediate();
-    }
-
-    assert.equal(lines.length, 1);
-    assert.match(lines[0], /editor namespace hidden by the shell/);
-    assert.deepEqual(metas, [
+    assert.match(logs.lines[0], /editor namespace hidden by the shell/);
+    assert.deepEqual(logs.metas, [
       {
         frame: "map",
         namespace: "brush"

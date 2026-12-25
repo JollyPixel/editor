@@ -5,116 +5,75 @@ import {
   test
 } from "node:test";
 
-// Import Third-party Dependencies
-import { VoxelWorld } from "@jolly-pixel/voxel.renderer";
-
 // Import Internal Dependencies
 import {
   ObjectLayerRef,
   ObjectRef,
-  parseLayerRef,
-  VoxelLayerRef,
-  type LayerRef
+  parseLayerRef
 } from "../../src/state/index.ts";
+import {
+  createLayeredWorld,
+  DOOR,
+  layerNames,
+  objectsIn,
+  TRIGGERS,
+  voxelRef
+} from "../helpers/mapLayers.ts";
 
-function makeWorld(): VoxelWorld {
-  const world = new VoxelWorld(4);
-  world.addLayer("Ground");
-  world.objectLayers.add("Triggers");
-  world.objectLayers.addObject("Triggers", {
-    id: "spawn",
-    name: "Spawn",
-    visible: true,
-    x: 0,
-    y: 0,
-    z: 0
-  });
+// CONSTANTS
+const kA = voxelRef("A");
 
-  return world;
-}
-
-describe("LayerRef keys", () => {
-  const refs: LayerRef[] = [
-    new VoxelLayerRef("Ground"),
-    new ObjectLayerRef("Triggers"),
-    new ObjectRef("Triggers/Inside", "spawn")
-  ];
-
-  test("round-trips every kind", () => {
-    for (const ref of refs) {
-      assert.deepStrictEqual(parseLayerRef(ref.key), ref);
+describe("LayerRef", () => {
+  test("round-trips every kind through a key of its own", () => {
+    for (const [ref, key] of [
+      [voxelRef("same"), "voxel:same"],
+      [new ObjectLayerRef("same"), "object:same"],
+      [new ObjectRef("zone:north/inside", "same"), "obj:zone:north/inside/same"]
+    ] as const) {
+      assert.equal(ref.key, key);
+      assert.deepEqual(parseLayerRef(key), ref);
     }
   });
 
-  test("keeps the three kinds apart when they share a name", () => {
-    const keys = new Set([
-      new VoxelLayerRef("same").key,
-      new ObjectLayerRef("same").key,
-      new ObjectRef("same", "same").key
-    ]);
-
-    assert.equal(keys.size, 3);
-  });
-
-  test("keys an object by its layer and id", () => {
-    assert.equal(new ObjectRef("zone:north", "obj-1").key, "obj:zone:north/obj-1");
-  });
-
   test("compares refs by key", () => {
-    assert.equal(new VoxelLayerRef("a").equals(new VoxelLayerRef("a")), true);
-    assert.equal(new VoxelLayerRef("a").equals(new ObjectLayerRef("a")), false);
-    assert.equal(new VoxelLayerRef("a").equals(null), false);
+    assert.equal(kA.equals(voxelRef("A")), true);
+    assert.equal(kA.equals(new ObjectLayerRef("A")), false);
+    assert.equal(kA.equals(null), false);
   });
-});
 
-describe("LayerRef in a world", () => {
   test("tells which object layer it belongs to", () => {
-    const object = new ObjectRef("Triggers", "spawn");
-
-    assert.equal(new VoxelLayerRef("Ground").objectLayer, null);
-    assert.equal(new ObjectLayerRef("Triggers").objectLayer, "Triggers");
-    assert.equal(object.objectLayer, "Triggers");
-    assert.deepStrictEqual(object.layer, new ObjectLayerRef("Triggers"));
-    assert.equal(object.belongsTo("Triggers"), true);
-    assert.equal(new VoxelLayerRef("Triggers").belongsTo("Triggers"), false);
+    assert.deepEqual(
+      [kA, TRIGGERS, DOOR].map((ref) => ref.objectLayer),
+      [null, "Triggers", "Triggers"]
+    );
+    assert.deepEqual(DOOR.layer, TRIGGERS);
+    assert.equal(DOOR.belongsTo("Triggers"), true);
+    assert.equal(voxelRef("Triggers").belongsTo("Triggers"), false);
   });
 
-  test("checks that the entry still exists", () => {
-    const world = makeWorld();
+  test("exists in the world until removed, asking first for a layer only", () => {
+    const world = createLayeredWorld();
+    const refs = [kA, DOOR, TRIGGERS];
 
-    assert.equal(new VoxelLayerRef("Ground").exists(world), true);
-    assert.equal(new ObjectLayerRef("Triggers").exists(world), true);
-    assert.equal(new ObjectRef("Triggers", "spawn").exists(world), true);
-    assert.equal(new ObjectRef("Triggers", "gone").exists(world), false);
-    assert.equal(new VoxelLayerRef("Gone").exists(world), false);
-  });
-
-  test("asks before removing a layer but not an object", () => {
-    const world = makeWorld();
-
-    assert.match(new VoxelLayerRef("Ground").removalMessage(world), /Ground/);
+    assert.match(kA.removalMessage(world) ?? "", /"A"/);
     assert.equal(
-      new ObjectLayerRef("Triggers").removalMessage(world),
+      TRIGGERS.removalMessage(world),
       "Delete the object layer \"Triggers\" and its 1 object(s)?"
     );
-    assert.equal(new ObjectRef("Triggers", "spawn").removalMessage(world), null);
-  });
+    assert.equal(DOOR.removalMessage(world), null);
 
-  test("removes itself from the world", () => {
-    const world = makeWorld();
-
-    new ObjectRef("Triggers", "spawn").removeFrom(world);
-    new VoxelLayerRef("Ground").removeFrom(world);
-
-    assert.deepEqual(world.objectLayers.get("Triggers")?.objects, []);
-    assert.deepEqual(world.layers(), []);
+    for (const ref of refs) {
+      assert.equal(ref.exists(world), true, ref.key);
+      ref.removeFrom(world);
+      assert.equal(ref.exists(world), false, ref.key);
+    }
+    assert.deepEqual(layerNames(world), ["C", "B"]);
   });
 
   test("updates the object it points to", () => {
-    const world = makeWorld();
-    const ref = new ObjectRef("Triggers", "spawn");
+    const world = createLayeredWorld();
 
-    assert.equal(ref.update(world, { name: "Door" }), true);
-    assert.equal(ref.objectIn(world)?.name, "Door");
+    assert.equal(DOOR.update(world, { name: "Gate" }), true);
+    assert.equal(objectsIn(world, "Triggers")[0].name, "Gate");
   });
 });

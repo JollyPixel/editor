@@ -8,71 +8,53 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   applyToolOption,
+  DEFAULT_TOOL_OPTIONS,
   readToolOptions,
-  switchTool
+  switchTool,
+  toolOptionsChanged
 } from "../../src/tools/toolOptions.ts";
-import { makeToolCanvas } from "./fixtures/toolCanvas.ts";
+import { FakeCanvas } from "../fixtures/canvas.ts";
 
 describe("UI.toolOptions", () => {
-  test("an option switches to the mode it belongs to", () => {
-    const { state, canvas } = makeToolCanvas("move");
+  test("an option switches to the mode it belongs to and changes nothing else", () => {
+    for (const [name, mode] of [
+      ["pickColor", "paint"],
+      ["fillGlobal", "fill"],
+      ["fillUvClip", "fill"],
+      ["selectShape", "select"]
+    ] as const) {
+      const canvas = new FakeCanvas();
+      canvas.mode = "move";
 
-    applyToolOption(canvas, {
-      name: "fillUvClip",
-      value: true
-    });
+      applyToolOption(canvas.asCanvas(), { name, value: true });
 
-    assert.equal(state.mode, "fill");
-    assert.deepEqual(readToolOptions(canvas), {
-      pickColor: false,
-      fillGlobal: false,
-      fillUvClip: true,
-      selectShape: false
-    });
+      const options = readToolOptions(canvas.asCanvas());
+      assert.equal(canvas.mode, mode, name);
+      assert.deepEqual(options, { ...DEFAULT_TOOL_OPTIONS, [name]: true }, name);
+      assert.ok(toolOptionsChanged(options, DEFAULT_TOOL_OPTIONS), name);
+      assert.ok(toolOptionsChanged(options, undefined), name);
+      assert.ok(!toolOptionsChanged(options, { ...options }), name);
+    }
   });
 
-  test("arming the eyedropper switches to Paint mode", () => {
-    const { state, canvas } = makeToolCanvas("select");
+  test("switchTool() enters a tool first, then cycles its variant, and only disarms the eyedropper", () => {
+    for (const [mode, option, variants] of [
+      ["fill", "fillGlobal", [false, true, false]],
+      ["select", "selectShape", [false, true, false]],
+      ["paint", "pickColor", [false, false, false]]
+    ] as const) {
+      const canvas = new FakeCanvas();
+      canvas.mode = mode === "paint" ? "paint" : "move";
+      canvas.tools.brush.pickArmed = mode === "paint";
 
-    applyToolOption(canvas, {
-      name: "pickColor",
-      value: true
-    });
+      const cycled = variants.map(() => {
+        switchTool(canvas.asCanvas(), mode);
 
-    assert.equal(state.mode, "paint");
-    assert.equal(state.tools.brush.pickArmed, true);
-  });
-
-  for (const [mode, option] of [
-    ["fill", "fillGlobal"],
-    ["select", "selectShape"]
-  ] as const) {
-    test(`switchTool() enters ${mode} first, then cycles ${option}`, () => {
-      const { state, canvas } = makeToolCanvas("paint");
-
-      const variants = [1, 2, 3].map(() => {
-        switchTool(canvas, mode);
-
-        return readToolOptions(canvas)[option];
+        return readToolOptions(canvas.asCanvas())[option];
       });
 
-      assert.equal(state.mode, mode);
-      assert.deepEqual(variants, [false, true, false]);
-    });
-  }
-
-  test("switchTool() on the active Paint tool disarms the eyedropper", () => {
-    const { state, canvas } = makeToolCanvas("paint");
-    applyToolOption(canvas, {
-      name: "pickColor",
-      value: true
-    });
-
-    switchTool(canvas, "paint");
-    assert.equal(state.tools.brush.pickArmed, false);
-
-    switchTool(canvas, "paint");
-
-    assert.equal(state.tools.brush.pickArmed, false);
+      assert.equal(canvas.mode, mode);
+      assert.deepEqual(cycled, variants, mode);
+    }
   });
 });

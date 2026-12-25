@@ -10,7 +10,7 @@ import {
   ToolSettings,
   type ToolSettingsInit
 } from "../../src/tools/ToolSettings.ts";
-import { makeToolCanvas } from "./fixtures/toolCanvas.ts";
+import { FakeCanvas } from "../fixtures/canvas.ts";
 
 // CONSTANTS
 const kInit: ToolSettingsInit = {
@@ -34,58 +34,44 @@ const kInit: ToolSettingsInit = {
 };
 
 describe("UI.ToolSettings", () => {
-  test("round-trips every setting between two canvases", () => {
-    const source = makeToolCanvas("move");
-    const target = makeToolCanvas("move");
-    new ToolSettings(kInit).applyTo(source.canvas);
+  test("round-trips every setting between two canvases, unaffected by later edits", () => {
+    const source = new FakeCanvas();
+    const target = new FakeCanvas();
+    source.mode = "move";
+    target.mode = "move";
+    new ToolSettings(kInit).applyTo(source.asCanvas());
 
-    ToolSettings.capture(source.canvas).applyTo(target.canvas);
+    const captured = ToolSettings.capture(source.asCanvas());
+    source.brush.size = 12;
+    source.brush.primary.set("#ff0000", 0.25);
+    captured.applyTo(target.asCanvas());
 
-    assert.deepEqual({ ...ToolSettings.capture(target.canvas) }, kInit);
+    assert.deepEqual({ ...ToolSettings.capture(target.asCanvas()) }, kInit);
   });
 
   test("keeps the eyedropper disarmed outside Paint mode", () => {
-    const { state, canvas } = makeToolCanvas("paint");
+    const canvas = new FakeCanvas();
 
     new ToolSettings({
       ...kInit,
       mode: "fill"
-    }).applyTo(canvas);
+    }).applyTo(canvas.asCanvas());
 
-    assert.equal(state.mode, "fill");
-    assert.equal(state.tools.brush.pickArmed, false);
+    assert.equal(canvas.mode, "fill");
+    assert.equal(canvas.tools.brush.pickArmed, false);
   });
 
   test("copies its inputs and cannot be mutated", () => {
-    const options = { ...kInit.options };
-    const primary = { ...kInit.primary };
-    const settings = new ToolSettings({
-      ...kInit,
-      options,
-      primary
-    });
+    const init = structuredClone(kInit);
+    const settings = new ToolSettings(init);
 
-    options.pickColor = false;
-    primary.hex = "#000000";
+    init.options.pickColor = false;
+    init.primary.hex = "#000000";
+    init.secondary.hex = "#000000";
 
-    assert.equal(settings.options.pickColor, true);
-    assert.equal(settings.primary.hex, "#123456");
-    assert.ok(Object.isFrozen(settings));
-    assert.ok(Object.isFrozen(settings.options));
-    assert.ok(Object.isFrozen(settings.primary));
-  });
-
-  test("a captured snapshot ignores later canvas edits", () => {
-    const { state, canvas } = makeToolCanvas("paint");
-    const settings = ToolSettings.capture(canvas);
-
-    state.brush.size = 12;
-    state.brush.primary.set("#ff0000", 0.25);
-
-    assert.equal(settings.brushSize, 1);
-    assert.deepEqual(settings.primary, {
-      hex: "#000000",
-      opacity: 1
-    });
+    assert.deepEqual({ ...settings }, kInit);
+    for (const part of [settings, settings.options, settings.primary, settings.secondary]) {
+      assert.ok(Object.isFrozen(part));
+    }
   });
 });

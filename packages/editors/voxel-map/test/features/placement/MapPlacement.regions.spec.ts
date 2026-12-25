@@ -1,279 +1,250 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
-
-// Import Third-party Dependencies
 import {
-  VoxelWorld,
-  VOXEL_ABSENT,
-  voxelBlockId,
-  type VoxelTemplateVoxel,
-  type VoxelLayer
-} from "@jolly-pixel/voxel.renderer";
+  describe,
+  test
+} from "node:test";
 
 // Import Internal Dependencies
-import {
-  createWorldHistory,
-  mapSteps
-} from "../../helpers/mapHistory.ts";
-import { MAP_HISTORY_SCOPE } from "../../../src/shared/mapHistory.ts";
-import { MapLayers } from "../../../src/features/layers/MapLayers.ts";
 import { CellRegion } from "../../../src/features/placement/CellRegion.ts";
-import type { ActivePlacement } from "../../../src/features/placement/ActivePlacement.ts";
-import { MapPlacement } from "../../../src/features/placement/MapPlacement.ts";
 import {
-  EditContext,
-  SelectionStore
-} from "../../../src/state/index.ts";
-import { createEditorMap } from "../../helpers/editorMap.ts";
-import { mapAccess } from "../../helpers/mapAccess.ts";
+  LOWER_CORNER,
+  PlacementSession
+} from "../../helpers/placement/PlacementSession.ts";
+import {
+  cell,
+  packedCells,
+  readCells,
+  readPacked
+} from "../../helpers/voxels.ts";
 
 function setup() {
-  const world = new VoxelWorld();
-  const history = createWorldHistory(world);
-  const editorMap = createEditorMap(world);
-  const selection = new SelectionStore();
-  const layers = new MapLayers({
-    world,
-    editContext: new EditContext(),
-    selection,
-    editorMap,
-    access: mapAccess()
-  });
-  const concealed: string[] = [];
-  const placement = new MapPlacement({
-    world,
-    history: mapSteps(history),
-    selection,
-    editorMap,
-    conceal: (layerName) => {
-      concealed.push(layerName);
-
-      return () => {
-        concealed.splice(concealed.indexOf(layerName), 1);
-      };
-    },
-    access: mapAccess()
-  });
-  world.addLayer("Draft");
-  world.addLayer("Ground");
-  world.placeVoxelBulk("Draft", [
-    {
-      position: { x: 0, y: 0, z: 0 },
-      blockId: 1
-    },
-    {
-      position: { x: 1, y: 0, z: 0 },
-      blockId: 2
-    },
-    {
-      position: { x: 2, y: 0, z: 0 },
-      blockId: 1
-    },
-    {
-      position: { x: 0, y: 1, z: 1 },
-      blockId: 3,
-      rotation: 1
-    }
-  ]);
-  selection.selectVoxelLayer("Ground");
-
-  const changes: Array<ActivePlacement | null> = [];
-  placement.subscribe("change", (current) => changes.push(current));
+  const session = new PlacementSession();
 
   return {
-    world,
-    history,
-    selection,
-    layers,
-    concealed,
-    placement,
-    changes
+    session,
+    placement: session.placement,
+    before: readPacked(session.world, "Draft"),
+    readDraft: () => readCells(session.world, "Draft")
   };
 }
 
-function scanCells(
-  layer: VoxelLayer
-): VoxelTemplateVoxel[] {
-  const { x: ox, y: oy, z: oz } = layer.position;
-
-  return [...layer.localVoxels()]
-    .map(([x, y, z, packed, partner]): VoxelTemplateVoxel => [
-      x + ox,
-      y + oy,
-      z + oz,
-      packed,
-      partner
-    ])
-    .sort(compareCells);
-}
-
-function compareCells(
-  a: readonly number[],
-  b: readonly number[]
-): number {
-  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
-}
-
 describe("MapPlacement regions", () => {
-  function readBlocks(
-    layer: VoxelLayer
-  ): Array<[number, number, number, number]> {
-    return scanCells(layer).map(([x, y, z, packed]) => [
-      x,
-      y,
-      z,
-      voxelBlockId(packed)
-    ]);
-  }
-
-  const kLowerCorner = CellRegion.spanning(
-    { x: 0, y: 0, z: 0 },
-    { x: 1, y: 4, z: 4 }
-  );
-
   test("lifts the voxels inside the region out of the layer, framed by their content", () => {
-    const { world, placement, concealed } = setup();
+    const { session, placement, readDraft } = setup();
 
-    assert.equal(placement.liftRegion("Draft", kLowerCorner), true);
+    assert.equal(placement.liftRegion("Draft", LOWER_CORNER), true);
 
-    const draftLayer = world.findLayer("Draft");
-    assert.ok(draftLayer);
-    assert.deepEqual(readBlocks(draftLayer), [[2, 0, 0, 1]]);
-    const current = placement.current;
-    assert.ok(current);
-    assert.equal(current.kind, "region");
-    assert.equal(current.target, "Draft");
-    assert.equal(current.deletable, true);
-    assert.equal(current.caption, "Selection → Draft");
-    assert.equal(current.template.voxelCount, 3);
-    assert.deepEqual(current.bounds, {
-      min: { x: 0, y: 0, z: 0 },
-      size: { x: 2, y: 2, z: 2 }
+    assert.deepEqual(readDraft(), { "2,0,0": 1 });
+    assert.equal(placement.lifted?.layerName, "Draft");
+    assert.equal(session.current.template.voxelCount, 3);
+    assert.deepEqual(session.current.bounds, {
+      min: cell(0, 0, 0),
+      size: cell(2, 2, 2)
     });
-    assert.deepEqual(concealed, []);
+    assert.deepEqual(session.concealed, []);
+
+    session.map.selection.selectVoxelLayer("Ground");
+    assert.equal(session.current.target, "Draft");
   });
 
   test("lifts and moves only the voxels connected to a cell, as one undo step", () => {
-    const { world, history, placement } = setup();
-    const draft = world.findLayer("Draft");
-    assert.ok(draft);
-    const before = scanCells(draft);
+    const { session, placement, before, readDraft } = setup();
 
-    assert.equal(placement.liftConnected("Draft", { x: 1, y: 0, z: 0 }), true);
-    assert.deepEqual(readBlocks(draft), [[0, 1, 1, 3]]);
-    assert.ok(placement.current);
-    assert.deepEqual(placement.current.bounds, {
-      min: { x: 0, y: 0, z: 0 },
-      size: { x: 3, y: 1, z: 1 }
+    assert.equal(placement.liftConnected("Draft", cell(1, 0, 0)), true);
+    assert.deepEqual(readDraft(), { "0,1,1": 3 });
+    assert.deepEqual(session.current.bounds, {
+      min: cell(0, 0, 0),
+      size: cell(3, 1, 1)
     });
 
-    placement.moveBoundsTo({ x: 0, y: 0, z: 2 });
+    placement.moveBoundsTo(cell(0, 0, 2));
     assert.equal(placement.commit(), true);
-    assert.deepEqual(readBlocks(draft), [
-      [0, 0, 2, 1],
-      [0, 1, 1, 3],
-      [1, 0, 2, 2],
-      [2, 0, 2, 1]
-    ]);
+    assert.deepEqual(readDraft(), {
+      "0,0,2": 1,
+      "0,1,1": 3,
+      "1,0,2": 2,
+      "2,0,2": 1
+    });
 
-    history.undo(MAP_HISTORY_SCOPE);
-    assert.deepEqual(scanCells(draft), before);
+    session.undo();
+    assert.deepEqual(readPacked(session.world, "Draft"), before);
   });
 
-  test("refuses to lift connected voxels from an empty cell or a missing layer", () => {
+  test("refuses to lift nothing, or from a missing layer", () => {
     const { placement } = setup();
+    const empty = CellRegion.spanning(cell(5, 0, 5), cell(6, 0, 6));
 
-    assert.equal(placement.liftConnected("Draft", { x: 5, y: 0, z: 5 }), false);
-    assert.equal(placement.liftConnected("Missing", { x: 0, y: 0, z: 0 }), false);
-    assert.equal(placement.placing, false);
-  });
-
-  test("refuses a region without voxels or without its layer", () => {
-    const { placement } = setup();
-    const empty = CellRegion.spanning(
-      { x: 5, y: 0, z: 5 },
-      { x: 6, y: 0, z: 6 }
-    );
-
+    assert.equal(placement.liftConnected("Draft", cell(5, 0, 5)), false);
+    assert.equal(placement.liftConnected("Missing", cell(0, 0, 0)), false);
     assert.equal(placement.liftRegion("Draft", empty), false);
-    assert.equal(placement.liftRegion("Missing", kLowerCorner), false);
+    assert.equal(placement.liftRegion("Missing", LOWER_CORNER), false);
     assert.equal(placement.placing, false);
   });
 
-  test("moves the lifted voxels and clears the cells they left, as one undo step", () => {
-    const { world, history, placement } = setup();
-    const draft = world.findLayer("Draft");
-    assert.ok(draft);
-    const before = scanCells(draft);
-    placement.liftRegion("Draft", kLowerCorner);
+  test("moves the lifted voxels over cells they left or not, as one undo step", () => {
+    const { session, placement, before, readDraft } = setup();
+    placement.liftRegion("Draft", LOWER_CORNER);
 
-    placement.moveBoundsTo({ x: 1, y: 0, z: 0 });
+    placement.moveBoundsTo(cell(1, 0, 0));
 
     assert.equal(placement.commit(), true);
     assert.equal(placement.current, null);
-    assert.deepEqual(readBlocks(draft), [
-      [1, 0, 0, 1],
-      [1, 1, 1, 3],
-      [2, 0, 0, 2]
-    ]);
+    assert.deepEqual(readDraft(), {
+      "1,0,0": 1,
+      "1,1,1": 3,
+      "2,0,0": 2
+    });
 
-    history.undo(MAP_HISTORY_SCOPE);
-    assert.deepEqual(scanCells(draft), before);
+    session.undo();
+    assert.deepEqual(readPacked(session.world, "Draft"), before);
   });
 
-  test("turns the lifted voxels around their pivot and leaves voxels outside the region", () => {
-    const { world, placement } = setup();
-    placement.liftRegion("Draft", kLowerCorner);
+  test("turns the lifted voxels around their pivot and leaves the others", () => {
+    const { session, placement, before } = setup();
+    placement.liftRegion("Draft", LOWER_CORNER);
     placement.turn({ rotation: 1 });
-    const current = placement.current;
-    assert.ok(current);
-    const draft = world.findLayer("Draft");
-    assert.ok(draft);
-    const expected = [
-      ...current.template.placedVoxels(
-        current.placement.position,
-        current.placement.transform
-      ),
-      [
-        2,
-        0,
-        0,
-        draft.packedAt({ x: 2, y: 0, z: 0 }),
-        VOXEL_ABSENT
-      ]
-    ].sort(compareCells);
+    const { template, placement: turned } = session.current;
 
     placement.commit();
 
-    const draftLayer = world.findLayer("Draft");
-    assert.ok(draftLayer);
-    assert.deepEqual(scanCells(draftLayer), expected);
+    assert.deepEqual(readPacked(session.world, "Draft"), {
+      "2,0,0": before["2,0,0"],
+      ...packedCells(template.placedVoxels(turned.position, turned.transform))
+    });
   });
 
-  test("an unmoved commit ends the session without writing history", () => {
-    const { history, placement } = setup();
-    const depth = history.state(MAP_HISTORY_SCOPE).undoCount;
-    placement.liftRegion("Draft", kLowerCorner);
+  test("deletes only the lifted voxels, as one undo step", () => {
+    const { session, placement, before, readDraft } = setup();
+    session.placeHouse();
+    assert.equal(placement.deleteRegion(), false);
+    assert.equal(placement.placing, true);
 
-    assert.equal(placement.commit(), true);
-    assert.equal(placement.placing, false);
-    assert.equal(history.state(MAP_HISTORY_SCOPE).undoCount, depth);
-  });
-
-  test("deleting removes only the lifted voxels, as one undo step", () => {
-    const { world, history, placement } = setup();
-    const draft = world.findLayer("Draft");
-    assert.ok(draft);
-    const before = scanCells(draft);
-    placement.liftRegion("Draft", kLowerCorner);
-    placement.moveBoundsTo({ x: 8, y: 0, z: 8 });
-
+    placement.liftRegion("Draft", LOWER_CORNER);
+    placement.moveBoundsTo(cell(8, 0, 8));
     assert.equal(placement.deleteRegion(), true);
     assert.equal(placement.placing, false);
-    assert.deepEqual(readBlocks(draft), [[2, 0, 0, 1]]);
+    assert.deepEqual(readDraft(), { "2,0,0": 1 });
 
-    history.undo(MAP_HISTORY_SCOPE);
-    assert.deepEqual(scanCells(draft), before);
+    session.undo();
+    assert.deepEqual(readPacked(session.world, "Draft"), before);
+  });
+
+  const endings: [string, (session: PlacementSession) => void][] = [
+    ["an unmoved commit", ({ placement }) => assert.equal(placement.commit(), true)],
+    [
+      "cancelling a moved region",
+      ({ placement }) => {
+        placement.moveBoundsTo(cell(8, 0, 8));
+        assert.equal(placement.cancel(), true);
+      }
+    ],
+    [
+      "cancelLift, once",
+      ({ placement }) => {
+        assert.equal(placement.cancelLift(), true);
+        assert.equal(placement.cancelLift(), false);
+      }
+    ],
+    ["starting another placement", (session) => session.placeHouse(9, 0, 9)],
+    ["disposing", ({ placement }) => placement.dispose()]
+  ];
+
+  for (const [ending, end] of endings) {
+    test(`${ending} puts the lifted voxels back without writing history`, () => {
+      const { session, placement, before } = setup();
+      const { undoCount } = session;
+      placement.liftRegion("Draft", LOWER_CORNER);
+
+      end(session);
+
+      assert.deepEqual(readPacked(session.world, "Draft"), before);
+      assert.equal(placement.lifted, null);
+      assert.equal(session.undoCount, undoCount);
+    });
+  }
+});
+
+describe("MapPlacement clipboard", () => {
+  test("copies what floats, turned, and keeps the placement open", () => {
+    const { session, placement } = setup();
+    const changes: unknown[] = [];
+    placement.clipboard.subscribe("change", (content) => changes.push(content));
+    placement.liftConnected("Draft", cell(0, 0, 0));
+    placement.turn({ rotation: 1 });
+
+    assert.equal(placement.copy(), true);
+
+    assert.equal(changes.length, 1);
+    assert.deepEqual(placement.clipboard.content?.size, cell(1, 1, 3));
+    assert.equal(session.current.kind, "region");
+    assert.equal(session.layer("Draft").voxelCount, 1);
+
+    session.map.editorMap.emit("reset");
+    assert.equal(placement.clipboard.content, null);
+  });
+
+  test("cuts a lifted region, but not a template placement", () => {
+    const { session, placement, readDraft } = setup();
+    session.placeHouse(0, 4, 0);
+    assert.equal(placement.cut(), false);
+    assert.equal(placement.clipboard.content?.voxelCount, undefined);
+
+    placement.liftRegion("Draft", LOWER_CORNER);
+    assert.equal(placement.cut(), true);
+    assert.equal(placement.clipboard.content?.voxelCount, 3);
+    assert.equal(placement.placing, false);
+    assert.deepEqual(readDraft(), { "2,0,0": 1 });
+  });
+
+  test("refuses to copy or paste without content", () => {
+    const { placement } = setup();
+
+    assert.equal(placement.copy(), false);
+    assert.equal(placement.paste(cell(0, 0, 0)), false);
+    assert.equal(placement.placing, false);
+  });
+
+  test("pasting commits a moved lift, then floats the copy into the selected layer", () => {
+    const { session, placement, readDraft } = setup();
+    session.map.selection.selectVoxelLayer("Draft");
+    placement.liftConnected("Draft", cell(0, 0, 0));
+    placement.copy();
+    placement.moveBoundsTo(cell(0, 0, 3));
+    const moved = {
+      "0,0,3": 1,
+      "0,1,1": 3,
+      "1,0,3": 2,
+      "2,0,3": 1
+    };
+
+    assert.equal(placement.paste(cell(6, 0, 0)), true);
+    assert.deepEqual([session.current.kind, session.current.target], ["copy", "Draft"]);
+    assert.equal(placement.lifted, null);
+    assert.deepEqual(readDraft(), moved);
+
+    const { undoCount } = session;
+    assert.equal(placement.commit(), true);
+    assert.equal(session.undoCount, undoCount + 1);
+    assert.deepEqual(readDraft(), {
+      ...moved,
+      "5,0,0": 1,
+      "6,0,0": 2,
+      "7,0,0": 1
+    });
+
+    session.undo();
+    assert.deepEqual(readDraft(), moved);
+  });
+
+  test("pasting replaces a template placement without placing it", () => {
+    const { session, placement } = setup();
+    session.placeHouse(0, 4, 0);
+    placement.copy();
+
+    placement.paste(cell(0, 2, 0));
+
+    assert.equal(session.current.kind, "copy");
+    assert.equal(session.layer("Ground").voxelCount, 0);
   });
 });

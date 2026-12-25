@@ -12,32 +12,25 @@ import { AssetId } from "@jolly-pixel/asset";
 import { CATALOG_ROOM } from "@jolly-pixel/asset-server/client";
 
 // Import Internal Dependencies
-import { SessionOpener } from "#src/boot/SessionOpener.ts";
-import type { EditorDefinition, EditorHandle } from "#src/contract/EditorDefinition.ts";
-import { silentLogger } from "../helpers/logs.ts";
-import { CatalogShare } from "#src/shell/catalog/CatalogShare.ts";
-import { EditorLaunch } from "#src/launch/EditorLaunch.ts";
-import type { LaunchIdentity } from "#src/shell/protocol.ts";
+import {
+  SessionOpener,
+  type SessionOpenerOptions
+} from "#src/boot/SessionOpener.ts";
 import { IDENTITY_STORAGE_KEY } from "#src/connection/server.ts";
+import { EditorLaunch } from "#src/launch/EditorLaunch.ts";
+import { CatalogShare } from "#src/shell/catalog/CatalogShare.ts";
+import type { LaunchIdentity } from "#src/shell/protocol.ts";
+import { silentLogger } from "../helpers/logs.ts";
 import {
   FakeClient,
   record,
   snapshotMessage
 } from "../helpers/rooms.ts";
-import { shellChannel } from "../helpers/shell.ts";
+import { PEER_IDENTITY } from "../helpers/session/connection.ts";
+import { fakeShell } from "../helpers/shell.ts";
 
 // CONSTANTS
-const kIdentity = {
-  username: "alice",
-  peerId: "peer-alice",
-  color: "#ff0000"
-};
-const kDefinition: EditorDefinition<EditorHandle> = {
-  accepts: "voxelmap",
-  identity: { title: "Join" },
-  kinds: [],
-  mount: () => Promise.reject(new Error("not mounted"))
-};
+const kSnapshot = snapshotMessage([record("map", "voxelmap")]);
 const kQueried = new EditorLaunch(new AssetId("map"));
 
 async function shellLaunch(
@@ -45,23 +38,18 @@ async function shellLaunch(
 ) {
   const shellClient = new FakeClient();
   const opening = CatalogShare.open(shellClient);
-  shellClient.fakeRoom(CATALOG_ROOM).receive(
-    snapshotMessage([record("map", "voxelmap")])
-  );
+  shellClient.fakeRoom(CATALOG_ROOM).receive(kSnapshot);
   const share = await opening;
   const connector = new MessageChannel();
   const stop = share.serve(connector.port1);
-  const launch = new EditorLaunch(
-    new AssetId("map"),
-    shellChannel({
-      origin: location.origin,
-      ports: { catalog: connector.port2 },
-      identity
-    })
-  );
+  const { shell } = fakeShell({
+    origin: location.origin,
+    ports: { catalog: connector.port2 },
+    identity
+  });
 
   return {
-    launch,
+    launch: new EditorLaunch(new AssetId("map"), shell),
     [Symbol.dispose]: () => {
       stop();
       share.dispose();
@@ -70,80 +58,81 @@ async function shellLaunch(
 }
 
 function opener(
-  client: FakeClient,
-  queried?: EditorLaunch
+  options: Pick<SessionOpenerOptions, "connect" | "queried"> = {}
 ): SessionOpener {
   return new SessionOpener({
-    definition: kDefinition,
-    connect: () => {
-      return {
-        identity: kIdentity,
-        client
-      };
+    definition: {
+      accepts: "voxelmap",
+      identity: { title: "Join" },
+      kinds: [],
+      mount: () => Promise.reject(new Error("not mounted"))
     },
-    queried,
-    logger: silentLogger()
+    logger: silentLogger(),
+    ...options
   });
 }
 
+function connecting(
+  client: FakeClient
+): Pick<SessionOpenerOptions, "connect"> {
+  return {
+    connect: () => {
+      return {
+        identity: PEER_IDENTITY,
+        client
+      };
+    }
+  };
+}
+
 describe("SessionOpener", () => {
-  afterEach(() => {
-    window.history.replaceState(null, "", "/");
-    sessionStorage.clear();
-  });
+  afterEach(() => sessionStorage.clear());
 
   test("an early session takes its catalog from the shell launch", async() => {
     using shell = await shellLaunch();
     const client = new FakeClient();
 
-    const sessions = opener(client, kQueried);
+    const sessions = opener({ ...connecting(client), queried: kQueried });
     const session = await sessions.open(shell.launch);
 
-    assert.strictEqual(session.target.record.id, "map");
-    assert.strictEqual(client.rooms.has(CATALOG_ROOM), false);
+    assert.equal(session.target.record.id, "map");
+    assert.equal(client.rooms.has(CATALOG_ROOM), false);
     sessions.dispose();
+    await assert.rejects(sessions.open(shell.launch), /disposed/);
   });
 
   test("an online session joins as the launch identity, not the stored name", async() => {
-    window.history.replaceState(null, "", "/?target=map");
     sessionStorage.setItem(IDENTITY_STORAGE_KEY, "bob");
     using shell = await shellLaunch({
       username: "alice",
       peerId: "peer-alice"
     });
 
-    const sessions = new SessionOpener({
-      definition: kDefinition,
-      logger: silentLogger()
-    });
-    const session = await sessions.open(shell.launch);
+    const sessions = opener({ queried: kQueried });
+    const { identity } = await sessions.open(shell.launch);
     sessions.dispose();
 
-    assert.equal(session.identity.username, "alice");
-    assert.equal(session.identity.peerId, "peer-alice");
+    assert.deepEqual([identity.username, identity.peerId], ["alice", "peer-alice"]);
   });
 
   test("a launch without a shell catalog opens one on the client", async() => {
     const client = new FakeClient();
 
-    const sessions = opener(client);
-    const opening = sessions.open(new EditorLaunch(new AssetId("map")));
+    const sessions = opener(connecting(client));
+    const opening = sessions.open(kQueried);
     await setImmediate();
-    client.fakeRoom(CATALOG_ROOM).receive(
-      snapshotMessage([record("map", "voxelmap")])
-    );
-    const session = await opening;
+    client.fakeRoom(CATALOG_ROOM).receive(kSnapshot);
 
-    assert.strictEqual(session.target.record.id, "map");
+    assert.equal((await opening).target.record.id, "map");
     sessions.dispose();
   });
 
   test("disposing before the launch releases the early session client", async() => {
     const client = new FakeClient();
 
-    opener(client, kQueried).dispose();
+    opener({ ...connecting(client), queried: kQueried }).dispose();
     await setImmediate();
 
-    assert.strictEqual(client.destroyed, true);
+    assert.equal(client.destroyed, true);
   });
 });

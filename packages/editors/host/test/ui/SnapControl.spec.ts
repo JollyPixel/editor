@@ -14,8 +14,12 @@ import {
 import type { Button } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
-import type { SnapControl } from "#src/ui/SnapControl.ts";
 import "#src/ui/SnapControl.ts";
+import {
+  find,
+  fire,
+  mountElement
+} from "../helpers/ui/elements.ts";
 
 // CONSTANTS
 const kScope = definePreferences({
@@ -54,81 +58,50 @@ const kScope = definePreferences({
 
 async function mount() {
   const preferences = new Preferences();
-  const control = document.createElement("jolly-editor-snap-control");
-  control.preferences = preferences;
-  control.scope = kScope;
-  control.settings = ["snapMove", "snapTo", "unknown"];
-  control.label = "Snap (G)";
-  document.body.append(control);
-  await control.updateComplete;
+  const control = await mountElement("jolly-editor-snap-control", {
+    preferences,
+    scope: kScope,
+    settings: ["snapMove", "snapTo", "snapAnimate", "unknown"],
+    label: "Snap (G)"
+  });
 
-  return { preferences, control };
+  return {
+    preferences,
+    control,
+    magnet: find<Button>(control, "jolly-button[data-tool=snap]")
+  };
 }
-
-function magnet(
-  control: SnapControl
-): Button {
-  const button = control.renderRoot.querySelector<Button>("jolly-button[data-tool=\"snap\"]");
-  assert.ok(button);
-
-  return button;
-}
-
-function change(
-  control: SnapControl,
-  key: string,
-  value: unknown
-): void {
-  const field = control.renderRoot.querySelector(`[data-preference="${key}"]`);
-  assert.ok(field);
-  field.dispatchEvent(new CustomEvent("jolly-change", { detail: { value } }));
-}
-
-afterEach(() => {
-  document.body.replaceChildren();
-});
 
 describe("SnapControl", () => {
+  afterEach(() => document.body.replaceChildren());
+
   test("draws nothing without a scope", async() => {
-    const control = document.createElement("jolly-editor-snap-control");
-    document.body.append(control);
-    await control.updateComplete;
+    const control = await mountElement("jolly-editor-snap-control");
 
     assert.equal(control.renderRoot.querySelector(".group"), null);
   });
 
-  test("flips the toggled field from the magnet", async() => {
-    const { preferences, control } = await mount();
-    assert.equal(magnet(control).pressed, false);
-    assert.equal(magnet(control).title, "Snap (G)");
+  test("flips the toggled field from the magnet, and follows changes made elsewhere", async() => {
+    const { preferences, control, magnet } = await mount();
+    assert.equal(magnet.title, "Snap (G)");
+    assert.equal(magnet.pressed, false);
 
-    magnet(control).click();
+    magnet.click();
     await control.updateComplete;
-
     assert.equal(preferences.values(kScope).snap, true);
-    assert.equal(magnet(control).pressed, true);
-  });
-
-  test("follows another toggled field and changes made elsewhere", async() => {
-    const { preferences, control } = await mount();
+    assert.equal(magnet.pressed, true);
 
     control.toggle = "snapAnimate";
-    await control.updateComplete;
-    assert.equal(magnet(control).pressed, true);
-
     preferences.receive("test", { snapAnimate: false });
     await control.updateComplete;
-    assert.equal(magnet(control).pressed, false);
+    assert.equal(magnet.pressed, false);
   });
 
   test("lines the popover up with the magnet rather than the arrow", async() => {
     const { control } = await mount();
-    const group = control.renderRoot.querySelector<HTMLElement>(".group");
-    const trigger = control.renderRoot.querySelector<HTMLElement>(".trigger");
-    const popover = control.renderRoot.querySelector<HTMLElement>(".popover");
-    assert.ok(group && trigger && popover);
-    group.getBoundingClientRect = () => new window.DOMRect(100, 4, 43, 26);
-    trigger.getBoundingClientRect = () => new window.DOMRect(127, 4, 16, 26);
+    const popover = find(control, ".popover");
+    find(control, ".group").getBoundingClientRect = () => new window.DOMRect(100, 4, 43, 26);
+    find(control, ".trigger").getBoundingClientRect = () => new window.DOMRect(127, 4, 16, 26);
     Object.assign(popover, { matches: (selector: string) => selector === ":popover-open" });
 
     popover.dispatchEvent(Object.assign(new Event("toggle"), { newState: "open" }));
@@ -138,14 +111,17 @@ describe("SnapControl", () => {
 
   test("lists the known settings in the given order and writes their changes", async() => {
     const { preferences, control } = await mount();
-    const keys = [...control.renderRoot.querySelectorAll<HTMLElement>("[data-preference]")]
-      .map((field) => field.dataset.preference);
-    assert.deepEqual(keys, ["snapMove", "snapTo"]);
+    const fields = [...control.renderRoot.querySelectorAll<HTMLElement>("[data-preference]")];
+    assert.deepEqual(fields.map(({ dataset }) => dataset.preference), ["snapMove", "snapTo", "snapAnimate"]);
 
-    change(control, "snapMove", 0.5);
-    change(control, "snapTo", "pivot");
+    for (const [index, value] of [0.5, "pivot", false].entries()) {
+      fire(fields[index], "jolly-change", { value });
+    }
 
-    const { snapMove, snapTo } = preferences.values(kScope);
-    assert.deepEqual([snapMove, snapTo], [0.5, "pivot"]);
+    assert.deepEqual(preferences.overrides("test"), {
+      snapMove: 0.5,
+      snapTo: "pivot",
+      snapAnimate: false
+    });
   });
 });

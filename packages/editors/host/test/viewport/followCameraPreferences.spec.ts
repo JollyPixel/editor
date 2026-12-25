@@ -19,8 +19,10 @@ import {
   type PreferenceCamera
 } from "#src/viewport/index.ts";
 
-function createCamera(): PreferenceCamera {
-  return {
+function followed(
+  overrides: Record<string, unknown> = {}
+) {
+  const camera: PreferenceCamera = {
     moveSpeed: 6,
     mouseSensitivity: 0.003,
     touchpadLookSensitivity: 0.36,
@@ -28,18 +30,21 @@ function createCamera(): PreferenceCamera {
     touchpadSwipe: "look",
     keys: OrbitFlyKeys.default
   };
+  const preferences = new Preferences({
+    overrides: [["camera", overrides]]
+  });
+  followCameraPreferences(camera, preferences);
+
+  return { camera, preferences };
 }
 
 describe("followCameraPreferences", () => {
   test("scales the editor's own speeds and follows later changes", () => {
-    const camera = createCamera();
-    const preferences = new Preferences({
-      overrides: [["camera", { lookSensitivity: 2, flySpeed: 0.5 }]]
+    const { camera, preferences } = followed({
+      lookSensitivity: 2,
+      flySpeed: 0.5
     });
-
-    followCameraPreferences(camera, preferences);
     const { keys: _keys, ...look } = camera;
-
     assert.deepEqual(look, {
       moveSpeed: 3,
       mouseSensitivity: 0.006,
@@ -50,40 +55,30 @@ describe("followCameraPreferences", () => {
 
     preferences.assign(CAMERA_PREFERENCES, "touchpadSwipe", "pan");
     preferences.assign(CAMERA_PREFERENCES, "lookSensitivity", 1);
-
     assert.equal(camera.touchpadSwipe, "pan");
     assert.equal(camera.mouseSensitivity, 0.003);
   });
 
   test("keeps the speed the wheel set until the fly speed preference changes", () => {
-    const camera = createCamera();
-    const preferences = new Preferences();
-    followCameraPreferences(camera, preferences);
+    const { camera, preferences } = followed();
 
     camera.moveSpeed = 20;
     preferences.assign(CAMERA_PREFERENCES, "invertY", true);
-
+    assert.equal(camera.invertY, true);
     assert.equal(camera.moveSpeed, 20);
 
     preferences.assign(CAMERA_PREFERENCES, "flySpeed", 2);
-
     assert.equal(camera.moveSpeed, 12);
   });
 
   test("binds the camera's default keys, the overrides and later rebinds", () => {
-    const camera = createCamera();
-    const preferences = new Preferences({
-      overrides: [["camera", { forward: ["KeyE"] }]]
-    });
-    followCameraPreferences(camera, preferences);
-
+    const { camera, preferences } = followed({ forward: ["KeyE"] });
     assert.deepEqual(camera.keys.codes, {
       ...ORBIT_FLY_DEFAULT_KEYS,
       forward: ["KeyE"]
     });
 
     preferences.assign(CAMERA_PREFERENCES, "down", ["ControlLeft"]);
-
     assert.deepEqual(camera.keys.codes.down, ["ControlLeft"]);
   });
 });

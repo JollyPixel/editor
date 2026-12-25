@@ -5,7 +5,17 @@ import {
   test
 } from "node:test";
 
+// Import Third-party Dependencies
+import { Preferences } from "@jolly-pixel/preferences";
+import { VoxelDocument } from "@jolly-pixel/voxel.renderer";
+import { Emitter } from "@openally/emitt";
+
 // Import Internal Dependencies
+import type { VoxelMapEditing } from "../../../../src/editing/VoxelMapEditing.ts";
+import { EditorState } from "../../../../src/state/index.ts";
+import { createBlock } from "../../../helpers/blockSources.ts";
+import { createEditorMap } from "../../../helpers/editorMap.ts";
+import { mapAccess } from "../../../helpers/mapAccess.ts";
 import {
   BRUSH_NO_BLOCK_REASON,
   BRUSH_NO_LAYER_REASON,
@@ -15,6 +25,16 @@ import {
   type PaintConditions
 } from "../../../../src/features/painting/toolbar/PaintAvailability.ts";
 import { MAP_CAPABILITY_TABLE } from "../../../../src/access/MapAccess.ts";
+
+// CONSTANTS
+const kObjectLayer = {
+  voxelLayer: null,
+  lastVoxelLayer: "Roof"
+};
+const kNoLayer = {
+  voxelLayer: null,
+  lastVoxelLayer: null
+};
 
 function evaluate(
   conditions: Partial<PaintConditions>
@@ -32,109 +52,90 @@ function evaluate(
 }
 
 describe("PaintAvailability", () => {
-  test("lets the brush paint on a voxel layer", () => {
-    const availability = evaluate({});
+  const cases: [string, Partial<PaintConditions>, string | null, string?, string?][] = [
+    ["paints on a voxel layer", {}, null],
+    [
+      "offers to resume the last voxel layer from an object layer",
+      { selection: kObjectLayer },
+      BRUSH_NO_LAYER_REASON,
+      "Object layer selected",
+      "Roof"
+    ],
+    [
+      "reports a map without any voxel layer",
+      { selection: kNoLayer },
+      BRUSH_NO_LAYER_REASON,
+      "No voxel layer to paint on"
+    ],
+    [
+      "reports a missing block before a missing voxel layer",
+      { selection: kObjectLayer, hasBlock: false },
+      BRUSH_NO_BLOCK_REASON,
+      "No block to paint with"
+    ],
+    [
+      "blocks silently while suspended, even without layer or block",
+      { selection: kObjectLayer, hasBlock: false, suspended: true },
+      BRUSH_SUSPENDED_REASON
+    ],
+    [
+      "tells a role that cannot change voxels that the map is view only",
+      { suspended: true, access: MAP_CAPABILITY_TABLE.none },
+      BRUSH_VIEW_ONLY_REASON,
+      "View only"
+    ]
+  ];
 
-    assert.strictEqual(availability.blocked, false);
-    assert.strictEqual(availability.reason, null);
-    assert.strictEqual(availability.notice, null);
-  });
+  for (const [title, conditions, reason, message, resumeLayer = null] of cases) {
+    test(title, () => {
+      const availability = evaluate(conditions);
 
-  test("offers to resume the last voxel layer from an object layer", () => {
-    const availability = evaluate({
-      selection: {
-        voxelLayer: null,
-        lastVoxelLayer: "Roof"
-      }
+      assert.equal(availability.blocked, reason !== null);
+      assert.equal(availability.reason, reason);
+      assert.deepEqual(
+        availability.notice,
+        message === undefined ? null : { message, resumeLayer }
+      );
     });
-
-    assert.strictEqual(availability.reason, BRUSH_NO_LAYER_REASON);
-    assert.deepEqual(availability.notice, {
-      message: "Object layer selected",
-      resumeLayer: "Roof"
-    });
-  });
-
-  test("reports a map without any voxel layer", () => {
-    const availability = evaluate({
-      selection: {
-        voxelLayer: null,
-        lastVoxelLayer: null
-      }
-    });
-
-    assert.strictEqual(availability.reason, BRUSH_NO_LAYER_REASON);
-    assert.deepEqual(availability.notice, {
-      message: "No voxel layer to paint on",
-      resumeLayer: null
-    });
-  });
-
-  test("reports a map without any block to paint with", () => {
-    const availability = evaluate({
-      hasBlock: false
-    });
-
-    assert.strictEqual(availability.reason, BRUSH_NO_BLOCK_REASON);
-    assert.deepEqual(availability.notice, {
-      message: "No block to paint with",
-      resumeLayer: null
-    });
-  });
-
-  test("reports the missing block before the missing voxel layer", () => {
-    const availability = evaluate({
-      selection: {
-        voxelLayer: null,
-        lastVoxelLayer: "Roof"
-      },
-      hasBlock: false
-    });
-
-    assert.strictEqual(availability.reason, BRUSH_NO_BLOCK_REASON);
-  });
-
-  test("blocks the brush silently while suspended, even without layer or block", () => {
-    const availability = evaluate({
-      selection: {
-        voxelLayer: null,
-        lastVoxelLayer: "Roof"
-      },
-      hasBlock: false,
-      suspended: true
-    });
-
-    assert.strictEqual(availability.reason, BRUSH_SUSPENDED_REASON);
-    assert.strictEqual(availability.notice, null);
-  });
-
-  test("tells a role that cannot change voxels that the map is view only", () => {
-    const availability = evaluate({
-      suspended: true,
-      access: MAP_CAPABILITY_TABLE.none
-    });
-
-    assert.strictEqual(availability.reason, BRUSH_VIEW_ONLY_REASON);
-    assert.deepEqual(availability.notice, {
-      message: "View only",
-      resumeLayer: null
-    });
-  });
+  }
 
   test("equals compares the reason and the notice", () => {
-    const selection = {
-      voxelLayer: null,
-      lastVoxelLayer: "Roof"
-    };
+    const resumable = evaluate({ selection: kObjectLayer });
 
-    assert.ok(
-      evaluate({ selection }).equals(evaluate({ selection }))
+    assert.ok(resumable.equals(evaluate({ selection: { ...kObjectLayer } })));
+    assert.ok(!resumable.equals(evaluate({ selection: kNoLayer })));
+    assert.ok(!resumable.equals(evaluate({ selection: kObjectLayer, suspended: true })));
+  });
+
+  test("watches everything it depends on, until every subscription is released", () => {
+    const state = new EditorState({ preferences: new Preferences() });
+    const access = Object.assign(new Emitter<{ change: () => void; }>(), mapAccess());
+    const document = new VoxelDocument({ blocks: [createBlock({ id: 1 })] });
+    const editorMap = Object.assign(createEditorMap(document.world), { blocks: document.blocks });
+    const seen: (string | null)[] = [];
+    const releases = PaintAvailability.watch(
+      { state, access, editorMap } as unknown as VoxelMapEditing,
+      ({ reason }) => seen.push(reason)
     );
-    assert.ok(
-      !evaluate({ selection }).equals(evaluate({
-        selection,
-        suspended: true
-      }))
-    );
+
+    state.block.id = 1;
+    state.selection.selectVoxelLayer("Ground");
+    state.brush.suspended = true;
+    document.world.addLayer("Roof");
+    access.current = MAP_CAPABILITY_TABLE.none;
+    access.emit("change");
+    for (const release of releases) {
+      release();
+    }
+    state.block.id = null;
+
+    assert.deepEqual(seen, [
+      BRUSH_NO_BLOCK_REASON,
+      BRUSH_NO_LAYER_REASON,
+      null,
+      BRUSH_SUSPENDED_REASON,
+      BRUSH_SUSPENDED_REASON,
+      BRUSH_VIEW_ONLY_REASON
+    ]);
   });
 });
