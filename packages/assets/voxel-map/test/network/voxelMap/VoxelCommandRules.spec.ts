@@ -140,6 +140,18 @@ describe("VOXEL_COMMAND_RULES against the world", () => {
     }
   });
 
+  test("refuses a patch that places a voxel out of the layer's range, not one that clears it", () => {
+    const { world, admitted } = harness();
+    world.rechunk(8);
+    const last = patchCommand([0, 4095, 0, 1, 0]);
+    const clear = patchCommand([0, 4096, 0, 0, 0]);
+
+    assert.equal(admitted(last), last);
+    assert.equal(admitted(clear), clear);
+    assert.equal(admitted(patchCommand([0, 4096, 0, 1, 0])), null);
+    assert.equal(admitted(patchCommand([0, 0, 0, 1, 0, 8192, 0, 0, 1, 0])), null);
+  });
+
   test("refuses a world or a template that cannot be decoded", () => {
     const { admitted } = harness();
     const [defined] = templateCommands();

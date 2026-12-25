@@ -73,6 +73,11 @@ Same lookup without allocating, for the first and the second shape. Return
 `VOXEL_ABSENT` for air, and `partnerAt()` also for a cell that is not
 merged; see [packed voxels](./VoxelChunk.md#packed-voxels).
 
+#### `canHold(position: Vector3Like): boolean`
+
+Whether a voxel can be placed at a world position: ±1024 chunks on X and Z and
+±512 on Y, from the layer origin. Placing one further throws a `RangeError`.
+
 #### `positionsUsingBlocks(blockIds: ReadonlySet<number>): IterableIterator<VoxelCoord>`
 
 World positions of the voxels whose block is in `blockIds`, whatever their
