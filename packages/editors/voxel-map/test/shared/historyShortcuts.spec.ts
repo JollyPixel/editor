@@ -1,94 +1,57 @@
 // Import Node.js Dependencies
-import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import {
+  describe,
+  it
+} from "node:test";
 
 // Import Third-party Dependencies
-import {
-  KeyBindings,
-  isApplePlatform
-} from "@jolly-pixel/controls";
+import type { KeyCode } from "@jolly-pixel/controls";
 
 // Import Internal Dependencies
 import { historyShortcuts } from "../../src/shared/historyShortcuts.ts";
-import { defaultKeyBindings } from "../helpers/shortcuts.ts";
+import {
+  MOD,
+  ShortcutSession
+} from "../helpers/shortcuts.ts";
 
 // CONSTANTS
-const kMod: KeyboardEventInit = isApplePlatform() ?
-  { metaKey: true } :
-  { ctrlKey: true };
-const kOtherMod: KeyboardEventInit = isApplePlatform() ?
+const kOtherMod: KeyboardEventInit = MOD.metaKey ?
   { ctrlKey: true } :
   { metaKey: true };
 
-function setup() {
-  const keyboard = new KeyBindings();
-  const calls: string[] = [];
-  const release = defaultKeyBindings().bind(keyboard, historyShortcuts({
-    history: {
-      undo: () => calls.push("undo") > 0,
-      redo: () => calls.push("redo") > 0
+describe("historyShortcuts", () => {
+  it("undoes and redoes on the platform chords, following the printed key, until released", () => {
+    const keyboard = new ShortcutSession();
+    const calls: string[] = [];
+    const release = keyboard.settings.bind(keyboard, historyShortcuts({
+      history: {
+        undo: () => calls.push("undo") > 0,
+        redo: () => calls.push("redo") > 0
+      }
+    }));
+    const cases: [KeyCode, KeyboardEventInit, string[]][] = [
+      ["KeyZ", MOD, ["undo"]],
+      ["KeyW", { key: "z", ...MOD }, ["undo"]],
+      ["KeyZ", { key: "w", ...MOD }, []],
+      ["KeyZ", { key: "Z", shiftKey: true, ...MOD }, ["redo"]],
+      ["KeyY", MOD, ["redo"]],
+      ["KeyZ", kOtherMod, []],
+      ["KeyZ", {}, []],
+      ["KeyY", {}, []],
+      ["KeyZ", { altKey: true, ...MOD }, []]
+    ];
+
+    for (const [code, init, expected] of cases) {
+      const title = `${code} ${JSON.stringify(init)}`;
+
+      assert.equal(keyboard.press(code, init), expected.length > 0, title);
+      assert.deepEqual(calls.splice(0), expected, title);
     }
-  }));
-
-  function press(
-    init: KeyboardEventInit
-  ): boolean {
-    const event = new KeyboardEvent("keydown", {
-      cancelable: true,
-      ...init
-    });
-
-    return keyboard.dispatch(event);
-  }
-
-  return { release, calls, press };
-}
-
-describe("HistoryShortcuts", () => {
-  it("undoes on the platform Mod+Z only", () => {
-    const { calls, press } = setup();
-
-    assert.equal(press({ code: "KeyZ", key: "z", ...kMod }), true);
-    assert.equal(press({ code: "KeyZ", key: "z", ...kOtherMod }), false);
-
-    assert.deepEqual(calls, ["undo"]);
-  });
-
-  it("follows the printed Z on AZERTY", () => {
-    const { calls, press } = setup();
-
-    press({ code: "KeyW", key: "z", ...kMod });
-    press({ code: "KeyZ", key: "w", ...kMod });
-
-    assert.deepEqual(calls, ["undo"]);
-  });
-
-  it("redoes on Mod+Shift+Z and Mod+Y", () => {
-    const { calls, press } = setup();
-
-    press({ code: "KeyZ", key: "Z", shiftKey: true, ...kMod });
-    press({ code: "KeyY", key: "y", ...kMod });
-
-    assert.deepEqual(calls, ["redo", "redo"]);
-  });
-
-  it("ignores the keys without a modifier or with Alt", () => {
-    const { calls, press } = setup();
-
-    assert.equal(press({ code: "KeyZ", key: "z" }), false);
-    press({ code: "KeyY", key: "y" });
-    press({ code: "KeyZ", key: "z", altKey: true, ...kMod });
-
-    assert.deepEqual(calls, []);
-  });
-
-  it("stops answering the keys once disposed", () => {
-    const { release, calls, press } = setup();
 
     release();
-    press({ code: "KeyZ", key: "z", ...kMod });
-    press({ code: "KeyY", key: "y", ...kMod });
-
+    keyboard.press("KeyZ", MOD);
+    keyboard.press("KeyY", MOD);
     assert.deepEqual(calls, []);
   });
 });

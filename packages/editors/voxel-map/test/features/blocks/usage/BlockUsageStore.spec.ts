@@ -1,117 +1,83 @@
 // Import Node.js Dependencies
-import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import {
+  describe,
+  it
+} from "node:test";
 
 // Import Third-party Dependencies
-import type { VoxelBlockStats } from "@jolly-pixel/voxel.renderer";
-import { Emitter } from "@openally/emitt";
+import {
+  VoxelDocument,
+  VoxelView
+} from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
-import type { EditorMapEvents } from "../../../../src/map/EditorMap.ts";
+import { BlockUsageStore } from "../../../../src/features/blocks/usage/BlockUsageStore.ts";
+import { createEditorMap } from "../../../helpers/editorMap.ts";
 import {
-  BlockUsageStore,
-  type BlockUsageSource
-} from "../../../../src/features/blocks/usage/BlockUsageStore.ts";
-
-function stats(
-  voxels: number
-): VoxelBlockStats {
-  return {
-    voxels,
-    layers: [
-      {
-        layerName: "Ground",
-        voxels,
-        chunks: 1
-      }
-    ],
-    blocks: new Map([[1, voxels]]),
-    unusedBlocks: [],
-    orphanBlocks: [],
-    orphanVoxels: 0
-  };
-}
+  atlasTile,
+  createBlock
+} from "../../../helpers/blockSources.ts";
+import {
+  cell,
+  fillLayer
+} from "../../../helpers/voxels.ts";
 
 function setup() {
-  const editorMap = new Emitter<EditorMapEvents>();
-  const source: BlockUsageSource = {
-    stats: stats(2),
-    inspectUsage: (blockId) => {
-      return {
-        blockId,
-        voxels: 7,
-        layers: []
-      };
-    },
-    inspectBlocksetUsage: (blocksetId) => {
-      return {
-        blocksetId,
-        blocks: [],
-        voxels: 9
-      };
-    }
+  const document = new VoxelDocument({
+    blocks: [createBlock({ defaultTexture: atlasTile(0) })]
+  });
+  const { world } = document;
+  fillLayer(world, "Ground", { "0,0,0": 1, "1,0,0": 1 });
+  const editorMap = createEditorMap(world);
+  const usage = new BlockUsageStore({
+    editorMap,
+    source: new VoxelView(document).inspector.blocks
+  });
+  const changes: number[] = [];
+  usage.on("change", ({ voxels }) => changes.push(voxels));
+
+  return {
+    world,
+    editorMap,
+    usage,
+    changes
   };
-  const usage = new BlockUsageStore({ editorMap, source });
-
-  return { editorMap, source, usage };
-}
-
-function flushMicrotasks(): Promise<void> {
-  return Promise.resolve();
 }
 
 describe("BlockUsageStore", () => {
-  it("reads the stats of its source up front", () => {
+  it("reads its source up front and forwards per-block and per-blockset usage", () => {
     const { usage } = setup();
 
     assert.equal(usage.stats.voxels, 2);
+    assert.equal(usage.inspectUsage(1).voxels, 2);
+    assert.deepEqual(usage.inspectBlocksetUsage("atlas").blocks, [1]);
   });
 
-  it("coalesces a burst of document changes into one refresh", async() => {
-    const { editorMap, source, usage } = setup();
-    const changes: number[] = [];
-    usage.on("change", (next) => changes.push(next.voxels));
+  it("coalesces a burst of document changes into one refresh, until disposed", async() => {
+    const { world, editorMap, usage, changes } = setup();
 
-    Object.assign(source, { stats: stats(5) });
+    world.removeVoxel("Ground", { position: cell(0, 0, 0) });
     editorMap.emit("blockRegistryChanged", "added");
     editorMap.emit("reset");
     assert.deepEqual(changes, []);
-
-    await flushMicrotasks();
-    assert.deepEqual(changes, [5]);
-    assert.equal(usage.stats.voxels, 5);
-  });
-
-  it("ignores redefinitions, which never change what voxels use", async() => {
-    const { editorMap, usage } = setup();
-    const changes: number[] = [];
-    usage.on("change", (next) => changes.push(next.voxels));
-
-    editorMap.emit("blockRegistryChanged", "redefined");
-    editorMap.emit("blockRegistryChanged", "retiled");
-
-    await flushMicrotasks();
-    assert.deepEqual(changes, []);
-  });
-
-  it("forwards per-block and per-blockset usage to its source", () => {
-    const { usage } = setup();
-
-    assert.equal(usage.inspectUsage(3).voxels, 7);
-    assert.equal(usage.inspectBlocksetUsage("atlas").voxels, 9);
-  });
-
-  it("ignores the document once disposed", async() => {
-    const { editorMap, usage } = setup();
-    let changed = false;
-    usage.on("change", () => {
-      changed = true;
-    });
+    await Promise.resolve();
+    assert.deepEqual(changes, [1]);
+    assert.equal(usage.stats.voxels, 1);
 
     usage.dispose();
     editorMap.emit("reset");
-    await flushMicrotasks();
+    await Promise.resolve();
+    assert.deepEqual(changes, [1]);
+  });
 
-    assert.equal(changed, false);
+  it("ignores redefinitions, which never change what voxels use", async() => {
+    const { editorMap, changes } = setup();
+
+    editorMap.emit("blockRegistryChanged", "redefined");
+    editorMap.emit("blockRegistryChanged", "retiled");
+    await Promise.resolve();
+
+    assert.deepEqual(changes, []);
   });
 });

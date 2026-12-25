@@ -1,198 +1,126 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import {
+  describe,
+  test
+} from "node:test";
 
 // Import Third-party Dependencies
-import { VoxelWorld } from "@jolly-pixel/voxel.renderer";
 import type { JollyReparentDetail } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
-import { MapLayers, type ConfirmPrompt } from "../../../src/features/layers/MapLayers.ts";
+import { MapLayers } from "../../../src/features/layers/MapLayers.ts";
 import {
-  EditContext,
-  ObjectLayerRef,
   ObjectRef,
-  SelectionStore,
-  VoxelLayerRef
+  type LayerRef
 } from "../../../src/state/index.ts";
-import { createEditorMap } from "../../helpers/editorMap.ts";
-import { mapAccess } from "../../helpers/mapAccess.ts";
+import {
+  DOOR,
+  layerNames,
+  objectsIn,
+  setupLayers,
+  SPAWNS,
+  TRIGGERS,
+  voxelRef
+} from "../../helpers/mapLayers.ts";
 
-function makeWorld(): VoxelWorld {
-  const world = new VoxelWorld(4);
-  world.addLayer("A");
-  world.addLayer("B");
-  world.addLayer("C");
-  world.objectLayers.add("Triggers");
-  world.objectLayers.add("Spawns");
-  world.objectLayers.addObject("Triggers", {
-    id: "obj_1",
-    name: "Area",
-    visible: true,
-    x: 0,
-    y: 0,
-    z: 0
-  });
+// CONSTANTS
+const kA = voxelRef("A");
+const kC = voxelRef("C");
+const kSpawnPoint = new ObjectRef("Spawns", "spawn");
+const kAnywhere = ["above", "inside", "below"] as const;
 
-  return world;
+function drop(
+  moved: LayerRef,
+  target: LayerRef,
+  where: JollyReparentDetail["where"]
+): JollyReparentDetail {
+  return {
+    movedIds: [moved.key],
+    targetId: target.key,
+    where
+  };
 }
 
-function voxelId(
-  name: string
-): string {
-  return new VoxelLayerRef(name).key;
-}
-
-function stack(
-  world: VoxelWorld
-): string[] {
-  return world.layers().map((layer) => layer.name);
-}
-
-function objectIds(
-  world: VoxelWorld,
-  layerName: string
-): string[] {
-  return world
-    .objectLayers.get(layerName)
-    ?.objects
-    .map((object) => object.id) ?? [];
-}
-
-function createMapLayers(
-  world: VoxelWorld,
-  confirm: ConfirmPrompt = () => Promise.resolve(true),
-  access = mapAccess()
-): MapLayers {
-  return new MapLayers({
-    world,
-    editContext: new EditContext(),
-    selection: new SelectionStore(),
-    editorMap: createEditorMap(world),
-    confirm,
-    access
-  });
-}
-
-describe("MapLayers.reparent - voxel layers", () => {
-  test("restacks a layer dropped above a lower one", () => {
-    const world = makeWorld();
-    assert.deepEqual(stack(world), ["C", "B", "A"]);
-
-    createMapLayers(world).reparent({
-      movedIds: [voxelId("C")],
-      targetId: voxelId("A"),
-      where: "above"
-    });
-
-    assert.deepEqual(stack(world), ["B", "C", "A"]);
-  });
-
-  test("restacks a layer dropped below the bottom one", () => {
-    const world = makeWorld();
-
-    createMapLayers(world).reparent({
-      movedIds: [voxelId("C")],
-      targetId: voxelId("A"),
-      where: "below"
-    });
-
-    assert.deepEqual(stack(world), ["B", "A", "C"]);
-  });
-
-  test("lands a layer where the drop marker showed it", () => {
-    const cases: [string, string, "above" | "below", string[]][] = [
-      ["D", "B", "above", ["C", "D", "B", "A"]],
-      ["D", "B", "below", ["C", "B", "D", "A"]],
-      ["A", "C", "above", ["D", "A", "C", "B"]],
-      ["A", "C", "below", ["D", "C", "A", "B"]],
-      ["C", "B", "above", ["D", "C", "B", "A"]],
-      ["C", "D", "below", ["D", "C", "B", "A"]],
-      ["A", "D", "above", ["A", "D", "C", "B"]],
-      ["D", "A", "below", ["C", "B", "A", "D"]],
-      ["A", "NoSuch", "above", ["D", "C", "B", "A"]],
-      ["NoSuch", "A", "above", ["D", "C", "B", "A"]]
+describe("MapLayers.acceptsDrop", () => {
+  test("accepts only a voxel layer beside another and an object inside another layer", () => {
+    const accepted: [LayerRef, LayerRef, readonly string[]][] = [
+      [kC, kA, ["above", "below"]],
+      [kC, TRIGGERS, []],
+      [kC, DOOR, []],
+      [DOOR, SPAWNS, ["inside"]],
+      [DOOR, TRIGGERS, []],
+      [DOOR, kSpawnPoint, []],
+      [TRIGGERS, kA, []],
+      [TRIGGERS, SPAWNS, []],
+      [TRIGGERS, kSpawnPoint, []]
     ];
 
+    for (const [moved, target, places] of accepted) {
+      assert.deepEqual(
+        kAnywhere.filter((where) => MapLayers.acceptsDrop(drop(moved, target, where))),
+        places,
+        `${moved.key} on ${target.key}`
+      );
+    }
+  });
+
+  test("refuses the whole drop when one moved row is not allowed", () => {
+    assert.equal(
+      MapLayers.acceptsDrop({
+        ...drop(kC, kA, "above"),
+        movedIds: [kC.key, TRIGGERS.key]
+      }),
+      false
+    );
+  });
+});
+
+describe("MapLayers.reparent", () => {
+  test("lands a layer where the drop marker showed it", () => {
+    const cases = [
+      ["D", "B", "above", "CDBA"],
+      ["D", "B", "below", "CBDA"],
+      ["A", "C", "above", "DACB"],
+      ["A", "C", "below", "DCAB"],
+      ["C", "B", "above", "DCBA"],
+      ["C", "D", "below", "DCBA"],
+      ["A", "D", "above", "ADCB"],
+      ["D", "A", "below", "CBAD"],
+      ["D", "A", "inside", "DCBA"],
+      ["A", "NoSuch", "above", "DCBA"],
+      ["NoSuch", "A", "above", "DCBA"]
+    ] as const;
+
     for (const [moved, target, where, expected] of cases) {
-      const world = makeWorld();
+      const { world, layers } = setupLayers();
       world.addLayer("D");
 
-      createMapLayers(world).reparent({
-        movedIds: [voxelId(moved)],
-        targetId: voxelId(target),
-        where
-      });
+      layers.reparent(drop(voxelRef(moved), voxelRef(target), where));
 
-      assert.deepEqual(stack(world), expected, `${moved} ${where} ${target}`);
+      assert.equal(layerNames(world).join(""), expected, `${moved} ${where} ${target}`);
     }
   });
 
   test("emits one layer-moved command for the whole move", () => {
-    const world = makeWorld();
+    const { world, layers } = setupLayers();
     const actions: string[] = [];
     world.on("command", (event) => actions.push(event.action));
 
-    createMapLayers(world).reparent({
-      movedIds: [voxelId("C")],
-      targetId: voxelId("A"),
-      where: "below"
-    });
+    layers.reparent(drop(kC, kA, "below"));
 
     assert.deepEqual(actions, ["layer-moved"]);
   });
 
-  test("leaves the stack alone for a drop the rules refuse", () => {
-    const world = makeWorld();
-    const refused: JollyReparentDetail[] = [
-      {
-        movedIds: [voxelId("C")],
-        targetId: voxelId("A"),
-        where: "inside"
-      },
-      {
-        movedIds: [voxelId("C")],
-        targetId: new ObjectLayerRef("Triggers").key,
-        where: "above"
-      }
-    ];
+  test("hands an existing object to the object layer it is dropped inside", () => {
+    const { world, layers } = setupLayers();
 
-    for (const detail of refused) {
-      createMapLayers(world).reparent(detail);
-    }
+    layers.reparent(drop(new ObjectRef("Triggers", "gone"), SPAWNS, "inside"));
+    assert.equal(objectsIn(world, "Triggers").length, 1);
+    assert.deepEqual(objectsIn(world, "Spawns"), []);
 
-    assert.deepEqual(stack(world), ["C", "B", "A"]);
-  });
-});
-
-describe("MapLayers.reparent - objects", () => {
-  test("hands an object to the object layer it is dropped inside", () => {
-    const world = makeWorld();
-
-    createMapLayers(world).reparent({
-      movedIds: [
-        new ObjectRef("Triggers", "obj_1").key
-      ],
-      targetId: new ObjectLayerRef("Spawns").key,
-      where: "inside"
-    });
-
-    assert.deepEqual(objectIds(world, "Triggers"), []);
-    assert.deepEqual(objectIds(world, "Spawns"), ["obj_1"]);
-  });
-
-  test("leaves the layers alone for a move that did not happen", () => {
-    const world = makeWorld();
-
-    createMapLayers(world).reparent({
-      movedIds: [
-        new ObjectRef("Triggers", "gone").key
-      ],
-      targetId: new ObjectLayerRef("Spawns").key,
-      where: "inside"
-    });
-
-    assert.deepEqual(objectIds(world, "Triggers"), ["obj_1"]);
-    assert.deepEqual(objectIds(world, "Spawns"), []);
+    layers.reparent(drop(DOOR, SPAWNS, "inside"));
+    assert.deepEqual(objectsIn(world, "Triggers"), []);
+    assert.equal(objectsIn(world, "Spawns")[0].id, "door");
   });
 });

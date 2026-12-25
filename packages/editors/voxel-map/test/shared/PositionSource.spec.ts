@@ -1,77 +1,54 @@
 // Import Node.js Dependencies
-import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import {
+  describe,
+  test
+} from "node:test";
 
 // Import Third-party Dependencies
 import type { Vec3Like } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import { PositionSource } from "../../src/shared/PositionSource.ts";
+import { cell } from "../helpers/voxels.ts";
 
-function positionPort(
-  start: Vec3Like | null
-): { moves: Vec3Like[]; position(): Vec3Like | null; move(next: Vec3Like): void; } {
-  let current = start;
+function setup(
+  position: Vec3Like | null
+) {
+  const moves: Vec3Like[] = [];
 
   return {
-    moves: [],
-    position: () => current,
-    move(next) {
-      this.moves.push(next);
-      current = next;
-    }
+    moves,
+    source: new PositionSource({
+      position: () => position,
+      move: (next) => moves.push(next)
+    })
   };
 }
 
-function toArray(
-  position: Vec3Like
-): number[] {
-  return [position.x, position.y, position.z];
-}
-
 describe("PositionSource", () => {
-  test("reads a rounded snapshot", () => {
-    const source = new PositionSource(
-      positionPort({ x: 1.4, y: -2.6, z: 3 })
-    );
+  test("reads a rounded copy, or the origin when no layer is selected", () => {
+    const position = cell(1, 2, 3);
 
-    assert.deepEqual(toArray(source.read()), [1, -3, 3]);
+    assert.deepEqual({ ...setup(cell(1.4, -2.6, 3)).source.read() }, cell(1, -3, 3));
+    assert.deepEqual({ ...setup(null).source.read() }, cell(0, 0, 0));
+    assert.notEqual(setup(position).source.read(), position);
   });
 
-  test("reads the origin when no layer is selected", () => {
-    const source = new PositionSource(positionPort(null));
+  test("moves to the rounded value only when it changes the position of a layer", () => {
+    const cases: [Vec3Like | null, Vec3Like, Vec3Like[]][] = [
+      [cell(0, 0, 0), cell(2.3, 0.5, -1.2), [cell(2, 1, -1)]],
+      [cell(2, 0, 0), cell(2.4, 0.1, -0.2), []],
+      [null, cell(1, 1, 1), []]
+    ];
 
-    assert.deepEqual(toArray(source.read()), [0, 0, 0]);
-  });
+    for (const [position, next, expected] of cases) {
+      const { source, moves } = setup(position);
+      source.write(next);
 
-  test("read returns a fresh object each time", () => {
-    const port = positionPort({ x: 1, y: 2, z: 3 });
-    const source = new PositionSource(port);
-
-    assert.notEqual(source.read(), source.read());
-  });
-
-  test("rounds the committed value before moving", () => {
-    const port = positionPort({ x: 0, y: 0, z: 0 });
-
-    new PositionSource(port).write({ x: 2.3, y: 0.5, z: -1.2 });
-
-    assert.deepEqual(port.moves.map(toArray), [[2, 1, -1]]);
-  });
-
-  test("skips a move that rounds to the current position", () => {
-    const port = positionPort({ x: 2, y: 0, z: 0 });
-
-    new PositionSource(port).write({ x: 2.4, y: 0.1, z: -0.2 });
-
-    assert.deepEqual(port.moves, []);
-  });
-
-  test("writes nothing when no layer is selected", () => {
-    const port = positionPort(null);
-
-    new PositionSource(port).write({ x: 1, y: 1, z: 1 });
-
-    assert.deepEqual(port.moves, []);
+      assert.deepEqual(moves.map((move) => {
+        return { ...move };
+      }), expected);
+    }
   });
 });

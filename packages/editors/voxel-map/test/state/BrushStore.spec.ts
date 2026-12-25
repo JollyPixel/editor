@@ -15,86 +15,53 @@ import {
   BrushStore
 } from "../../src/state/BrushStore.ts";
 
-describe("BrushStore.size", () => {
-  test("reaches sixteen", () => {
-    const brush = new BrushStore();
-    brush.size = 16;
+function storedBrush(
+  stored: string
+): BrushStore {
+  const storage = new MemoryStorageAdapter();
+  storage.set("voxel-map:brush", stored);
 
-    assert.strictEqual(brush.size, 16);
-    assert.strictEqual(BRUSH_MAX_SIZE, 16);
+  return new BrushStore(storage);
+}
+
+describe("BrushStore", () => {
+  test("rounds and clamps its size, from one to sixteen", () => {
+    const brush = new BrushStore();
+    assert.deepEqual([BRUSH_MIN_SIZE, BRUSH_MAX_SIZE], [1, 16]);
+
+    for (const [size, expected] of [[16, 16], [40, 16], [-3, 1], [2.6, 3]]) {
+      brush.size = size;
+      assert.equal(brush.size, expected, `${size}`);
+    }
   });
 
-  test("clamps between the minimum and maximum size", () => {
+  test("announces each actual change once", () => {
     const brush = new BrushStore();
-
-    brush.size = 40;
-    assert.strictEqual(brush.size, BRUSH_MAX_SIZE);
-
-    brush.size = -3;
-    assert.strictEqual(brush.size, BRUSH_MIN_SIZE);
-  });
-
-  test("rounds to whole voxels", () => {
-    const brush = new BrushStore();
-
-    brush.size = 2.6;
-
-    assert.strictEqual(brush.size, 3);
-  });
-
-  test("resize stops at the maximum size", () => {
-    const brush = new BrushStore();
-    const sizes: number[] = [];
-    brush.subscribe("change", ({ size }) => sizes.push(size));
+    const changes: unknown[] = [];
+    brush.subscribe("change", ({ size, ghost }) => changes.push([size, ghost]));
+    brush.subscribe("suspendedChange", (suspended) => changes.push(suspended));
+    assert.deepEqual([brush.ghost, brush.suspended], [false, false]);
 
     brush.size = BRUSH_MAX_SIZE - 1;
     brush.resize(1);
     brush.resize(1);
+    for (const enabled of [true, true, false]) {
+      brush.ghost = enabled;
+      brush.suspended = enabled;
+    }
 
-    assert.deepStrictEqual(sizes, [BRUSH_MAX_SIZE - 1, BRUSH_MAX_SIZE]);
-  });
-});
-
-describe("BrushStore.ghost", () => {
-  test("starts disabled", () => {
-    assert.strictEqual(new BrushStore().ghost, false);
-  });
-
-  test("emits once per actual change", () => {
-    const brush = new BrushStore();
-    const changes: boolean[] = [];
-    brush.subscribe("change", ({ ghost }) => changes.push(ghost));
-
-    brush.ghost = true;
-    brush.ghost = true;
-    brush.ghost = false;
-
-    assert.deepStrictEqual(changes, [true, false]);
-  });
-});
-
-describe("BrushStore.suspended", () => {
-  test("starts painting-ready", () => {
-    assert.strictEqual(new BrushStore().suspended, false);
+    assert.deepEqual(changes, [
+      [15, false],
+      [16, false],
+      [16, true],
+      true,
+      [16, false],
+      false
+    ]);
   });
 
-  test("emits once per actual change", () => {
-    const brush = new BrushStore();
-    const changes: boolean[] = [];
-    brush.subscribe("suspendedChange", (suspended) => changes.push(suspended));
-
-    brush.suspended = true;
-    brush.suspended = true;
-    brush.suspended = false;
-
-    assert.deepStrictEqual(changes, [true, false]);
-  });
-});
-
-describe("BrushStore storage", () => {
   test("falls back field by field on invalid stored options", () => {
-    const storage = new MemoryStorageAdapter();
-    storage.set("voxel-map:brush", JSON.stringify({
+    const brush = storedBrush(JSON.stringify({
       size: 99,
       rotationMode: 5,
       mode: "replace",
@@ -102,23 +69,17 @@ describe("BrushStore storage", () => {
       ghost: "yes",
       skyRadius: -4
     }));
-    const brush = new BrushStore(storage);
 
-    assert.strictEqual(brush.size, BRUSH_MAX_SIZE);
-    assert.strictEqual(brush.rotationMode, "auto");
-    assert.strictEqual(brush.mode, "replace");
-    assert.strictEqual(brush.pattern, "square");
-    assert.strictEqual(brush.ghost, false);
-    assert.strictEqual(brush.skyRadius, 0);
+    assert.deepEqual(
+      [brush.size, brush.rotationMode, brush.mode, brush.pattern, brush.ghost, brush.skyRadius],
+      [BRUSH_MAX_SIZE, "auto", "replace", "square", false, 0]
+    );
   });
 
   test("starts from the defaults when the stored value is not JSON", () => {
-    const storage = new MemoryStorageAdapter();
-    storage.set("voxel-map:brush", "{not json");
+    const brush = storedBrush("{not json");
 
-    const brush = new BrushStore(storage);
-
-    assert.strictEqual(brush.size, BRUSH_MIN_SIZE);
-    assert.strictEqual(brush.skyRadius, 24);
+    assert.equal(brush.size, BRUSH_MIN_SIZE);
+    assert.equal(brush.skyRadius, 24);
   });
 });

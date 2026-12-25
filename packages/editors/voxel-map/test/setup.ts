@@ -26,6 +26,9 @@ function createImageData(
 
 const kCanvas2DStub = new Proxy<Record<string, unknown>>({
   createImageData,
+  measureText: ({ length }: string) => {
+    return { width: length };
+  },
   getImageData: (
     _x: number,
     _y: number,

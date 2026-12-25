@@ -24,6 +24,7 @@ import {
 } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
+import { TILESET_BLOCKS } from "./tileset.ts";
 import type { Cell } from "./viewport.ts";
 
 export type TileCoverage = "empty" | "partial" | "full";
@@ -101,8 +102,12 @@ export class MapArchive {
     );
   }
 
-  blocks(): MapBlock[] {
-    return [...this.#blocks];
+  get importedCount(): number {
+    return this.#blocks.length - this.ownBlocks().length;
+  }
+
+  ownBlocks(): MapBlock[] {
+    return this.#blocks.filter((block) => !TILESET_BLOCKS.includes(block.name));
   }
 
   materials(): MapMaterial[] {

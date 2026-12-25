@@ -1,100 +1,77 @@
-// Import Node.js Dependencies
-import assert from "node:assert/strict";
-
 // Import Third-party Dependencies
 import {
   VoxelLayerVisibility,
-  VoxelWorld
+  type VoxelLayer
 } from "@jolly-pixel/voxel.renderer";
 import type { CameraPose } from "@jolly-pixel/backend.three";
 import {
-  LogQueue,
-  type PresencePeer
+  PeerMarks,
+  type LogContent
 } from "@jolly-pixel/ui";
 import type { Box3 } from "three";
 
 // Import Internal Dependencies
+import { LayerVisibilityStore } from "../../src/features/layers/LayerVisibilityStore.ts";
+import { LocalLayerVisibility } from "../../src/features/layers/LocalLayerVisibility.ts";
+import { MapHistory } from "../../src/features/placement/MapHistory.ts";
 import {
   TemplateEditing,
   type TemplateEditCamera
 } from "../../src/features/templates/editing/TemplateEditing.ts";
 import { TemplateDraftId } from "../../src/map/TemplateDraftId.ts";
-import { LocalLayerVisibility } from "../../src/features/layers/LocalLayerVisibility.ts";
-import { LayerVisibilityStore } from "../../src/features/layers/LayerVisibilityStore.ts";
-import { MapLayers } from "../../src/features/layers/MapLayers.ts";
-import { MapHistory } from "../../src/features/placement/MapHistory.ts";
-import {
-  EditContext,
-  PresenceStore,
-  SelectionStore
-} from "../../src/state/index.ts";
-import { createEditorMap } from "./editorMap.ts";
-import { createWorldHistory } from "./mapHistory.ts";
+import { PresenceStore } from "../../src/state/index.ts";
 import { mapAccess } from "./mapAccess.ts";
+import { createWorldHistory } from "./mapHistory.ts";
+import { setupLayers } from "./mapLayers.ts";
+import {
+  cell,
+  createWorld
+} from "./voxels.ts";
 
 // CONSTANTS
-export const DRAFT_LAYER = new TemplateDraftId("house").layerId;
 export const MAP_POSE: CameraPose = {
-  position: { x: 4, y: 8, z: 12 },
+  position: cell(4, 8, 12),
   quaternion: { x: 0, y: 0, z: 0, w: 1 }
 };
 
-export class RecordingCamera implements TemplateEditCamera {
+class RecordingCamera implements TemplateEditCamera {
   framed: Array<Box3 | null> = [];
   teleported: CameraPose[] = [];
   focusExits = 0;
 
-  pose(): CameraPose {
-    return MAP_POSE;
-  }
-
-  teleport(
-    pose: CameraPose
-  ): void {
-    this.teleported.push(pose);
-  }
-
-  frame(
-    bounds: Box3 | null
-  ): void {
-    this.framed.push(bounds);
-  }
-
-  exitFocus(): void {
-    this.focusExits++;
-  }
+  pose = () => MAP_POSE;
+  teleport = (pose: CameraPose) => void this.teleported.push(pose);
+  frame = (bounds: Box3 | null) => void this.framed.push(bounds);
+  exitFocus = () => void this.focusExits++;
 }
 
-export function templateEditingFixture(
+export function peerMark(
+  clientId: string,
+  key: string
+) {
+  return [
+    {
+      clientId,
+      displayName: clientId,
+      color: "#ff0000"
+    },
+    key
+  ] as const;
+}
+
+export function setupTemplateEditing(
   access = mapAccess()
 ) {
-  const world = new VoxelWorld(4);
-  world.addLayer("Ground");
-  world.placeVoxelBulk("Ground", [
-    {
-      position: { x: 0, y: 0, z: 0 },
-      blockId: 1
-    },
-    {
-      position: { x: 1, y: 0, z: 0 },
-      blockId: 2
-    }
-  ]);
+  const world = createWorld({ Ground: { "0,0,0": 1, "1,0,0": 2 } });
   world.templates.createFromLayer("Ground", {
     id: "house",
     name: "House"
   });
-
-  const editorMap = createEditorMap(world);
-  const context = new EditContext();
-  const selection = new SelectionStore();
-  const layers = new MapLayers({
-    world,
+  const {
     selection,
-    editorMap,
-    access,
-    editContext: context
-  });
+    editContext: context,
+    editorMap
+  } = setupLayers(world, access);
   const view = new VoxelLayerVisibility();
   const visibility = new LocalLayerVisibility({
     world,
@@ -107,15 +84,9 @@ export function templateEditingFixture(
     cancel: () => false,
     cancelLift: () => false
   };
-  const history = new MapHistory({
-    history: voxels,
-    placement,
-    access,
-    context
-  });
   const camera = new RecordingCamera();
   const presence = new PresenceStore();
-  const log = new LogQueue();
+  const logged: LogContent[] = [];
   const editing = new TemplateEditing({
     world,
     context,
@@ -127,53 +98,41 @@ export function templateEditingFixture(
     history: voxels,
     placement,
     presence,
-    log,
+    log: {
+      push: (content) => `${logged.push(content)}`
+    },
     confirm: () => Promise.resolve(true)
   });
+
+  function findDraft(): VoxelLayer | undefined {
+    return world.findLayerById(new TemplateDraftId("house").layerId);
+  }
 
   return {
     world,
     context,
     selection,
-    layers,
-    view,
-    history,
+    history: new MapHistory({
+      history: voxels,
+      placement,
+      access,
+      context
+    }),
     camera,
     presence,
-    log,
-    editing
-  };
-}
-
-export function shownInView(
-  world: VoxelWorld,
-  view: VoxelLayerVisibility,
-  layerId: string
-): boolean {
-  const layer = world.findLayerById(layerId);
-  assert.ok(layer);
-
-  return view.isVisible(layer);
-}
-
-export function paintDraft(
-  world: VoxelWorld,
-  x: number
-): void {
-  const draft = world.findLayerById(DRAFT_LAYER);
-  assert.ok(draft);
-  world.placeVoxel(draft.name, {
-    position: { x, y: 0, z: 0 },
-    blockId: 3
-  });
-}
-
-export function presencePeer(
-  clientId: string
-): PresencePeer {
-  return {
-    clientId,
-    displayName: clientId,
-    color: "#ff0000"
+    logged,
+    editing,
+    findDraft,
+    template: () => world.templates.get("house"),
+    paint: (x: number) => world.placeVoxel(findDraft()?.name ?? "", {
+      position: cell(x, 0, 0),
+      blockId: 3
+    }),
+    visibleLayers: () => world.layers()
+      .filter((layer) => view.isVisible(layer))
+      .map((layer) => layer.name),
+    selectAs: (clientId: string, key: string) => {
+      presence.layerSelections = new PeerMarks([peerMark(clientId, key)]);
+    }
   };
 }

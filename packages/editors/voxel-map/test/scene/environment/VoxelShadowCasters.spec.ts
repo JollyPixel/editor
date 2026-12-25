@@ -1,6 +1,9 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import {
+  describe,
+  test
+} from "node:test";
 
 // Import Third-party Dependencies
 import {
@@ -10,33 +13,21 @@ import {
 
 // Import Internal Dependencies
 import { VoxelShadowCasters } from "../../../src/scene/environment/VoxelShadowCasters.ts";
-
-function setup() {
-  const document = new VoxelDocument({
-    layers: ["Near", "Far"]
-  });
-  for (const [layerName, x] of [["Near", 0], ["Far", 300]] as const) {
-    document.world.placeVoxel(layerName, {
-      position: { x, y: 0, z: 0 },
-      blockId: 1
-    });
-  }
-  const view = new VoxelView(document);
-  const casters = new VoxelShadowCasters(view);
-
-  function span(): [number, number] | null {
-    const bounds = casters.bounds();
-
-    return bounds === null ? null : [bounds.min.x, bounds.max.x];
-  }
-
-  return { document, view, span };
-}
+import { fillLayer } from "../../helpers/voxels.ts";
 
 describe("VoxelShadowCasters", () => {
   test("bounds the layers shown or hidden locally, over their authored visibility", (t) => {
-    const { document, view, span } = setup();
+    const document = new VoxelDocument();
+    fillLayer(document.world, "Near", { "0,0,0": 1 });
+    fillLayer(document.world, "Far", { "300,0,0": 1 });
+    const view = new VoxelView(document);
     t.after(() => view.dispose());
+    const casters = new VoxelShadowCasters(view);
+    function span(): number[] | null {
+      const bounds = casters.bounds();
+
+      return bounds && [bounds.min.x, bounds.max.x];
+    }
     assert.deepEqual(span(), [0, 301]);
 
     view.layerVisibility.override("Far", false);

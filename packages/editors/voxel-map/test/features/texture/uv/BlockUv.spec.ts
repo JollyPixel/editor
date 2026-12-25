@@ -1,73 +1,45 @@
 // Import Node.js Dependencies
+import {
+  describe,
+  it
+} from "node:test";
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
 
 // Import Third-party Dependencies
 import {
   BlockShapeRegistry,
-  composeBlockId,
-  resolveBlockDefinition,
-  type BlockDefinition
+  composeBlockId
 } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
 import { BlockUv } from "../../../../src/features/texture/uv/BlockUv.ts";
+import { createBlock } from "../../../helpers/blockSources.ts";
 
 // CONSTANTS
-const kShapes = BlockShapeRegistry.createDefault();
-
-function createUv(
-  patch: Partial<BlockDefinition>
-): BlockUv {
-  const block = resolveBlockDefinition({
-    id: 4,
-    name: "Block",
-    shapeId: "cube",
-    ...patch
-  });
-
-  return new BlockUv(block, kShapes.get(block.shapeId), 16);
-}
+const kCube = BlockShapeRegistry.createDefault().get("cube");
 
 describe("BlockUv", () => {
-  it("names the region after the block's id inside its blockset", () => {
-    const block = resolveBlockDefinition({
-      id: composeBlockId(3, 4),
-      name: "Block",
-      shapeId: "cube",
-      defaultTexture: { blocksetId: "stone", col: 0, row: 0 }
-    });
-    const uv = new BlockUv(block, kShapes.get("cube"), 16);
+  it("names its region after the block's id inside its blockset, and reads it back", () => {
+    const defaultTexture = { blocksetId: "stone", col: 1, row: 0 };
+    const uv = new BlockUv(createBlock({ id: composeBlockId(3, 4), defaultTexture }), kCube, 16);
+    const region = uv.region();
 
-    assert.equal(uv.regionId, "block-4");
-    assert.equal(uv.region().id, "block-4");
+    assert.deepEqual([uv.regionId, region.id, region.state], ["block-4", "block-4", "stacked"]);
+    assert.deepEqual(uv.apply(region).defaultTexture, defaultTexture);
+    assert.equal(BlockUv.sameRegion(region, uv.region()), true);
+    assert.equal(BlockUv.sameRegion(region, uv.freeRegion()), false);
   });
 
   it("knows the blocksets its shape samples", () => {
-    const uv = createUv({
-      defaultTexture: { blocksetId: "stone", col: 0, row: 0 }
-    });
+    const uv = new BlockUv(
+      createBlock({ defaultTexture: { blocksetId: "stone", col: 0, row: 0 } }),
+      kCube,
+      16
+    );
 
     assert.equal(uv.textured, true);
     assert.equal(uv.layout.usesBlockset("stone"), true);
     assert.equal(uv.layout.usesBlockset("wood"), false);
-    assert.equal(createUv({}).textured, false);
-  });
-
-  it("stacks a box block and moves it back through its region", () => {
-    const uv = createUv({
-      defaultTexture: { blocksetId: "stone", col: 1, row: 0 }
-    });
-    const region = uv.region();
-
-    assert.equal(region.state, "stacked");
-    assert.equal(region.id, "block-4");
-    assert.deepEqual(uv.apply(region).defaultTexture, {
-      blocksetId: "stone",
-      col: 1,
-      row: 0
-    });
-    assert.equal(BlockUv.sameRegion(region, uv.region()), true);
-    assert.equal(BlockUv.sameRegion(region, uv.freeRegion()), false);
+    assert.equal(new BlockUv(createBlock({}), kCube, 16).textured, false);
   });
 });

@@ -6,273 +6,166 @@ import {
 } from "node:test";
 
 // Import Third-party Dependencies
-import {
-  isVoxelLayerCommand,
-  VoxelLayerVisibility,
-  VoxelWorld,
-  type VoxelLayerCommand
-} from "@jolly-pixel/voxel.renderer";
-import { Emitter } from "@openally/emitt";
+import { VoxelLayerVisibility } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
-import type { EditorMapEvents } from "../../../src/map/EditorMap.ts";
-import {
-  LocalLayerVisibility
-} from "../../../src/features/layers/LocalLayerVisibility.ts";
-import { MapObject } from "../../../src/features/layers/objects/MapObject.ts";
+import { LocalLayerVisibility } from "../../../src/features/layers/LocalLayerVisibility.ts";
 import { LayerVisibilityStore } from "../../../src/features/layers/LayerVisibilityStore.ts";
+import { ObjectRef } from "../../../src/state/index.ts";
+import { createEditorMap } from "../../helpers/editorMap.ts";
+import {
+  createLayeredWorld,
+  DOOR,
+  SPAWNS,
+  TRIGGERS,
+  voxelRef
+} from "../../helpers/mapLayers.ts";
 
-function setup() {
-  const world = new VoxelWorld(4);
-  world.addLayer("Ground");
-  world.objectLayers.add("Triggers");
-  world.objectLayers.add("Spawns");
+// CONSTANTS
+const kA = voxelRef("A").key;
 
-  const editorMap = new Emitter<EditorMapEvents>();
-  const commands: VoxelLayerCommand[] = [];
-  world.on("command", (command) => {
-    if (isVoxelLayerCommand(command)) {
-      commands.push(command);
-      editorMap.emit("layerUpdated", command);
-    }
-  });
-
-  const visibility = new LayerVisibilityStore();
+function setup(
+  visibility = new LayerVisibilityStore()
+) {
+  const world = createLayeredWorld();
+  const editorMap = createEditorMap(world);
   const layers = new VoxelLayerVisibility();
-  const local = new LocalLayerVisibility({
-    world,
-    layers,
-    editorMap,
-    visibility
-  });
 
   return {
     world,
     layers,
     editorMap,
-    commands,
     visibility,
-    local
+    local: new LocalLayerVisibility({
+      world,
+      layers,
+      editorMap,
+      visibility
+    }),
+    shown: () => world.layers()
+      .filter((layer) => layers.isVisible(layer))
+      .map((layer) => layer.name)
+      .reverse()
+      .join("")
   };
 }
 
-function groundShown(
-  world: VoxelWorld,
-  layers: VoxelLayerVisibility
-): boolean {
-  const groundLayer = world.findLayer("Ground");
-  assert.ok(groundLayer);
-
-  return layers.isVisible(groundLayer);
-}
-
 describe("LocalLayerVisibility", () => {
-  test("hides a voxel layer in the view only, without a command", () => {
-    const { world, layers, commands, visibility } = setup();
-    commands.length = 0;
+  test("hides an entry in the view only, without a command, until forgotten", () => {
+    const { world, layers, visibility, shown } = setup();
+    const actions: string[] = [];
+    world.on("command", (command) => actions.push(command.action));
 
-    visibility.override("voxel:Ground", false);
+    visibility.override(kA, false);
+    visibility.override(TRIGGERS.key, false);
+    assert.equal(shown(), "BC");
+    assert.equal(world.findLayer("A")?.visible, true);
+    assert.equal(world.objectLayers.get("Triggers")?.visible, true);
+    assert.deepEqual(actions, []);
 
-    assert.strictEqual(groundShown(world, layers), false);
-    assert.strictEqual(world.findLayer("Ground")?.visible, true);
-    assert.deepStrictEqual(commands, []);
-  });
-
-  test("shows a layer again once its override is forgotten", () => {
-    const { world, layers, visibility } = setup();
-    visibility.override("voxel:Ground", false);
-
-    visibility.forget("voxel:Ground");
-
-    assert.strictEqual(groundShown(world, layers), true);
-    assert.strictEqual(layers.overrides.size, 0);
-  });
-
-  test("leaves object layers untouched in the world", () => {
-    const { world, commands, visibility } = setup();
-    commands.length = 0;
-
-    visibility.override("object:Triggers", false);
-
-    assert.strictEqual(world.objectLayers.get("Triggers")?.visible, true);
-    assert.deepStrictEqual(commands, []);
+    visibility.forget(kA);
+    assert.equal(shown(), "ABC");
+    assert.equal(layers.overrides.size, 0);
   });
 
   test("keeps the local value over an incoming visibility update", () => {
-    const { world, layers, visibility } = setup();
-    visibility.override("voxel:Ground", true);
+    const { world, visibility, shown } = setup();
+    visibility.override(kA, true);
 
-    world.updateLayer("Ground", { visible: false });
+    world.updateLayer("A", { visible: false });
 
-    assert.strictEqual(world.findLayer("Ground")?.visible, false);
-    assert.strictEqual(groundShown(world, layers), true);
+    assert.equal(shown(), "ABC");
   });
 
-  test("gives a cloned layer the override of its source", () => {
+  test("gives a cloned layer the override of its source, if any", () => {
     const { world, visibility } = setup();
-    visibility.override("voxel:Ground", false);
+    visibility.override(kA, false);
 
-    const clone = world.cloneLayer("Ground");
+    const clone = world.cloneLayer("A");
+    world.cloneLayer("B");
 
-    assert.ok(clone);
-    assert.strictEqual(visibility.resolve(`voxel:${clone.name}`, true), false);
-    assert.deepStrictEqual(
-      [...visibility.keys],
-      ["voxel:Ground", `voxel:${clone.name}`]
-    );
+    assert.deepEqual([...visibility.keys], [kA, `voxel:${clone?.name}`]);
+    assert.equal(visibility.resolve(`voxel:${clone?.name}`, true), false);
   });
 
-  test("gives a cloned layer no override when its source has none", () => {
+  test("forgets the overrides of removed entries and follows a moved object", () => {
     const { world, visibility } = setup();
+    const moved = new ObjectRef("Spawns", "door");
+    for (const ref of [voxelRef("B"), voxelRef("C"), DOOR, SPAWNS]) {
+      visibility.override(ref.key, false);
+    }
 
-    world.cloneLayer("Ground");
+    world.removeLayer("B");
+    world.mergeLayer("C", "A");
+    assert.deepEqual([...visibility.keys], [DOOR.key, SPAWNS.key]);
 
-    assert.deepStrictEqual([...visibility.keys], []);
+    world.objectLayers.moveObject("Triggers", "door", "Spawns");
+    assert.deepEqual([...visibility.keys], [SPAWNS.key, moved.key]);
+    assert.equal(visibility.resolve(moved.key, true), false);
+
+    world.objectLayers.removeObject("Spawns", "door");
+    assert.deepEqual([...visibility.keys], [SPAWNS.key]);
   });
 
-  test("forgets the override of a removed or merged layer", () => {
+  test("forgets an object layer with its objects when it is removed", () => {
     const { world, visibility } = setup();
-    world.addLayer("Top");
-    world.addLayer("Detail");
-    visibility.override("voxel:Top", false);
-    visibility.override("voxel:Detail", false);
-
-    world.removeLayer("Top");
-    world.mergeLayer("Detail", "Ground");
-
-    assert.deepStrictEqual([...visibility.keys], []);
-  });
-
-  test("forgets an object layer and its objects when it is removed", () => {
-    const { world, visibility } = setup();
-    const object = MapObject.create("Door", { x: 0, y: 0, z: 0 });
-    world.objectLayers.addObject("Triggers", object);
-    visibility.override("object:Triggers", false);
-    visibility.override(`obj:Triggers/${object.id}`, false);
-    visibility.override("object:Spawns", false);
+    for (const ref of [TRIGGERS, DOOR, SPAWNS]) {
+      visibility.override(ref.key, false);
+    }
 
     world.objectLayers.remove("Triggers");
 
-    assert.deepStrictEqual([...visibility.keys], ["object:Spawns"]);
+    assert.deepEqual([...visibility.keys], [SPAWNS.key]);
   });
 
-  test("follows an object moved to another layer", () => {
-    const { world, visibility } = setup();
-    const object = MapObject.create("Door", { x: 0, y: 0, z: 0 });
-    world.objectLayers.addObject("Triggers", object);
-    visibility.override(`obj:Triggers/${object.id}`, false);
+  test("conceals a layer over its override and across a reset, until released", () => {
+    const { layers, editorMap, visibility, local, shown } = setup();
 
-    world.objectLayers.moveObject("Triggers", object.id, "Spawns");
+    const release = local.conceal("A");
+    visibility.override(kA, true);
+    assert.equal(shown(), "BC");
+    editorMap.emit("reset");
+    assert.equal(shown(), "BC");
 
-    assert.deepStrictEqual([...visibility.keys], [`obj:Spawns/${object.id}`]);
-    assert.strictEqual(
-      visibility.resolve(`obj:Spawns/${object.id}`, true),
-      false
-    );
-  });
-
-  test("forgets a removed object", () => {
-    const { world, visibility } = setup();
-    const object = MapObject.create("Door", { x: 0, y: 0, z: 0 });
-    world.objectLayers.addObject("Triggers", object);
-    visibility.override(`obj:Triggers/${object.id}`, false);
-
-    world.objectLayers.removeObject("Triggers", object.id);
-
-    assert.deepStrictEqual([...visibility.keys], []);
-  });
-
-  test("conceals a layer over its override until released", () => {
-    const { world, layers, visibility, local } = setup();
-    visibility.override("voxel:Ground", true);
-
-    const release = local.conceal("Ground");
-    visibility.override("voxel:Ground", true);
-    assert.strictEqual(groundShown(world, layers), false);
-
+    visibility.forget(kA);
     release();
-    assert.strictEqual(groundShown(world, layers), true);
+    assert.equal(shown(), "ABC");
+    assert.equal(layers.overrides.size, 0);
   });
 
   test("isolates one layer, hides layers added meanwhile, then restores overrides", () => {
-    const { world, layers, visibility, local } = setup();
-    world.addLayer("Draft", { visible: false });
-    world.addLayer("Sky");
-    visibility.override("voxel:Sky", false);
-    function shown(
-      name: string
-    ): boolean {
-      const layer = world.findLayer(name);
-      assert.ok(layer);
+    const { world, visibility, local, shown } = setup();
+    world.updateLayer("B", { visible: false });
+    visibility.override("voxel:C", false);
 
-      return layers.isVisible(layer);
-    }
-
-    const release = local.isolate("Draft");
-    world.addLayer("Late");
-
-    assert.deepStrictEqual(
-      ["Ground", "Draft", "Sky", "Late"].map(shown),
-      [false, true, false, false]
-    );
+    const release = local.isolate("B");
+    world.addLayer("D");
+    assert.equal(shown(), "B");
 
     release();
-
-    assert.deepStrictEqual(
-      ["Ground", "Draft", "Sky", "Late"].map(shown),
-      [true, false, false, true]
-    );
+    assert.equal(shown(), "AD");
   });
 
-  test("keeps a concealed layer hidden across a reset", () => {
-    const { world, layers, editorMap, local } = setup();
-    const release = local.conceal("Ground");
+  test("applies existing overrides when created and on reset, pruning missing entries", () => {
+    const store = new LayerVisibilityStore();
+    store.override(kA, false);
+    const { layers, editorMap, visibility, shown } = setup(store);
+    assert.equal(shown(), "BC");
 
-    editorMap.emit("reset");
-    assert.strictEqual(groundShown(world, layers), false);
-
-    release();
-    assert.strictEqual(groundShown(world, layers), true);
-    assert.strictEqual(layers.overrides.size, 0);
-  });
-
-  test("re-applies overrides and prunes missing entries on reset", () => {
-    const { world, layers, editorMap, visibility } = setup();
-    visibility.override("voxel:Ground", false);
     visibility.override("object:Gone", false);
     layers.override("Stale", false);
-
     editorMap.emit("reset");
 
-    assert.strictEqual(groundShown(world, layers), false);
-    assert.deepStrictEqual([...layers.overrides.keys()], ["Ground"]);
-    assert.deepStrictEqual([...visibility.keys], ["voxel:Ground"]);
-  });
-
-  test("applies existing overrides when created", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("Ground");
-    const visibility = new LayerVisibilityStore();
-    const layers = new VoxelLayerVisibility();
-    visibility.override("voxel:Ground", false);
-
-    const local = new LocalLayerVisibility({
-      world,
-      layers,
-      editorMap: new Emitter<EditorMapEvents>(),
-      visibility
-    });
-
-    assert.strictEqual(groundShown(world, layers), false);
-    local.dispose();
+    assert.deepEqual([...layers.overrides.keys()], ["A"]);
+    assert.deepEqual([...visibility.keys], [kA]);
   });
 
   test("stops applying overrides once disposed", () => {
-    const { world, layers, visibility, local } = setup();
+    const { visibility, local, shown } = setup();
 
     local.dispose();
-    visibility.override("voxel:Ground", false);
+    visibility.override(kA, false);
 
-    assert.strictEqual(groundShown(world, layers), true);
+    assert.equal(shown(), "ABC");
   });
 });

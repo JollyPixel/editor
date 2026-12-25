@@ -1,265 +1,108 @@
 // Import Node.js Dependencies
-import { describe, it } from "node:test";
+import {
+  describe,
+  it
+} from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { composeBlockId, type ResolvedBlockDefinition } from "@jolly-pixel/voxel.renderer";
+import { composeBlockId } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
-import { BlockUvBridge } from "../../../../src/features/texture/bridge/BlockUvBridge.ts";
 import {
-  makeBlock,
-  makeFakeVoxelEngine,
-  makeUv,
-  blocksetSlot
-} from "./blockUvFixtures.ts";
+  atlasBlock,
+  BridgeSession,
+  rect,
+  tile
+} from "./BridgeSession.ts";
 
-describe("BlockUvBridge.activateBlockset", () => {
-  it("restores one grid-snapped region per block on the active blockset", () => {
-    const { view, bridgeOptions } = makeFakeVoxelEngine();
-    view.document.blocks.register(makeBlock(1, { col: 0, row: 0, blocksetId: "atlas" }));
-    view.document.blocks.register(makeBlock(2, { col: 2, row: 1, blocksetId: "atlas" }));
-    view.document.blocks.register(makeBlock(3, { col: 0, row: 0, blocksetId: "other" }));
+describe("BlockUvBridge", () => {
+  it("restores one region per block of the active blockset and rebuilds them on a switch", () => {
+    const session = new BridgeSession([
+      atlasBlock(),
+      atlasBlock({ id: 2, defaultTexture: tile(2, 1) }),
+      atlasBlock({ id: 3, defaultTexture: tile(1, 0, "other") })
+    ]);
 
-    const uv = makeUv();
-    const bridge = new BlockUvBridge(uv, view, bridgeOptions);
-    try {
-      bridge.activateBlockset(blocksetSlot("atlas"), 16);
+    assert.deepEqual(session.region.slotRect("front"), rect(0, 0));
+    assert.deepEqual(session.uv.get("block-2")?.slotRect("front"), rect(32, 16));
+    assert.equal(session.uv.get("block-3"), undefined);
 
-      assert.deepEqual(uv.get("block-1")?.slotRect("front"), { x: 0, y: 0, width: 16, height: 16 });
-      assert.deepEqual(uv.get("block-2")?.slotRect("front"), { x: 32, y: 16, width: 16, height: 16 });
-      assert.equal(uv.get("block-3"), undefined);
-    }
-    finally {
-      bridge.dispose();
-    }
+    session.activate("other", 0, 32);
+
+    assert.deepEqual([...session.uv.regions].map((region) => region.id), ["block-3"]);
+    assert.deepEqual(session.uv.get("block-3")?.slotRect("front"), rect(32, 0, 32, 32));
   });
 
-  it("restores ramp sides as triangular geometry", () => {
-    const { view, bridgeOptions } = makeFakeVoxelEngine();
-    const ramp = {
-      ...makeBlock(1, { col: 2, row: 1, blocksetId: "atlas" }),
-      shapeId: "ramp"
-    } satisfies ResolvedBlockDefinition;
-    view.document.blocks.register(ramp);
-
-    const uv = makeUv();
-    const bridge = new BlockUvBridge(uv, view, bridgeOptions);
-    try {
-      bridge.activateBlockset(blocksetSlot("atlas"), 16);
-      uv.applyState("block-1", "free");
-
-      const region = uv.get("block-1");
-      assert.ok(region);
-      assert.deepEqual(region.listSlots().map(({ slot }) => slot), [
-        "front", "left", "right", "top", "bottom"
-      ]);
-      assert.deepEqual(region.slotGeometry("left"), {
-        shape: "triangle",
-        corner: "bottom-right",
-        rect: { x: 32, y: 16, width: 16, height: 16 }
-      });
-      assert.deepEqual(region.slotGeometry("right"), {
-        shape: "triangle",
-        corner: "bottom-left",
-        rect: { x: 32, y: 16, width: 16, height: 16 }
-      });
-    }
-    finally {
-      bridge.dispose();
-    }
-  });
-
-  it("rebuilds the region set when the active blockset switches", () => {
-    const { view, bridgeOptions } = makeFakeVoxelEngine();
-    view.document.blocks.register(makeBlock(1, { col: 0, row: 0, blocksetId: "atlas" }));
-    view.document.blocks.register(makeBlock(2, { col: 0, row: 0, blocksetId: "other" }));
-
-    const uv = makeUv();
-    const bridge = new BlockUvBridge(uv, view, bridgeOptions);
-    try {
-      bridge.activateBlockset(blocksetSlot("atlas"), 16);
-      assert.ok(uv.get("block-1"));
-      assert.equal(uv.get("block-2"), undefined);
-
-      bridge.activateBlockset(blocksetSlot("other"), 32);
-      assert.equal(uv.get("block-1"), undefined);
-      assert.ok(uv.get("block-2"));
-    }
-    finally {
-      bridge.dispose();
-    }
-  });
-
-  it("includes a face-only block with no default texture", () => {
-    const { view, bridgeOptions } = makeFakeVoxelEngine();
-    view.document.blocks.register({
-      ...makeBlock(1, { col: 0, row: 0, blocksetId: "atlas" }),
-      defaultTexture: undefined,
-      faceTextures: {
-        top: { col: 2, row: 1, blocksetId: "atlas" }
-      }
-    });
-
-    const uv = makeUv();
-    const bridge = new BlockUvBridge(uv, view, bridgeOptions);
-    try {
-      bridge.activateBlockset(blocksetSlot("atlas"), 16);
-
-      const region = uv.get("block-1");
-      assert.ok(region);
-      assert.equal(region.state, "free");
-      assert.deepEqual(region.slots, ["top"]);
-      assert.deepEqual(region.slotRect("top"), {
-        x: 32,
-        y: 16,
-        width: 16,
-        height: 16
-      });
-    }
-    finally {
-      bridge.dispose();
-    }
-  });
-});
-
-describe("BlockUvBridge / blockset slot", () => {
-  it("names regions after the local block id and writes back to the slot's block", () => {
-    const { view, bridgeOptions } = makeFakeVoxelEngine();
+  it("names regions after the local id of its slot and writes back to the slot's block", () => {
     const blockId = composeBlockId(2, 1);
-    view.document.blocks.register(makeBlock(blockId, { col: 0, row: 0, blocksetId: "atlas" }));
-    view.document.blocks.register(makeBlock(1, { col: 1, row: 0, blocksetId: "other" }));
+    const session = new BridgeSession([
+      atlasBlock({ id: blockId }),
+      atlasBlock({ defaultTexture: tile(1, 0, "other") })
+    ]);
+    session.activate("atlas", 2);
 
-    const uv = makeUv();
-    const bridge = new BlockUvBridge(uv, view, bridgeOptions);
-    try {
-      bridge.activateBlockset(blocksetSlot("atlas", 2), 16);
+    assert.deepEqual([...session.uv.regions].map((region) => region.id), ["block-1"]);
+    session.uv.move("block-1", rect(32, 16));
 
-      assert.deepEqual([...uv.regions].map((region) => region.id), ["block-1"]);
-      uv.move("block-1", { x: 32, y: 16, width: 16, height: 16 });
-
-      assert.deepEqual(view.document.blocks.get(blockId)?.defaultTexture, {
-        blocksetId: "atlas",
-        col: 2,
-        row: 1
-      });
-      assert.equal(view.document.blocks.get(1)?.defaultTexture?.col, 1);
-    }
-    finally {
-      bridge.dispose();
-    }
+    assert.deepEqual(session.blocks.get(blockId)?.defaultTexture, tile(2, 1));
+    assert.deepEqual(session.block.defaultTexture, tile(1, 0, "other"));
   });
 
   it("selects the region of a block from the active slot only", () => {
-    const { view, bridgeOptions } = makeFakeVoxelEngine();
     const blockId = composeBlockId(2, 1);
-    view.document.blocks.register(makeBlock(blockId, { col: 0, row: 0, blocksetId: "atlas" }));
+    const session = new BridgeSession([atlasBlock({ id: blockId })]);
+    session.activate("atlas", 2);
 
-    const uv = makeUv();
-    const bridge = new BlockUvBridge(uv, view, bridgeOptions);
-    try {
-      bridge.activateBlockset(blocksetSlot("atlas", 2), 16);
+    session.selection.id = blockId;
+    assert.equal(session.uv.selectedRegionId, "block-1");
 
-      bridgeOptions.block.id = blockId;
-      assert.equal(uv.selectedRegionId, "block-1");
+    session.selection.id = 1;
+    assert.equal(session.uv.selectedRegionId, null);
 
-      bridgeOptions.block.id = 1;
-      assert.equal(uv.selectedRegionId, null);
-
-      uv.select("block-1");
-      assert.equal(bridgeOptions.block.id, blockId);
-    }
-    finally {
-      bridge.dispose();
-    }
-  });
-});
-
-describe("BlockUvBridge / blockRegistryChanged", () => {
-  it("reflects an externally-updated block's new col/row on the next rebuild", () => {
-    const { view, bridgeOptions } = makeFakeVoxelEngine();
-    view.document.blocks.register(makeBlock(1, { col: 0, row: 0, blocksetId: "atlas" }));
-
-    const uv = makeUv();
-    const bridge = new BlockUvBridge(uv, view, bridgeOptions);
-    try {
-      bridge.activateBlockset(blocksetSlot("atlas"), 16);
-      assert.deepEqual(uv.get("block-1")?.slotRect("front"), { x: 0, y: 0, width: 16, height: 16 });
-
-      view.document.blocks.register(makeBlock(1, { col: 3, row: 2, blocksetId: "atlas" }));
-      bridgeOptions.editorMap.emit("blockRegistryChanged", "redefined");
-
-      assert.deepEqual(uv.get("block-1")?.slotRect("front"), { x: 48, y: 32, width: 16, height: 16 });
-    }
-    finally {
-      bridge.dispose();
-    }
+    session.uv.select("block-1");
+    assert.equal(session.selection.id, blockId);
   });
 
-  it("renames the region when the block definition is renamed", () => {
-    const { view, bridgeOptions } = makeFakeVoxelEngine();
-    view.document.blocks.register(makeBlock(1, { col: 0, row: 0, blocksetId: "atlas" }));
+  it("follows a block redefined from outside, name included", () => {
+    const session = new BridgeSession();
 
-    const uv = makeUv();
-    const bridge = new BlockUvBridge(uv, view, bridgeOptions);
-    try {
-      bridge.activateBlockset(blocksetSlot("atlas"), 16);
-      assert.equal(uv.get("block-1")?.name, "Block1");
+    session.redefine(atlasBlock({ name: "Grass", defaultTexture: tile(3, 2) }));
 
-      view.document.blocks.register({
-        ...makeBlock(1, { col: 0, row: 0, blocksetId: "atlas" }),
-        name: "Grass"
-      });
-      bridgeOptions.editorMap.emit("blockRegistryChanged", "redefined");
-
-      assert.equal(uv.get("block-1")?.name, "Grass");
-    }
-    finally {
-      bridge.dispose();
-    }
-  });
-});
-
-describe("BlockUvBridge / region-moved", () => {
-  it("moves freely (no grid snapping) and updates the block's col/row from the raw position", () => {
-    const { view, dirtyReasons, bridgeOptions } = makeFakeVoxelEngine();
-    view.document.blocks.register(makeBlock(1, { col: 0, row: 0, blocksetId: "atlas" }));
-
-    const uv = makeUv();
-    const bridge = new BlockUvBridge(uv, view, bridgeOptions);
-    try {
-      bridge.activateBlockset(blocksetSlot("atlas"), 16);
-
-      uv.move("block-1", { x: 30, y: 50, width: 16, height: 16 });
-
-      assert.deepEqual(uv.get("block-1")?.slotRect("front"), { x: 30, y: 50, width: 16, height: 16 });
-      const updated = view.document.blocks.get(1);
-      assert.ok(updated);
-      assert.ok(updated.defaultTexture);
-      assert.equal(updated.defaultTexture.col, 1.875);
-      assert.equal(updated.defaultTexture.row, 3.125);
-      assert.deepEqual(dirtyReasons, ["block-defined"]);
-    }
-    finally {
-      bridge.dispose();
-    }
+    assert.deepEqual(session.region.slotRect("front"), rect(48, 32));
+    assert.equal(session.region.name, "Grass");
   });
 
-  it("ignores manually-created free-form UV regions (non block-<id> ids)", () => {
-    const { view, dirtyReasons, bridgeOptions } = makeFakeVoxelEngine();
-    view.document.blocks.register(makeBlock(1, { col: 0, row: 0, blocksetId: "atlas" }));
+  it("writes a move off the grid as a fractional tile", () => {
+    const session = new BridgeSession();
 
-    const uv = makeUv();
-    const bridge = new BlockUvBridge(uv, view, bridgeOptions);
-    try {
-      bridge.activateBlockset(blocksetSlot("atlas"), 16);
-      uv.create({ id: "custom-region", width: 8, height: 8 });
-      uv.move("custom-region", { x: 5, y: 5, width: 8, height: 8 });
+    session.uv.move("block-1", rect(30, 50));
 
-      assert.deepEqual(dirtyReasons, []);
-    }
-    finally {
-      bridge.dispose();
-    }
+    assert.deepEqual(session.region.slotRect("front"), rect(30, 50));
+    assert.deepEqual(session.block.defaultTexture, tile(1.875, 3.125));
+    assert.deepEqual(session.writes, [1]);
+  });
+
+  it("ignores free-form regions and restores a deleted block region", () => {
+    const session = new BridgeSession();
+    session.uv.create({ id: "custom-region", width: 8, height: 8 });
+
+    session.uv.move("custom-region", rect(5, 5, 8, 8));
+    session.uv.delete("custom-region");
+    session.uv.delete("block-1");
+
+    assert.deepEqual([...session.uv.regions].map((region) => region.id), ["block-1"]);
+    assert.deepEqual(session.writes, []);
+  });
+
+  it("stops syncing both ways once disposed", () => {
+    const session = new BridgeSession();
+    session.bridge.dispose();
+
+    session.uv.move("block-1", rect(32, 0));
+    assert.deepEqual(session.writes, []);
+
+    session.redefine(atlasBlock({ defaultTexture: tile(3, 2) }));
+    assert.deepEqual(session.region.slotRect("front"), rect(32, 0));
   });
 });

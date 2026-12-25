@@ -10,86 +10,56 @@ import type { VoxelCoord } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
 import { firstCellAlong } from "../../../../src/features/painting/interaction/firstCellAlong.ts";
+import { cell } from "../../../helpers/voxels.ts";
 
-function scanCells(
-  ...cells: VoxelCoord[]
-): (cell: VoxelCoord) => boolean {
-  const keys = new Set(cells.map(({ x, y, z }) => `${x},${y},${z}`));
-
-  return ({ x, y, z }) => keys.has(`${x},${y},${z}`);
+function walk(
+  origin: VoxelCoord,
+  direction: VoxelCoord,
+  matches: string[],
+  distance = 10
+) {
+  return firstCellAlong(
+    {
+      origin,
+      direction
+    },
+    distance,
+    ({ x, y, z }) => matches.includes(`${x},${y},${z}`)
+  );
 }
 
 describe("firstCellAlong", () => {
-  test("returns the nearest matching cell the ray crosses", () => {
-    const ray = {
-      origin: { x: 0.5, y: 5.5, z: 0.5 },
-      direction: { x: Math.SQRT1_2, y: -Math.SQRT1_2, z: 0 }
-    };
+  test("returns the nearest matching cell the ray crosses, along any axis", () => {
+    const diagonal = cell(Math.SQRT1_2, -Math.SQRT1_2, 0);
 
-    assert.deepStrictEqual(
-      firstCellAlong(
-        ray,
-        10,
-        scanCells({ x: 4, y: 1, z: 0 }, { x: 2, y: 3, z: 0 })
-      )?.cell,
-      { x: 2, y: 3, z: 0 }
+    assert.deepEqual(
+      walk(cell(0.5, 5.5, 0.5), diagonal, ["4,1,0", "2,3,0"])?.cell,
+      cell(2, 3, 0)
     );
-  });
-
-  test("walks rays running against every axis", () => {
-    const ray = {
-      origin: { x: -0.5, y: -0.5, z: -0.5 },
-      direction: { x: -1, y: 0, z: 0 }
-    };
-
-    assert.deepStrictEqual(
-      firstCellAlong(ray, 10, scanCells({ x: -4, y: -1, z: -1 }))?.cell,
-      { x: -4, y: -1, z: -1 }
+    assert.deepEqual(
+      walk(cell(-0.5, -0.5, -0.5), cell(-1, 0, 0), ["-4,-1,-1"])?.cell,
+      cell(-4, -1, -1)
     );
   });
 
   test("ignores cells past the distance it may travel", () => {
-    const ray = {
-      origin: { x: 0.5, y: 0.5, z: 0.5 },
-      direction: { x: 0, y: 0, z: 1 }
-    };
-    const far = scanCells({ x: 0, y: 0, z: 6 });
+    const origin = cell(0.5, 0.5, 0.5);
 
-    assert.strictEqual(firstCellAlong(ray, 5, far), null);
-    assert.deepStrictEqual(
-      firstCellAlong(ray, 6, far)?.cell,
-      { x: 0, y: 0, z: 6 }
-    );
+    assert.equal(walk(origin, cell(0, 0, 1), ["0,0,6"], 5), null);
+    assert.deepEqual(walk(origin, cell(0, 0, 1), ["0,0,6"], 6)?.cell, cell(0, 0, 6));
   });
 
-  test("reports the face the ray entered the cell through", () => {
-    const ray = {
-      origin: { x: 0.5, y: 5.5, z: 0.25 },
-      direction: { x: 0.6, y: -0.8, z: 0 }
-    };
-
-    assert.deepStrictEqual(
-      firstCellAlong(ray, 10, scanCells({ x: 1, y: 3, z: 0 }))?.entry,
-      { x: 0, y: 1, z: 0 }
-    );
-    assert.deepStrictEqual(
-      firstCellAlong(ray, 10, scanCells({ x: 1, y: 4, z: 0 }))?.entry,
-      { x: -1, y: 0, z: 0 }
-    );
-  });
-
-  test("has no entry face for the cell the ray starts in", () => {
-    const ray = {
-      origin: { x: 0.5, y: 0.5, z: 0.5 },
-      direction: { x: 0, y: 0, z: 1 }
-    };
-
-    assert.deepStrictEqual(
-      firstCellAlong(ray, 10, scanCells({ x: 0, y: 0, z: 0 })),
-      {
-        cell: { x: 0, y: 0, z: 0 },
-        entry: null
-      }
-    );
+  test("reports the face the ray entered the cell through, none for its first cell", () => {
+    for (const [match, entry] of [
+      ["1,3,0", cell(0, 1, 0)],
+      ["1,4,0", cell(-1, 0, 0)],
+      ["0,5,0", null]
+    ] as const) {
+      assert.deepEqual(
+        walk(cell(0.5, 5.5, 0.25), cell(0.6, -0.8, 0), [match])?.entry,
+        entry,
+        match
+      );
+    }
   });
 });

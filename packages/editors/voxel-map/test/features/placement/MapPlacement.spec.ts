@@ -1,248 +1,254 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import {
+  describe,
+  test
+} from "node:test";
 
 // Import Third-party Dependencies
-import { VoxelTransform, VoxelWorld } from "@jolly-pixel/voxel.renderer";
+import { Grants } from "@jolly-pixel/network/client";
+import { VoxelTransform } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
 import {
-  createWorldHistory,
-  mapSteps
-} from "../../helpers/mapHistory.ts";
-import { MapLayers } from "../../../src/features/layers/MapLayers.ts";
-import type { ActivePlacement } from "../../../src/features/placement/ActivePlacement.ts";
-import { MapPlacement } from "../../../src/features/placement/MapPlacement.ts";
+  MAP_CAPABILITY_TABLE,
+  type MapCapability
+} from "../../../src/access/MapAccess.ts";
 import {
-  EditContext,
-  SelectionStore
-} from "../../../src/state/index.ts";
-import { createEditorMap } from "../../helpers/editorMap.ts";
-import { mapAccess } from "../../helpers/mapAccess.ts";
-
-function setup() {
-  const world = new VoxelWorld();
-  const history = createWorldHistory(world);
-  const editorMap = createEditorMap(world);
-  const selection = new SelectionStore();
-  const layers = new MapLayers({
-    world,
-    editContext: new EditContext(),
-    selection,
-    editorMap,
-    access: mapAccess()
-  });
-  const concealed: string[] = [];
-  const placement = new MapPlacement({
-    world,
-    history: mapSteps(history),
-    selection,
-    editorMap,
-    conceal: (layerName) => {
-      concealed.push(layerName);
-
-      return () => {
-        concealed.splice(concealed.indexOf(layerName), 1);
-      };
-    },
-    access: mapAccess()
-  });
-  world.addLayer("Draft");
-  world.addLayer("Ground");
-  world.placeVoxelBulk("Draft", [
-    {
-      position: { x: 0, y: 0, z: 0 },
-      blockId: 1
-    },
-    {
-      position: { x: 1, y: 0, z: 0 },
-      blockId: 2
-    },
-    {
-      position: { x: 2, y: 0, z: 0 },
-      blockId: 1
-    },
-    {
-      position: { x: 0, y: 1, z: 1 },
-      blockId: 3,
-      rotation: 1
-    }
-  ]);
-  selection.selectVoxelLayer("Ground");
-
-  const changes: Array<ActivePlacement | null> = [];
-  placement.subscribe("change", (current) => changes.push(current));
-
-  return {
-    world,
-    history,
-    selection,
-    layers,
-    concealed,
-    placement,
-    changes
-  };
-}
-
-function readTemplate(
-  world: VoxelWorld
-): string {
-  const draftTemplate = world.templates.createFromLayer("Draft", { name: "Draft" });
-  assert.ok(draftTemplate);
-
-  return draftTemplate.id;
-}
+  LOWER_CORNER,
+  PlacementSession
+} from "../../helpers/placement/PlacementSession.ts";
+import {
+  cell,
+  fillLayer,
+  packedCells,
+  readCells,
+  readPacked
+} from "../../helpers/voxels.ts";
 
 describe("MapPlacement session", () => {
-  test("begins on a rounded cell, untransformed", () => {
-    const { world, placement } = setup();
+  test("announces moves to a new cell and turns, but nothing that leaves it in place", () => {
+    const session = new PlacementSession();
+    const { placement, changes, world } = session;
 
-    placement.placeTemplate(readTemplate(world), { x: 3.6, y: 0.2, z: -1.5 });
+    placement.move(cell(1, 1, 1));
+    placement.turn({ rotation: 1 });
+    assert.equal(changes.length, 0);
 
-    const current = placement.current;
-    assert.ok(current);
-    assert.equal(placement.placing, true);
-    assert.deepEqual(current.placement.position, { x: 4, y: 0, z: -1 });
-    assert.equal(current.placement.transform, VoxelTransform.Identity);
-  });
-
-  test("announces a move to a new cell and ignores moves within the same cell", () => {
-    const { world, placement, changes } = setup();
-    placement.placeTemplate(readTemplate(world), { x: 4, y: 0, z: -2 });
-    changes.length = 0;
-
+    session.placeHouse(4, 0, -2);
     placement.move({ x: 4.2, y: 0, z: -2 });
-    placement.move({ x: 6, y: 1, z: -2 });
-
-    assert.equal(changes.length, 1);
-    assert.deepEqual(changes[0]?.placement.position, { x: 6, y: 1, z: -2 });
-  });
-
-  test("composes turns after the current transform", () => {
-    const { world, placement } = setup();
-    placement.placeTemplate(readTemplate(world), { x: 0, y: 0, z: 0 });
-
-    placement.turn({ rotation: 1 });
-    placement.turn({ rotation: 1 });
-    placement.turn({ flipY: true });
-
-    const expected = VoxelTransform.fromPacked(
-      VoxelTransform.pack({ rotation: 2, flipY: true })
-    );
-    assert.ok(placement.current?.placement.transform.equals(expected));
-  });
-
-  test("mirrors in place and keeps turning around the pivot", () => {
-    const { world, placement } = setup();
-    placement.placeTemplate(readTemplate(world), { x: 0, y: 0, z: 0 });
-    assert.ok(placement.current);
-    const before = placement.current.bounds;
-
-    for (const transform of [{ flipX: true }, { flipY: true }, { flipZ: true }]) {
-      placement.turn(transform);
-
-      assert.ok(placement.current);
-      assert.deepEqual(placement.current.bounds, before);
-    }
-
-    const pivot = placement.current.placement.position;
-    placement.turn({ rotation: 1 });
-
-    assert.deepEqual(placement.current.placement.position, pivot);
-  });
-
-  test("ignores identity turns and edits without a session", () => {
-    const { world, placement, changes } = setup();
-
-    placement.move({ x: 1, y: 1, z: 1 });
-    placement.turn({ rotation: 1 });
-    placement.placeTemplate(readTemplate(world), { x: 0, y: 0, z: 0 });
     placement.turn({ rotation: 4 });
+    fillLayer(world, "Ground", { "5,0,5": 1 });
+    assert.equal(changes.length, 0);
 
-    assert.equal(changes.length, 1);
+    placement.move(cell(6, 1, -2));
+    placement.turn({ rotation: 1 });
+    assert.deepEqual(
+      changes.map((current) => current?.placement.position),
+      [cell(6, 1, -2), cell(6, 1, -2)]
+    );
+  });
+
+  test("composes turns, mirrors in place and keeps turning around the pivot", () => {
+    const session = new PlacementSession();
+    const { placement } = session;
+    session.placeHouse();
+
+    placement.turn({ rotation: 1 });
+    placement.turn({ rotation: 1 });
+    const { bounds } = session.current;
+    for (const transform of [{ flipX: true }, { flipZ: true }, { flipY: true }]) {
+      placement.turn(transform);
+      assert.deepEqual(session.current.bounds, bounds);
+    }
+    const { transform, position } = session.current.placement;
+    assert.ok(transform.equals(new VoxelTransform({ rotation: 0, flipY: true })));
+
+    placement.turn({ rotation: 1 });
+    assert.deepEqual(session.current.placement.position, position);
   });
 
   test("moves the placed bounds onto a cell", () => {
-    const { world, placement } = setup();
-    placement.placeTemplate(readTemplate(world), { x: 0, y: 0, z: 0 });
+    const session = new PlacementSession();
+    session.placeHouse();
 
-    placement.moveBoundsTo({ x: 10, y: 2, z: -4 });
+    session.placement.moveBoundsTo(cell(10, 2, -4));
 
-    assert.deepEqual(placement.current?.bounds.min, { x: 10, y: 2, z: -4 });
+    assert.deepEqual(session.current.bounds.min, cell(10, 2, -4));
   });
 
-  test("cancelling ends the session once", () => {
-    const { world, placement, changes } = setup();
-    placement.placeTemplate(readTemplate(world), { x: 0, y: 0, z: 0 });
-    changes.length = 0;
+  test("ends once, on cancel or when its template is removed", () => {
+    for (const end of ["cancel", "remove"]) {
+      const session = new PlacementSession();
+      const { placement, changes } = session;
+      session.placeHouse();
 
-    assert.equal(placement.cancel(), true);
-    assert.equal(placement.cancel(), false);
-    assert.deepEqual(changes, [null]);
+      if (end === "cancel") {
+        assert.equal(placement.cancel(), true);
+      }
+      else {
+        session.world.templates.remove(session.template.id);
+      }
+
+      assert.equal(placement.cancel(), false, end);
+      assert.equal(placement.placing, false, end);
+      assert.deepEqual(changes, [null], end);
+    }
+  });
+
+  test("follows a renamed template and the selected voxel layer", () => {
+    const session = new PlacementSession();
+    session.placeHouse();
+
+    session.world.templates.update(session.template.id, { name: "Hut" });
+    session.map.selection.selectVoxelLayer("Draft");
+
+    assert.deepEqual(
+      session.changes.map((current) => current?.caption),
+      ["Hut → Ground", "Hut → Draft"]
+    );
   });
 });
 
-describe("MapPlacement reconcile", () => {
-  test("ends the session once when its template is removed", () => {
-    const { world, placement, changes } = setup();
-    const templateId = readTemplate(world);
-    placement.placeTemplate(templateId, { x: 0, y: 0, z: 0 });
-    changes.length = 0;
+describe("MapPlacement access", () => {
+  test("starts no session that writes what the role can only view", () => {
+    const session = new PlacementSession();
+    const { placement } = session;
+    session.map.access.current = MAP_CAPABILITY_TABLE.none;
 
-    world.templates.remove(templateId);
-
-    assert.equal(placement.current, null);
+    assert.equal(session.placeHouse(), false);
+    assert.equal(placement.transformLayer("Draft"), false);
+    assert.equal(placement.liftRegion("Draft", LOWER_CORNER), false);
     assert.equal(placement.placing, false);
-    assert.deepEqual(changes, [null]);
+    assert.equal(session.layer("Draft").voxelCount, 4);
   });
 
-  test("announces a renamed template without moving the session", () => {
-    const { world, placement, changes } = setup();
-    const templateId = readTemplate(world);
-    placement.placeTemplate(templateId, { x: 0, y: 0, z: 0 });
-    changes.length = 0;
+  test("keeps an open placement uncommitted once the role loses voxel writes", () => {
+    const session = new PlacementSession();
+    const { placement } = session;
+    session.placeHouse(10, 0, 10);
 
-    world.templates.update(templateId, { name: "House" });
+    session.map.access.current = new Grants<MapCapability>(["layers"]);
 
-    assert.equal(changes.length, 1);
-    assert.equal(changes[0]?.caption, "House → Ground");
+    assert.equal(placement.commit(), false);
+    assert.equal(placement.placing, true);
+    assert.equal(session.layer("Ground").voxelCount, 0);
+    assert.equal(placement.transformLayer("Draft"), true);
   });
+});
 
-  test("ends a layer transform once its layer is removed", () => {
-    const { world, placement, concealed, changes } = setup();
-    placement.transformLayer("Draft");
-    changes.length = 0;
+describe("MapPlacement templates", () => {
+  test("stamps a turned template into the last voxel layer as one undo step", () => {
+    const session = new PlacementSession();
+    const { placement, template, world } = session;
+    session.placeHouse(10, 3, 10);
+    placement.turn({ rotation: 1 });
 
-    world.removeLayer("Draft");
+    assert.equal(session.current.target, "Ground");
+    assert.equal(placement.commit(), true);
 
     assert.equal(placement.current, null);
-    assert.deepEqual(changes, [null]);
+    assert.deepEqual(
+      readPacked(world, "Ground"),
+      packedCells(template.placedVoxels(cell(10, 3, 10), new VoxelTransform({ rotation: 1 })))
+    );
+
+    session.undo();
+    assert.deepEqual(readCells(world, "Ground"), {});
+  });
+
+  test("keeps a placement without a target layer, and refuses an unknown template", () => {
+    const session = new PlacementSession();
+    const { placement, world } = session;
+    assert.equal(placement.placeTemplate("missing", cell(0, 0, 0)), false);
+    assert.equal(placement.placing, false);
+
+    session.placeHouse();
+    world.removeLayer("Draft");
+    world.removeLayer("Ground");
+
+    assert.equal(session.current.target, null);
+    assert.equal(placement.commit(), false);
+    assert.equal(placement.placing, true);
+  });
+});
+
+describe("MapPlacement layers", () => {
+  test("frames the layer content and conceals the layer until the session ends", () => {
+    const session = new PlacementSession();
+    const { concealed, placement, world } = session;
+
+    assert.equal(placement.transformLayer("Draft"), true);
+    assert.equal(session.current.target, "Draft");
+    assert.equal(placement.transforming("Draft"), true);
+    assert.equal(placement.transforming("Ground"), false);
+    assert.deepEqual(concealed, ["Draft"]);
+    assert.deepEqual(session.current.bounds, {
+      min: cell(0, 0, 0),
+      size: cell(3, 2, 2)
+    });
+
+    placement.cancel();
+    assert.deepEqual(concealed, []);
+
+    placement.transformLayer("Draft");
+    world.removeLayer("Draft");
+    assert.equal(placement.current, null);
     assert.deepEqual(concealed, []);
   });
 
-  test("ignores voxel edits that leave the session as it was", () => {
-    const { world, placement, changes } = setup();
-    placement.placeTemplate(readTemplate(world), { x: 0, y: 0, z: 0 });
-    changes.length = 0;
+  test("refuses an empty or unknown layer", () => {
+    const { placement } = new PlacementSession();
 
-    world.placeVoxelBulk("Ground", [
-      {
-        position: { x: 5, y: 0, z: 5 },
-        blockId: 1
-      }
-    ]);
-
-    assert.deepEqual(changes, []);
+    assert.equal(placement.transformLayer("Ground"), false);
+    assert.equal(placement.transformLayer("Missing"), false);
+    assert.equal(placement.placing, false);
   });
 
-  test("follows the selected voxel layer as the template target", () => {
-    const { world, selection, placement, changes } = setup();
-    placement.placeTemplate(readTemplate(world), { x: 0, y: 0, z: 0 });
+  test("lands a moved and turned layer exactly where the marquee shows it", () => {
+    const session = new PlacementSession();
+    const { placement, world } = session;
+    for (const transform of [
+      { rotation: 1 },
+      { rotation: 3 },
+      { flipX: true },
+      { rotation: 2, flipZ: true },
+      {}
+    ]) {
+      placement.transformLayer("Draft");
+      placement.turn(transform);
+      const { x, y, z } = session.current.placement.position;
+      placement.move(cell(x + 5, y + 1, z - 2));
+      const { template, placement: moved } = session.current;
+      const expected = packedCells(template.placedVoxels(moved.position, moved.transform));
+
+      assert.equal(placement.commit(), true);
+      assert.equal(placement.current, null);
+      assert.deepEqual(readPacked(world, "Draft"), expected, JSON.stringify(transform));
+    }
+  });
+
+  test("an unmoved, untransformed commit leaves the layer as it was", () => {
+    const session = new PlacementSession();
+    const before = readPacked(session.world, "Draft");
+    const position = { ...session.layer("Draft").position };
+
+    session.placement.transformLayer("Draft");
+    session.placement.commit();
+
+    assert.deepEqual(readPacked(session.world, "Draft"), before);
+    assert.deepEqual(session.layer("Draft").position, position);
+  });
+
+  test("disposing releases the concealed layer and stops listening", () => {
+    const { world, concealed, placement, changes } = new PlacementSession();
+    placement.transformLayer("Draft");
     changes.length = 0;
 
-    selection.selectVoxelLayer("Draft");
+    placement.dispose();
+    world.removeLayer("Draft");
 
-    assert.equal(placement.current?.target, "Draft");
-    assert.deepEqual(changes.map((current) => current?.target), ["Draft"]);
+    assert.deepEqual(concealed, []);
+    assert.deepEqual(changes, []);
   });
 });

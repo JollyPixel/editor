@@ -6,227 +6,180 @@ import {
 } from "node:test";
 
 // Import Third-party Dependencies
-import {
-  VoxelTemplate,
-  VoxelWorld
-} from "@jolly-pixel/voxel.renderer";
-import { LogQueue } from "@jolly-pixel/ui";
+import { VoxelTemplate } from "@jolly-pixel/voxel.renderer";
+import type { LogContent } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
-import { MapTemplates } from "../../../src/features/templates/MapTemplates.ts";
+import { MAP_CAPABILITY_TABLE } from "../../../src/access/MapAccess.ts";
 import { TemplateDraft } from "../../../src/features/templates/editing/TemplateDraft.ts";
+import { MapTemplates } from "../../../src/features/templates/MapTemplates.ts";
 import { createEditorMap } from "../../helpers/editorMap.ts";
 import { mapAccess } from "../../helpers/mapAccess.ts";
-import { MAP_CAPABILITY_TABLE } from "../../../src/access/MapAccess.ts";
+import {
+  granted,
+  layerNames
+} from "../../helpers/mapLayers.ts";
+import { createWorld } from "../../helpers/voxels.ts";
 
 function setup(
-  access = mapAccess(),
-  answer: () => string | null = () => "Wall"
+  access = mapAccess()
 ) {
-  const world = new VoxelWorld();
-  const prompts: string[] = [];
-  const log = new LogQueue();
+  const world = createWorld({
+    Draft: { "0,0,0": 1, "1,0,0": 2 },
+    Ground: {}
+  });
+  const dialogs: string[] = [];
+  const answers = {
+    name: (): string | null => "Wall",
+    confirmed: true
+  };
+  const logged: LogContent[] = [];
   const templates = new MapTemplates({
     world,
     editorMap: createEditorMap(world),
-    confirm: () => Promise.resolve(true),
-    prompt: (options) => {
-      prompts.push(options.defaultValue ?? "");
+    confirm: ({ message }) => {
+      dialogs.push(message);
 
-      return Promise.resolve(answer());
+      return Promise.resolve(answers.confirmed);
+    },
+    prompt: ({ defaultValue = "" }) => {
+      dialogs.push(defaultValue);
+
+      return Promise.resolve(answers.name());
     },
     access,
-    log
-  });
-  world.addLayer("Draft");
-  world.addLayer("Ground");
-  world.placeVoxelBulk("Draft", [
-    {
-      position: { x: 0, y: 0, z: 0 },
-      blockId: 1
-    },
-    {
-      position: { x: 1, y: 0, z: 0 },
-      blockId: 2
+    log: {
+      push: (content) => `${logged.push(content)}`
     }
-  ]);
+  });
 
   return {
     world,
     templates,
-    prompts,
-    log
+    access,
+    answers,
+    dialogs,
+    logged,
+    saved: () => Array.from(
+      world.templates,
+      ({ name, voxelCount }) => `${name} ${voxelCount}`
+    ),
+    saveDraft: () => {
+      const id = templates.saveLayer("Draft");
+      assert.ok(id !== null);
+
+      return id;
+    },
+    saveSnapshot: () => {
+      const layer = world.findLayer("Draft");
+      assert.ok(layer);
+
+      return templates.saveSnapshot(VoxelTemplate.fromLayer(layer, {
+        id: "selection",
+        name: "Selection"
+      }), "Draft selection");
+    }
   };
 }
 
-function takeSnapshot(
-  world: VoxelWorld
-): VoxelTemplate {
-  const draftLayer = world.findLayer("Draft");
-  assert.ok(draftLayer);
+describe("MapTemplates", () => {
+  test("captures a layer under its name and selects the template, unless it is empty", () => {
+    const { templates, logged, saved, saveDraft } = setup();
 
-  return VoxelTemplate.fromLayer(draftLayer, {
-    id: "selection",
-    name: "Selection"
-  });
-}
-
-describe("MapTemplates.saveLayer", () => {
-  test("captures the layer under its name and selects the new template", () => {
-    const { world, templates } = setup();
-
-    const id = templates.saveLayer("Draft");
-
-    assert.notEqual(id, null);
+    const id = saveDraft();
     assert.equal(templates.store.selected, id);
-    assert.ok(id !== null);
-    assert.equal(world.templates.get(id)?.name, "Draft");
-    assert.equal(world.templates.get(id)?.voxelCount, 2);
-  });
-
-  test("returns null and reports an empty layer", () => {
-    const { world, templates, log } = setup();
+    assert.deepEqual(saved(), ["Draft 2"]);
 
     assert.equal(templates.saveLayer("Ground"), null);
-    assert.equal(world.templates.size, 0);
-    assert.deepEqual(
-      log.entries.map((entry) => entry.content),
-      ["Ground has no voxels to save as a template"]
-    );
+    assert.deepEqual(saved(), ["Draft 2"]);
+    assert.deepEqual(logged, ["Ground has no voxels to save as a template"]);
   });
-});
 
-describe("MapTemplates.saveSnapshot", () => {
-  test("saves the snapshot under the prompted name and selects it", async() => {
-    const { world, templates, prompts } = setup();
+  test("saves a snapshot under the prompted name and selects it", async() => {
+    const { templates, dialogs, saved, saveSnapshot } = setup();
 
-    const id = await templates.saveSnapshot(takeSnapshot(world), "Draft selection");
+    const id = await saveSnapshot();
 
     assert.notEqual(id, null);
-    assert.deepEqual(prompts, ["Draft selection"]);
     assert.equal(templates.store.selected, id);
-    assert.ok(id !== null);
-    assert.equal(world.templates.get(id)?.name, "Wall");
-    assert.equal(world.templates.get(id)?.voxelCount, 2);
+    assert.deepEqual(dialogs, ["Draft selection"]);
+    assert.deepEqual(saved(), ["Wall 2"]);
   });
 
-  test("saves nothing when the name prompt is cancelled", async() => {
-    const { world, templates } = setup(mapAccess(), () => null);
+  test("saves no snapshot when the prompt is cancelled or template access is lost meanwhile", async() => {
+    const { access, answers, saved, saveSnapshot } = setup();
 
-    assert.equal(await templates.saveSnapshot(takeSnapshot(world), "Draft"), null);
-    assert.equal(world.templates.size, 0);
-  });
+    answers.name = () => null;
+    assert.equal(await saveSnapshot(), null);
 
-  test("saves nothing when template access is lost while the prompt is open", async() => {
-    const access = mapAccess();
-    const { world, templates } = setup(access, () => {
+    answers.name = () => {
       access.current = MAP_CAPABILITY_TABLE.none;
 
       return "Wall";
-    });
-
-    assert.equal(await templates.saveSnapshot(takeSnapshot(world), "Draft"), null);
-    assert.equal(world.templates.size, 0);
+    };
+    assert.equal(await saveSnapshot(), null);
+    assert.deepEqual(saved(), []);
   });
-});
 
-describe("MapTemplates.rename", () => {
-  test("trims the name and refuses a blank one", () => {
-    const { world, templates } = setup();
-    const id = templates.saveLayer("Draft");
-    assert.ok(id !== null);
+  test("trims a new name and refuses a blank one", () => {
+    const { templates, saved, saveDraft } = setup();
+    const id = saveDraft();
 
     assert.equal(templates.rename(id, "  "), false);
     assert.equal(templates.rename(id, " Wall "), true);
-    assert.equal(world.templates.get(id)?.name, "Wall");
-  });
-});
-
-describe("MapTemplates.remove", () => {
-  test("removes a template once confirmed and ignores an unknown one", async() => {
-    const { world } = setup();
-    const prompts: string[] = [];
-    const templates = new MapTemplates({
-      world,
-      editorMap: createEditorMap(world),
-      confirm: (options) => {
-        prompts.push(options.message);
-
-        return Promise.resolve(true);
-      },
-      access: mapAccess(),
-      log: new LogQueue()
-    });
-    const id = templates.saveLayer("Draft");
-    assert.ok(id !== null);
-
-    assert.equal(await templates.remove("missing"), false);
-    assert.equal(await templates.remove(id), true);
-    assert.equal(world.templates.size, 0);
-    assert.equal(prompts.length, 1);
+    assert.deepEqual(saved(), ["Wall 2"]);
   });
 
-  test("removes the draft of a template along with it", async() => {
-    const { world, templates } = setup();
-    const id = templates.saveLayer("Draft");
-    assert.ok(id !== null);
+  test("removes a known template and its draft once confirmed", async() => {
+    const { world, templates, answers, dialogs, saveDraft } = setup();
+    const id = saveDraft();
     const template = world.templates.get(id);
     assert.ok(template);
     TemplateDraft.open(world, template);
 
-    await templates.remove(id);
+    assert.equal(await templates.remove("missing"), false);
+    assert.deepEqual(dialogs, []);
+    answers.confirmed = false;
+    assert.equal(await templates.remove(id), false);
+    assert.equal(world.templates.size, 1);
 
-    assert.equal(TemplateDraft.find(world, id), null);
-    assert.deepEqual(
-      world.layers().map((layer) => layer.name),
-      ["Ground", "Draft"]
-    );
+    answers.confirmed = true;
+    assert.equal(await templates.remove(id), true);
+    assert.equal(world.templates.size, 0);
+    assert.deepEqual(layerNames(world), ["Ground", "Draft"]);
   });
-});
 
-describe("MapTemplates access", () => {
-  test("refuses every template write for a role that cannot write templates", async() => {
-    const { world, templates, prompts } = setup(mapAccess(MAP_CAPABILITY_TABLE.none));
-    const draftTemplate = world.templates.createFromLayer("Draft", { name: "Draft" });
-    assert.ok(draftTemplate);
-    const id = draftTemplate.id;
+  test("refuses every write to a role that cannot write templates", async() => {
+    const { world, templates, dialogs, saved, saveSnapshot } = setup(granted());
+    const id = world.templates.createFromLayer("Draft", { name: "Draft" })?.id ?? "";
 
     assert.equal(templates.editable, false);
     assert.equal(templates.saveLayer("Draft"), null);
-    assert.equal(await templates.saveSnapshot(takeSnapshot(world), "Draft"), null);
-    assert.deepEqual(prompts, []);
+    assert.equal(await saveSnapshot(), null);
     assert.equal(templates.rename(id, "Wall"), false);
     assert.equal(await templates.remove(id), false);
-    assert.deepEqual(Array.from(world.templates, (template) => template.name), ["Draft"]);
+    assert.deepEqual(dialogs, []);
+    assert.deepEqual(saved(), ["Draft 2"]);
   });
-});
 
-describe("MapTemplates reconcile", () => {
-  test("drops the selection of a template removed from the world", () => {
-    const { world, templates } = setup();
-    const kept = templates.saveLayer("Draft");
-    assert.ok(kept !== null);
-    const removed = templates.saveLayer("Draft");
-    assert.ok(removed !== null);
+  test("drops the selection of a template removed from the world, until disposed", () => {
+    const { world, templates, saveDraft } = setup();
+    const [first, second, third] = [saveDraft(), saveDraft(), saveDraft()];
+    templates.store.selected = second;
     const changes: Array<string | null> = [];
     templates.store.subscribe("selectionChange", (id) => changes.push(id));
 
-    world.templates.remove(kept);
-    assert.equal(templates.store.selected, removed);
-
-    world.templates.remove(removed);
+    world.templates.remove(first);
+    assert.equal(templates.store.selected, second);
+    world.templates.remove(second);
     assert.equal(templates.store.selected, null);
-    assert.deepEqual(changes, [null]);
-  });
 
-  test("stops reconciling once disposed", () => {
-    const { world, templates } = setup();
-    const id = templates.saveLayer("Draft");
-    assert.ok(id !== null);
+    templates.store.selected = third;
+    templates.store.selected = third;
+    assert.deepEqual(changes, [null, third]);
 
     templates.dispose();
-    world.templates.remove(id);
-
-    assert.equal(templates.store.selected, id);
+    world.templates.remove(third);
+    assert.equal(templates.store.selected, third);
   });
 });

@@ -6,218 +6,152 @@ import {
 } from "node:test";
 
 // Import Third-party Dependencies
-import {
-  KeyBindings,
-  type KeyCode
-} from "@jolly-pixel/controls";
-import {
-  VoxelTransform,
-  VoxelWorld
-} from "@jolly-pixel/voxel.renderer";
+import { VoxelTransform } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
-import {
-  createWorldHistory,
-  mapSteps
-} from "../../helpers/mapHistory.ts";
-import { MapPlacement } from "../../../src/features/placement/MapPlacement.ts";
 import { bindPlacementShortcuts } from "../../../src/features/placement/placementShortcuts.ts";
+import { clipboardShortcuts } from "../../../src/features/placement/clipboardShortcuts.ts";
 import type { HorizontalAxis } from "../../../src/scene/camera/EditorCamera.ts";
-import { SelectionStore } from "../../../src/state/index.ts";
-import { createEditorMap } from "../../helpers/editorMap.ts";
-import { mapAccess } from "../../helpers/mapAccess.ts";
-import { defaultKeyBindings } from "../../helpers/shortcuts.ts";
+import { PlacementSession } from "../../helpers/placement/PlacementSession.ts";
+import {
+  MOD,
+  ShortcutSession
+} from "../../helpers/shortcuts.ts";
+import { cell } from "../../helpers/voxels.ts";
 
 function setup(
   rightAxis: HorizontalAxis = "x"
 ) {
-  const keyboard = new KeyBindings();
-  const world = new VoxelWorld();
-  world.addLayer("Draft");
-  world.placeVoxelBulk("Draft", [
-    {
-      position: { x: 0, y: 0, z: 0 },
-      blockId: 1
-    }
-  ]);
-  const template = world.templates.createFromLayer("Draft", {
-    name: "House"
-  });
-  assert.ok(template);
-  const templateId = template.id;
-  const store = new MapPlacement({
-    world,
-    history: mapSteps(createWorldHistory(world)),
-    selection: new SelectionStore(),
-    editorMap: createEditorMap(world),
-    access: mapAccess()
-  });
-  let commits = 0;
+  const session = new PlacementSession();
+  const { placement } = session;
+  const keys = new ShortcutSession();
   const release = bindPlacementShortcuts({
-    keyboard,
-    keyBindings: defaultKeyBindings(),
-    placement: {
-      get placing() {
-        return store.placing;
-      },
-      turn: (transform) => store.turn(transform),
-      commit: () => {
-        commits++;
-
-        return store.cancel();
-      },
-      cancel: () => store.cancel()
-    },
+    keyboard: keys,
+    keyBindings: keys.settings,
+    placement,
     rightAxis: () => rightAxis
   });
 
-  function begin(): void {
-    store.placeTemplate(templateId, { x: 0, y: 0, z: 0 });
-  }
-
-  function press(
-    code: KeyCode,
-    init: KeyboardEventInit = {}
-  ): boolean {
-    return keyboard.dispatch(new KeyboardEvent("keydown", {
-      code,
-      key: code.startsWith("Key") ? code.slice(3).toLowerCase() : code,
-      cancelable: true,
-      ...init
-    }));
-  }
-
-  function transform(): VoxelTransform | undefined {
-    return store.current?.placement.transform;
-  }
-
   return {
-    keyboard,
-    store,
-    begin,
+    session,
+    placement,
+    keys,
     release,
-    press,
-    transform,
-    commits: () => commits
+    committed: () => session.layer("Ground").voxelCount > 0
   };
 }
 
 describe("PlacementShortcuts", () => {
   test("Enter and NumpadEnter commit the pending placement", () => {
-    const { store, begin, press, commits } = setup();
-    begin();
-    press("Enter");
-    begin();
-    press("NumpadEnter");
+    for (const code of ["Enter", "NumpadEnter"] as const) {
+      const { session, placement, keys, committed } = setup();
+      assert.equal(keys.press(code), false, code);
 
-    assert.equal(commits(), 2);
-    assert.equal(store.current, null);
+      session.placeHouse();
+      keys.press(code, { repeat: true });
+      keys.press(code, MOD);
+      assert.equal(committed(), false, code);
+
+      assert.equal(keys.press(code), true, code);
+      assert.equal(committed(), true, code);
+      assert.equal(placement.placing, false, code);
+    }
   });
 
   test("leaves Enter to a focused button", () => {
-    const { keyboard, store, begin, commits } = setup();
-    begin();
+    const { session, placement, keys } = setup();
+    session.placeHouse();
     const button = document.createElement("button");
-    document.body.append(button);
-    button.addEventListener("keydown", (event) => keyboard.dispatch(event));
+    button.addEventListener("keydown", (event) => keys.dispatch(event));
 
-    button.dispatchEvent(new KeyboardEvent("keydown", {
-      code: "Enter",
-      bubbles: true,
-      composed: true
-    }));
-    button.remove();
+    button.dispatchEvent(new KeyboardEvent("keydown", { code: "Enter" }));
 
-    assert.equal(commits(), 0);
-    assert.notEqual(store.current, null);
+    assert.equal(placement.placing, true);
   });
 
-  test("does nothing without a pending placement", () => {
-    const { store, press, commits } = setup();
-
-    press("Enter");
-
-    assert.equal(store.current, null);
-    assert.equal(commits(), 0);
-  });
-
-  test("ignores held keys and modifiers", () => {
-    const { store, begin, press, commits } = setup();
-    begin();
-
-    press("Enter", { repeat: true });
-    press("Enter", { ctrlKey: true });
-
-    assert.notEqual(store.current, null);
-    assert.equal(commits(), 0);
-  });
-
-  test("Escape cancels the pending placement before lower-priority bindings", () => {
-    const { keyboard, store, begin, press } = setup();
+  test("Escape and Q answer before lower-priority bindings, only while placing", () => {
+    const { session, placement, keys } = setup();
     const fallbacks: string[] = [];
-    keyboard.bind("Escape", () => {
+    keys.bind("Escape", () => {
       fallbacks.push("camera");
     });
-    begin();
+    keys.bind("KeyQ", () => {
+      fallbacks.push("brush");
+    });
+    session.placeHouse();
 
-    press("Escape");
-    assert.equal(store.current, null);
+    keys.press("KeyQ");
+    keys.press("Escape");
+    assert.equal(placement.placing, false);
     assert.deepEqual(fallbacks, []);
 
-    press("Escape");
-    assert.deepEqual(fallbacks, ["camera"]);
+    keys.press("KeyQ");
+    keys.press("Escape");
+    assert.equal(keys.press("KeyH"), false);
+    assert.deepEqual(fallbacks, ["brush", "camera"]);
   });
 
-  test("stops listening once disposed", () => {
-    const { store, begin, release, press, commits } = setup();
-    begin();
-
-    release();
-    press("Enter");
-    press("Escape");
-
-    assert.equal(commits(), 0);
-    assert.notEqual(store.current, null);
-  });
-});
-
-describe("PlacementShortcuts orientation", () => {
   test("Q and E turn the placement like the rotate buttons", () => {
-    const { begin, press, transform } = setup();
-    begin();
+    const { session, keys } = setup();
+    session.placeHouse();
 
-    press("KeyQ");
-    assert.equal(transform()?.rotation, 1);
+    keys.press("KeyQ");
+    assert.equal(session.current.placement.transform.rotation, 1);
 
-    press("KeyE");
-    press("KeyE");
-    assert.equal(transform()?.rotation, 3);
+    keys.press("KeyE");
+    keys.press("KeyE");
+    assert.equal(session.current.placement.transform.rotation, 3);
   });
 
   test("V mirrors along Y and H along the camera's right axis", () => {
-    const { begin, press, transform } = setup("z");
-    begin();
+    const { session, keys } = setup("z");
+    session.placeHouse();
 
-    press("KeyV");
-    press("KeyH");
+    keys.press("KeyV");
+    keys.press("KeyH");
 
-    const expected = new VoxelTransform({ flipY: true })
-      .followedBy(new VoxelTransform({ flipZ: true }));
-    assert.ok(transform()?.equals(expected));
+    assert.ok(session.current.placement.transform.equals(
+      new VoxelTransform({ flipY: true }).followedBy(new VoxelTransform({ flipZ: true }))
+    ));
   });
 
-  test("takes Q before lower-priority bindings, and passes it on without a placement", () => {
-    const { keyboard, begin, press } = setup();
-    const fallbacks: string[] = [];
-    keyboard.bind("KeyQ", () => {
-      fallbacks.push("brush");
-    });
+  test("stops listening once disposed", () => {
+    const { session, placement, keys, release } = setup();
+    session.placeHouse();
 
-    assert.equal(press("KeyH"), false);
-    press("KeyQ");
-    begin();
-    press("KeyQ");
+    release();
+    keys.press("Enter");
+    keys.press("Escape");
+    keys.press("KeyQ");
 
-    assert.deepEqual(fallbacks, ["brush"]);
+    assert.equal(placement.placing, true);
+    assert.equal(session.current.placement.transform, VoxelTransform.Identity);
+  });
+});
+
+describe("ClipboardShortcuts", () => {
+  test("Mod+C and Mod+V answer only with something floating or copied", () => {
+    const session = new PlacementSession();
+    const { placement } = session;
+    const keys = new ShortcutSession();
+    keys.settings.bind(keys, clipboardShortcuts({
+      placement,
+      aimPoint: () => cell(4, 1, -2)
+    }));
+
+    assert.equal(keys.press("KeyC", MOD), false);
+    assert.equal(keys.press("KeyV", MOD), false);
+
+    session.placeHouse();
+    keys.press("KeyC");
+    assert.equal(placement.clipboard.content, null);
+    assert.equal(keys.press("KeyC", MOD), true);
+
+    keys.press("KeyV");
+    keys.press("KeyV", { ...MOD, shiftKey: true });
+    assert.equal(session.current.kind, "template");
+    assert.equal(keys.press("KeyV", MOD), true);
+    assert.equal(session.current.kind, "copy");
+    assert.deepEqual(session.current.placement.position, cell(4, 1, -2));
   });
 });

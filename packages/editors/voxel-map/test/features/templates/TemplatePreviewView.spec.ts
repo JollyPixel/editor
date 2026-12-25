@@ -10,66 +10,30 @@ import { VoxelWorld } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
 import { resolveTemplatePreview } from "../../../src/features/templates/TemplatePreviewView.ts";
-
-function worldWithTemplate() {
-  const world = new VoxelWorld();
-  world.addLayer("Draft");
-  world.placeVoxelBulk("Draft", [
-    {
-      position: { x: 0, y: 0, z: 0 },
-      blockId: 1
-    }
-  ]);
-  const template = world.templates.createFromLayer("Draft", {
-    name: "House"
-  });
-  assert.ok(template);
-
-  return {
-    world,
-    template
-  };
-}
+import { createWorld } from "../../helpers/voxels.ts";
 
 describe("resolveTemplatePreview", () => {
-  test("hides the preview while the world has no template", () => {
-    const world = new VoxelWorld();
+  test("shows the selected template, an empty or disabled well, or nothing without templates", () => {
+    const { templates } = createWorld({ Draft: { "0,0,0": 1 } });
+    const template = templates.createFromLayer("Draft", { name: "House" });
+    assert.ok(template);
+    const without = new VoxelWorld().templates;
 
     assert.deepEqual(
-      resolveTemplatePreview(world.templates, "template_0", "enabled"),
-      { kind: "hidden" }
-    );
-  });
-
-  test("shows an empty well until an existing template is selected", () => {
-    const { world } = worldWithTemplate();
-
-    assert.deepEqual(resolveTemplatePreview(world.templates, null, "enabled"), { kind: "empty" });
-    assert.deepEqual(resolveTemplatePreview(world.templates, "removed", "enabled"), { kind: "empty" });
-  });
-
-  test("shows the selected template", () => {
-    const { world, template } = worldWithTemplate();
-
-    assert.deepEqual(
-      resolveTemplatePreview(world.templates, template.id, "enabled"),
+      resolveTemplatePreview(templates, template.id, "enabled"),
       {
         kind: "template",
         template
       }
     );
-  });
-
-  test("shows a disabled well only while templates exist", () => {
-    const { world, template } = worldWithTemplate();
-
-    assert.deepEqual(
-      resolveTemplatePreview(world.templates, template.id, "disabled"),
-      { kind: "disabled" }
-    );
-    assert.deepEqual(
-      resolveTemplatePreview(new VoxelWorld().templates, null, "disabled"),
-      { kind: "hidden" }
-    );
+    for (const [list, id, mode, kind] of [
+      [templates, null, "enabled", "empty"],
+      [templates, "removed", "enabled", "empty"],
+      [templates, template.id, "disabled", "disabled"],
+      [without, template.id, "enabled", "hidden"],
+      [without, null, "disabled", "hidden"]
+    ] as const) {
+      assert.deepEqual(resolveTemplatePreview(list, id, mode), { kind }, `${id} ${mode}`);
+    }
   });
 });

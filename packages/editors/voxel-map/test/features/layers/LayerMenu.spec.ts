@@ -1,176 +1,115 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
-
-// Import Third-party Dependencies
-import { VoxelWorld } from "@jolly-pixel/voxel.renderer";
-import { Grants } from "@jolly-pixel/network/client";
+import {
+  describe,
+  test
+} from "node:test";
 
 // Import Internal Dependencies
 import { LayerMenu } from "../../../src/features/layers/LayerMenu.ts";
-import { MapLayers } from "../../../src/features/layers/MapLayers.ts";
 import type { MapCapability } from "../../../src/access/MapAccess.ts";
+import type { LayerRef } from "../../../src/state/index.ts";
 import {
-  EditContext,
-  ObjectLayerRef,
-  ObjectRef,
-  SelectionStore,
-  VoxelLayerRef,
-  type LayerRef
-} from "../../../src/state/index.ts";
-import { createEditorMap } from "../../helpers/editorMap.ts";
-import { mapAccess } from "../../helpers/mapAccess.ts";
+  createLayeredWorld,
+  DOOR,
+  granted,
+  setupLayers,
+  SPAWNS,
+  TRIGGERS,
+  voxelRef
+} from "../../helpers/mapLayers.ts";
 import { choices } from "../../helpers/menus.ts";
+import { fillLayer } from "../../helpers/voxels.ts";
 
 // CONSTANTS
-const kPoint = { x: 0, y: 0 };
+const kPoint = {
+  x: 0,
+  y: 0
+};
 const kFull: MapCapability[] = ["layers", "objects", "templates"];
-
-function makeWorld(): VoxelWorld {
-  const world = new VoxelWorld(4);
-  world.addLayer("Ground");
-  world.addLayer("Deco");
-  world.placeVoxel("Ground", { position: { x: 0, y: 0, z: 0 }, blockId: 1 });
-  world.objectLayers.add("Triggers");
-  world.objectLayers.add("Spawns");
-  world.objectLayers.addObject("Triggers", {
-    id: "door",
-    name: "Door",
-    visible: true,
-    x: 0,
-    y: 0,
-    z: 0
-  });
-
-  return world;
-}
+const kPainted = voxelRef("A");
+const kLocal = ["show-only", "show-all"];
 
 function open(
   ref: LayerRef,
-  capabilities: MapCapability[] = kFull,
-  world = makeWorld()
+  capabilities = kFull,
+  locked = false
 ) {
+  const world = createLayeredWorld();
+  world.removeLayer("C");
+  fillLayer(world, "A", { "0,0,0": 1 });
+  DOOR.update(world, { locked });
+  const { layers, access } = setupLayers(world, granted(...capabilities));
+
   const ran: string[] = [];
-  const access = mapAccess(new Grants<MapCapability>(capabilities));
   const menu = new LayerMenu({
     world,
-    layers: new MapLayers({
-      world,
-      editContext: new EditContext(),
-      selection: new SelectionStore(),
-      editorMap: createEditorMap(world),
-      access
-    }),
+    layers,
     templatesEditable: access.current.has("templates"),
     commands: {
-      run: (_ref, command) => {
-        ran.push(command);
-      },
-      runRoot: (command) => {
-        ran.push(command);
-      },
-      mergeInto: (_ref, target) => {
+      run: (_ref, command) => void ran.push(command),
+      runRoot: (command) => void ran.push(command),
+      mergeInto: async(_ref, target) => {
         ran.push(`merge ${target}`);
-
-        return Promise.resolve();
       },
-      moveTo: (_ref, objectLayer) => {
-        ran.push(`move ${objectLayer}`);
-      }
+      moveTo: (_ref, objectLayer) => ran.push(`move ${objectLayer}`)
     }
   });
-  const session = menu.session(ref);
 
-  return { menu, session, ran, world };
+  return {
+    menu,
+    session: menu.session(ref),
+    ran,
+    world
+  };
 }
 
 describe("LayerMenu", () => {
-  test("offers framing, duplication, merging and templates on a painted voxel layer", () => {
-    assert.deepEqual(choices(open(new VoxelLayerRef("Ground")).session.items), [
-      "frame",
-      "duplicate",
-      "merge:Deco",
-      "save-template",
-      "show-only",
-      "show-all",
-      "delete"
-    ]);
-  });
+  test("offers what each entry supports and the role may do", () => {
+    const cases: [string, Parameters<typeof open>, string[]][] = [
+      [
+        "a painted voxel layer",
+        [kPainted],
+        ["frame", "duplicate", "merge:B", "save-template", ...kLocal, "delete"]
+      ],
+      ["an empty voxel layer", [voxelRef("B")], ["duplicate", "merge:A", ...kLocal, "delete"]],
+      [
+        "an object",
+        [DOOR],
+        ["frame", "rename", "duplicate", "move:Spawns", "lock", ...kLocal, "delete"]
+      ],
+      [
+        "a locked object",
+        [DOOR, kFull, true],
+        ["frame", "rename", "duplicate", "move:Spawns", "unlock", ...kLocal, "delete"]
+      ],
+      ["an object layer", [TRIGGERS], ["frame", "add-object", ...kLocal, "delete"]],
+      ["an empty object layer", [SPAWNS], ["add-object", ...kLocal, "delete"]],
+      ["a voxel layer without its grant", [kPainted, ["objects"]], ["frame", ...kLocal]],
+      ["an object layer without objects", [TRIGGERS, ["layers"]], ["frame", ...kLocal, "delete"]]
+    ];
 
-  test("cannot frame or template an empty voxel layer", () => {
-    const offered = choices(open(new VoxelLayerRef("Deco")).session.items);
-
-    assert.equal(offered.includes("frame"), false);
-    assert.equal(offered.includes("save-template"), false);
-  });
-
-  test("moves an object to another object layer and locks it", () => {
-    assert.deepEqual(choices(open(new ObjectRef("Triggers", "door")).session.items), [
-      "frame",
-      "rename",
-      "duplicate",
-      "move:Spawns",
-      "lock",
-      "show-only",
-      "show-all",
-      "delete"
-    ]);
-  });
-
-  test("offers to unlock a locked object", () => {
-    const world = makeWorld();
-    world.objectLayers.updateObject("Triggers", "door", { locked: true });
-
-    const offered = choices(open(new ObjectRef("Triggers", "door"), kFull, world).session.items);
-
-    assert.ok(offered.includes("unlock"));
-    assert.equal(offered.includes("lock"), false);
-  });
-
-  test("adds objects to an object layer and frames only one that holds some", () => {
-    assert.deepEqual(choices(open(new ObjectLayerRef("Triggers")).session.items), [
-      "frame",
-      "add-object",
-      "show-only",
-      "show-all",
-      "delete"
-    ]);
-    assert.equal(
-      choices(open(new ObjectLayerRef("Spawns")).session.items).includes("frame"),
-      false
-    );
-  });
-
-  test("leaves only the local actions to a role without the matching grant", () => {
-    assert.deepEqual(choices(open(new VoxelLayerRef("Ground"), ["objects"]).session.items), [
-      "frame",
-      "show-only",
-      "show-all"
-    ]);
-    assert.deepEqual(choices(open(new ObjectLayerRef("Triggers"), ["layers"]).session.items), [
-      "frame",
-      "show-only",
-      "show-all",
-      "delete"
-    ]);
+    for (const [title, options, expected] of cases) {
+      assert.deepEqual(choices(open(...options).session.items), expected, title);
+    }
   });
 
   test("routes merge and move choices to their targets", async() => {
-    const voxel = open(new VoxelLayerRef("Ground"));
-    const object = open(new ObjectRef("Triggers", "door"));
+    const voxel = open(kPainted);
+    const object = open(DOOR);
 
-    await voxel.session.run("merge:Deco", kPoint);
+    await voxel.session.run("merge:B", kPoint);
     await voxel.session.run("save-template", kPoint);
     await object.session.run("move:Spawns", kPoint);
-    await object.session.run("merge:Deco", kPoint);
+    await object.session.run("merge:B", kPoint);
 
-    assert.deepEqual(voxel.ran, ["merge Deco", "save-template"]);
+    assert.deepEqual(voxel.ran, ["merge B", "save-template"]);
     assert.deepEqual(object.ran, ["move Spawns"]);
   });
 
   test("runs nothing once another peer removed the row", async() => {
-    const { session, ran, world } = open(new VoxelLayerRef("Ground"));
-    world.removeLayer("Ground");
+    const { session, ran, world } = open(kPainted);
+    world.removeLayer("A");
 
     await session.run("delete", kPoint);
 
@@ -178,15 +117,14 @@ describe("LayerMenu", () => {
   });
 
   test("adds a layer from the empty area only with the layers grant", async() => {
-    assert.deepEqual(choices(open(new VoxelLayerRef("Ground")).menu.rootSession().items), [
-      "add-layer",
-      "show-all"
-    ]);
-    const { menu, ran } = open(new VoxelLayerRef("Ground"), ["objects"]);
-    const readOnly = menu.rootSession();
-    await readOnly.run("add-layer", kPoint);
-    await readOnly.run("show-all", kPoint);
+    assert.deepEqual(
+      choices(open(kPainted).menu.rootSession().items),
+      ["add-layer", "show-all"]
+    );
 
+    const { menu, ran } = open(kPainted, ["objects"]);
+    await menu.rootSession().run("add-layer", kPoint);
+    await menu.rootSession().run("show-all", kPoint);
     assert.deepEqual(ran, ["show-all"]);
   });
 });

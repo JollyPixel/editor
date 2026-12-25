@@ -10,19 +10,14 @@ import {
   BrushFootprint,
   type BrushFootprintOptions
 } from "../../../../src/features/painting/model/BrushFootprint.ts";
-
-// CONSTANTS
-const kOrigin = {
-  x: 0,
-  y: 0,
-  z: 0
-};
+import { CellFace } from "../../../../src/features/painting/model/CellFace.ts";
+import { cell } from "../../../helpers/voxels.ts";
 
 function footprint(
   patch: Partial<BrushFootprintOptions> = {}
 ): BrushFootprint {
   return new BrushFootprint({
-    position: kOrigin,
+    position: cell(0, 0, 0),
     size: 1,
     pattern: "square",
     ...patch
@@ -30,96 +25,128 @@ function footprint(
 }
 
 function listKeys(
-  cells: Iterable<{ x: number; y: number; z: number; }>
+  area: BrushFootprint
 ): string[] {
-  return [...cells].map((cell) => `${cell.x},${cell.y},${cell.z}`).sort();
+  return area.cells().map(({ x, y, z }) => `${x},${y},${z}`).sort();
 }
 
-describe("BrushFootprint.measureBounds", () => {
+describe("BrushFootprint cells", () => {
   test("centers X and Z on the aimed cell and stays one layer thick", () => {
-    assert.deepStrictEqual(
-      footprint({ position: { x: 4, y: 2, z: -1 }, size: 3 }).bounds,
-      {
-        min: { x: 3, y: 2, z: -2 },
-        span: { x: 3, y: 1, z: 3 }
-      }
+    assert.deepEqual(footprint({ position: cell(4, 2, -1), size: 3 }).bounds, {
+      min: cell(3, 2, -2),
+      span: cell(3, 1, 3)
+    });
+  });
+
+  test("a square fills its bounds, leaning towards negative X and Z when even", () => {
+    assert.deepEqual(listKeys(footprint()), ["0,0,0"]);
+    assert.deepEqual(
+      listKeys(footprint({ size: 2 })),
+      ["-1,0,-1", "-1,0,0", "0,0,-1", "0,0,0"]
+    );
+    assert.equal(footprint({ size: 4 }).cells().length, 16);
+  });
+
+  test("a circle matches the square up to a size of 3, then drops the corners", () => {
+    for (const size of [1, 2, 3]) {
+      assert.deepEqual(
+        listKeys(footprint({ size, pattern: "circle" })),
+        listKeys(footprint({ size }))
+      );
+    }
+
+    const corners = ["-2,0,-2", "-2,0,1", "1,0,-2", "1,0,1"];
+    assert.deepEqual(
+      listKeys(footprint({ size: 4, pattern: "circle" })),
+      listKeys(footprint({ size: 4 })).filter((key) => !corners.includes(key))
     );
   });
-});
 
-describe("BrushFootprint.affectedCells", () => {
-  test("a size of 1 covers the aimed cell with every pattern", () => {
-    for (const pattern of ["square", "circle"] as const) {
-      assert.deepStrictEqual(footprint({ pattern }).cells(), [kOrigin]);
+  test("an even circle is symmetric around its center", () => {
+    const area = footprint({ size: 8, pattern: "circle" });
+    const keys = new Set(listKeys(area));
+
+    for (const { x, z } of area.cells()) {
+      assert.ok(keys.has(`${-x - 1},0,${z}`));
+      assert.ok(keys.has(`${x},0,${-z - 1}`));
     }
   });
 
-  test("a square fills its bounds", () => {
-    assert.strictEqual(footprint({ size: 4 }).cells().length, 16);
-  });
+  test("overlaps itself, but nothing apart on Y or Z, nor a missing footprint", () => {
+    const wide = footprint({ position: cell(0, 0, 2), size: 3 });
 
-  test("an even square leans towards the negative side of X and Z", () => {
-    assert.deepStrictEqual(
-      listKeys(footprint({ size: 2 }).cells()),
-      ["-1,0,-1", "-1,0,0", "0,0,-1", "0,0,0"]
-    );
+    assert.equal(footprint().overlaps(footprint()), true);
+    assert.equal(footprint().overlaps(null), false);
+    assert.equal(footprint().overlaps(footprint({ position: cell(0, 1, 0) })), false);
+    assert.equal(footprint().overlaps(wide), false);
+    assert.equal(footprint().overlaps(wide.movedTo(cell(0, 0, 1))), true);
   });
+});
 
-  test("a circle matches the square up to a size of 3", () => {
-    for (const size of [1, 2, 3]) {
-      assert.deepStrictEqual(
-        listKeys(footprint({ size, pattern: "circle" }).cells()),
-        listKeys(footprint({ size }).cells())
+describe("BrushFootprint payload", () => {
+  const base = {
+    position: cell(1, 2, 3),
+    size: 2
+  };
+
+  test("reads a cursor, falling back on unknown fields and flooring its size", () => {
+    const square = {
+      ...base,
+      pattern: "square"
+    };
+    const cases: [object, object][] = [
+      [{ ...base, pattern: "circle" }, { ...base, pattern: "circle" }],
+      [{ ...base, face: "-z" }, { ...square, face: "-z" }],
+      [{ ...base, size: 2.7 }, square],
+      [{ ...base, axis: "xyz", anchor: "top" }, square],
+      [{ ...base, pattern: 3 }, square],
+      [{ ...base, pattern: "rectangle" }, square],
+      [{ ...base, face: "up" }, square],
+      [{ ...base, face: "+w" }, square],
+      [{ ...base, face: null }, square]
+    ];
+
+    for (const [payload, expected] of cases) {
+      assert.deepEqual(
+        BrushFootprint.parse(payload)?.toJSON(),
+        expected,
+        JSON.stringify(payload)
       );
     }
   });
 
-  test("a circle drops the corners of a size 4 disc", () => {
-    const cells = listKeys(footprint({ size: 4, pattern: "circle" }).cells());
-
-    assert.strictEqual(cells.length, 12);
-    assert.ok(!cells.includes("-2,0,-2"));
-    assert.ok(!cells.includes("1,0,1"));
-    assert.ok(cells.includes("-1,0,-1"));
-  });
-
-  test("an even circle is symmetric around its center", () => {
-    const cells = footprint({ size: 8, pattern: "circle" }).cells();
-    const keys = new Set(listKeys(cells));
-
-    for (const cell of cells) {
-      assert.ok(keys.has(`${-cell.x - 1},0,${cell.z}`));
-      assert.ok(keys.has(`${cell.x},0,${-cell.z - 1}`));
+  test("rejects anything that is not a cursor", () => {
+    for (const payload of [
+      null,
+      undefined,
+      42,
+      {},
+      { ...base, position: { x: 0, y: 0 } },
+      { ...base, position: { x: 0, y: 0, z: "3" } },
+      { ...base, size: 0 },
+      { ...base, size: Number.NaN },
+      { position: base.position }
+    ]) {
+      assert.equal(BrushFootprint.parse(payload), null, JSON.stringify(payload));
     }
   });
-});
 
-describe("BrushFootprint.overlaps", () => {
-  test("never overlaps a missing footprint", () => {
-    assert.strictEqual(footprint().overlaps(null), false);
-  });
+  test("equals its own JSON, but no footprint differing in one field", () => {
+    const aimed = footprint({ face: CellFace.NegZ });
 
-  test("a footprint overlaps itself", () => {
-    assert.strictEqual(footprint().overlaps(footprint()), true);
-  });
-
-  test("flat footprints one level apart do not overlap", () => {
-    assert.strictEqual(
-      footprint().overlaps(footprint({ position: { x: 0, y: 1, z: 0 } })),
-      false
-    );
-  });
-
-  test("stops overlapping once the footprints part on Z", () => {
-    const wide = footprint({
-      position: { x: 0, y: 0, z: 2 },
-      size: 3
-    });
-
-    assert.strictEqual(footprint().overlaps(wide), false);
-    assert.strictEqual(
-      footprint().overlaps(wide.movedTo({ x: 0, y: 0, z: 1 })),
-      true
-    );
+    assert.ok(aimed.equals(BrushFootprint.parse(JSON.parse(JSON.stringify(aimed)))));
+    for (const patch of [
+      { face: CellFace.PosY },
+      { face: undefined },
+      { size: 3 },
+      { pattern: "circle" },
+      { position: cell(0, 0, 1) }
+    ] as const) {
+      assert.ok(
+        !aimed.equals(footprint({ face: CellFace.NegZ, ...patch })),
+        JSON.stringify(patch)
+      );
+    }
+    assert.ok(!aimed.equals(null));
   });
 });

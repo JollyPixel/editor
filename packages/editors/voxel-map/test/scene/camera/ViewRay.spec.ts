@@ -1,192 +1,107 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import {
+  describe,
+  test
+} from "node:test";
 
 // Import Third-party Dependencies
 import * as THREE from "three";
 
 // Import Internal Dependencies
-import { ViewRay } from "../../../src/scene/camera/ViewRay.ts";
+import {
+  ViewRay,
+  type ViewFocusOptions
+} from "../../../src/scene/camera/ViewRay.ts";
+import { cell } from "../../helpers/voxels.ts";
 
-function createCamera(
-  position: THREE.Vector3Like,
-  target: THREE.Vector3Like
-): THREE.PerspectiveCamera {
+type Point = [x: number, y: number, z: number];
+
+function aim(
+  position: Point,
+  target: Point = [position[0], 0, position[2]],
+  groundPlaneSize?: number
+): ViewRay {
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000);
-  camera.position.set(position.x, position.y, position.z);
-  camera.lookAt(target.x, target.y, target.z);
+  camera.position.set(...position);
+  camera.lookAt(...target);
   camera.updateMatrixWorld(true);
 
-  return camera;
+  return new ViewRay({
+    camera,
+    groundPlaneSize
+  });
 }
 
 function createBlock(
-  position: THREE.Vector3Like
+  x: number,
+  y: number,
+  z: number
 ): THREE.Object3D {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1));
-  mesh.position.set(
-    position.x + 0.5,
-    position.y + 0.5,
-    position.z + 0.5
-  );
+  mesh.position.set(x + 0.5, y + 0.5, z + 0.5);
+  mesh.updateMatrixWorld(true);
 
-  const root = new THREE.Group();
-  root.add(mesh);
-  root.updateMatrixWorld(true);
-
-  return root;
+  return new THREE.Group().add(mesh);
 }
 
 describe("ViewRay.cast", () => {
-  test("reports the solid met under the screen center", () => {
-    const camera = createCamera(
-      { x: 0.5, y: 10, z: 0.5 },
-      { x: 0.5, y: 0, z: 0.5 }
-    );
+  test("reports the solid met under the screen center, else the ground plane", () => {
+    const viewRay = aim([0.5, 10, 0.5]);
 
-    const hit = new ViewRay({ camera }).cast(createBlock({ x: 0, y: 0, z: 0 }));
+    const solid = viewRay.cast(createBlock(0, 0, 0));
+    assert.equal(solid?.ground, false);
+    assert.ok(Math.abs(solid.point.y - 1) < 1e-6);
+    assert.ok(Math.abs(solid.distance - 9) < 1e-6);
 
-    assert.ok(hit);
-    assert.equal(hit.ground, false);
-    assert.ok(Math.abs(hit.point.y - 1) < 1e-6);
-    assert.ok(Math.abs(hit.distance - 9) < 1e-6);
+    const ground = viewRay.cast(new THREE.Group());
+    assert.equal(ground?.ground, true);
+    assert.equal(ground.point.y, 0);
+    assert.deepEqual(ground.normal.toArray(), [0, 1, 0]);
   });
 
-  test("falls back to the ground plane when no solid is met", () => {
-    const camera = createCamera(
-      { x: 0.5, y: 10, z: 0.5 },
-      { x: 0.5, y: 0, z: 0.5 }
-    );
-
-    const hit = new ViewRay({ camera }).cast(new THREE.Group());
-
-    assert.ok(hit);
-    assert.equal(hit.ground, true);
-    assert.equal(hit.point.y, 0);
-    assert.deepEqual(hit.normal.toArray(), [0, 1, 0]);
-  });
-
-  test("returns null past the bounds of the ground plane", () => {
-    const camera = createCamera(
-      { x: 0, y: 10, z: 0 },
-      { x: 40, y: 0, z: 0 }
-    );
-
-    const viewRay = new ViewRay({
-      camera,
-      groundPlaneSize: 10
-    });
-
-    assert.equal(viewRay.cast(null), null);
-  });
-
-  test("returns null when the ray leaves the world", () => {
-    const camera = createCamera(
-      { x: 0, y: 10, z: 0 },
-      { x: 0, y: 20, z: 0 }
-    );
-
-    assert.equal(new ViewRay({ camera }).cast(null), null);
+  test("returns null past the ground plane, or when the ray leaves the world", () => {
+    assert.equal(aim([0, 10, 0], [40, 0, 0], 10).cast(null), null);
+    assert.equal(aim([0, 10, 0], [0, 20, 0]).cast(null), null);
   });
 });
 
 describe("ViewRay.focusPoint", () => {
-  test("lands on top of the solid the camera is aimed at", () => {
-    const camera = createCamera(
-      { x: 3.5, y: 10, z: 4.5 },
-      { x: 3.5, y: 0, z: 4.5 }
-    );
+  test("lands on the cell the camera is aimed at, kept in range along the ray", () => {
+    const cases: [string, ViewRay, THREE.Object3D | null, ViewFocusOptions, Point][] = [
+      ["on top of a solid", aim([3.5, 10, 4.5]), createBlock(3, 0, 4), {}, [3, 1, 4]],
+      ["on the ground", aim([6.5, 10, 2.5]), new THREE.Group(), {}, [6, 0, 2]],
+      ["on the ground, far from the origin", aim([64.5, 18, -32.5]), null, {}, [64, 0, -33]],
+      ["beyond maxDistance", aim([0.5, 200, 0.5]), null, { maxDistance: 64 }, [0, 136, 0]],
+      [
+        "ahead when nothing is hit",
+        aim([0.5, 4, 0.5], [0.5, 4, -10]),
+        null,
+        { fallbackDistance: 12 },
+        [0, 4, -12]
+      ]
+    ];
 
-    const focus = new ViewRay({ camera }).focusPoint(
-      createBlock({ x: 3, y: 0, z: 4 })
-    );
-
-    assert.deepEqual(focus, { x: 3, y: 1, z: 4 });
-  });
-
-  test("lands on the ground cell the camera is aimed at", () => {
-    const camera = createCamera(
-      { x: 6.5, y: 10, z: 2.5 },
-      { x: 6.5, y: 0, z: 2.5 }
-    );
-
-    const focus = new ViewRay({ camera }).focusPoint(new THREE.Group());
-
-    assert.deepEqual(focus, { x: 6, y: 0, z: 2 });
-  });
-
-  test("pulls a hit beyond maxDistance back along the ray", () => {
-    const camera = createCamera(
-      { x: 0.5, y: 200, z: 0.5 },
-      { x: 0.5, y: 0, z: 0.5 }
-    );
-
-    const focus = new ViewRay({ camera }).focusPoint(null, { maxDistance: 64 });
-
-    assert.deepEqual(focus, { x: 0, y: 136, z: 0 });
-  });
-
-  test("stays ahead of the camera when the ray hits nothing", () => {
-    const camera = createCamera(
-      { x: 0.5, y: 4, z: 0.5 },
-      { x: 0.5, y: 4, z: -10 }
-    );
-
-    const focus = new ViewRay({ camera }).focusPoint(null, {
-      fallbackDistance: 12
-    });
-
-    assert.deepEqual(focus, { x: 0, y: 4, z: -12 });
-  });
-
-  test("never resolves to the origin while the camera is elsewhere", () => {
-    const camera = createCamera(
-      { x: 64.5, y: 18, z: -32.5 },
-      { x: 64.5, y: 0, z: -32.5 }
-    );
-
-    const focus = new ViewRay({ camera }).focusPoint(new THREE.Group());
-
-    assert.deepEqual(focus, { x: 64, y: 0, z: -33 });
+    for (const [title, viewRay, solid, options, expected] of cases) {
+      assert.deepEqual(viewRay.focusPoint(solid, options), cell(...expected), title);
+    }
   });
 });
 
 describe("ViewRay.pivotPoint", () => {
-  test("lands inside the solid the pointer is aimed at", () => {
-    const camera = createCamera(
-      { x: 3.5, y: 10, z: 4.5 },
-      { x: 3.5, y: 0, z: 4.5 }
-    );
-
-    const pivot = new ViewRay({ camera }).pivotPoint(
-      createBlock({ x: 3, y: 0, z: 4 })
-    );
-
-    assert.deepEqual(pivot, { x: 3.5, y: 0.5, z: 4.5 });
-  });
-
-  test("lands on the ground cell the pointer is aimed at", () => {
-    const camera = createCamera(
-      { x: 6.5, y: 10, z: 2.5 },
-      { x: 6.5, y: 0, z: 2.5 }
-    );
-
-    const pivot = new ViewRay({ camera }).pivotPoint(new THREE.Group());
-
-    assert.deepEqual(pivot, { x: 6.5, y: 0.5, z: 2.5 });
-  });
-
-  test("falls back along the ray past maxDistance", () => {
-    const camera = createCamera(
-      { x: 0.5, y: 200, z: 0.5 },
-      { x: 0.5, y: 0, z: 0.5 }
-    );
-
-    const pivot = new ViewRay({ camera }).pivotPoint(null, {
+  test("lands inside the cell the pointer is aimed at, or along the ray past maxDistance", () => {
+    const far = {
       maxDistance: 32,
       fallbackDistance: 24
-    });
+    };
+    const cases: [string, Point, THREE.Object3D | null, ViewFocusOptions, Point][] = [
+      ["in a solid", [3.5, 10, 4.5], createBlock(3, 0, 4), {}, [3.5, 0.5, 4.5]],
+      ["on the ground", [6.5, 10, 2.5], new THREE.Group(), {}, [6.5, 0.5, 2.5]],
+      ["past maxDistance", [0.5, 200, 0.5], null, far, [0.5, 176.5, 0.5]]
+    ];
 
-    assert.deepEqual(pivot, { x: 0.5, y: 176.5, z: 0.5 });
+    for (const [title, position, solid, options, expected] of cases) {
+      assert.deepEqual(aim(position).pivotPoint(solid, options), cell(...expected), title);
+    }
   });
 });

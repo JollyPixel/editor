@@ -1,131 +1,93 @@
 // Import Node.js Dependencies
-import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate } from "node:timers/promises";
+import {
+  describe,
+  it
+} from "node:test";
 
 // Import Third-party Dependencies
-import type * as THREE from "three";
 import { Emitter } from "@openally/emitt";
 import type { ResolvedBlockDefinition } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
 import { BlockLibraryPreviews } from "../../../../src/features/blocks/library/BlockLibraryPreviews.ts";
-import type { ThumbnailStore } from "../../../../src/features/blocks/library/thumbnails/BlockThumbnails.ts";
 import type { EditorMapEvents } from "../../../../src/map/EditorMap.ts";
 import {
-  createBlock,
-  texturedSources
+  AtlasFixture,
+  createBlock
 } from "../../../helpers/blockSources.ts";
+import {
+  FakeStore,
+  until
+} from "../../../helpers/thumbnails.ts";
+
+// CONSTANTS
+const kBlocks = [createBlock({ id: 1 }), createBlock({ id: 2 })];
 
 class FakeEditorMap extends Emitter<EditorMapEvents> {
-  ready = false;
-  blocks: ResolvedBlockDefinition[] = [];
-}
+  ready: boolean;
+  blocks: ResolvedBlockDefinition[] = kBlocks;
 
-class FakeStore implements ThumbnailStore {
-  readonly reads: string[][] = [];
-
-  async read(
-    keys: readonly string[]
-  ): Promise<Map<string, Blob>> {
-    this.reads.push([...keys]);
-
-    return new Map();
-  }
-
-  async write(): Promise<void> {
-    return void 0;
+  constructor(
+    ready: boolean
+  ) {
+    super();
+    this.ready = ready;
   }
 }
 
-function setup() {
-  const editorMap = new FakeEditorMap();
-  const prepared: THREE.Mesh[][] = [];
+function setup(
+  ready: boolean
+) {
+  const editorMap = new FakeEditorMap(ready);
+  const prepared: number[] = [];
   const store = new FakeStore();
-  function open(): BlockLibraryPreviews {
-    return new BlockLibraryPreviews({
-      sources: texturedSources(),
-      editorMap,
-      stage: {
-        prepare: (meshes) => {
-          prepared.push([...meshes]);
+  const previews = new BlockLibraryPreviews({
+    sources: new AtlasFixture().sources,
+    editorMap,
+    stage: {
+      prepare: (meshes) => {
+        prepared.push([...meshes].length);
 
-          return false;
-        }
-      },
-      store
-    });
-  }
+        return false;
+      }
+    },
+    store
+  });
 
   return {
     editorMap,
     prepared,
     store,
-    open
+    previews,
+    ids: () => Array.from(previews.meshes.entries(), ({ block }) => block.id)
   };
 }
 
-async function until(
-  condition: () => boolean
-): Promise<void> {
-  while (!condition()) {
-    await setImmediate();
-  }
-}
-
-function ids(
-  previews: BlockLibraryPreviews
-): number[] {
-  return Array.from(previews.meshes.entries(), (entry) => entry.block.id);
-}
-
 describe("BlockLibraryPreviews", () => {
-  it("builds, compiles and preloads the previews of a loaded map at once", async() => {
-    const { editorMap, prepared, store, open } = setup();
-    editorMap.ready = true;
-    editorMap.blocks = [createBlock({ id: 1 }), createBlock({ id: 2 })];
+  it("builds, compiles and preloads the previews of a loaded map, then follows it", async() => {
+    const { editorMap, prepared, store, ids } = setup(true);
 
-    const previews = open();
-
-    assert.deepEqual(ids(previews), [1, 2]);
-    assert.equal(prepared.length, 1);
-    assert.equal(prepared[0].length, 2);
+    assert.deepEqual(ids(), [1, 2]);
+    assert.deepEqual(prepared, [2]);
     await until(() => store.reads.flat().length === 2);
-  });
 
-  it("waits for the block registry of a map still loading", () => {
-    const { editorMap, prepared, open } = setup();
-    const previews = open();
-    assert.deepEqual(prepared, []);
-
-    editorMap.blocks = [createBlock({ id: 1 })];
-    editorMap.emit("blockRegistryChanged", "reset");
-
-    assert.deepEqual(ids(previews), [1]);
-    assert.equal(prepared.length, 1);
-  });
-
-  it("follows the registry, dropping the previews of removed blocks", () => {
-    const { editorMap, open } = setup();
-    editorMap.ready = true;
-    editorMap.blocks = [createBlock({ id: 1 }), createBlock({ id: 2 })];
-    const previews = open();
-
-    editorMap.blocks = [editorMap.blocks[1]];
+    editorMap.blocks = [kBlocks[1]];
     editorMap.emit("blockRegistryChanged", "removed");
-
-    assert.deepEqual(ids(previews), [2]);
+    assert.deepEqual(ids(), [2]);
   });
 
-  it("stops following the map once disposed", () => {
-    const { editorMap, prepared, open } = setup();
-    const previews = open();
+  it("waits for the block registry of a map still loading, unless disposed", () => {
+    const loading = setup(false);
+    const disposed = setup(false);
+    assert.deepEqual(loading.prepared, []);
+    disposed.previews.dispose();
 
-    previews.dispose();
-    editorMap.blocks = [createBlock({ id: 1 })];
-    editorMap.emit("blockRegistryChanged", "reset");
+    for (const { editorMap } of [loading, disposed]) {
+      editorMap.emit("blockRegistryChanged", "reset");
+    }
 
-    assert.deepEqual(prepared, []);
-    assert.deepEqual(ids(previews), []);
+    assert.deepEqual([loading.ids(), loading.prepared], [[1, 2], [2]]);
+    assert.deepEqual([disposed.ids(), disposed.prepared], [[], []]);
   });
 });

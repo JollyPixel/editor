@@ -15,46 +15,37 @@ import {
 import { templateTreeNodes } from "../../../src/features/templates/templateTree.ts";
 
 describe("templateTreeNodes", () => {
-  test("lists templates as renamable rows keyed by id", () => {
-    const house = new VoxelTemplate({
-      id: "template_0",
-      name: "House",
-      positions: [0, 0, 0, 1, 0, 0],
-      voxels: [packVoxel(1, 0), packVoxel(1, 0)]
-    });
-
-    assert.deepEqual(templateTreeNodes([house], new Map()), [
-      {
-        id: "template_0",
-        label: "House",
-        icon: "template",
-        detail: "2 voxels",
-        renamable: true,
-        data: "template_0"
-      }
-    ]);
-  });
-
-  test("marks a template that has a draft and badges the peers in it", () => {
-    const templates = ["house", "tower"].map((id) => new VoxelTemplate({
-      id,
-      name: id,
-      positions: [0, 0, 0],
-      voxels: [packVoxel(1, 0)]
-    }));
+  test("lists renamable templates with their size, draft and the peers in it", () => {
     const bob = {
       color: "#ff0000",
       title: "bob"
     };
+    const templates = [["house", 2], ["tower", 1], ["wall", 1]] as const;
 
-    const [house, tower] = templateTreeNodes(templates, new Map([
-      ["house", []],
-      ["tower", [bob]]
-    ]));
+    const [house, tower, wall] = templateTreeNodes(
+      templates.map(([id, count]) => new VoxelTemplate({
+        id,
+        name: id.toUpperCase(),
+        positions: count === 1 ? [0, 0, 0] : [0, 0, 0, 1, 0, 0],
+        voxels: Array.from({ length: count }, () => packVoxel(1, 0))
+      })),
+      new Map([
+        ["tower", []],
+        ["wall", [bob]]
+      ])
+    );
 
-    assert.equal(house.detail, "1 voxel · draft");
-    assert.equal(house.badges, undefined);
+    assert.deepEqual(house, {
+      id: "house",
+      label: "HOUSE",
+      icon: "template",
+      detail: "2 voxels",
+      renamable: true,
+      data: "house"
+    });
     assert.equal(tower.detail, "1 voxel · draft");
-    assert.deepEqual(tower.badges, [bob]);
+    assert.equal(tower.badges, undefined);
+    assert.equal(wall.detail, "1 voxel · draft");
+    assert.deepEqual(wall.badges, [bob]);
   });
 });

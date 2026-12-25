@@ -1,82 +1,61 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import {
+  describe,
+  test
+} from "node:test";
 
 // Import Internal Dependencies
 import { PlacementClick } from "../../../src/features/placement/PlacementClick.ts";
 import { PointerCapture } from "../../../src/state/PointerCapture.ts";
 import { sceneActor } from "../../helpers/actors.ts";
 
-interface PressOptions {
-  placing?: boolean;
-  hovering?: boolean;
-  pressed?: boolean;
-  captured?: boolean;
-  keys?: string[];
-}
-
-function press(
-  options: PressOptions = {}
-): number {
-  const {
-    placing = true,
-    hovering = true,
-    pressed = true,
-    captured = false,
-    keys = []
-  } = options;
-
-  const actor = sceneActor();
-  Object.assign(actor.world, {
-    input: {
-      mouse: {
-        hovering,
-        wasJustPressed: (button: string) => pressed && button === "left"
-      },
-      keyboard: {
-        isDown: (code: string) => keys.includes(code)
-      }
-    }
-  });
-  const pointer = new PointerCapture();
-  if (captured) {
-    pointer.capture({});
-  }
-
-  let commits = 0;
-  const click = new PlacementClick(actor, {
-    placement: {
-      placing,
-      commit: () => {
-        commits++;
-
-        return true;
-      }
-    },
-    pointer
-  });
-  click.update();
-
-  return commits;
-}
-
 describe("PlacementClick", () => {
-  test("a left press on the viewport commits the pending placement", () => {
-    assert.equal(press(), 1);
-  });
+  const cases = [
+    [{}, 1],
+    [{ placing: false }, 0],
+    [{ captured: true }, 0],
+    [{ hovering: false }, 0],
+    [{ button: "right" }, 0],
+    [{ key: "AltLeft" }, 0],
+    [{ key: "ControlRight" }, 0]
+  ] as const;
 
-  test("nothing is committed while no placement is pending", () => {
-    assert.equal(press({ placing: false }), 0);
-  });
+  test("commits a pending placement on a plain left press over the viewport only", () => {
+    for (const [press, expected] of cases) {
+      const { placing, hovering, button, captured, key } = {
+        placing: true,
+        hovering: true,
+        button: "left",
+        captured: false,
+        key: "",
+        ...press
+      };
+      const actor = sceneActor();
+      Object.assign(actor.world, {
+        input: {
+          mouse: {
+            hovering,
+            wasJustPressed: (pressed: string) => pressed === button
+          },
+          keyboard: { isDown: (code: string) => code === key }
+        }
+      });
+      const pointer = new PointerCapture();
+      if (captured) {
+        pointer.capture({});
+      }
+      let commits = 0;
 
-  test("presses on the gizmo, off the viewport or without a click are ignored", () => {
-    assert.equal(press({ captured: true }), 0);
-    assert.equal(press({ hovering: false }), 0);
-    assert.equal(press({ pressed: false }), 0);
-  });
+      new PlacementClick(actor, {
+        placement: {
+          placing,
+          commit: () => ++commits > 0
+        },
+        pointer
+      }).update();
 
-  test("Alt (camera pivot) and Ctrl (vertical lift) presses do not commit", () => {
-    assert.equal(press({ keys: ["AltLeft"] }), 0);
-    assert.equal(press({ keys: ["ControlRight"] }), 0);
+      assert.equal(commits, expected, JSON.stringify(press));
+    }
   });
 });

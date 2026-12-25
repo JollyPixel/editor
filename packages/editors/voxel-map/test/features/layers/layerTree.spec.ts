@@ -6,234 +6,116 @@ import {
 } from "node:test";
 
 // Import Third-party Dependencies
-import { VoxelWorld } from "@jolly-pixel/voxel.renderer";
-import {
-  PeerMarks,
-  type PresencePeer,
-  type TreeNode
-} from "@jolly-pixel/ui";
+import { PeerMarks } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import {
   layerTreeNodes,
   withLayerBadges
 } from "../../../src/features/layers/layerTree.ts";
-import {
-  ObjectLayerRef,
-  ObjectRef,
-  VoxelLayerRef,
-  type LayerRef
-} from "../../../src/state/index.ts";
 import { LayerVisibilityStore } from "../../../src/features/layers/LayerVisibilityStore.ts";
+import {
+  createLayeredWorld,
+  DOOR,
+  TRIGGERS,
+  voxelRef
+} from "../../helpers/mapLayers.ts";
+import {
+  cell,
+  fillLayer
+} from "../../helpers/voxels.ts";
 
-// CONSTANTS
-const kEditable = {
-  canEdit: () => true
-};
-const kViewOnly = {
-  canEdit: () => false
-};
+function project(
+  visibility = new LayerVisibilityStore(),
+  editable = true
+) {
+  const world = createLayeredWorld();
+  world.addLayer("House draft", { id: "template-draft:house" });
+  fillLayer(world, "A", { "0,0,0": 1, "1,0,0": 1 });
+  world.objectLayers.update("Triggers", { visible: false });
+  DOOR.update(world, { locked: true });
+  world.objectLayers.addObject("Spawns", {
+    id: "spawn",
+    name: "Spawn",
+    visible: true,
+    ...cell(0, 0, 0)
+  });
+
+  return layerTreeNodes(world, visibility, { canEdit: () => editable });
+}
 
 describe("layerTreeNodes", () => {
-  test("projects voxel layers, object layers and their objects", () => {
-    const world = {
-      layers: () => [
-        {
-          id: "ground",
-          name: "Ground",
-          visible: true,
-          voxelCount: 1234
-        }
-      ],
-      objectLayers: {
-        toArray: () => [
-          {
-            name: "Triggers",
-            visible: false,
-            objects: [
-              {
-                id: "spawn",
-                name: "Spawn",
-                visible: true,
-                locked: true
-              }
-            ]
-          }
-        ]
-      }
-    };
-    const nodes = layerTreeNodes(
-      world as unknown as VoxelWorld,
-      new LayerVisibilityStore(),
-      kEditable
-    );
+  test("projects voxel layers, object layers and their objects, but no template draft", () => {
+    const nodes = project();
 
-    assert.strictEqual(nodes.length, 2);
-    assert.deepStrictEqual(nodes[0].data, new VoxelLayerRef("Ground"));
-    assert.strictEqual(nodes[0].detail, "1,234 voxels");
-    assert.strictEqual(nodes[1].detail, undefined);
-    assert.strictEqual(nodes[1].visible, false);
-    assert.deepStrictEqual(nodes[1].children?.[0], {
-      id: "obj:Triggers/spawn",
-      label: "Spawn",
-      icon: "object-area",
+    assert.deepEqual(nodes.map((node) => node.label), ["C", "B", "A", "Triggers", "Spawns"]);
+    assert.deepEqual(nodes[2], {
+      id: "voxel:A",
+      label: "A",
+      icon: "voxel-layer",
+      detail: "2 voxels",
       visible: true,
-      locked: true,
-      renamable: true,
-      data: new ObjectRef("Triggers", "spawn")
+      data: voxelRef("A")
+    });
+    assert.deepEqual(nodes[3], {
+      id: "object:Triggers",
+      label: "Triggers",
+      icon: "object-layer",
+      visible: false,
+      data: TRIGGERS,
+      children: [
+        {
+          id: "obj:Triggers/door",
+          label: "Door",
+          icon: "object-area",
+          visible: true,
+          locked: true,
+          renamable: true,
+          data: DOOR
+        }
+      ]
     });
   });
 
   test("shows local visibility overrides over the saved values", () => {
-    const world = {
-      layers: () => [
-        {
-          id: "ground",
-          name: "Ground",
-          visible: true,
-          voxelCount: 0
-        }
-      ],
-      objectLayers: {
-        toArray: () => [
-          {
-            name: "Triggers",
-            visible: false,
-            objects: [
-              {
-                id: "spawn",
-                name: "Spawn",
-                visible: true
-              }
-            ]
-          }
-        ]
-      }
-    };
     const visibility = new LayerVisibilityStore();
-    visibility.override("voxel:Ground", false);
-    visibility.override("object:Triggers", true);
-    visibility.override("obj:Triggers/spawn", false);
+    visibility.override("voxel:A", false);
+    visibility.override(TRIGGERS.key, true);
+    visibility.override(DOOR.key, false);
 
-    const [ground, triggers] = layerTreeNodes(
-      world as unknown as VoxelWorld,
-      visibility,
-      kEditable
+    const [, , layer, triggers] = project(visibility);
+
+    assert.deepEqual(
+      [layer.visible, triggers.visible, triggers.children?.[0].visible],
+      [false, true, false]
     );
-
-    assert.strictEqual(ground.visible, false);
-    assert.strictEqual(triggers.visible, true);
-    assert.strictEqual(triggers.children?.[0].visible, false);
   });
 
-  test("leaves template drafts out of the map tree", () => {
-    const world = new VoxelWorld(4);
-    world.addLayer("Ground");
-    world.addLayer("House draft", { id: "template-draft:house" });
-
-    const nodes = layerTreeNodes(world, new LayerVisibilityStore(), kEditable);
-
-    assert.deepStrictEqual(nodes.map((node) => node.label), ["Ground"]);
-  });
-
-  test("drops the lock toggle of objects the user cannot change", () => {
-    const world = {
-      layers: () => [],
-      objectLayers: {
-        toArray: () => [
-          {
-            name: "Triggers",
-            visible: true,
-            objects: [
-              {
-                id: "spawn",
-                name: "Spawn",
-                visible: true,
-                locked: true
-              }
-            ]
-          }
-        ]
-      }
-    };
-
-    const [triggers] = layerTreeNodes(
-      world as unknown as VoxelWorld,
-      new LayerVisibilityStore(),
-      kViewOnly
-    );
-
-    assert.strictEqual(triggers.children?.[0].locked, undefined);
+  test("offers the lock toggle only on objects the user can change", () => {
+    assert.equal(project()[4].children?.[0].locked, false);
+    assert.equal(project(undefined, false)[3].children?.[0].locked, undefined);
   });
 });
 
-describe("withLayerBadges", () => {
-  const nodes: TreeNode<LayerRef>[] = [
-    {
-      id: "voxel:Ground",
-      label: "Ground",
-      data: new VoxelLayerRef("Ground")
-    },
-    {
-      id: "object:Triggers",
-      label: "Triggers",
-      data: new ObjectLayerRef("Triggers"),
-      children: [
-        {
-          id: "obj:Triggers/spawn",
-          label: "Spawn",
-          data: new ObjectRef("Triggers", "spawn")
-        }
-      ]
-    }
-  ];
+test("withLayerBadges marks the rows peers select, on copies of the nodes", () => {
+  const nodes = project();
+  const bob = {
+    clientId: "bob",
+    displayName: "bob",
+    color: "#ff0000"
+  };
+  const badges = [{ color: "#ff0000", title: "bob" }];
 
-  function mark(
-    clientId: string,
-    color: string
-  ): PresencePeer {
-    return {
-      clientId,
-      displayName: clientId,
-      color
-    };
+  assert.deepEqual(withLayerBadges(nodes, new PeerMarks()), nodes);
+  for (const [key, layerBadges, objectBadges] of [
+    ["voxel:A", badges, undefined],
+    [DOOR.key, undefined, badges]
+  ] as const) {
+    const [, , layer, triggers] = withLayerBadges(nodes, new PeerMarks([[bob, key]]));
+
+    assert.deepEqual(layer.badges, layerBadges, key);
+    assert.equal(triggers.badges, undefined, key);
+    assert.deepEqual(triggers.children?.[0].badges, objectBadges, key);
   }
-
-  test("leaves every row untouched when no peer selects anything", () => {
-    const badged = withLayerBadges(nodes, new PeerMarks());
-
-    assert.strictEqual(badged[0].badges, undefined);
-    assert.strictEqual(badged[1].children?.[0].badges, undefined);
-  });
-
-  test("badges a voxel layer with the color and name of its peers", () => {
-    const badged = withLayerBadges(nodes, new PeerMarks([
-      [mark("bob", "#ff0000"), "voxel:Ground"]
-    ]));
-
-    assert.deepStrictEqual(badged[0].badges, [
-      {
-        color: "#ff0000",
-        title: "bob"
-      }
-    ]);
-  });
-
-  test("badges a nested object row", () => {
-    const badged = withLayerBadges(nodes, new PeerMarks([
-      [mark("bob", "#ff0000"), "obj:Triggers/spawn"]
-    ]));
-
-    assert.strictEqual(badged[1].badges, undefined);
-    assert.deepStrictEqual(
-      badged[1].children?.[0].badges?.map((badge) => badge.title),
-      ["bob"]
-    );
-  });
-
-  test("does not mutate the source nodes", () => {
-    withLayerBadges(nodes, new PeerMarks([[mark("bob", "#ff0000"), "voxel:Ground"]]));
-
-    assert.strictEqual(nodes[0].badges, undefined);
-  });
+  assert.equal(nodes[2].badges, undefined);
 });

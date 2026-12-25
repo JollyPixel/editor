@@ -1,18 +1,9 @@
 // Import Third-party Dependencies
 import {
-  BlendGroupList,
-  BlockRegistry,
-  BlockShapeRegistry,
-  MaterialGroupList,
-  type MaterialGroup,
   BlocksetDocument,
-  BlocksetList,
-  BlocksetAtlases,
-  type BlendGroupJSON,
-  type ResolvedBlockDefinition,
-  type BlocksetDefinition,
-  type AtlasTexture,
-  type VoxelView
+  VoxelDocument,
+  VoxelView,
+  type BlocksetDefinition
 } from "@jolly-pixel/voxel.renderer";
 import type {
   IslandFace,
@@ -33,24 +24,26 @@ import {
 import type { OpenedBlockset } from "../../src/viewer/openBlockset.ts";
 
 // CONSTANTS
-export const TERRAIN_BLOCKSET = {
-  id: "terrain",
-  slot: 1,
-  asset: { id: "asset-terrain", kind: "blockset" }
-} satisfies BlocksetDefinition;
-export const ROCK_BLOCKSET = {
-  id: "rock",
-  slot: 2,
-  asset: { id: "asset-rock", kind: "blockset" }
-} satisfies BlocksetDefinition;
-export const MOSS_BLOCKSET = {
-  id: "moss",
-  slot: 1,
-  asset: { id: "asset-moss", kind: "blockset" }
-} satisfies BlocksetDefinition;
+export const TERRAIN_BLOCKSET = blocksetDefinition("terrain", 1);
+export const ROCK_BLOCKSET = blocksetDefinition("rock", 2);
+export const MOSS_BLOCKSET = blocksetDefinition("moss", 1);
 
 if (typeof globalThis.requestAnimationFrame !== "function") {
   globalThis.requestAnimationFrame = () => 0;
+}
+
+function blocksetDefinition(
+  id: string,
+  slot: number
+) {
+  return {
+    id,
+    slot,
+    asset: {
+      id: `asset-${id}`,
+      kind: "blockset"
+    }
+  } satisfies BlocksetDefinition;
 }
 
 export interface FakePixels extends PixelDocument {
@@ -87,58 +80,9 @@ function makePixels(
 }
 
 export function makeView(
-  document: VoxelView["document"] = makeDocument()
+  document = new VoxelDocument()
 ): VoxelView {
-  const atlases = new BlocksetAtlases({ blocksets: document.blocksets });
-  const fake = {
-    document,
-    atlases,
-    shapes: BlockShapeRegistry.createDefault(),
-    loadBlockset: (def: BlocksetDefinition, texture: AtlasTexture) => {
-      document.blocksets.declare(def);
-      atlases.registerTexture(def.id, texture);
-    },
-    markAllChunksDirty: () => void 0,
-    requestFrame: () => void 0
-  };
-
-  return fake as unknown as VoxelView;
-}
-
-function makeDocument(): VoxelView["document"] {
-  const blocksets = new BlocksetList();
-  const blockRegistry = new BlockRegistry();
-  const materialGroups = new MaterialGroupList();
-  const blendGroups = new BlendGroupList();
-  const fake = Object.assign(new Emitter(), {
-    blocksets,
-    blocks: blockRegistry,
-    materialGroups,
-    blendGroups,
-    defineBlock: (def: ResolvedBlockDefinition) => {
-      blockRegistry.register(def);
-    },
-    defineBlocks: (defs: Iterable<ResolvedBlockDefinition>) => {
-      blockRegistry.registerMany(defs);
-    },
-    removeBlock: (id: number) => blockRegistry.unregister(id),
-    moveBlock: (id: number, toIndex: number) => blockRegistry.moveBlockToIndex(id, toIndex),
-    defineMaterialGroup: (group: MaterialGroup) => materialGroups.define(group),
-    removeMaterialGroup: (id: string) => materialGroups.remove(id),
-    defineBlendGroup: (group: BlendGroupJSON) => blendGroups.define(group),
-    removeBlendGroup: (id: string) => blendGroups.remove(id),
-    addBlockset: (def: BlocksetDefinition) => {
-      blocksets.declare(def);
-      fake.emit("command", {
-        action: "blockset-added",
-        blockset: def
-      });
-
-      return true;
-    }
-  });
-
-  return fake as unknown as VoxelView["document"];
+  return new VoxelView(document);
 }
 
 export class FakeSources {
@@ -162,10 +106,9 @@ export class FakeSources {
         }
       ]
     });
+    const id = assetId.replace("asset-", "");
     const room = new FakeRoom({ clientId: null });
     const pixels = makePixels(() => this.transparent);
-    this.rooms.set(assetId.replace("asset-", ""), room);
-    this.pixels.set(assetId.replace("asset-", ""), pixels);
     const opened: OpenedBlockset = {
       pixels,
       blockset,
@@ -175,7 +118,9 @@ export class FakeSources {
         this.released.push(assetId);
       }
     };
-    this.opened.set(assetId.replace("asset-", ""), opened);
+    this.rooms.set(id, room);
+    this.pixels.set(id, pixels);
+    this.opened.set(id, opened);
 
     return opened;
   }
@@ -232,20 +177,21 @@ export class FakeCatalog extends Emitter<{
   }
 }
 
-function blocksetRecord(
-  assetId: string
+export function blocksetRecord(
+  assetId: string,
+  name = assetId.replace("asset-", "")
 ): AssetRecordData {
   return {
     id: assetId,
     kind: "blockset",
-    path: `blocksets/${assetId.replace("asset-", "")}.blockset.json`
+    path: `blocksets/${name}.blockset.json`
   } as AssetRecordData;
 }
 
 export function makeCatalog(): FakeCatalog {
   const catalog = new FakeCatalog();
-  catalog.list = [TERRAIN_BLOCKSET, ROCK_BLOCKSET, MOSS_BLOCKSET].map(
-    (definition) => blocksetRecord(definition.asset.id)
+  catalog.list = ["asset-terrain", "asset-rock", "asset-moss"].map(
+    (assetId) => blocksetRecord(assetId)
   );
 
   return catalog;
@@ -281,5 +227,23 @@ export function setupMapBlocksets(
     view.document.emit("loaded");
   }
 
-  return { view, catalog, sources, editorMap, blocksets, relink };
+  function localIds(
+    blocksetId: string
+  ): number[] {
+    return Array.from(
+      sources.opened.get(blocksetId)?.blockset.blocks ?? [],
+      (block) => block.id
+    );
+  }
+
+  return {
+    view,
+    document: view.document,
+    catalog,
+    sources,
+    editorMap,
+    blocksets,
+    relink,
+    localIds
+  };
 }

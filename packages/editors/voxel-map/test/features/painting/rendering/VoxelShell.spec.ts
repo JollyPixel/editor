@@ -5,14 +5,38 @@ import {
   test
 } from "node:test";
 
+// Import Third-party Dependencies
+import * as THREE from "three";
+
 // Import Internal Dependencies
 import { VoxelShell } from "../../../../src/features/painting/rendering/VoxelShell.ts";
-import { BrushFootprint } from "../../../../src/features/painting/model/BrushFootprint.ts";
+import {
+  BrushFootprint,
+  type BrushFootprintOptions
+} from "../../../../src/features/painting/model/BrushFootprint.ts";
+import { cell } from "../../../helpers/voxels.ts";
 
-function quadCount(
-  triangles: number[]
-): number {
-  return triangles.length / 18;
+// CONSTANTS
+const kCube = VoxelShell.fromCells([cell(0, 0, 0)]);
+
+function brushShell(
+  size: number,
+  pattern: BrushFootprintOptions["pattern"]
+): VoxelShell {
+  return VoxelShell.fromCells(new BrushFootprint({
+    position: cell(0, 0, 0),
+    size,
+    pattern
+  }).cells());
+}
+
+function measure(
+  shell: VoxelShell
+): { quads: number; edges: number; } {
+  return {
+    quads: shell.triangles.length / 18,
+    edges: shell.edges.length / 6
+  };
 }
 
 function listSegments(
@@ -26,77 +50,42 @@ function listSegments(
   return segments.sort();
 }
 
-function computeNormals(
-  triangles: number[]
-): string[] {
-  const normals = new Set<string>();
-  for (let index = 0; index < triangles.length; index += 9) {
-    const [ax, ay, az, bx, by, bz, cx, cy, cz] = triangles.slice(index, index + 9);
-    const ux = bx - ax;
-    const uy = by - ay;
-    const uz = bz - az;
-    const vx = cx - ax;
-    const vy = cy - ay;
-    const vz = cz - az;
-    normals.add([
-      (uy * vz) - (uz * vy),
-      (uz * vx) - (ux * vz),
-      (ux * vy) - (uy * vx)
-    ].map((value) => Math.sign(value) + 0).join(","));
-  }
-
-  return [...normals].sort();
-}
-
 describe("VoxelShell.fromCells", () => {
-  test("a single cell is a cube with twelve edges", () => {
-    const shell = VoxelShell.fromCells([{ x: 0, y: 0, z: 0 }]);
-
-    assert.strictEqual(quadCount(shell.triangles), 6);
-    assert.strictEqual(shell.edges.length / 6, 12);
+  test("keeps one quad per outer cell face and one edge per straight run", () => {
+    assert.deepEqual(measure(kCube), { quads: 6, edges: 12 });
+    assert.deepEqual(
+      measure(VoxelShell.fromCells([cell(0, 0, 0), cell(1, 0, 0)])),
+      { quads: 10, edges: 12 }
+    );
+    assert.deepEqual(
+      measure(VoxelShell.fromCells([cell(0, 0, 0), cell(0, 0, 0)])),
+      { quads: 6, edges: 12 }
+    );
+    assert.deepEqual(measure(brushShell(4, "circle")), { quads: 40, edges: 36 });
   });
 
-  test("winds every face outward", () => {
-    const shell = VoxelShell.fromCells([{ x: 0, y: 0, z: 0 }]);
-    const triangles = shell.triangles;
-    const faces: string[] = [];
+  test("winds every triangle outward, on each of the six faces", () => {
+    const points = new THREE.Float32BufferAttribute(kCube.triangles, 3);
+    const triangle = new THREE.Triangle();
+    const center = new THREE.Vector3(0.5, 0.5, 0.5);
+    const faces = new Set<string>();
 
-    for (let index = 0; index < triangles.length; index += 18) {
-      faces.push(computeNormals(triangles.slice(index, index + 18))[0]);
+    for (let index = 0; index < points.count; index += 3) {
+      triangle.setFromAttributeAndIndices(points, index, index + 1, index + 2);
+      const normal = triangle.getNormal(new THREE.Vector3());
+
+      assert.ok(triangle.getMidpoint(new THREE.Vector3()).sub(center).dot(normal) > 0);
+      const [x, y, z] = normal.round().toArray();
+      faces.add(`${x + 0},${y + 0},${z + 0}`);
     }
-
-    assert.deepStrictEqual(faces.sort(), [
-      "-1,0,0",
-      "0,-1,0",
-      "0,0,-1",
-      "0,0,1",
-      "0,1,0",
-      "1,0,0"
-    ]);
-    for (let index = 0; index < triangles.length; index += 18) {
-      const [nx, ny, nz] = computeNormals(triangles.slice(index, index + 18))[0]
-        .split(",")
-        .map(Number);
-      const face = triangles.slice(index, index + 18);
-      const center = [0, 1, 2].map(
-        (axis) => face.filter((_, item) => item % 3 === axis)
-          .reduce((sum, value) => sum + value, 0) / 6
-      );
-
-      assert.ok(
-        ((center[0] - 0.5) * nx) + ((center[1] - 0.5) * ny) + ((center[2] - 0.5) * nz) > 0
-      );
-    }
+    assert.deepEqual(
+      [...faces].sort(),
+      ["-1,0,0", "0,-1,0", "0,0,-1", "0,0,1", "0,1,0", "1,0,0"]
+    );
   });
 
   test("a square footprint keeps the twelve edges of its box", () => {
-    const shell = VoxelShell.fromCells(new BrushFootprint({
-      position: { x: 0, y: 0, z: 0 },
-      size: 3,
-      pattern: "square"
-    }).cells());
-
-    assert.deepStrictEqual(listSegments(shell.edges), listSegments([
+    assert.deepEqual(listSegments(brushShell(3, "square").edges), listSegments([
       -1, 0, -1, 2, 0, -1,
       -1, 0, 2, 2, 0, 2,
       -1, 1, -1, 2, 1, -1,
@@ -112,129 +101,52 @@ describe("VoxelShell.fromCells", () => {
     ]));
   });
 
-  test("hides the faces between neighbouring cells", () => {
-    const shell = VoxelShell.fromCells([
-      { x: 0, y: 0, z: 0 },
-      { x: 1, y: 0, z: 0 }
-    ]);
+  test("marks the vertices on a rim, not those inside a flat face", () => {
+    const { rims, triangles } = brushShell(3, "square");
 
-    assert.strictEqual(quadCount(shell.triangles), 10);
-  });
+    assert.equal(rims.length, triangles.length / 3);
+    for (const [index, rim] of rims.entries()) {
+      const x = triangles[index * 3];
+      const z = triangles[(index * 3) + 2];
+      const inside = [0, 1].includes(x) && [0, 1].includes(z);
 
-  test("ignores duplicate cells", () => {
-    const shell = VoxelShell.fromCells([
-      { x: 0, y: 0, z: 0 },
-      { x: 0, y: 0, z: 0 }
-    ]);
-
-    assert.strictEqual(quadCount(shell.triangles), 6);
-  });
-
-  test("outlines the steps of a disc", () => {
-    const disc = new BrushFootprint({
-      position: { x: 0, y: 0, z: 0 },
-      size: 4,
-      pattern: "circle"
-    }).cells();
-    const shell = VoxelShell.fromCells(disc);
-
-    assert.strictEqual(quadCount(shell.triangles), 12 + 12 + 16);
-    assert.strictEqual(shell.edges.length / 6, 12 + 12 + 12);
-  });
-});
-
-describe("VoxelShell rims", () => {
-  test("marks every corner of a single cell", () => {
-    const shell = VoxelShell.fromCells([{ x: 0, y: 0, z: 0 }]);
-
-    assert.strictEqual(shell.rims.length, shell.triangles.length / 3);
-    assert.ok(shell.rims.every((rim) => rim === 1));
-  });
-
-  test("leaves the vertices inside a flat face unmarked", () => {
-    const slab = new BrushFootprint({
-      position: { x: 0, y: 0, z: 0 },
-      size: 3,
-      pattern: "square"
-    }).cells();
-    const shell = VoxelShell.fromCells(slab);
-    const min = Math.min(
-      ...shell.edges.filter((_, index) => index % 3 === 0)
-    );
-    const inner = new Set([min + 1, min + 2]);
-
-    for (let index = 0; index < shell.rims.length; index++) {
-      const x = shell.triangles[index * 3];
-      const z = shell.triangles[(index * 3) + 2];
-
-      assert.strictEqual(
-        shell.rims[index],
-        inner.has(x) && inner.has(z) ? 0 : 1,
-        `vertex ${x},${z}`
-      );
+      assert.equal(rim, inside ? 0 : 1, `vertex ${x},${z}`);
     }
   });
 });
 
-describe("VoxelShell.edgesFacing", () => {
-  const cube = VoxelShell.fromCells([{ x: 0, y: 0, z: 0 }]);
+describe("VoxelShell seen from an eye", () => {
+  test("keeps the edges of the faces it sees, none from inside", () => {
+    const corner = listSegments(kCube.edgesFacing([5, 5, 5]));
+    const hidden = ["0,0,0,0,0,1", "0,0,0,0,1,0", "0,0,0,1,0,0"];
 
-  test("keeps the nine edges of the three faces seen from a corner", () => {
-    const edges = cube.edgesFacing([5, 5, 5]);
-
-    assert.strictEqual(edges.length / 6, 9);
-    assert.ok(!listSegments(edges).includes("0,0,0,1,0,0"));
-    assert.ok(!listSegments(edges).includes("0,0,0,0,1,0"));
-    assert.ok(!listSegments(edges).includes("0,0,0,0,0,1"));
-  });
-
-  test("keeps the four edges of the only face seen head-on", () => {
-    const edges = cube.edgesFacing([0.5, 5, 0.5]);
-
-    assert.deepStrictEqual(listSegments(edges), [
-      "0,1,0,0,1,1",
-      "0,1,0,1,1,0",
-      "0,1,1,1,1,1",
-      "1,1,0,1,1,1"
-    ]);
-  });
-
-  test("keeps nothing from inside the shell", () => {
-    assert.deepStrictEqual(cube.edgesFacing([0.5, 0.5, 0.5]), []);
+    assert.deepEqual(
+      corner,
+      listSegments(kCube.edges).filter((segment) => !hidden.includes(segment))
+    );
+    assert.deepEqual(
+      listSegments(kCube.edgesFacing([0.5, 5, 0.5])),
+      ["0,1,0,0,1,1", "0,1,0,1,1,0", "0,1,1,1,1,1", "1,1,0,1,1,1"]
+    );
+    assert.deepEqual(kCube.edgesFacing([0.5, 0.5, 0.5]), []);
   });
 
   test("splits a run where the faces meeting along it change", () => {
-    const shell = VoxelShell.fromCells([
-      { x: 0, y: 0, z: 0 },
-      { x: 0, y: 0, z: 1 },
-      { x: 1, y: 1, z: 1 }
-    ]);
-    const convex = "1,1,0,1,1,1";
-    const pinched = "1,1,1,1,1,2";
+    const shell = VoxelShell.fromCells([cell(0, 0, 0), cell(0, 0, 1), cell(1, 1, 1)]);
+    const run = ["1,1,0,1,1,1", "1,1,1,1,1,2"];
 
-    assert.ok(listSegments(shell.edges).includes(convex));
-    assert.ok(listSegments(shell.edges).includes(pinched));
+    function runIn(
+      edges: number[]
+    ): string[] {
+      return listSegments(edges).filter((segment) => run.includes(segment));
+    }
 
-    const facing = listSegments(shell.edgesFacing([-5, -5, 0.5]));
-    assert.ok(!facing.includes(convex));
-    assert.ok(facing.includes(pinched));
-  });
-});
-
-describe("VoxelShell.facingKey", () => {
-  const cube = VoxelShell.fromCells([{ x: 0, y: 0, z: 0 }]);
-
-  test("holds while the eye stays on the same side of every plane", () => {
-    assert.strictEqual(
-      cube.facingKey([5, 5, 5]),
-      cube.facingKey([2, 9, 3])
-    );
+    assert.deepEqual(runIn(shell.edges), run);
+    assert.deepEqual(runIn(shell.edgesFacing([-5, -5, 0.5])), ["1,1,1,1,1,2"]);
   });
 
-  test("changes once the eye crosses a face plane", () => {
-    assert.notStrictEqual(
-      cube.facingKey([5, 5, 5]),
-      cube.facingKey([0.5, 5, 5])
-    );
+  test("keeps its facing key until the eye crosses a face plane", () => {
+    assert.equal(kCube.facingKey([5, 5, 5]), kCube.facingKey([2, 9, 3]));
+    assert.notEqual(kCube.facingKey([5, 5, 5]), kCube.facingKey([0.5, 5, 5]));
   });
 });

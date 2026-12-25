@@ -10,11 +10,16 @@ import type { VoxelObjectJSON } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
 import { MapObject } from "../../../../src/features/layers/objects/MapObject.ts";
+import {
+  objectColorSource,
+  objectSizeSource
+} from "../../../../src/features/layers/objects/objectSources.ts";
+import { cell } from "../../../helpers/voxels.ts";
 
-function createObject(
+function mapObject(
   patch: Partial<VoxelObjectJSON> = {}
-): VoxelObjectJSON {
-  return {
+): MapObject {
+  return new MapObject({
     id: "obj-1",
     name: "Spawn",
     x: 2,
@@ -24,166 +29,144 @@ function createObject(
     height: 5,
     visible: true,
     ...patch
+  });
+}
+
+function objectPort(
+  object: VoxelObjectJSON | null
+) {
+  const patches: Partial<VoxelObjectJSON>[] = [];
+
+  return {
+    patches,
+    object: () => object,
+    patch: (patch: Partial<VoxelObjectJSON>) => patches.push(patch)
   };
 }
 
-describe("MapObject.create", () => {
-  test("fills the cell it is given with a visible 1x1 object", () => {
-    const object = MapObject.create("Spawn", {
-      x: 12,
-      y: 4,
-      z: -8
-    });
+describe("MapObject", () => {
+  test("creates a visible object snapped to the cell it is given, under its own id", () => {
+    const { id, ...object } = MapObject.create("Spawn", cell(12.4, -0.2, -7.6));
 
-    assert.equal(object.name, "Spawn");
-    assert.equal(object.visible, true);
-    assert.equal(object.x, 12);
-    assert.equal(object.y, 4);
-    assert.equal(object.z, -8);
-    assert.equal(object.width, undefined);
-    assert.equal(object.height, undefined);
-    assert.ok(object.id.length > 0);
-  });
-
-  test("snaps a fractional focus point to whole cells", () => {
-    const object = MapObject.create("Spawn", {
-      x: 12.4,
-      y: -0.2,
-      z: -7.6
-    });
-
-    assert.equal(object.x, 12);
-    assert.equal(object.y, 0);
-    assert.equal(object.z, -8);
-  });
-});
-
-describe("MapObject.area", () => {
-  test("anchors the area on the object min corner", () => {
-    const { position, size } = new MapObject(createObject()).area;
-
-    assert.deepEqual(position, { x: 2, y: 0, z: -4 });
-    assert.deepEqual(size, { x: 3, y: 1, z: 5 });
-  });
-
-  test("defaults and normalizes missing or invalid extents", () => {
-    const { size } = new MapObject(createObject({
-      width: undefined,
-      height: 0
-    })).area;
-
-    assert.deepEqual(size, { x: 1, y: 1, z: 1 });
-  });
-});
-
-describe("MapObject.areaPatch", () => {
-  test("rounds the min corner and reads width and height off X and Z", () => {
-    const patch = MapObject.areaPatch({ x: 1.6, y: -0.2, z: 4.4 }, { x: 3.2, y: 1, z: 6.7 });
-
-    assert.deepEqual(patch, {
-      x: 2,
-      y: 0,
-      z: 4,
-      width: 3,
-      height: 7
+    assert.ok(id.length > 0);
+    assert.notEqual(id, MapObject.create("Spawn", cell(0, 0, 0)).id);
+    assert.deepEqual(object, {
+      name: "Spawn",
+      visible: true,
+      ...cell(12, 0, -8)
     });
   });
 
-  test("keeps a degenerate size at one unit", () => {
-    const patch = MapObject.areaPatch({ x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: -2 });
-
-    assert.equal(patch.width, 1);
-    assert.equal(patch.height, 1);
-  });
-});
-
-describe("MapObject.hasArea", () => {
-  const patch = {
-    x: 2,
-    y: 0,
-    z: -4,
-    width: 3,
-    height: 5
-  };
-
-  test("matches an object already at the patched area", () => {
-    assert.equal(new MapObject(createObject()).hasArea(patch), true);
-  });
-
-  test("matches an implicit unit extent against its normalized value", () => {
-    const object = createObject({
-      width: undefined,
-      height: undefined
+  test("anchors its area on the min corner, with one unit for a missing or invalid extent", () => {
+    assert.deepEqual(mapObject().area, {
+      position: cell(2, 0, -4),
+      size: cell(3, 1, 5)
     });
-
-    assert.equal(
-      new MapObject(object).hasArea({ ...patch, width: 1, height: 1 }),
-      true
+    assert.deepEqual(
+      mapObject({ width: undefined, height: 0 }).area.size,
+      cell(1, 1, 1)
     );
   });
 
-  test("rejects a moved or resized object", () => {
-    assert.equal(new MapObject(createObject({ x: 3 })).hasArea(patch), false);
-    assert.equal(new MapObject(createObject({ height: 6 })).hasArea(patch), false);
+  test("patches an area with rounded corners and extents of one unit at least", () => {
+    assert.deepEqual(MapObject.areaPatch(cell(1.6, -0.2, 4.4), cell(3.2, 1, 6.7)), {
+      ...cell(2, 0, 4),
+      width: 3,
+      height: 7
+    });
+
+    const { width, height } = MapObject.areaPatch(cell(0, 0, 0), cell(0, 1, -2));
+    assert.deepEqual([width, height], [1, 1]);
   });
-});
 
-describe("MapObject.color", () => {
-  test("derives a stable hue from the id when no color is set", () => {
-    const object = createObject();
+  test("matches the area it already has, implicit extents included", () => {
+    const patch = {
+      ...cell(2, 0, -4),
+      width: 3,
+      height: 5
+    };
+    const implicit = mapObject({ width: undefined, height: undefined });
 
-    const derived = new MapObject(object).color;
+    assert.equal(mapObject().hasArea(patch), true);
+    assert.equal(implicit.hasArea({ ...patch, width: 1, height: 1 }), true);
+    for (const change of [{ x: 3 }, { y: 1 }, { z: 0 }, { height: 6 }]) {
+      assert.equal(mapObject(change).hasArea(patch), false, JSON.stringify(change));
+    }
+  });
+
+  test("prefers an explicit color over the stable one derived from its id", () => {
+    const derived = mapObject().color;
+    const red = mapObject({ color: "#ff0000" });
 
     assert.match(derived, /^#[0-9a-f]{6}$/i);
-    assert.equal(new MapObject(createObject()).color, derived);
-    assert.notEqual(new MapObject(createObject({ id: "other" })).color, derived);
+    assert.equal(mapObject().color, derived);
+    assert.notEqual(mapObject({ id: "other" }).color, derived);
+    assert.equal(red.color, "#ff0000");
+    assert.equal(red.derivedColor, derived);
   });
 
-  test("prefers an explicit color over the derived one", () => {
-    assert.equal(new MapObject(createObject({ color: "#ff0000" })).color, "#ff0000");
-  });
-});
-
-describe("MapObject.locked", () => {
-  test("treats an absent flag as unlocked", () => {
-    assert.equal(new MapObject(createObject()).locked, false);
-    assert.equal(new MapObject(createObject({ locked: false })).locked, false);
-    assert.equal(new MapObject(createObject({ locked: true })).locked, true);
-  });
-});
-
-describe("MapObject.derivedColor", () => {
-  test("ignores an explicit color, so a field can offer it as the default", () => {
-    const object = createObject({ color: "#ff0000" });
-
-    assert.equal(new MapObject(object).derivedColor, new MapObject(createObject()).derivedColor);
-    assert.notEqual(new MapObject(object).derivedColor, "#ff0000");
-  });
-});
-
-describe("MapObject.isNoop", () => {
-  test("accepts a patch whose every primitive field already matches", () => {
-    const object = createObject();
-
-    assert.equal(new MapObject(object).isNoop({ x: 2, z: -4 }), true);
-    assert.equal(new MapObject(object).isNoop({ color: undefined }), true);
+  test("is locked only by an explicit flag", () => {
+    assert.deepEqual(
+      [undefined, false, true].map((locked) => mapObject({ locked }).locked),
+      [false, false, true]
+    );
   });
 
-  test("rejects a patch changing at least one field", () => {
-    const object = createObject();
-
-    assert.equal(new MapObject(object).isNoop({ x: 2, z: 0 }), false);
-    assert.equal(new MapObject(object).isNoop({ color: "#ff0000" }), false);
-  });
-
-  test("never treats an object value as unchanged", () => {
+  test("treats only a patch of matching primitives as a noop", () => {
     const properties = { kind: "spawn" };
-    const object = createObject({ properties });
 
-    assert.equal(new MapObject(object).isNoop({ properties }), false);
+    for (const [patch, noop] of [
+      [{ x: 2, z: -4 }, true],
+      [{ color: undefined }, true],
+      [{ x: 2, z: 0 }, false],
+      [{ color: "#ff0000" }, false],
+      [{ properties }, false],
+      [{}, false]
+    ] as const) {
+      assert.equal(mapObject({ properties }).isNoop(patch), noop, JSON.stringify(patch));
+    }
+  });
+});
+
+describe("objectColorSource", () => {
+  const { data, derivedColor } = mapObject();
+
+  test("reads the color the object shows, black without an object", () => {
+    for (const [object, color] of [
+      [{ ...data, color: "#ff0000" }, "#ff0000"],
+      [data, derivedColor],
+      [null, "#000000"]
+    ] as const) {
+      assert.equal(objectColorSource(objectPort(object)).read(), color);
+    }
   });
 
-  test("rejects an empty patch", () => {
-    assert.equal(new MapObject(createObject()).isNoop({}), false);
+  test("patches a new color, clearing it for the derived one in any case", () => {
+    for (const [color, value, patches] of [
+      [undefined, "#00ff00", [{ color: "#00ff00" }]],
+      ["#00ff00", "#00ff00", []],
+      ["#ff0000", derivedColor, [{ color: undefined }]],
+      ["#ff0000", derivedColor.toUpperCase(), [{ color: undefined }]]
+    ] as const) {
+      const port = objectPort({ ...data, color });
+
+      objectColorSource(port).write(value, true);
+
+      assert.deepEqual(port.patches, patches, `${color} to ${value}`);
+    }
   });
+});
+
+test("objectSizeSource reads and patches the footprint on the xz plane", () => {
+  const port = objectPort(mapObject().data);
+  const missing = objectPort(null);
+
+  assert.deepEqual(objectSizeSource(port).read(), { x: 3, z: 5 });
+  assert.deepEqual(objectSizeSource(missing).read(), { x: 1, z: 1 });
+
+  objectSizeSource(port).write({ x: 4, z: 2 }, true);
+  objectSizeSource(missing).write({ x: 4, z: 2 }, true);
+  objectColorSource(missing).write("#00ff00", true);
+  assert.deepEqual(port.patches, [{ width: 4, height: 2 }]);
+  assert.deepEqual(missing.patches, []);
 });

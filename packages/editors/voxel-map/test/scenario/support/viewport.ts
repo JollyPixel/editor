@@ -148,6 +148,12 @@ export function cameraAbove(
   };
 }
 
+export function above(
+  cell: Cell
+): Cell {
+  return { ...cell, y: cell.y + 1 };
+}
+
 export function frontFace(
   cell: Cell
 ): Vector3Like {

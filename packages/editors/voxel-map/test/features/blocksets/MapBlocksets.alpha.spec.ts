@@ -1,6 +1,9 @@
 // Import Node.js Dependencies
-import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import {
+  describe,
+  it
+} from "node:test";
 
 // Import Third-party Dependencies
 import { composeBlockId } from "@jolly-pixel/voxel.renderer";
@@ -9,124 +12,106 @@ import { composeBlockId } from "@jolly-pixel/voxel.renderer";
 import { setupMapBlocksets } from "../../helpers/mapBlocksets.ts";
 import { FakeFrames } from "../../helpers/frames.ts";
 
-describe("MapBlocksets alpha modes", () => {
-  it("writes a block with the alpha mode its pixels need in a single command", async() => {
-    const { view, sources, blocksets } = setupMapBlocksets();
-    const opened = sources.opened.get("terrain");
-    assert.ok(opened);
-    const id = composeBlockId(1, 1);
-    await opened.ready;
+// CONSTANTS
+const kFirstTile = {
+  x: 0,
+  y: 0,
+  width: 4,
+  height: 4
+};
 
-    const actions: string[] = [];
-    opened.blockset.on("command", (command) => actions.push(command.action));
-    sources.transparent = true;
-    const block = view.document.blocks.get(id);
-    assert.ok(block);
-    blocksets.defineBlock({
-      ...block,
+function setup() {
+  const session = setupMapBlocksets();
+  const { document, sources, blocksets } = session;
+  const terrain = sources.opened.get("terrain");
+  assert.ok(terrain);
+  function block() {
+    const found = document.blocks.get(composeBlockId(1, 1));
+    assert.ok(found);
+
+    return found;
+  }
+
+  return {
+    ...session,
+    terrain,
+    mode: () => block().alphaMode,
+    rename: () => blocksets.defineBlock({
+      ...block(),
       name: "leaves"
-    });
+    })
+  };
+}
+
+describe("MapBlocksets alpha modes", () => {
+  it("writes a block with the mode its pixels need in one command, once loaded", async() => {
+    const { sources, terrain, mode, rename } = setup();
+    sources.transparent = true;
+    rename();
+    assert.equal(mode(), undefined);
+
+    sources.transparent = false;
+    await terrain.ready;
+    sources.transparent = true;
+    const actions: string[] = [];
+    terrain.blockset.on("command", (command) => actions.push(command.action));
+    rename();
 
     assert.deepEqual(actions, ["block-defined"]);
-    assert.equal(opened.blockset.blocks.get(1)?.alphaMode, "mask");
-    assert.equal(view.document.blocks.get(id)?.alphaMode, "mask");
+    assert.equal(terrain.blockset.blocks.get(1)?.alphaMode, "mask");
+    assert.equal(mode(), "mask");
   });
 
-  it("keeps the alpha mode of a block written before its blockset loaded", () => {
-    const { view, sources, blocksets } = setupMapBlocksets();
-    const id = composeBlockId(1, 1);
-    sources.transparent = true;
-
-    const block = view.document.blocks.get(id);
-    assert.ok(block);
-    blocksets.defineBlock({
-      ...block,
-      name: "leaves"
-    });
-
-    assert.equal(view.document.blocks.get(id)?.alphaMode, undefined);
-  });
-
-  it("syncs the alpha mode of the blocks a blockset repaint changed", async() => {
-    const { view, sources, blocksets } = setupMapBlocksets();
-    const id = composeBlockId(1, 1);
-    const terrainBlockset = sources.opened.get("terrain");
-    assert.ok(terrainBlockset);
-    await terrainBlockset.ready;
+  it("syncs the blocks a blockset repaint changed", async() => {
+    const { sources, blocksets, terrain, mode } = setup();
+    await terrain.ready;
 
     sources.transparent = true;
     blocksets.syncAlphaModes("terrain");
-    assert.equal(view.document.blocks.get(id)?.alphaMode, "mask");
+    assert.equal(mode(), "mask");
 
     sources.transparent = false;
-    blocksets.syncAlphaModes("terrain", { x: 32, y: 32, width: 4, height: 4 });
-    assert.equal(view.document.blocks.get(id)?.alphaMode, "mask");
-
-    blocksets.syncAlphaModes("terrain", { x: 0, y: 0, width: 4, height: 4 });
-    assert.equal(view.document.blocks.get(id)?.alphaMode, "opaque");
+    blocksets.syncAlphaModes("terrain", { ...kFirstTile, x: 32, y: 32 });
+    assert.equal(mode(), "mask");
+    blocksets.syncAlphaModes("terrain", kFirstTile);
+    assert.equal(mode(), "opaque");
   });
 
-  it("syncs the alpha modes a pixel burst changed once the burst settles", async(t) => {
+  it("syncs the blocks a pixel burst changed once the burst settles", async(t) => {
     const frames = new FakeFrames(t);
-    const { view, sources } = setupMapBlocksets();
-    const id = composeBlockId(1, 1);
-    const terrainBlockset = sources.opened.get("terrain");
-    assert.ok(terrainBlockset);
-    await terrainBlockset.ready;
+    const { sources, terrain, mode } = setup();
+    await terrain.ready;
 
     sources.transparent = true;
-    const terrainPixel = sources.pixels.get("terrain");
-    assert.ok(terrainPixel);
-    terrainPixel.emit("changed", {
-      bounds: { x: 0, y: 0, width: 4, height: 4 }
-    });
+    sources.pixels.get("terrain")?.emit("changed", { bounds: kFirstTile });
     frames.run();
-    assert.notEqual(view.document.blocks.get(id)?.alphaMode, "mask");
+    assert.equal(mode(), undefined);
 
     frames.run();
-    assert.equal(view.document.blocks.get(id)?.alphaMode, "mask");
+    assert.equal(mode(), "mask");
   });
 
-  it("announces a loaded blockset once its alpha modes are synced", async() => {
-    const { view, sources, blocksets } = setupMapBlocksets();
-    const id = composeBlockId(1, 1);
+  it("announces a loaded blockset once its modes are synced", async() => {
+    const { sources, blocksets, terrain, mode } = setup();
     const seen: Array<string | undefined> = [];
     sources.transparent = true;
-    blocksets.on("change", () => {
-      seen.push(view.document.blocks.get(id)?.alphaMode);
-    });
+    blocksets.on("change", () => seen.push(mode()));
 
-    const terrainBlockset = sources.opened.get("terrain");
-    assert.ok(terrainBlockset);
-    await terrainBlockset.ready;
+    await terrain.ready;
 
     assert.deepEqual(seen, ["mask"]);
   });
 
-  it("resyncs the alpha modes of its blocksets on a map reset", async() => {
-    const { view, sources, editorMap } = setupMapBlocksets();
-    const id = composeBlockId(1, 1);
-    const terrainBlockset = sources.opened.get("terrain");
-    assert.ok(terrainBlockset);
-    await terrainBlockset.ready;
-
-    sources.transparent = true;
-    editorMap.emit("reset");
-
-    assert.equal(view.document.blocks.get(id)?.alphaMode, "mask");
-  });
-
-  it("syncs no alpha mode while the map is loading", async() => {
-    const { view, sources, editorMap } = setupMapBlocksets();
-    const id = composeBlockId(1, 1);
+  it("resyncs on a map reset, but not while the map is loading", async() => {
+    const { sources, editorMap, terrain, mode } = setup();
     editorMap.ready = false;
     sources.transparent = true;
-
-    const terrainBlockset = sources.opened.get("terrain");
-    assert.ok(terrainBlockset);
-    await terrainBlockset.ready;
+    await terrain.ready;
     editorMap.emit("reset");
+    assert.equal(mode(), undefined);
 
-    assert.notEqual(view.document.blocks.get(id)?.alphaMode, "mask");
+    editorMap.ready = true;
+    editorMap.emit("reset");
+    assert.equal(mode(), "mask");
   });
 });
