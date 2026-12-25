@@ -328,6 +328,10 @@ export class ShellChannel implements Notifier {
     listener: (tag: string | null) => void,
     signal: AbortSignal
   ): void {
+    if (signal.aborted) {
+      return;
+    }
+
     this.#listen("view", listener, signal);
   }
 
