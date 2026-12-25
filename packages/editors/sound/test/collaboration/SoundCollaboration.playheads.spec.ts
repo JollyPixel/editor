@@ -6,127 +6,35 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { FakeNetwork } from "@jolly-pixel/network/testing";
 import { toPresencePeer } from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
-import type { PlayheadTag } from "#src/collaboration/Playheads.ts";
-import type { SoundPlayer } from "#src/player/SoundPlayer.ts";
+import type { PlaybackMode } from "#src/player/PlaybackMode.ts";
 import {
-  clock,
-  connect,
+  gather,
   type Listener
 } from "../helpers/listeners.ts";
 
-function peerColor(
-  listener: Listener
-): string {
-  return toPresencePeer(listener.room.asPeer()).color;
-}
-
-function expectedTag(
-  listener: Listener
-): PlayheadTag {
-  return {
-    key: listener.room.asPeer().clientId,
-    name: listener.room.asPeer().clientId,
-    color: peerColor(listener)
-  };
-}
-
 function bars(
   listener: Listener
-): Array<{ clientId: string; tags: string[]; }> {
-  return listener.collaboration.playheads().map((playhead) => {
-    return {
-      clientId: playhead.clientId,
-      tags: playhead.tags.map((tag) => tag.key)
-    };
-  });
+): [string, string[]][] {
+  return listener.collaboration.playheads().map(
+    ({ clientId, tags }) => [clientId, tags.map((tag) => tag.key)]
+  );
+}
+
+function positions(
+  listener: Listener
+): number[] {
+  return listener.collaboration.playheads().map(({ position }) => position);
 }
 
 describe("SoundCollaboration playheads", () => {
-  test("shows each peer's playhead in their color and name while they play", async(t) => {
-    const network = new FakeNetwork();
-    const alice = await connect(network, "alice");
-    const bob = await connect(network, "bob");
-    const advance = clock(t, [alice, bob]);
+  test("shows a playhead in the peer's color and name while they play, plain while alone", async(t) => {
+    const { advance, join, listeners: [alice] } = await gather(t, "alice");
 
     alice.player.play();
     advance(500);
-
-    const expected = [
-      {
-        clientId: "alice",
-        color: peerColor(alice),
-        position: 0.25,
-        tags: [expectedTag(alice)]
-      }
-    ];
-    assert.deepEqual(bob.collaboration.playheads(), expected);
-    assert.deepEqual(alice.collaboration.playheads(), expected);
-  });
-
-  test("draws listeners on the driver's playhead under the driver's name until they leave", async(t) => {
-    const network = new FakeNetwork();
-    const alice = await connect(network, "alice");
-    const bob = await connect(network, "bob");
-    const carol = await connect(network, "carol");
-    const advance = clock(t, [alice, bob, carol]);
-
-    alice.collaboration.session.drive();
-    alice.player.play();
-    advance(500);
-    bob.collaboration.session.join();
-    carol.collaboration.session.join();
-    advance(250);
-
-    assert.deepEqual(bars(bob), [
-      {
-        clientId: "alice",
-        tags: ["alice", "bob", "carol"]
-      }
-    ]);
-
-    carol.collaboration.session.leave();
-
-    assert.deepEqual(bars(alice), [
-      {
-        clientId: "carol",
-        tags: ["carol"]
-      },
-      {
-        clientId: "alice",
-        tags: ["alice", "bob"]
-      }
-    ]);
-  });
-
-  test("moves a peer's playhead back to their audio once it leaves a suspended start", async(t) => {
-    const network = new FakeNetwork();
-    const alice = await connect(network, "alice");
-    const bob = await connect(network, "bob");
-    const advance = clock(t, [alice, bob]);
-    alice.context.state = "suspended";
-
-    alice.player.play();
-    advance(300);
-    alice.context.start();
-
-    assert.deepEqual(
-      bob.collaboration.playheads().map((playhead) => playhead.position),
-      [0]
-    );
-  });
-
-  test("draws the local playhead without a peer color or name while alone", async(t) => {
-    const network = new FakeNetwork();
-    const alice = await connect(network, "alice");
-    const advance = clock(t, [alice]);
-
-    alice.player.play();
-    advance(500);
-
     assert.deepEqual(alice.collaboration.playheads(), [
       {
         clientId: "alice",
@@ -135,67 +43,67 @@ describe("SoundCollaboration playheads", () => {
         tags: []
       }
     ]);
+
+    const bob = await join("bob");
+    const { color } = toPresencePeer(alice.room.asPeer());
+    for (const { collaboration } of [alice, bob]) {
+      assert.deepEqual(collaboration.playheads(), [
+        {
+          clientId: "alice",
+          color,
+          position: 0.25,
+          tags: [{ key: "alice", name: "alice", color }]
+        }
+      ]);
+    }
+
+    alice.player.pause();
+    assert.deepEqual(bob.collaboration.playheads(), []);
   });
 
-  for (const { loop, outcome, expected } of [
-    {
-      loop: false,
-      outcome: "hides a remote playhead past the end of a sound without loop",
-      expected: []
-    },
-    {
-      loop: true,
-      outcome: "wraps a remote playhead past the end of a sound that loops",
-      expected: [0.25]
-    }
-  ]) {
-    test(outcome, async(t) => {
-      const network = new FakeNetwork();
-      const alice = await connect(network, "alice");
-      const bob = await connect(network, "bob");
-      const advance = clock(t, [alice, bob]);
+  test("draws listeners on the driver's playhead under the driver's name until they leave", async(t) => {
+    const { advance, listeners: [alice, bob, carol] } = await gather(t, "alice", "bob", "carol");
 
-      alice.player.retune(alice.player.mode.withLoop(loop));
+    alice.collaboration.session.drive();
+    alice.player.play();
+    advance(500);
+    bob.collaboration.session.join();
+    carol.collaboration.session.join();
+    advance(250);
+    assert.deepEqual(bars(bob), [["alice", ["alice", "bob", "carol"]]]);
+
+    carol.collaboration.session.leave();
+    assert.deepEqual(bars(alice), [
+      ["carol", ["carol"]],
+      ["alice", ["alice", "bob"]]
+    ]);
+  });
+
+  test("moves a peer's playhead back to their audio once it leaves a suspended start", async(t) => {
+    const { advance, listeners: [alice, bob] } = await gather(t, "alice", "bob");
+    alice.context.state = "suspended";
+
+    alice.player.play();
+    advance(300);
+    alice.context.start();
+
+    assert.deepEqual(positions(bob), [0]);
+  });
+
+  for (const [title, steer, played, expected] of [
+    ["hides past the end of a sound without loop", (mode) => mode, 2_500, []],
+    ["wraps past the end of a sound that loops", (mode) => mode.withLoop(true), 2_500, [0.25]],
+    ["moves at the peer's speed", (mode) => mode.withSpeed(2), 500, [0.5]],
+    ["moves backwards with a reversed peer", (mode) => mode.withReversed(true), 500, [0.75]]
+  ] as [string, (mode: PlaybackMode) => PlaybackMode, number, number[]][]) {
+    test(`a remote playhead ${title}`, async(t) => {
+      const { advance, listeners: [alice, bob] } = await gather(t, "alice", "bob");
+
+      alice.player.retune(steer(alice.player.mode));
       alice.player.play();
-      advance(2_500);
+      advance(played);
 
-      assert.deepEqual(
-        bob.collaboration.playheads().map((playhead) => playhead.position),
-        expected
-      );
-    });
-  }
-
-  for (const { direction, steer, expected } of [
-    {
-      direction: "faster",
-      steer: (player: SoundPlayer) => {
-        player.retune(player.mode.withSpeed(2));
-      },
-      expected: [0.5]
-    },
-    {
-      direction: "backwards",
-      steer: (player: SoundPlayer) => {
-        player.retune(player.mode.withReversed(true));
-      },
-      expected: [0.75]
-    }
-  ]) {
-    test(`moves a remote playhead ${direction} at the peer's speed`, async(t) => {
-      const network = new FakeNetwork();
-      const alice = await connect(network, "alice");
-      const bob = await connect(network, "bob");
-      const advance = clock(t, [alice, bob]);
-
-      steer(alice.player);
-      alice.player.play();
-      advance(500);
-
-      assert.deepEqual(
-        bob.collaboration.playheads().map((playhead) => playhead.position),
-        expected
-      );
+      assert.deepEqual(positions(bob), expected);
     });
   }
 });

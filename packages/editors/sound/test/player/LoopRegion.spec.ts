@@ -9,41 +9,18 @@ import assert from "node:assert/strict";
 import { LoopRegion } from "#src/player/LoopRegion.ts";
 
 describe("LoopRegion", () => {
-  for (const { title, loopStart, loopEnd, expected } of [
-    {
-      title: "keeps a region inside the sound",
-      loopStart: 0.5,
-      loopEnd: 1.5,
-      expected: [0.5, 1.5]
-    },
-    {
-      title: "runs to the end of the sound when the loop end is 0",
-      loopStart: 0.5,
-      loopEnd: 0,
-      expected: [0.5, 2]
-    },
-    {
-      title: "loops the whole sound when the loop start is not before its end",
-      loopStart: 1.5,
-      loopEnd: 1,
-      expected: [0, 2]
-    },
-    {
-      title: "loops from the start when the loop start is past the sound",
-      loopStart: 3,
-      loopEnd: 1,
-      expected: [0, 1]
-    }
-  ]) {
-    test(title, () => {
-      const region = LoopRegion.resolve({
-        loop: true,
-        loopStart,
-        loopEnd
-      }, 2);
-      assert.ok(region);
+  test("resolves the loop settings to a region inside a sound of 2 seconds", () => {
+    for (const [title, loopStart, loopEnd, expected] of [
+      ["inside the sound", 0.5, 1.5, [0.5, 1.5]],
+      ["an end of 0 is the end of the sound", 0.5, 0, [0.5, 2]],
+      ["an end past the sound stops at its end", 0.5, 3, [0.5, 2]],
+      ["a start after the end loops the whole sound", 1.5, 1, [0, 2]],
+      ["a start past the sound loops from its start", 3, 1, [0, 1]]
+    ] as const) {
+      const region = LoopRegion.resolve({ loop: true, loopStart, loopEnd }, 2);
 
-      assert.deepEqual([region.start, region.end], expected);
-    });
-  }
+      assert.deepEqual([region?.start, region?.end], expected, title);
+    }
+    assert.equal(LoopRegion.resolve({ loop: false, loopStart: 0, loopEnd: 1 }, 2), null);
+  });
 });

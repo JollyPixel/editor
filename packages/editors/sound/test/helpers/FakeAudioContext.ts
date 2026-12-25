@@ -24,7 +24,7 @@ export class FakeAudioParam {
   }
 }
 
-export class FakeAudioNode {
+export class FakeAudioNode extends EventTarget {
   outputs: unknown[] = [];
 
   connect(
@@ -49,11 +49,10 @@ export class FakePannerNode extends FakeAudioNode {
   maxDistance = 10_000;
   rolloffFactor = 1;
   positionX = new FakeAudioParam(0);
-  positionY = new FakeAudioParam(0);
   positionZ = new FakeAudioParam(0);
 }
 
-export class FakeSourceNode extends EventTarget {
+export class FakeSourceNode extends FakeAudioNode {
   buffer: AudioBuffer | null = null;
   loop = false;
   loopStart = 0;
@@ -63,14 +62,6 @@ export class FakeSourceNode extends EventTarget {
   };
   offset: number | null = null;
   stopped = false;
-
-  connect(): void {
-    return undefined;
-  }
-
-  disconnect(): void {
-    return undefined;
-  }
 
   start(
     _when = 0,
@@ -94,7 +85,7 @@ export class FakeAudioContext extends EventTarget {
   destination = {};
   gains: FakeGainNode[] = [];
   sources: FakeSourceNode[] = [];
-  panners: FakePannerNode[] = [];
+  panner = new FakePannerNode();
   decoded = fakeBuffer([new Float32Array(88_200)]);
 
   get output(): FakeGainNode {
@@ -109,15 +100,8 @@ export class FakeAudioContext extends EventTarget {
     return this.gains[2];
   }
 
-  get panner(): FakePannerNode {
-    return this.panners[0];
-  }
-
   createPanner(): FakePannerNode {
-    const panner = new FakePannerNode();
-    this.panners.push(panner);
-
-    return panner;
+    return this.panner;
   }
 
   createGain(): FakeGainNode {
@@ -133,17 +117,12 @@ export class FakeAudioContext extends EventTarget {
     sampleRate: number
   ): AudioBuffer {
     return fakeBuffer(
-      Array.from(
-        { length: numberOfChannels },
-        () => new Float32Array(length)
-      ),
+      Array.from({ length: numberOfChannels }, () => new Float32Array(length)),
       sampleRate
     );
   }
 
-  decodeAudioData(
-    _data: ArrayBuffer
-  ): Promise<AudioBuffer> {
+  decodeAudioData(): Promise<AudioBuffer> {
     return Promise.resolve(this.decoded);
   }
 
@@ -164,6 +143,8 @@ export class FakeAudioContext extends EventTarget {
   }
 
   close(): Promise<void> {
+    this.state = "closed";
+
     return Promise.resolve();
   }
 
