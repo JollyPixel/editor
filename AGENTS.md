@@ -8,9 +8,7 @@ they cannot check.
 ## Workflow
 
 - Use pnpm exclusively. Never run npm or yarn.
-- Do not create commits unless explicitly requested. When committing, use
-  `--no-gpg-sign` and add no `Co-Authored-By`, AI attribution, or similar
-  trailers.
+- Do not create commits unless explicitly requested. When committing add no `Co-Authored-By`, AI attribution, or similar trailers.
 
 ## Code
 

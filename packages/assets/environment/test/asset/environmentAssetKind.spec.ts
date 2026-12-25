@@ -11,9 +11,15 @@ import { Systems } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
 import {
-  environmentAssetKind,
-  EnvironmentState
+  ASSET_KINDS,
+  createEnvironmentFile,
+  ENVIRONMENT_KIND,
+  environmentAssetKind
 } from "#src/index.ts";
+
+// CONSTANTS
+const kHandler = environmentAssetKind();
+const { default: kDefault, night: kNight } = Systems.ENVIRONMENT_PRESETS;
 
 function encodeJSON(
   value: unknown
@@ -21,47 +27,39 @@ function encodeJSON(
   return new TextEncoder().encode(JSON.stringify(value));
 }
 
-describe("environment kind", () => {
-  test("creates the engine's default environment", () => {
-    const state = environmentAssetKind().create?.("dusk");
-
-    assert.deepEqual(state?.snapshot(), Systems.ENVIRONMENT_PRESETS.default);
+describe("environmentAssetKind", () => {
+  test("stores .environment.json files", () => {
+    assert.deepEqual(ASSET_KINDS.handlers().map(({ kind }) => kind), [ENVIRONMENT_KIND]);
+    assert.deepEqual(ASSET_KINDS.descriptors.map(({ kind }) => kind), [ENVIRONMENT_KIND]);
+    assert.deepEqual(kHandler.extensions, { ".environment.json": "application/json; charset=utf-8" });
   });
 
-  test("loads a stored environment and stores it back unchanged", async() => {
-    const kind = environmentAssetKind();
-    const state = new EnvironmentState();
-    const night = Systems.ENVIRONMENT_PRESETS.night;
+  test("creates the default environment, then stores, builds and clears a loaded one", async() => {
+    const state = kHandler.create("dusk");
+    assert.deepEqual(state.snapshot(), kDefault);
 
-    kind.load(state, encodeJSON(night));
-    const stored = JSON.parse(new TextDecoder().decode(await kind.serialize(state)));
+    kHandler.load(state, encodeJSON(kNight));
+    for (const content of [
+      await kHandler.serialize(state),
+      await kHandler.build?.build(state, {} as never)
+    ]) {
+      assert.deepEqual(JSON.parse(new TextDecoder().decode(content as Uint8Array)), kNight);
+    }
 
-    assert.deepEqual(stored, night);
+    kHandler.clear(state);
+    assert.deepEqual(state.snapshot(), kDefault);
+  });
+
+  test("hands out a preset's copy to edit", () => {
+    const file = createEnvironmentFile("night");
+
+    assert.deepEqual(file, kNight);
+    assert.notEqual(file.ambient, kNight.ambient);
   });
 
   test("refuses a stored environment with a malformed color", () => {
-    const kind = environmentAssetKind();
-    const file = {
-      ...Systems.ENVIRONMENT_PRESETS.default,
-      sky: { kind: "color", color: "red" }
-    };
+    const file = { ...kDefault, sky: { kind: "color", color: "red" } };
 
-    assert.throws(
-      () => kind.load(new EnvironmentState(), encodeJSON(file)),
-      InvalidAssetFileError
-    );
-  });
-
-  test("builds the environment file a game reads", async() => {
-    const kind = environmentAssetKind();
-    const state = new EnvironmentState();
-    state.load(Systems.ENVIRONMENT_PRESETS.day);
-
-    const built = await kind.build?.build(state, {} as never);
-
-    assert.deepEqual(
-      JSON.parse(new TextDecoder().decode(built as Uint8Array)),
-      Systems.ENVIRONMENT_PRESETS.day
-    );
+    assert.throws(() => kHandler.load(kHandler.create("dusk"), encodeJSON(file)), InvalidAssetFileError);
   });
 });
