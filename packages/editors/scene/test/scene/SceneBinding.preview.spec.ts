@@ -9,11 +9,13 @@ import {
   Systems,
   type Actor
 } from "@jolly-pixel/ecs";
-import { Preferences } from "@jolly-pixel/preferences";
 
 // Import Internal Dependencies
-import { ScenePreview } from "../../src/features/preview/ScenePreview.ts";
-import { createPrefabScenes } from "../helpers/prefabScenes.ts";
+import {
+  at,
+  component
+} from "../helpers/levels.ts";
+import { Probe } from "../helpers/probeComponents.ts";
 import { createSceneBinding } from "../helpers/sceneBinding.ts";
 
 class Slider extends ActorComponent {
@@ -24,148 +26,95 @@ class Slider extends ActorComponent {
   }
 
   update(): void {
-    const { position } = this.actor.transform.local;
-    this.actor.transform.local.position = {
-      ...position,
-      x: position.x + 1
-    };
-  }
-}
-
-class Marker extends ActorComponent {
-  constructor(
-    actor: Actor
-  ) {
-    super({ actor, typeName: "Marker" });
+    const { local } = this.actor.transform;
+    local.position = { ...local.position, x: local.position.x + 1 };
   }
 }
 
 // CONSTANTS
-const kMarker: Systems.ComponentDefinition<null, Marker> = {
-  type: "Marker",
-  parse: () => null,
-  create: (actor) => actor.addComponentAndGet(Marker)
-};
-const kSlider: Systems.ComponentDefinition<null, Slider> = {
-  type: "Slider",
-  previewable: true,
-  parse: () => null,
-  create: (actor, _data, context) => (context.preview === true ?
-    actor.addComponentAndGet(Slider) :
-    null)
-};
+const kDefinitions = new Systems.ComponentDefinitions().register(
+  {
+    type: "Slider",
+    previewable: true,
+    parse: () => null,
+    create: (actor, _data, { preview }) => (preview === true ? actor.addComponentAndGet(Slider) : null)
+  },
+  {
+    type: "Marker",
+    parse: () => null,
+    create: (actor) => actor.addComponentAndGet(Probe, { label: "marker" })
+  }
+);
 
-function createPreviewBinding() {
+function slidingPlatform() {
   const document = new SceneDocument();
-  const added = document.addActor({
+  document.addActor({
+    id: "platform",
     name: "Platform",
-    transform: { position: { x: 2, y: 0, z: 0 } },
-    components: [{ id: "slide", type: "Slider", data: {}, assets: {} }]
+    transform: { position: at(2) },
+    components: [component("slide", "Slider")]
   });
-  assert.ok(added !== null);
-  const id: string = added;
-  const preferences = new Preferences();
-  const preview = new ScenePreview(preferences);
-  const bound = createSceneBinding(
-    document,
-    new Systems.ComponentDefinitions().register(kSlider, kMarker),
-    createPrefabScenes().scenes,
-    preview
-  );
-  function slide(): Slider | null {
-    const component = bound.binding.component("slide");
-
-    return component instanceof Slider ? component : null;
+  const bound = createSceneBinding(document, kDefinitions);
+  function slide() {
+    return bound.binding.component("slide");
   }
-  function x(): number | undefined {
-    return bound.binding.actor(id)?.transform.local.position.x;
+  function x() {
+    return bound.binding.actor("platform")?.transform.local.position.x;
   }
+  const before = slide();
+  assert.ok(before instanceof Slider);
+  before.update();
+  assert.deepEqual([x(), bound.animating()], [3, true]);
 
-  return { ...bound, document, id, preview, slide, x };
+  return { ...bound, document, slide, x, before };
 }
 
 describe("SceneBinding preview", () => {
-  test("builds previewed components and keeps the world animating while they run", () => {
-    const { slide, animating, x } = createPreviewBinding();
-
-    assert.ok(slide() instanceof Slider);
-    assert.equal(animating(), true);
-    slide()?.update();
-    assert.equal(x(), 3);
-  });
-
   test("puts actors back at their saved transform when the preview stops", () => {
-    const { preview, slide, animating, x } = createPreviewBinding();
-    slide()?.update();
+    const { preview, slide, animating, x } = slidingPlatform();
 
     preview.stop();
 
-    assert.equal(slide(), null);
-    assert.equal(x(), 2);
-    assert.equal(animating(), false);
+    assert.deepEqual([slide(), x(), animating()], [null, 2, false]);
   });
 
   test("holds a selected actor at its saved transform, and restarts it once released", () => {
-    const { preview, id, slide, x } = createPreviewBinding();
-    const before = slide();
-    before?.update();
+    const { preview, slide, x, before } = slidingPlatform();
 
-    preview.hold([id]);
-    assert.equal(slide(), null);
-    assert.equal(x(), 2);
+    preview.hold(["platform"]);
+    assert.deepEqual([slide(), x()], [null, 2]);
 
     preview.hold([]);
     assert.ok(slide() instanceof Slider);
     assert.notStrictEqual(slide(), before);
   });
 
-  test("freezes previewed components while paused, including ones built then", () => {
-    const { preview, id, slide, animating } = createPreviewBinding();
+  test("freezes previewed components while paused, including ones built then, and resumes them", () => {
+    const { preview, slide, animating, x, before } = slidingPlatform();
 
     preview.pause();
-    assert.equal(slide()?.needUpdate, false);
-    assert.equal(animating(), false);
-
-    preview.hold([id]);
-    preview.hold([]);
-    assert.equal(slide()?.needUpdate, false);
-
+    assert.deepEqual([slide()?.needUpdate, animating()], [false, false]);
     preview.play();
-    assert.equal(slide()?.needUpdate, true);
-    assert.equal(animating(), true);
-  });
-
-  test("resumes previewed components where they paused", () => {
-    const { preview, slide, x } = createPreviewBinding();
-    const before = slide();
-    before?.update();
-
-    preview.pause();
-    preview.play();
-
     assert.strictEqual(slide(), before);
-    assert.equal(x(), 3);
+    assert.deepEqual([slide()?.needUpdate, animating(), x()], [true, true, 3]);
+
+    preview.pause();
+    preview.hold(["platform"]);
+    preview.hold([]);
+    assert.equal(slide()?.needUpdate, false);
   });
 
-  test("restarts an actor's preview when the document moves it", () => {
-    const { document, id, slide, x } = createPreviewBinding();
-    const before = slide();
-    before?.update();
+  test("restarts an actor's preview when the document moves it or builds another of its components", () => {
+    const { document, slide, x, before } = slidingPlatform();
 
-    document.transform(id, { position: { x: 5, y: 0, z: 0 } });
-
-    assert.notStrictEqual(slide(), before);
-    assert.equal(before?.status, "destroyed");
+    document.transform("platform", { position: at(5) });
+    const moved = slide();
+    assert.notStrictEqual(moved, before);
+    assert.equal(before.status, "destroyed");
     assert.equal(x(), 5);
-  });
 
-  test("restarts an actor's preview when another of its components is built", () => {
-    const { document, id, slide } = createPreviewBinding();
-    const before = slide();
-
-    document.addComponent(id, { type: "Marker" });
-
+    document.addComponent("platform", { type: "Marker" });
     assert.ok(slide() instanceof Slider);
-    assert.notStrictEqual(slide(), before);
+    assert.notStrictEqual(slide(), moved);
   });
 });

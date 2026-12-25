@@ -4,60 +4,37 @@ import { describe, test } from "node:test";
 
 // Import Third-party Dependencies
 import {
-  SceneDocument,
-  type SceneChange,
-  type SceneTransformPatch
+  SceneTransform,
+  type SceneCommand,
+  type SceneDocument
 } from "@jolly-pixel/asset.scene/client";
-import { Systems } from "@jolly-pixel/ecs";
-import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
-import { DraftGesture } from "../../src/features/viewport/DraftGesture.ts";
-import { SceneDraft } from "../../src/state/SceneDraft.ts";
+import { DraftGesture } from "#src/features/viewport/DraftGesture.ts";
+import {
+  at,
+  houseLevel
+} from "../helpers/levels.ts";
+import { createSceneEditing } from "../helpers/sceneEditing.ts";
 
-type DocumentEvents = {
-  change: (change: SceneChange) => void;
-  reset: () => void;
-};
-
-interface Stage {
-  draft: SceneDraft;
-  transforms: DraftGesture<SceneTransformPatch>;
-  document: Emitter<DocumentEvents>;
-  camera: { enabled: boolean; };
-  calls: [string, ...unknown[]][];
-  interrupts: number;
-}
-
-function createStage(): Stage {
-  const document = Object.assign(new Emitter<DocumentEvents>(), {
-    tree: new SceneDocument().tree
-  });
+function createStage(
+  channel: "transforms" | "components" = "transforms"
+) {
+  const { level, scenes } = houseLevel();
+  level.addActor({ id: "table", name: "Table" });
+  level.addComponent("table", { id: "body", type: "Patched" });
+  level.addComponent("table", { id: "other", type: "Patched" });
+  const editing = createSceneEditing(level, { scenes });
   const camera = { enabled: true };
-  const calls: [string, ...unknown[]][] = [];
-  const draft = new SceneDraft({
-    document: document as never,
-    view: {
-      previewTransform: (id, patch) => {
-        calls.push(["preview", id, patch]);
-      },
-      previewComponent: () => undefined
-    },
-    writes: {
-      transform: (id, patch) => calls.push(["write", id, patch]) > 0,
-      changeComponent: () => true
-    }
-  });
-  const stage: Stage = {
-    draft,
-    document,
+  const stage = {
+    ...editing,
     camera,
-    calls,
     interrupts: 0,
-    transforms: new DraftGesture({
+    previewed: () => editing.binding.actor("home")?.transform.local.position.x,
+    gesture: new DraftGesture<object>({
       camera,
-      document: document as never,
-      channel: draft.transforms,
+      document: level,
+      channel: editing.draft[channel],
       onInterrupt: () => {
         stage.interrupts++;
       }
@@ -67,132 +44,85 @@ function createStage(): Stage {
   return stage;
 }
 
-function moved(
-  x: number
-): SceneTransformPatch {
+function transformed(
+  id: string
+): SceneCommand {
   return {
-    position: {
-      x,
-      y: 0,
-      z: 0
-    }
+    action: "actor-transformed",
+    id,
+    transform: SceneTransform.create({ position: at(3) })
   };
 }
 
-function remote(
-  command: Record<string, unknown>,
-  origin = "remote"
-): SceneChange {
-  return {
-    origin,
-    command
-  } as never;
-}
-
 describe("DraftGesture", () => {
-  test("previews each edit and writes the last one on end", () => {
-    const stage = createStage();
+  test("previews each edit, writes the last one on end, and nothing without an edit", () => {
+    const { gesture, camera, commands, document, previewed } = createStage();
 
-    stage.transforms.begin("crate");
-    assert.equal(stage.camera.enabled, false);
-    stage.transforms.edit(moved(1));
-    stage.transforms.edit(moved(2));
-    stage.transforms.end();
+    gesture.begin("home");
+    gesture.end();
+    assert.deepEqual(commands, []);
 
-    assert.deepEqual(stage.calls, [
-      ["preview", "crate", moved(1)],
-      ["preview", "crate", moved(2)],
-      ["write", "crate", moved(2)]
-    ]);
-    assert.equal(stage.camera.enabled, true);
-    assert.equal(stage.transforms.active, false);
-  });
-
-  test("writes nothing when a gesture ends without an edit", () => {
-    const stage = createStage();
-
-    stage.transforms.begin("crate");
-    stage.transforms.end();
-
-    assert.deepEqual(stage.calls, []);
-  });
-
-  const events = [
-    {
-      title: "interrupts when a peer transforms the actor",
-      emit: (stage: Stage) => stage.document.emit(
-        "change",
-        remote({ action: "actor-transformed", id: "crate" })
-      ),
-      interrupts: 1
-    },
-    {
-      title: "interrupts when the document resets",
-      emit: (stage: Stage) => stage.document.emit("reset"),
-      interrupts: 1
-    },
-    {
-      title: "ignores a peer touching another actor",
-      emit: (stage: Stage) => stage.document.emit(
-        "change",
-        remote({ action: "actor-transformed", id: "table" })
-      ),
-      interrupts: 0
-    },
-    {
-      title: "ignores its own local changes",
-      emit: (stage: Stage) => stage.document.emit(
-        "change",
-        remote({ action: "actor-transformed", id: "crate" }, "local")
-      ),
-      interrupts: 0
+    gesture.begin("home");
+    assert.deepEqual([gesture.active, camera.enabled], [true, false]);
+    for (const x of [1, 2]) {
+      gesture.edit({ position: at(x) });
+      assert.equal(previewed(), x);
     }
+    assert.deepEqual(commands, []);
+
+    gesture.end();
+    assert.deepEqual(commands, ["actor-transformed"]);
+    assert.deepEqual(document.tree.actor("home")?.transform.position, at(2));
+    assert.deepEqual([gesture.active, camera.enabled], [false, true]);
+  });
+
+  const kChanges: [string, string, number, (level: SceneDocument) => unknown][] = [
+    ["interrupts when a peer transforms the actor", "home", 1, (level) => {
+      level.applyRemote(transformed("home"));
+    }],
+    ["interrupts when the document resets", "home", 1, (level) => {
+      level.load({ environment: null, nodes: [] });
+    }],
+    ["interrupts when a peer overrides the dragged actor of an instance", "home/door", 1, (level) => {
+      level.applyRemote({
+        action: "actor-overridden",
+        id: "home",
+        path: "door",
+        set: { transform: { position: at(1) } }
+      });
+    }],
+    ["ignores a peer touching another actor", "home", 0, (level) => {
+      level.applyRemote(transformed("table"));
+    }],
+    ["ignores its own local changes", "home", 0, (level) => {
+      level.transform("home", { position: at(3) });
+    }]
   ];
-  for (const { title, emit, interrupts } of events) {
+  for (const [title, id, interrupts, change] of kChanges) {
     test(title, () => {
       const stage = createStage();
+      stage.gesture.begin(id);
 
-      stage.transforms.begin("crate");
-      emit(stage);
+      change(stage.document);
+      assert.equal(stage.interrupts, interrupts);
 
+      stage.gesture.dispose();
+      change(stage.document);
       assert.equal(stage.interrupts, interrupts);
     });
   }
 
-  test("interrupts when a peer overrides the dragged actor of a prefab instance", () => {
-    const stage = createStage();
-    const innerId = Systems.InstancePath.join("door", "frame");
-
-    stage.transforms.begin(innerId);
-    stage.document.emit("change", remote({
-      action: "actor-overridden",
-      id: "door",
-      path: "frame"
-    }));
-
-    assert.equal(stage.interrupts, 1);
-  });
-
   test("interrupts a component gesture only when a peer changes that component", () => {
-    const stage = createStage();
-    let interrupts = 0;
-    const gesture = new DraftGesture({
-      camera: stage.camera,
-      document: stage.document as never,
-      channel: stage.draft.components,
-      onInterrupt: () => {
-        interrupts++;
-      }
-    });
+    const stage = createStage("components");
+    stage.gesture.begin("body");
 
-    gesture.begin("body");
-    for (const id of ["other", "body"]) {
-      stage.document.emit("change", remote({
+    for (const [id, interrupts] of [["other", 0], ["body", 1]] as const) {
+      stage.document.applyRemote({
         action: "component-changed",
-        id
-      }));
+        id,
+        data: { label: "b" }
+      });
+      assert.equal(stage.interrupts, interrupts, id);
     }
-
-    assert.equal(interrupts, 1);
   });
 });

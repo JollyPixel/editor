@@ -4,223 +4,213 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import { SceneDocument } from "@jolly-pixel/asset.scene/client";
-import type { Systems } from "@jolly-pixel/ecs";
-import {
-  PeerMarks,
-  type PresencePeer
-} from "@jolly-pixel/ui";
+import { PeerMarks } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import {
+  FOLDER_ICON,
   HierarchyRows,
-  PREFAB_ICON
-} from "../../src/features/hierarchy/HierarchyRows.ts";
-import type { SceneLiveView } from "../../src/editing/SceneEditing.ts";
+  PREFAB_ICON,
+  TEMPLATE_ICON
+} from "#src/features/hierarchy/HierarchyRows.ts";
+import {
+  component,
+  houseLevel,
+  lampLevel
+} from "../helpers/levels.ts";
 import { readRows } from "../helpers/hierarchy/hierarchyRows.ts";
-
-type LiveRows = Pick<SceneLiveView, "anchors" | "expandedActors">;
+import { createProbeBinding } from "../helpers/probeComponents.ts";
+import { TestSceneAccess } from "../helpers/sceneAccess.ts";
 
 // CONSTANTS
-const kNoAnchors: LiveRows = {
-  anchors: () => [].values(),
-  expandedActors: () => [].values()
-};
+const { componentRowId } = HierarchyRows;
+
+function houseRows(
+  access = new TestSceneAccess()
+): HierarchyRows {
+  const { level, scenes } = houseLevel();
+  level.addActor({ id: "crate", name: "Crate" });
+  const { binding } = createProbeBinding(level, { scenes });
+
+  return readRows(level.tree, { live: binding, access });
+}
 
 describe("HierarchyRows", () => {
   test("lists an actor's components ahead of its child actors and badges peer selections on actors", () => {
     const document = new SceneDocument();
-    const rootId = document.addActor({ name: "Rig", visible: false });
-    assert.ok(rootId !== null);
-    const childId = document.addActor({
+    document.addFolder({ id: "props", name: "Props" });
+    document.addActor({ id: "rig", name: "Rig", parentId: "props", visible: false });
+    document.addActor({
+      id: "lamp",
       name: "Lamp",
-      parentId: rootId,
-      components: [
-        { id: "light", type: "Light", data: {}, assets: {} },
-        { id: "gone", type: "Unknown", data: {}, assets: {} }
-      ]
+      parentId: "rig",
+      components: [component("light", "Light"), component("gone", "Unknown")]
     });
-    assert.ok(childId !== null);
-    document.addActor({ name: "Bulb", parentId: childId });
-    const peer: PresencePeer = { clientId: "p", displayName: "Peer", color: "#ff0000" };
+    document.addActor({ id: "bulb", name: "Bulb", parentId: "lamp" });
+    const peer = { clientId: "p", displayName: "Peer", color: "#ff0000" };
 
-    const rows = readRows(document.tree, kNoAnchors, {
-      marks: new PeerMarks([[peer, childId]])
-    });
+    const rows = readRows(document.tree, { marks: new PeerMarks([[peer, "lamp"]]) });
 
-    const [root] = rows.roots;
-    assert.strictEqual(root.icon, "actor-empty");
-    assert.strictEqual(root.visible, false);
-    assert.ok(root.children);
-    const [child] = root.children;
-    assert.deepEqual([child.label, child.icon], ["Lamp", "actor-empty"]);
-    assert.deepEqual(child.badges, [{ color: "#ff0000", title: "Peer" }]);
-    assert.ok(child.children);
+    const [folder] = rows.roots;
+    assert.deepEqual([folder.label, folder.icon, folder.visible], ["Props", FOLDER_ICON, true]);
+    const [rig] = folder.children ?? [];
+    assert.deepEqual([rig.id, rig.icon, rig.visible], ["rig", "actor-empty", false]);
+    const [lamp] = rig.children ?? [];
+    assert.deepEqual([lamp.label, lamp.icon], ["Lamp", "actor-empty"]);
+    assert.deepEqual(lamp.badges, [{ color: "#ff0000", title: "Peer" }]);
     assert.deepEqual(
-      child.children?.map(({ id, label, icon, renamable }) => [id, label, icon, renamable]),
+      lamp.children?.map(({ id, label, icon, renamable }) => [id, label, icon, renamable]),
       [
-        [HierarchyRows.componentRowId("light"), "Directional light", "actor-light", false],
-        [HierarchyRows.componentRowId("gone"), "Unknown", "actor-empty", false],
-        [child.children[2].id, "Bulb", "actor-empty", true]
+        [componentRowId("light"), "Directional light", "actor-light", false],
+        [componentRowId("gone"), "Unknown", "actor-empty", false],
+        ["bulb", "Bulb", "actor-empty", true]
       ]
     );
-    assert.ok(child.children[1].warning);
-    assert.deepEqual(
-      rows.row(HierarchyRows.componentRowId("light")),
-      { kind: "component", focus: { ownerId: childId, componentId: "light" }, inner: false }
-    );
+    assert.ok(lamp.children?.[1].warning);
+    assert.deepEqual(rows.row(componentRowId("light")), {
+      kind: "component",
+      focus: { ownerId: "lamp", componentId: "light" },
+      inner: false
+    });
   });
 
   test("numbers the components of one actor that share a summary", () => {
     const document = new SceneDocument();
-    const box = { shape: { type: "box" } };
+    const box = { colliders: [{ shape: { type: "box" } }] };
+    const point = { kind: "point" };
     document.addActor({
       name: "Crate",
       components: [
-        { id: "body-a", type: "RigidBody", data: { colliders: [box] }, assets: {} },
-        { id: "light-a", type: "Light", data: { kind: "point" }, assets: {} },
-        { id: "body-b", type: "RigidBody", data: { colliders: [box] }, assets: {} },
-        { id: "light-b", type: "Light", data: { kind: "point" }, assets: {} },
-        { id: "spot", type: "Light", data: { kind: "spot" }, assets: {} }
+        component("body-a", "RigidBody", box),
+        component("light-a", "Light", point),
+        component("body-b", "RigidBody", box),
+        component("light-b", "Light", point),
+        component("spot", "Light", { kind: "spot" })
       ]
     });
-    document.addActor({
-      name: "Lamp",
-      components: [{ id: "light-c", type: "Light", data: { kind: "point" }, assets: {} }]
-    });
+    document.addActor({ name: "Lamp", components: [component("light-c", "Light", point)] });
 
-    const [crate, lamp] = readRows(document.tree, kNoAnchors).roots;
+    const { roots } = readRows(document.tree);
 
     assert.deepEqual(
-      crate.children?.map(({ label, detail }) => [label, detail]),
+      roots.map(({ children }) => children?.map(({ label, detail }) => [label, detail])),
       [
-        ["Dynamic body", "Box #1"],
-        ["Point light", "#1"],
-        ["Dynamic body", "Box #2"],
-        ["Point light", "#2"],
-        ["Spot light", undefined]
+        [
+          ["Dynamic body", "Box #1"],
+          ["Point light", "#1"],
+          ["Dynamic body", "Box #2"],
+          ["Point light", "#2"],
+          ["Spot light", undefined]
+        ],
+        [["Point light", undefined]]
       ]
-    );
-    assert.deepEqual(
-      lamp.children?.map(({ label, detail }) => [label, detail]),
-      [["Point light", undefined]]
     );
   });
 
   test("warns on a component whose asset is gone or of another kind than its slot, and on its actor", () => {
     const document = new SceneDocument();
+    function text(
+      id: string,
+      font: string,
+      kind = "font"
+    ) {
+      return component(id, "Text", {}, { font: { id: font, kind } });
+    }
     document.addActor({
       name: "Sign",
-      components: [
-        { id: "kept", type: "Text", data: {}, assets: { font: { id: "serif", kind: "font" } } },
-        { id: "deleted", type: "Text", data: {}, assets: { font: { id: "gone", kind: "font" } } },
-        { id: "swapped", type: "Text", data: {}, assets: { font: { id: "serif", kind: "texture" } } }
-      ]
+      components: [text("kept", "serif"), text("deleted", "gone"), text("swapped", "serif", "texture")]
     });
-    document.addActor({
-      name: "Banner",
-      components: [
-        { id: "lost", type: "Text", data: {}, assets: { font: { id: "gone", kind: "font" } } }
-      ]
-    });
+    document.addActor({ name: "Banner", components: [text("lost", "gone")] });
     document.addActor({
       name: "Plaque",
-      components: [
-        { id: "serif", type: "Text", data: {}, assets: { font: { id: "serif", kind: "font" } } },
-        { id: "unknown", type: "Unknown", data: {}, assets: {} }
-      ]
+      components: [text("serif", "serif"), component("unknown", "Unknown")]
     });
 
-    const [sign, banner, plaque] = readRows(document.tree, kNoAnchors, {
+    const { roots } = readRows(document.tree, {
       loadable: { canLoad: ({ id }) => id.value === "serif" }
-    }).roots;
+    });
 
     const missing = "Its \"font\" asset is gone or of another kind. " +
       "Pick another one in the inspector; the game skips this component.";
-    assert.deepEqual(
-      sign.children?.map(({ warning }) => warning),
-      [undefined, missing, missing]
-    );
-    assert.deepEqual(
-      [sign.warning, banner.warning, plaque.warning],
-      [
-        "2 components have assets that are gone; the game skips them.",
-        "A component's asset is gone; the game skips it.",
-        undefined
-      ]
-    );
+    assert.deepEqual(roots[0].children?.map(({ warning }) => warning), [undefined, missing, missing]);
+    assert.deepEqual(roots.map(({ warning }) => warning), [
+      "2 components have assets that are gone; the game skips them.",
+      "A component's asset is gone; the game skips it.",
+      undefined
+    ]);
   });
 
-  test("marks a prefab instance with the prefab icon", () => {
-    const document = new SceneDocument();
-    document.addActor({ name: "House", prefab: { id: "house", kind: "scene" } });
-
-    const [row] = readRows(document.tree, kNoAnchors).roots;
-
-    assert.strictEqual(row.icon, PREFAB_ICON);
-  });
-
-  test("refuses a drop inside a prefab instance but keeps a drop beside it", () => {
-    const document = new SceneDocument();
-    const houseId = document.addActor({ name: "House", prefab: { id: "house", kind: "scene" } });
-    assert.ok(houseId !== null);
-    const crateId = document.addActor({ name: "Crate" });
-    assert.ok(crateId !== null);
-
-    const rows = readRows(document.tree, kNoAnchors);
-
-    assert.strictEqual(rows.accepts({ movedIds: [crateId], targetId: houseId, where: "inside" }), false);
-    assert.strictEqual(rows.accepts({ movedIds: [crateId], targetId: houseId, where: "above" }), true);
-  });
-
-  test("lists the expanded actors under their instance and refuses any drop onto or out of them", () => {
-    const document = new SceneDocument();
-    const houseId = document.addActor({ name: "House", prefab: { id: "house", kind: "scene" } });
-    assert.ok(houseId !== null);
-    const crateId = document.addActor({ name: "Crate" });
-    assert.ok(crateId !== null);
-    const doorId = `${houseId}/door`;
-    const knobId = `${houseId}/door/knob`;
-    const expanded = new Map([[houseId, [
-      { ...actorFile(doorId, houseId, "Front door"), prefab: { id: "door", kind: "scene" } },
-      actorFile(knobId, doorId, "Knob")
-    ]]]);
-
-    const rows = readRows(document.tree, {
-      ...kNoAnchors,
-      expandedActors: (instanceId) => (expanded.get(instanceId) ?? []).values()
-    });
+  test("lists the expanded actors under their instance and refuses a drop into or out of them", () => {
+    const rows = houseRows();
 
     const [house] = rows.roots;
-    assert.ok(house.children);
-    const [door] = house.children;
+    assert.strictEqual(house.icon, PREFAB_ICON);
     assert.deepEqual(
-      [door.id, door.label, door.icon, door.renamable],
-      [doorId, "Front door", PREFAB_ICON, true]
+      house.children?.map(({ id, label, icon, renamable }) => [id, label, icon, renamable]),
+      [
+        ["home/door", "Door", "actor-empty", true],
+        ["home/room", "Room", PREFAB_ICON, true]
+      ]
     );
-    assert.deepEqual(door.children?.map(({ id }) => id), [knobId]);
-    assert.strictEqual(rows.row(knobId)?.inner, true);
-    assert.strictEqual(rows.row(houseId)?.inner, false);
-    assert.strictEqual(rows.accepts({ movedIds: [crateId], targetId: doorId, where: "above" }), false);
-    assert.strictEqual(rows.accepts({ movedIds: [knobId], targetId: crateId, where: "inside" }), false);
-    assert.deepEqual([...rows.ancestorIds(knobId)], [doorId, houseId]);
+    assert.deepEqual(house.children?.[1].children?.map(({ id }) => id), ["home/room/lamp"]);
+    assert.deepEqual(["home/room/lamp", "home"].map((id) => rows.row(id)?.inner), [true, false]);
+    assert.deepEqual([...rows.ancestorIds("home/room/lamp")], ["home/room", "home"]);
+    for (const [movedId, targetId, where, accepted] of [
+      ["crate", "home", "inside", false],
+      ["crate", "home", "above", true],
+      ["crate", "home/door", "above", false],
+      ["home/door", "crate", "inside", false]
+    ] as const) {
+      assert.strictEqual(
+        rows.accepts({ movedIds: [movedId], targetId, where }),
+        accepted,
+        `${movedId} ${where} ${targetId}`
+      );
+    }
+  });
+
+  test("lets an actor be renamed only with the capability its rename writes", () => {
+    for (const [withheld, renamable] of [
+      ["instances", [true, false]],
+      ["hierarchy", [false, true]]
+    ] as const) {
+      const access = new TestSceneAccess();
+      access.withhold(withheld);
+
+      const [house] = houseRows(access).roots;
+
+      assert.deepEqual([house.renamable, house.children?.[0].renamable], renamable, withheld);
+    }
+  });
+
+  test("hides templates from the scene and shows an instance's template content as inner rows", () => {
+    const { tree } = lampLevel();
+    const { binding: live } = createProbeBinding(lampLevel());
+
+    const { roots } = readRows(tree, { live });
+
+    assert.deepEqual(roots.map(({ id, icon }) => [id, icon]), [["lamp-1", TEMPLATE_ICON]]);
+    assert.deepEqual(roots[0].children?.map(({ id, label }) => [id, label]), [
+      [componentRowId("lamp-1/glow"), "Patched"],
+      ["lamp-1/bulb", "Bulb"]
+    ]);
+  });
+
+  test("shows only the edited template's own rows while it is isolated", () => {
+    const { roots } = readRows(lampLevel().tree, { scope: "lamp" });
+
+    assert.deepEqual(roots.map(({ id }) => id), ["lamp"]);
+    assert.deepEqual(roots[0].children?.map(({ id }) => id), [componentRowId("glow"), "bulb"]);
+  });
+
+  test("warns on an instance whose template is gone", () => {
+    const document = lampLevel();
+    document.addActor({ name: "Orphan", template: { id: "gone" } });
+
+    const { roots } = readRows(document.tree, {
+      templates: { status: ({ id }) => (id === "gone" ? "missing" : "found") }
+    });
+
+    assert.deepEqual(roots.map(({ warning }) => warning === undefined), [true, false]);
   });
 });
-
-function actorFile(
-  id: string,
-  parentId: string,
-  name: string
-): Systems.SceneActorFile {
-  return {
-    id,
-    name,
-    parentId,
-    visible: true,
-    transform: {
-      position: { x: 0, y: 0, z: 0 },
-      rotation: { x: 0, y: 0, z: 0 },
-      scale: { x: 1, y: 1, z: 1 }
-    },
-    components: []
-  };
-}

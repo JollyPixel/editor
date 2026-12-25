@@ -7,30 +7,48 @@ import type { Systems } from "@jolly-pixel/ecs";
 import { Preferences } from "@jolly-pixel/preferences";
 
 // Import Internal Dependencies
-import { ScenePreview } from "../../src/features/preview/ScenePreview.ts";
-import type { PrefabScenes } from "../../src/scene/PrefabScenes.ts";
-import { SceneBinding } from "../../src/scene/SceneBinding.ts";
-import { TemplateIsolation } from "../../src/state/TemplateIsolation.ts";
+import { ScenePreview } from "#src/features/preview/ScenePreview.ts";
+import { PrefabScenes } from "#src/scene/PrefabScenes.ts";
+import { SceneBinding } from "#src/scene/SceneBinding.ts";
+import { TemplateIsolation } from "#src/state/TemplateIsolation.ts";
 import { createEditWorld } from "./editWorld.ts";
-import { createPrefabScenes } from "./prefabScenes.ts";
+import { TestSceneAccess } from "./sceneAccess.ts";
 
-// CONSTANTS
-export const BOUND_SCENE_ID = "level";
+export interface TestBindingOptions {
+  scenes?: Record<string, SceneDocument>;
+  sceneAccess?: Record<string, TestSceneAccess>;
+  assets?: Systems.ComponentAssetResolver;
+}
 
 export function createSceneBinding(
   document: SceneDocument,
   components: Systems.ComponentDefinitions,
-  prefabs: PrefabScenes = createPrefabScenes().scenes,
-  preview = new ScenePreview(new Preferences())
+  options: TestBindingOptions = {}
 ) {
-  const { world, sceneManager, animating } = createEditWorld();
+  const { scenes = {}, sceneAccess = {} } = options;
+  const { world, animating } = createEditWorld();
   const environments: SceneEnvironmentJSON[] = [];
+  const released: string[] = [];
   const isolation = new TemplateIsolation(document);
+  const preferences = new Preferences();
+  const preview = new ScenePreview(preferences);
+  const prefabs = new PrefabScenes((sceneId) => {
+    if (!Object.hasOwn(scenes, sceneId)) {
+      throw new Error(`No scene ${sceneId}`);
+    }
+
+    return {
+      document: scenes[sceneId],
+      ready: Promise.resolve(),
+      access: sceneAccess[sceneId] ?? new TestSceneAccess(),
+      release: () => released.push(sceneId)
+    };
+  });
   const binding = new SceneBinding({
     world,
     document,
     components,
-    assets: {
+    assets: options.assets ?? {
       resolve: () => {
         throw new Error("No asset expected");
       }
@@ -41,15 +59,18 @@ export function createSceneBinding(
     prefabs,
     isolation,
     preview,
-    sceneId: BOUND_SCENE_ID
+    sceneId: "level"
   });
 
   return {
     world,
+    animating,
     binding,
     isolation,
-    sceneManager,
-    environments,
-    animating
+    preferences,
+    preview,
+    prefabs,
+    released,
+    environments
   };
 }

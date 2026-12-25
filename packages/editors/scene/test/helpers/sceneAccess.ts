@@ -10,7 +10,7 @@ import {
   SCENE_CAPABILITY_TABLE,
   SceneAccess,
   type SceneCapability
-} from "../../src/access/SceneAccess.ts";
+} from "#src/access/SceneAccess.ts";
 
 export class TestSceneAccess extends SceneAccess {
   #grants: FakeGrants<SceneCommandAction, SceneCapability>;
@@ -28,18 +28,14 @@ export class TestSceneAccess extends SceneAccess {
   }
 
   withhold(
-    ...capabilities: [SceneCapability, ...SceneCapability[]]
+    withheld: SceneCapability
   ): void {
     this.#grants.grant(...SCENE_CAPABILITIES
       .map(({ name }) => name)
-      .filter((name) => !capabilities.includes(name)));
+      .filter((name) => name !== withheld));
   }
 
   viewOnly(): void {
     this.#grants.viewOnly();
   }
-}
-
-export function sceneAccess(): TestSceneAccess {
-  return new TestSceneAccess();
 }

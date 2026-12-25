@@ -4,87 +4,65 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import * as THREE from "three";
-import {
-  SceneDocument,
-  type AddActorOptions
-} from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
-import { AnchorMarkers } from "../../src/features/viewport/overlays/AnchorMarkers.ts";
-import { SelectionStore } from "../../src/state/SelectionStore.ts";
-import { createProbeBinding } from "../helpers/probeComponents.ts";
+import { AnchorMarkers } from "#src/features/viewport/overlays/AnchorMarkers.ts";
+import {
+  at,
+  mapLevel,
+  SPAWN
+} from "../helpers/levels.ts";
+import { createSceneEditing } from "../helpers/sceneEditing.ts";
 
-// CONSTANTS
-const kSpawn = { component: "map", key: "object:spawn" };
-const kDown = new THREE.Vector3(0, -1, 0);
-
-function createMarkers(
-  map: Partial<AddActorOptions> = {}
-) {
-  const document = new SceneDocument();
-  const mapId = document.addActor({
-    name: "Map",
-    components: [{ id: "map", type: "Anchored", data: {}, assets: {} }],
-    ...map
-  });
-  assert.ok(mapId !== null);
-  const { world, binding } = createProbeBinding(document);
-  const selection = new SelectionStore(document, binding);
-  const markers = world
+function createMarkers() {
+  const editing = createSceneEditing(mapLevel());
+  const markers = editing.world
     .createActor("anchor-markers")
-    .addComponentAndGet(AnchorMarkers, {
-      live: binding,
-      selection
-    });
-
-  function pickAbove(
-    x: number,
-    z: number
-  ) {
-    markers.update();
-
-    return markers.pick(new THREE.Ray(new THREE.Vector3(x, 10, z), kDown));
-  }
+    .addComponentAndGet(AnchorMarkers, editing);
 
   return {
-    document,
-    mapId,
-    selection,
-    pickAbove
+    ...editing,
+    markers,
+    pickAbove(
+      x: number
+    ) {
+      markers.update();
+
+      return markers.pick(new THREE.Ray(new THREE.Vector3(x, 10, 0), new THREE.Vector3(0, -1, 0)));
+    }
   };
 }
 
 describe("AnchorMarkers", () => {
-  test("marks the selected actor's anchors at the owner's pose until it is deselected", () => {
-    const { mapId, selection, pickAbove } = createMarkers({
-      transform: { position: { x: 1, y: 2, z: 0 } }
-    });
+  test("marks the selected actor's anchors at the owner's pose until it is deselected or hidden", () => {
+    const { document, selection, pickAbove } = createMarkers();
+    document.transform("island", { position: at(1, 2) });
+    assert.strictEqual(pickAbove(6), null);
 
-    assert.strictEqual(pickAbove(6, 0), null);
+    selection.select(["island"]);
+    assert.deepEqual(pickAbove(6), { ownerId: "island", anchor: SPAWN });
+    assert.strictEqual(pickAbove(5), null);
 
-    selection.select([mapId]);
-    assert.deepEqual(pickAbove(6, 0), { ownerId: mapId, anchor: kSpawn });
-    assert.strictEqual(pickAbove(5, 0), null);
+    document.changeVisibility("island", false);
+    assert.strictEqual(pickAbove(6), null);
+    document.changeVisibility("island", true);
+    assert.notStrictEqual(pickAbove(6), null);
 
     selection.select([]);
-    assert.strictEqual(pickAbove(6, 0), null);
+    assert.strictEqual(pickAbove(6), null);
   });
 
-  test("marks the anchor a selected child hangs from while its owner stays unselected", () => {
-    const { document, mapId, selection, pickAbove } = createMarkers();
-    const coinId = document.addActor({ name: "Coin", parentId: mapId, anchor: kSpawn });
-    assert.ok(coinId !== null);
+  test("marks the anchor a selected child hangs from, until it is destroyed", () => {
+    const { document, scene, markers, selection, pickAbove } = createMarkers();
+    document.addActor({ id: "coin", name: "Coin", parentId: "island", anchor: SPAWN });
 
-    selection.select([coinId]);
+    selection.select(["coin"]);
 
-    assert.deepEqual(pickAbove(5, 0), { ownerId: mapId, anchor: kSpawn });
-  });
+    assert.deepEqual(pickAbove(5), { ownerId: "island", anchor: SPAWN });
 
-  test("leaves the anchors of a hidden owner unpickable", () => {
-    const { mapId, selection, pickAbove } = createMarkers({ visible: false });
-
-    selection.select([mapId]);
-
-    assert.strictEqual(pickAbove(5, 0), null);
+    const { length } = scene.children;
+    markers.destroy();
+    selection.select(["island"]);
+    assert.strictEqual(scene.children.length, length - 1);
   });
 });

@@ -203,7 +203,7 @@ new Scenario<ScenePage, SceneExpectation>({
         const undo = scene.tool("undo");
         const redo = scene.tool("redo");
         await expect(undo).toHaveAttribute("disabled");
-        await scene.addActor(["Actor"]);
+        await scene.addActor("Actor");
         await scene.nameAdded("Crate");
         await expect(scene.row("Crate")).toHaveAttribute("aria-selected", "true");
         await undo.click();
@@ -217,8 +217,8 @@ new Scenario<ScenePage, SceneExpectation>({
 
         await scene.row("Crate").click();
         await expect(scene.row("Crate")).toHaveAttribute("aria-selected", "true");
-        await scene.editTransform("Scale", "Y", "2");
-        await scene.addComponent(["3D", "Mesh"]);
+        await scene.stretch("2");
+        await scene.addComponent("3D", "Mesh");
         await expect(scene.component("Box mesh")).toBeVisible();
       },
       expected: kCrated
@@ -233,7 +233,7 @@ new Scenario<ScenePage, SceneExpectation>({
         await scene.pick("Crate", kCrateFace);
         await expect(scene.row("Crate")).toHaveAttribute("aria-selected", "true");
 
-        await scene.dragGizmo("x");
+        await scene.slideAlongX();
         await expect.poll(() => scene.positionX("Crate"))
           .toBe(kMovedCrate.position.x);
         await scene.page.keyboard.press("ControlOrMeta+z");
@@ -260,7 +260,7 @@ new Scenario<ScenePage, SceneExpectation>({
       play: async(scene) => {
         await scene.collapseAll();
         await scene.row("Sky").click();
-        await scene.addComponent(["3D", "Mesh"]);
+        await scene.addComponent("3D", "Mesh");
         await expect(scene.component("Box mesh")).toBeVisible();
         await expect(scene.row("Box mesh")).toHaveAttribute("aria-selected", "true");
 
@@ -287,7 +287,7 @@ new Scenario<ScenePage, SceneExpectation>({
         await scene.rename("Bulb");
 
         await scene.openScene("room");
-        await scene.addActor(["Scene instance…"]);
+        await scene.addActor("Scene instance…");
         await scene.pickAsset("Pick a scene to include", "lamp");
         await scene.nameAdded("lamp");
         await expect(scene.row("lamp")).toHaveAttribute("aria-selected", "true");
@@ -301,7 +301,7 @@ new Scenario<ScenePage, SceneExpectation>({
         await scene.expand("lamp");
         await scene.expand("Shade");
         await scene.row("Bulb").click();
-        await scene.editTransform("Scale", "Y", "3");
+        await scene.stretch("3");
         await expect.poll(() => scene.overridden("lamp")).toBe(true);
 
         await scene.rowMenu("lamp", "Apply overrides to prefab");

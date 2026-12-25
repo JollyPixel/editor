@@ -2,52 +2,174 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Internal Dependencies
+// Import Third-party Dependencies
 import {
-  FONT_ID,
-  createTextScene,
-  text
-} from "../helpers/textScene.ts";
+  AssetId,
+  AssetNotFoundError
+} from "@jolly-pixel/asset";
+import {
+  FontDocument,
+  type Typeface
+} from "@jolly-pixel/asset.font/client";
+import { SceneDocument } from "@jolly-pixel/asset.scene/client";
+import type { SceneAssetContext } from "@jolly-pixel/editor.host/scene";
+import type { TextRenderer } from "@jolly-pixel/backend.three";
+
+// Import Internal Dependencies
+import { EditAssets } from "#src/scene/EditAssets.ts";
+import { component } from "../helpers/levels.ts";
+import { createSceneBinding } from "../helpers/sceneBinding.ts";
+import { createSceneComponents } from "../helpers/sceneComponents.ts";
+
+// CONSTANTS
+const kFont = { kind: "font", id: "font-1" };
+const kTypeface: Typeface = {
+  glyphs: {
+    A: {
+      ha: 700,
+      x_min: 0,
+      x_max: 600,
+      o: "m 0 0 l 0 700 l 600 700 l 600 0 z"
+    }
+  },
+  familyName: "Block",
+  ascender: 800,
+  descender: -200,
+  underlinePosition: -100,
+  underlineThickness: 50,
+  boundingBox: {
+    xMin: 0,
+    xMax: 600,
+    yMin: -200,
+    yMax: 800
+  },
+  resolution: 1000
+};
+
+function createTextScene(
+  inCatalog = true,
+  openError?: Error
+) {
+  const document = new SceneDocument();
+  document.addActor({
+    name: "Title",
+    components: ["title", "subtitle"].map((id) => component(id, "Text", { text: "A" }, { font: kFont }))
+  });
+  const catalog = new Set(inCatalog ? [kFont.id] : []);
+  const listeners = new Set<() => void>();
+  const font = new FontDocument();
+  const ready = Promise.withResolvers<void>();
+  const opened: string[] = [];
+  const released: string[] = [];
+  const log: unknown[] = [];
+  const session = {
+    assets: {
+      open: (_kind: unknown, assetId: string) => {
+        if (!catalog.has(assetId)) {
+          throw new AssetNotFoundError(new AssetId(assetId));
+        }
+        if (openError !== undefined) {
+          throw openError;
+        }
+        opened.push(assetId);
+
+        return {
+          document: font,
+          ready: ready.promise,
+          release: () => released.push(assetId)
+        };
+      }
+    }
+  } as unknown as SceneAssetContext;
+  const components = createSceneComponents();
+  const assets = new EditAssets({
+    components,
+    session,
+    slots: {
+      canLoad: ({ id }) => catalog.has(id.value),
+      name: ({ id }) => `${id}.ttf`,
+      subscribe: (listener) => {
+        listeners.add(listener);
+
+        return () => listeners.delete(listener);
+      }
+    },
+    log: {
+      push: (content) => String(log.push(content))
+    }
+  });
+  const { binding } = createSceneBinding(document, components.createDefinitions(), { assets });
+  assets.subscribe("loaded", (assetId) => binding.refreshAsset(assetId));
+
+  return {
+    binding,
+    assets,
+    opened,
+    released,
+    log,
+    text: (id = "title") => binding.component(id) as TextRenderer<unknown>,
+    async loadFont(): Promise<void> {
+      font.load(kTypeface);
+      ready.resolve();
+      await ready.promise;
+    },
+    list(
+      listed: boolean
+    ): void {
+      if (listed) {
+        catalog.add(kFont.id);
+      }
+      else {
+        catalog.delete(kFont.id);
+      }
+      for (const listener of listeners) {
+        listener();
+      }
+    }
+  };
+}
 
 describe("EditAssets", () => {
-  test("builds a component whose asset is gone, without the asset", () => {
-    const { binding, opened } = createTextScene({ fontInCatalog: false });
+  test("builds text before its font loads, then rebuilds it with the font until it is deleted", async() => {
+    const { loadFont, list, text } = createTextScene();
+    assert.equal(text().font, null);
 
-    assert.equal(text(binding, "title").font, null);
+    await loadFont();
+    assert.notEqual(text().font, null);
+    assert.ok(text().threeMesh.geometry.getAttribute("position").count > 0);
+
+    list(false);
+    assert.equal(text().font, null);
+  });
+
+  test("leases one font once for every component that draws with it", async() => {
+    const { assets, opened, released, loadFont, text } = createTextScene();
+    await loadFont();
+    assert.equal(text().font, text("subtitle").font);
+
+    assets.dispose();
+
+    assert.deepEqual([opened, released], [[kFont.id], [kFont.id]]);
+  });
+
+  test("builds a component without an asset that is gone, and with it once it is back", async() => {
+    const { opened, list, loadFont, text } = createTextScene(false);
+    assert.equal(text().font, null);
     assert.deepEqual(opened, []);
-  });
 
-  test("rebuilds with the asset once it is back in the catalog", async() => {
-    const { binding, opened, restoreFont, loadFont } = createTextScene({
-      fontInCatalog: false
-    });
-
-    restoreFont();
+    list(true);
     await loadFont();
 
-    assert.deepEqual(opened, [FONT_ID]);
-    assert.notEqual(text(binding, "title").font, null);
-  });
-
-  test("drops the asset from the scene when it is deleted while open", async() => {
-    const { binding, deleteFont, loadFont } = createTextScene();
-    await loadFont();
-
-    deleteFont();
-
-    assert.equal(text(binding, "title").font, null);
+    assert.deepEqual(opened, [kFont.id]);
+    assert.notEqual(text().font, null);
   });
 
   test("builds the component without its asset and logs once when the asset fails to open", () => {
-    const { binding, log } = createTextScene({
-      fontOpenError: new Error("The font file is corrupt.")
-    });
+    const { binding, log, text } = createTextScene(true, new Error("The font file is corrupt."));
 
-    binding.refreshAsset(FONT_ID);
+    binding.refreshAsset(kFont.id);
 
-    assert.equal(text(binding, "title").font, null);
-    assert.deepEqual(log, [
-      `"${FONT_ID}.ttf" could not load: The font file is corrupt.`
-    ]);
+    assert.equal(text().font, null);
+    assert.deepEqual(log, ["\"font-1.ttf\" could not load: The font file is corrupt."]);
   });
 });

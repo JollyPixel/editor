@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import { AssetType } from "@jolly-pixel/asset";
 import type { SceneDocument } from "@jolly-pixel/asset.scene/client";
 import {
   ActorComponent,
@@ -8,8 +9,16 @@ import {
 import type { NamedSceneComponentPackage } from "@jolly-pixel/editor.host/scene";
 
 // Import Internal Dependencies
-import type { PrefabScenes } from "../../src/scene/PrefabScenes.ts";
-import { createSceneBinding } from "./sceneBinding.ts";
+import {
+  createSceneBinding,
+  type TestBindingOptions
+} from "./sceneBinding.ts";
+import {
+  at,
+  SPAWN
+} from "./levels.ts";
+
+type ProbeDefinition = Systems.ComponentDefinition<string, Probe>;
 
 export class Probe extends ActorComponent {
   label: string;
@@ -23,41 +32,28 @@ export class Probe extends ActorComponent {
   }
 }
 
-function parseLabel(
-  data: Readonly<Systems.JSONObject>
-): string {
-  return typeof data.label === "string" ? data.label : "none";
-}
-
-const kPatched: Systems.ComponentDefinition<string, Probe> = {
+// CONSTANTS
+const kRebuilt: ProbeDefinition = {
+  type: "Rebuilt",
+  parse: ({ label }) => (typeof label === "string" ? label : "none"),
+  create: (actor, label) => actor.addComponentAndGet(Probe, { label })
+};
+const kPatched: ProbeDefinition = {
+  ...kRebuilt,
   type: "Patched",
-  parse: parseLabel,
-  create: (actor, label) => actor.addComponentAndGet(Probe, { label }),
   apply: (probe, label) => {
     probe.label = label;
   }
 };
-
-const kRebuilt: Systems.ComponentDefinition<string, Probe> = {
-  type: "Rebuilt",
-  parse: parseLabel,
-  create: (actor, label) => actor.addComponentAndGet(Probe, { label })
-};
-
 const kSpawn: Systems.ComponentAnchor = {
-  key: "object:spawn",
+  key: SPAWN.key,
   label: "Spawn",
   kind: "object",
-  pose: {
-    position: { x: 5, y: 0, z: 0 },
-    rotation: { x: 0, y: 0, z: 0 }
-  }
+  pose: { position: at(5), rotation: at(0, 90) }
 };
-
-const kAnchored: Systems.ComponentDefinition<string, Probe> = {
+const kAnchored: ProbeDefinition = {
+  ...kRebuilt,
   type: "Anchored",
-  parse: parseLabel,
-  create: (actor, label) => actor.addComponentAndGet(Probe, { label }),
   anchors: () => {
     return {
       list: () => [kSpawn],
@@ -71,7 +67,10 @@ export const ANCHORED_COMPONENTS: NamedSceneComponentPackage = [
   {
     components: [
       {
-        definition: kAnchored,
+        definition: {
+          ...kAnchored,
+          assets: { map: new AssetType<unknown>("voxelmap") }
+        },
         label: "Anchored",
         category: "3d",
         icon: "actor",
@@ -84,11 +83,11 @@ export const ANCHORED_COMPONENTS: NamedSceneComponentPackage = [
 
 export function createProbeBinding(
   document: SceneDocument,
-  prefabs?: PrefabScenes
+  options?: TestBindingOptions
 ) {
   return createSceneBinding(
     document,
     new Systems.ComponentDefinitions().register(kPatched, kRebuilt, kAnchored),
-    prefabs
+    options
   );
 }

@@ -4,283 +4,154 @@ import { describe, test } from "node:test";
 
 // Import Third-party Dependencies
 import * as THREE from "three";
-import { Preferences } from "@jolly-pixel/preferences";
 import {
   SceneDocument,
-  type SceneTransformPatch
+  type Vector3JSON
 } from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
-import { ActorMover } from "../../src/features/viewport/ActorMover.ts";
-import { SelectionStore } from "../../src/state/SelectionStore.ts";
-import { NO_EXPANDED_ACTORS } from "../helpers/expandedActors.ts";
+import { ActorMover } from "#src/features/viewport/ActorMover.ts";
+import { SCENE_PREFERENCES } from "#src/preferences.ts";
+import {
+  at,
+  component
+} from "../helpers/levels.ts";
+import { createSceneEditing } from "../helpers/sceneEditing.ts";
+import { cameraAt } from "../helpers/viewportCamera.ts";
 
-interface Box {
-  id: string;
-  size: [number, number, number];
-  position: [number, number, number];
-  parent?: THREE.Object3D;
-}
-
-interface Stage {
-  mover: ActorMover;
-  selection: SelectionStore;
-  camera: { camera: THREE.PerspectiveCamera; enabled: boolean; };
-  edits: SceneTransformPatch[];
-  commits: [string, SceneTransformPatch][];
-  discards: string[];
-  aimAt(
-    x: number,
-    y: number,
-    z: number
-  ): THREE.Raycaster;
-}
-
-function createStage(
-  boxes: Box[],
-  overrides: Record<string, unknown> = {}
-): Stage {
-  const scene = new THREE.Scene();
-  const objects = new Map<string, THREE.Object3D>();
-  const ids = new Map<THREE.Object3D, string>();
-  for (const { id, size, position, parent = scene } of boxes) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size));
-    mesh.position.set(...position);
-    parent.add(mesh);
-    if (parent.parent === null && parent !== scene) {
-      scene.add(parent);
-    }
-    objects.set(id, mesh);
-    ids.set(mesh, id);
-  }
-  scene.updateMatrixWorld(true);
-
-  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000);
-  camera.position.set(0, 10, 10);
-  camera.lookAt(0, 0, 0);
-  camera.updateMatrixWorld(true);
-  const orbit = {
-    camera,
-    enabled: true
-  };
-  const selection = new SelectionStore(new SceneDocument(), NO_EXPANDED_ACTORS);
-  selection.select(["crate"]);
-  const stage: Stage = {
-    selection,
-    camera: orbit,
-    edits: [],
-    commits: [],
-    discards: [],
-    mover: new ActorMover({
-      camera: orbit,
-      scene,
-      binding: {
-        actor: (id) => {
-          const object = objects.get(id);
-
-          return object === undefined ?
-            null :
-            { node: { object3D: object } } as never;
-        },
-        actorEntry: () => null,
-        findActorId: (object) => ids.get(object) ?? null,
-        worldBounds: (actorIds) => {
-          const bounds = new THREE.Box3();
-          for (const id of actorIds) {
-            const object3D = objects.get(id);
-            assert.ok(object3D);
-            bounds.expandByObject(object3D);
-          }
-
-          return bounds;
-        }
-      },
-      document: {
-        on: () => undefined,
-        off: () => undefined
-      } as never,
-      draft: {
-        edit: (id, patch) => {
-          stage.edits.push(patch);
-          const object3D = objects.get(id);
-          assert.ok(object3D);
-          assert.ok(patch.position);
-          object3D.position.copy(patch.position);
-          scene.updateMatrixWorld(true);
-        },
-        commit: (id, patch) => {
-          stage.commits.push([id, patch]);
-        },
-        discard: (id) => {
-          stage.discards.push(id);
-        },
-        settles: () => false
-      },
-      selection,
-      preferences: new Preferences({
-        overrides: [["scene", overrides]]
-      }),
-      components: {
-        actorOrigin: () => "center"
-      },
-      writes: {
-        canTransformInViewport: () => true
-      }
-    }),
-    aimAt(
-      x,
-      y,
-      z
-    ) {
-      const raycaster = new THREE.Raycaster();
-      raycaster.set(
-        camera.position,
-        new THREE.Vector3(x, y, z).sub(camera.position).normalize()
-      );
-
-      return raycaster;
-    }
-  };
-
-  return stage;
-}
-
-const kCrate: Box = {
-  id: "crate",
-  size: [2, 2, 2],
-  position: [0, 1, 0]
-};
-const kFloor: Box = {
-  id: "floor",
-  size: [20, 1, 20],
-  position: [0, -0.5, 0]
-};
-const kTable: Box = {
-  id: "table",
-  size: [2, 2, 2],
-  position: [5, 1, 0]
-};
+// CONSTANTS
 const kFree = {
   rest: false,
   free: true
 };
+const kRest = {
+  rest: true,
+  free: true
+};
+const kLight = { ownerId: "crate", componentId: "light" };
+
+function createStage(
+  crate: Vector3JSON = at(0, 1),
+  lift = 0
+) {
+  const level = new SceneDocument();
+  level.addActor({ id: "floor", name: "Floor", transform: { position: at(0, -0.5) } });
+  level.addActor({ id: "table", name: "Table", transform: { position: at(5, 1) } });
+  level.addActor({ id: "raised", name: "Raised", transform: { position: at(0, lift) } });
+  level.addActor({
+    id: "crate",
+    name: "Crate",
+    parentId: "raised",
+    transform: { position: crate },
+    components: [component("light", "Light")]
+  });
+  const editing = createSceneEditing(level);
+  editing.addBox("floor", [20, 1, 20]);
+  editing.addBox("table");
+  editing.addBox("crate");
+  editing.selection.select(["crate"]);
+  const camera = {
+    camera: cameraAt(at(0, 10, 10), -Math.PI / 4),
+    enabled: true
+  };
+  const edits: (Vector3JSON | undefined)[] = [];
+  editing.draft.subscribe("change", () => {
+    const actor = level.tree.actor("crate");
+    edits.push(actor && editing.draft.transform(actor).position);
+    editing.scene.updateMatrixWorld(true);
+  });
+
+  return {
+    ...editing,
+    camera,
+    edits,
+    mover: new ActorMover({
+      ...editing,
+      camera,
+      draft: editing.draft.transforms
+    }),
+    position: () => level.tree.actor("crate")?.transform.position,
+    aimAt(
+      ...point: [number, number, number]
+    ): THREE.Raycaster {
+      const { position } = camera.camera;
+
+      return new THREE.Raycaster(position, new THREE.Vector3(...point).sub(position).normalize());
+    }
+  };
+}
 
 describe("ActorMover", () => {
   test("slides the grabbed actor on the ground, snapped to cell centers", () => {
-    const stage = createStage([kCrate, kFloor], { snap: true });
+    const { mover, camera, preferences, position, aimAt } = createStage();
+    preferences.update(SCENE_PREFERENCES, { snap: true });
 
-    assert.equal(stage.mover.begin(stage.aimAt(0, 2, 0), "ground"), true);
-    assert.equal(stage.camera.enabled, false);
-    stage.mover.move(stage.aimAt(3.2, 2, 0.1), {
-      rest: false,
-      free: false
-    });
-    stage.mover.end();
+    assert.equal(mover.begin(aimAt(0, 2, 0), "ground"), true);
+    assert.equal(camera.enabled, false);
+    mover.move(aimAt(3.2, 2, 0.1), { rest: false, free: false });
+    mover.end();
 
-    assert.deepEqual(stage.commits, [
-      ["crate", { position: { x: 3.5, y: 1, z: 0.5 } }]
-    ]);
-    assert.equal(stage.camera.enabled, true);
+    assert.deepEqual(position(), at(3.5, 1, 0.5));
+    assert.equal(camera.enabled, true);
   });
 
-  test("grabs only the primary selection under the pointer", () => {
-    const stage = createStage([kCrate, kTable]);
+  test("grabs only the primary selection, handing it back from a focused component", () => {
+    const { mover, selection, aimAt } = createStage();
+    selection.focus(kLight);
 
-    assert.equal(stage.mover.begin(stage.aimAt(5, 2, 0), "ground"), false);
+    assert.equal(mover.begin(aimAt(5, 2, 0), "ground"), false);
+    assert.deepEqual(selection.focused, kLight);
+
+    assert.equal(mover.begin(aimAt(0, 2, 0), "ground"), true);
+    assert.deepEqual([selection.ids, selection.focused], [["crate"], null]);
   });
 
-  test("hands the selection back to the actor whose body is dragged under a focused component", () => {
-    const stage = createStage([kCrate, kTable]);
-    stage.selection.focus({ ownerId: "crate", componentId: "light" });
+  test("neither grabs nor drops a locked actor", () => {
+    const { mover, document, commands, aimAt } = createStage(at(0, 3));
+    document.lock("crate", true);
+    commands.length = 0;
 
-    assert.equal(stage.mover.begin(stage.aimAt(5, 2, 0), "ground"), false);
-    assert.equal(stage.selection.focused?.componentId, "light");
-
-    assert.equal(stage.mover.begin(stage.aimAt(0, 2, 0), "ground"), true);
-    assert.deepEqual([stage.selection.ids, stage.selection.focused], [["crate"], null]);
-  });
-
-  test("hands the selection back to the actor dropped to ground under a focused component", () => {
-    const stage = createStage([{ ...kCrate, position: [0, 3, 0] }, kFloor]);
-    stage.selection.focus({ ownerId: "crate", componentId: "light" });
-
-    assert.equal(stage.mover.dropToGround(), true);
-    assert.deepEqual(stage.commits.map(([id]) => id), ["crate"]);
-    assert.deepEqual([stage.selection.ids, stage.selection.focused], [["crate"], null]);
+    assert.equal(mover.begin(aimAt(0, 4, 0), "ground"), false);
+    assert.equal(mover.dropToGround(), false);
+    assert.deepEqual(commands, []);
   });
 
   test("rests the actor on the surface under the pointer, seen through itself", () => {
-    const stage = createStage([kCrate, kFloor, kTable]);
+    const { mover, edits, aimAt } = createStage();
 
-    stage.mover.begin(stage.aimAt(0, 2, 0), "ground");
-    stage.mover.move(stage.aimAt(0, 0, -1.5), {
-      rest: true,
-      free: true
-    });
-    assert.deepEqual(stage.edits.at(-1), {
-      position: { x: 0, y: 1, z: -1.5 }
-    });
+    mover.begin(aimAt(0, 2, 0), "ground");
+    mover.move(aimAt(0, 0, -1.5), kRest);
+    mover.move(aimAt(5, 2, 0), kRest);
 
-    stage.mover.move(stage.aimAt(5, 2, 0), {
-      rest: true,
-      free: true
-    });
-    assert.deepEqual(stage.edits.at(-1), {
-      position: { x: 5, y: 3, z: 0 }
-    });
+    assert.deepEqual(edits, [at(0, 1, -1.5), at(5, 3)]);
   });
 
-  test("sends no edit while the pointer moves without moving the actor", () => {
-    const stage = createStage([kCrate]);
+  test("sends no edit while the pointer stays put, and discards the preview on cancel", () => {
+    const { mover, camera, edits, commands, aimAt } = createStage();
 
-    stage.mover.begin(stage.aimAt(0, 2, 0), "ground");
-    stage.mover.move(stage.aimAt(2, 2, 0), kFree);
-    stage.mover.move(stage.aimAt(2, 2, 0), kFree);
+    mover.begin(aimAt(0, 2, 0), "ground");
+    mover.move(aimAt(2, 2, 0), kFree);
+    mover.move(aimAt(2, 2, 0), kFree);
+    assert.equal(edits.length, 1);
 
-    assert.equal(stage.edits.length, 1);
+    mover.cancel();
+    assert.deepEqual(edits.at(-1), at(0, 1));
+    assert.deepEqual(commands, []);
+    assert.deepEqual([camera.enabled, mover.dragging], [true, false]);
   });
 
-  test("discards the preview and frees the camera on cancel", () => {
-    const stage = createStage([kCrate]);
+  for (const [title, x, y] of [
+    ["the surface below, in the parent's space", 5, 0],
+    ["the ground plane when nothing lies below", 15, -2]
+  ] as const) {
+    test(`drops the actor onto ${title}, out of a focused component`, () => {
+      const { mover, selection, position } = createStage(at(x, 3), 3);
+      selection.focus(kLight);
 
-    stage.mover.begin(stage.aimAt(0, 2, 0), "ground");
-    stage.mover.move(stage.aimAt(2, 2, 0), kFree);
-    stage.mover.cancel();
+      assert.equal(mover.dropToGround(), true);
 
-    assert.deepEqual(stage.discards, ["crate"]);
-    assert.deepEqual(stage.commits, []);
-    assert.equal(stage.camera.enabled, true);
-    assert.equal(stage.mover.dragging, false);
-  });
-
-  const drops = [
-    {
-      title: "the surface below, in the parent's space",
-      x: 5,
-      expected: { x: 5, y: 0, z: 0 }
-    },
-    {
-      title: "the ground plane when nothing lies below",
-      x: 15,
-      expected: { x: 15, y: -2, z: 0 }
-    }
-  ];
-  for (const { title, x, expected } of drops) {
-    test(`drops the actor onto ${title}`, () => {
-      const parent = new THREE.Object3D();
-      parent.position.set(0, 3, 0);
-      const stage = createStage([
-        {
-          ...kCrate,
-          position: [x, 3, 0],
-          parent
-        },
-        kFloor,
-        kTable
-      ]);
-
-      assert.equal(stage.mover.dropToGround(), true);
-      assert.deepEqual(stage.commits, [["crate", { position: expected }]]);
+      assert.deepEqual(position(), at(x, y));
+      assert.deepEqual([selection.ids, selection.focused], [["crate"], null]);
     });
   }
 });
