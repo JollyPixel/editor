@@ -2,94 +2,55 @@
 import { test, expect } from "./fixtures.ts";
 import {
   BLACK,
-  CLEAR,
-  type PixelRect
+  CLEAR
 } from "./support/canvas.ts";
 
-function outline(
-  x: number,
-  y: number,
-  size: number
-): PixelRect[] {
-  const color = "#000000";
+test("fills the clicked area, or every matching pixel once Global", async({ panel }) => {
+  const { canvas, colors, modes } = panel;
+  await modes.select("fill");
+  await canvas.seed(
+    { x: 4, y: 10, width: 2, color: "#123456" },
+    { x: 60, y: 70, color: "#123456" }
+  );
 
-  return [
-    { x, y, width: size, color },
-    { x, y: y + size - 1, width: size, color },
-    { x, y, height: size, color },
-    { x: x + size - 1, y, height: size, color }
-  ];
-}
+  await canvas.click({ x: 4, y: 10 });
+  await canvas.expectPixels([4, 10, BLACK], [5, 10, BLACK], [6, 10, CLEAR], [60, 70, "#123456ff"]);
 
-test.beforeEach(async({ panel }) => {
-  await panel.modes.select("fill");
-});
-
-test("contiguous fill stays inside a boundary, right-click uses the secondary color", async({ panel }) => {
-  await panel.canvas.seed([
-    ...outline(0, 0, 8),
-    ...outline(20, 0, 5)
-  ]);
-  await panel.colors.assign("secondary", "#ff8800");
-
-  await panel.canvas.click({ x: 3, y: 3 });
-  await panel.canvas.click({ x: 22, y: 2 }, "right");
-
-  await expect.poll(() => panel.canvas.pixels([
-    { x: 3, y: 3 },
-    { x: 10, y: 3 },
-    { x: 22, y: 2 },
-    { x: 26, y: 2 }
-  ])).toEqual([BLACK, CLEAR, "#ff8800ff", CLEAR]);
-});
-
-test("global fill recolors every matching pixel canvas-wide", async({ panel }) => {
-  await panel.canvas.seed([
+  await canvas.seed(
     { x: 4, y: 10, color: "#123456" },
     { x: 60, y: 70, color: "#123456" }
-  ]);
-  await panel.modes.pick("fill", "Global");
-  await panel.colors.assign("primary", "#654321");
-
-  await panel.canvas.click({ x: 4, y: 10 });
-
-  await expect.poll(() => panel.canvas.pixels([
-    { x: 4, y: 10 },
-    { x: 60, y: 70 },
-    { x: 5, y: 10 }
-  ])).toEqual(["#654321ff", "#654321ff", CLEAR]);
+  );
+  await modes.pick("fill", "Global");
+  await colors.assign("secondary", "#ff8800");
+  await canvas.click({ x: 4, y: 10 }, "right");
+  await canvas.expectPixels([4, 10, "#ff8800ff"], [60, 70, "#ff8800ff"], [5, 10, CLEAR]);
 });
 
 test("Clip to UV keeps a fill inside or outside a UV region", async({ panel }) => {
+  const { canvas, colors, modes } = panel;
+  await modes.select("fill");
   await panel.uv.addRegion({ x: 30, y: 10, width: 4, height: 4 });
 
-  await panel.modes.pick("fill", "Clip to UV");
-  await expect(panel.modes.option("Clip to UV")).toHaveAttribute("aria-pressed", "true");
-  await expect(panel.modes.clipBadge).toBeVisible();
+  await modes.pick("fill", "Clip to UV");
+  await expect(modes.option("Clip to UV")).toHaveAttribute("aria-pressed", "true");
+  await expect(modes.clipBadge).toBeVisible();
 
-  await panel.colors.assign("primary", "#123456");
-  await panel.canvas.click({ x: 31, y: 11 });
-  await expect.poll(() => panel.canvas.pixels([
-    { x: 33, y: 13 },
-    { x: 29, y: 11 }
-  ])).toEqual(["#123456ff", CLEAR]);
+  await canvas.click({ x: 31, y: 11 });
+  await canvas.expectPixels([33, 13, BLACK], [29, 11, CLEAR]);
 
-  await panel.colors.assign("primary", "#654321");
-  await panel.canvas.click({ x: 25, y: 5 });
-  await expect.poll(() => panel.canvas.pixels([
-    { x: 25, y: 5 },
-    { x: 34, y: 12 },
-    { x: 31, y: 11 }
-  ])).toEqual(["#654321ff", "#654321ff", "#123456ff"]);
+  await colors.assign("primary", "#654321");
+  await canvas.click({ x: 25, y: 5 });
+  await canvas.expectPixels([25, 5, "#654321ff"], [34, 12, "#654321ff"], [31, 11, BLACK]);
 });
 
 test("a mode flyout closes once the pointer leaves, even after a click", async({ panel, page }) => {
-  const flyout = panel.modes.flyout("Global");
+  const { modes } = panel;
+  const flyout = modes.flyouts.filter({ has: page.getByRole("button", { name: "Global" }) });
 
   await page.mouse.move(0, 0);
-  await panel.modes.button("fill").hover();
+  await modes.button("fill").hover();
   await expect(flyout).toBeVisible();
-  await panel.modes.button("fill").click();
+  await modes.button("fill").click();
   await page.mouse.move(0, 0);
 
   await expect(flyout).toBeHidden();

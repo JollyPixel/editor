@@ -22,5 +22,7 @@ Object.assign(globalThis, {
   EventTarget: kEmulatedBrowserWindow.EventTarget,
   MouseEvent: kEmulatedBrowserWindow.MouseEvent,
   KeyboardEvent: kEmulatedBrowserWindow.KeyboardEvent,
-  getComputedStyle: kEmulatedBrowserWindow.getComputedStyle.bind(kEmulatedBrowserWindow)
+  getComputedStyle: kEmulatedBrowserWindow.getComputedStyle.bind(kEmulatedBrowserWindow),
+  requestAnimationFrame: kEmulatedBrowserWindow.requestAnimationFrame.bind(kEmulatedBrowserWindow),
+  cancelAnimationFrame: kEmulatedBrowserWindow.cancelAnimationFrame.bind(kEmulatedBrowserWindow)
 });

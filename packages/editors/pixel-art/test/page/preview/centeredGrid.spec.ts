@@ -6,25 +6,16 @@ import assert from "node:assert/strict";
 import { centeredGridPositions } from "../../../page/src/preview/centeredGrid.ts";
 
 describe("centeredGridPositions", () => {
-  test("returns no positions for an empty gallery", () => {
-    assert.deepStrictEqual(centeredGridPositions(0, 2), []);
-  });
-
-  test("centers a single preview", () => {
-    assert.deepStrictEqual(
-      centeredGridPositions(1, 2).map(({ x, y, z }) => [x, y, z]),
-      [[0, 0, 0]]
-    );
-  });
-
-  test("uses a centered near-square layout", () => {
-    assert.deepStrictEqual(
-      centeredGridPositions(3, 2).map(({ x, y, z }) => [x, y, z]),
-      [
-        [-1, 1, 0],
-        [1, 1, 0],
-        [-1, -1, 0]
-      ]
-    );
+  test("centers previews in a near-square layout", () => {
+    for (const [count, positions] of [
+      [0, []],
+      [1, [[0, 0, 0]]],
+      [3, [[-1, 1, 0], [1, 1, 0], [-1, -1, 0]]]
+    ] as const) {
+      assert.deepEqual(
+        centeredGridPositions(count, 2).map(({ x, y, z }) => [x, y, z]),
+        positions
+      );
+    }
   });
 });

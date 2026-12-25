@@ -8,232 +8,179 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import { render } from "lit";
 import { Emitter } from "@openally/emitt";
-import type { PixelArtCanvas } from "@jolly-pixel/pixel-draw.renderer";
+import type {
+  ClipboardOperationResult,
+  PixelArtCanvas
+} from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
 import { SelectToolbarController } from "../../src/tools/SelectToolbarController.ts";
 import type { TextureSetEvents } from "../../src/textures/TextureSet.ts";
-import { TestHost } from "../fixtures/host.ts";
+import { createHost } from "../fixtures/host.ts";
+import { mockWindowTimers } from "../fixtures/timers.ts";
 
-type ClipboardOperationResult = Awaited<ReturnType<PixelArtCanvas["copySelection"]>>;
+// CONSTANTS
+const kNothingSelected = [
+  "Paste image"
+];
+const kEverything = [
+  "Copy selection",
+  "Paste image",
+  "Rotate clockwise",
+  "Flip horizontal",
+  "Flip vertical",
+  "Delete selection"
+];
 
-function createController(
-  canvas: () => PixelArtCanvas | null,
-  events = new Emitter<TextureSetEvents>()
-): SelectToolbarController {
-  return new SelectToolbarController(new TestHost(), canvas, events);
-}
-
-interface FakeCanvasState {
-  canvas: PixelArtCanvas;
-  select(hasSelection: boolean): void;
-  lockPixels(): void;
-  calls: Record<string, number>;
-  copyDeferred: PromiseWithResolvers<ClipboardOperationResult>;
-}
-
-function makeCanvas(): FakeCanvasState {
-  const calls: Record<string, number> = {
-    copy: 0,
-    paste: 0,
-    rotate: 0,
-    horizontal: 0,
-    vertical: 0,
-    delete: 0
-  };
-  const copyDeferred = Promise.withResolvers<ClipboardOperationResult>();
+function open() {
+  const calls: string[] = [];
+  const copied = Promise.withResolvers<void>();
   const select = {
     hasSelection: false,
-    shape: false,
-    rotate: () => {
-      calls.rotate++;
-
-      return true;
-    },
-    flipHorizontal: () => {
-      calls.horizontal++;
-
-      return true;
-    },
-    flipVertical: () => {
-      calls.vertical++;
-
-      return true;
-    },
-    delete: () => {
-      calls.delete++;
-
-      return true;
-    }
+    rotate: () => calls.push("rotate"),
+    flipHorizontal: () => calls.push("horizontal"),
+    flipVertical: () => calls.push("vertical"),
+    delete: () => calls.push("delete")
   };
   const canvas = {
     pixelsReadOnly: false,
     tools: { select },
     copySelection: () => {
-      calls.copy++;
+      calls.push("copy");
 
-      return copyDeferred.promise;
+      return copied.promise;
     },
-    pasteClipboard: async() => {
-      calls.paste++;
+    pasteClipboard: async() => calls.push("paste")
+  };
+  const session = {
+    active: canvas as unknown as PixelArtCanvas | null
+  };
+  const host = createHost();
+  const events = new Emitter<TextureSetEvents>();
+  const controller = new SelectToolbarController(host, () => session.active, events);
+  const container = document.createElement("div");
 
-      return { operation: "paste", code: "pasted" } as const;
-    }
-  } as unknown as PixelArtCanvas;
+  function buttons(): HTMLButtonElement[] {
+    render(controller.render(true), container);
+
+    return [...container.querySelectorAll("button")];
+  }
 
   return {
+    session,
     canvas,
+    select,
     calls,
-    copyDeferred,
-    select(
-      hasSelection: boolean
-    ) {
-      select.hasSelection = hasSelection;
-    },
-    lockPixels() {
-      Object.assign(canvas, { pixelsReadOnly: true });
+    copied,
+    host,
+    events,
+    controller,
+    buttons,
+    enabled: () => buttons()
+      .filter((button) => !button.disabled)
+      .map((button) => button.getAttribute("aria-label")),
+    status(): string | null | undefined {
+      buttons();
+
+      return container.querySelector("[aria-live='polite']")?.textContent;
     }
   };
 }
 
-function disabledStates(
-  container: HTMLElement
-): boolean[] {
-  return [...container.querySelectorAll("button")].map((button) => button.disabled);
-}
-
 describe("SelectToolbarController", () => {
-  test("renders nothing outside Select mode", () => {
-    const controller = createController(() => null);
+  test("enables each action from the selection and pixel access read at render time", () => {
+    const { session, canvas, select, controller, buttons, enabled } = open();
     const container = document.createElement("div");
-
     render(controller.render(false), container);
+    assert.equal(container.querySelector("button"), null, "outside Select mode");
 
-    assert.strictEqual(container.querySelector("button"), null);
-  });
-
-  test("renders the stable button order and reads the selection at render time", () => {
-    const fake = makeCanvas();
-    const controller = createController(() => fake.canvas);
-    const container = document.createElement("div");
-
-    render(controller.render(true), container);
-
-    assert.deepStrictEqual(
-      [...container.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")),
-      [
-        "Copy selection",
-        "Paste image",
-        "Rotate clockwise",
-        "Flip horizontal",
-        "Flip vertical",
-        "Delete selection"
-      ]
+    assert.deepEqual(
+      buttons().map((button) => button.getAttribute("aria-label")),
+      kEverything
     );
-    assert.deepStrictEqual(disabledStates(container), [true, false, true, true, true, true]);
+    assert.deepEqual(enabled(), kNothingSelected);
 
-    fake.select(true);
-    render(controller.render(true), container);
-    assert.ok(disabledStates(container).every((disabled) => !disabled));
-  });
-
-  test("keeps copy but disables paste and edits while pixels are read-only", () => {
-    const fake = makeCanvas();
-    const controller = createController(() => fake.canvas);
-    const container = document.createElement("div");
-    fake.select(true);
-    fake.lockPixels();
-
-    render(controller.render(true), container);
-
-    assert.deepStrictEqual(disabledStates(container), [false, true, true, true, true, true]);
-  });
-
-  test("disables selection actions without a canvas", () => {
-    const controller = createController(() => null);
-    const container = document.createElement("div");
-
-    render(controller.render(true), container);
-
-    assert.deepStrictEqual(disabledStates(container), [true, false, true, true, true, true]);
+    select.hasSelection = true;
+    assert.deepEqual(enabled(), kEverything);
+    canvas.pixelsReadOnly = true;
+    assert.deepEqual(enabled(), ["Copy selection"]);
+    session.active = null;
+    assert.deepEqual(enabled(), kNothingSelected);
   });
 
   test("dispatches actions and blocks repeated clipboard work while pending", async() => {
-    const fake = makeCanvas();
-    const controller = createController(() => fake.canvas);
-    fake.select(true);
+    const { select, calls, copied, controller, buttons, enabled } = open();
+    select.hasSelection = true;
 
     const firstCopy = controller.copy();
     await controller.copy();
     await controller.paste();
-    assert.strictEqual(fake.calls.copy, 1);
-    assert.strictEqual(fake.calls.paste, 0);
-    fake.copyDeferred.resolve({ operation: "copy", code: "copied" });
+    assert.deepEqual(calls, ["copy"]);
+    assert.deepEqual(enabled(), kEverything.slice(2));
+    copied.resolve();
     await firstCopy;
-    await controller.paste();
-    assert.strictEqual(fake.calls.paste, 1);
 
-    const container = document.createElement("div");
-    render(controller.render(true), container);
-    const button = container.querySelector<HTMLButtonElement>("[aria-label='Rotate clockwise']");
-    assert.ok(button);
-    button.click();
-    for (const label of ["Flip horizontal", "Flip vertical", "Delete selection"]) {
-      const action = container.querySelector<HTMLButtonElement>(`[aria-label='${label}']`);
-      assert.ok(action, label);
-      action.click();
+    for (const button of buttons().slice(1)) {
+      button.click();
     }
-
-    assert.strictEqual(fake.calls.rotate, 1);
-    assert.strictEqual(fake.calls.horizontal, 1);
-    assert.strictEqual(fake.calls.vertical, 1);
-    assert.strictEqual(fake.calls.delete, 1);
+    assert.deepEqual(calls, ["copy", "paste", "rotate", "horizontal", "vertical", "delete"]);
   });
 
-  test("renders clipboard status in a polite live region and clears it on mode exit", () => {
-    const events = new Emitter<TextureSetEvents>();
-    const controller = createController(() => null, events);
-    const container = document.createElement("div");
-    function status(): string | null {
-      render(controller.render(true), container);
+  test("announces clipboard results, except a plain paste", () => {
+    const { events, status } = open();
+    const results: [ClipboardOperationResult["code"], string][] = [
+      ["pasted", ""],
+      ["copied", "Copied"],
+      ["copied-internal-only", "Copied inside JollyPixel only"],
+      ["no-image", "Clipboard does not contain an image"],
+      ["access-denied", "Clipboard access denied"],
+      ["image-empty", "Image contains no visible pixels"],
+      ["image-too-large", "Image exceeds the maximum texture size of 64×64"],
+      ["decode-failed", "Could not decode the clipboard image"],
+      ["paste-failed", "Could not place the pasted image"]
+    ];
 
-      const politeElement = container.querySelector("[aria-live='polite']");
-      assert.ok(politeElement);
+    for (const [code, message] of results) {
+      events.emit("clipboard-result", {
+        operation: "paste",
+        code,
+        maxSize: 64
+      } as ClipboardOperationResult);
+      assert.equal(status(), message, code);
+    }
+  });
 
-      return politeElement.textContent;
+  test("clears the status on mode exit, texture change, disconnection or after a delay", (t) => {
+    const elapse = mockWindowTimers(t);
+    const { host, events, status } = open();
+    function announce(): void {
+      events.emit("clipboard-result", {
+        operation: "copy",
+        code: "copied"
+      });
+      assert.equal(status(), "Copied");
     }
 
-    events.emit("clipboard-result", {
-      operation: "paste",
-      code: "image-too-large",
-      maxSize: 64
-    });
-    assert.strictEqual(status(), "Image exceeds the maximum texture size of 64×64");
-
+    announce();
     events.emit("mode-change", "select");
-    assert.strictEqual(status(), "Image exceeds the maximum texture size of 64×64");
-
+    assert.equal(status(), "Copied");
     events.emit("mode-change", "paint");
-    assert.strictEqual(status(), "");
-  });
+    assert.equal(status(), "");
 
-  test("clears the clipboard status when another texture becomes active", () => {
-    const events = new Emitter<TextureSetEvents>();
-    const controller = createController(() => null, events);
-    const container = document.createElement("div");
-
-    events.emit("clipboard-result", {
-      operation: "copy",
-      code: "copied"
-    });
-    events.emit("active-change");
-    render(controller.render(true), container);
-
-    const politeElement = container.querySelector("[aria-live='polite']");
-    assert.ok(politeElement);
-    assert.strictEqual(
-      politeElement.textContent,
-      ""
-    );
+    for (const clear of [
+      () => events.emit("active-change"),
+      () => host.disconnect(),
+      () => {
+        elapse(2_000);
+        announce();
+        elapse(2_999);
+        assert.equal(status(), "Copied");
+        elapse(1);
+      }
+    ]) {
+      announce();
+      clear();
+      assert.equal(status(), "");
+    }
   });
 });

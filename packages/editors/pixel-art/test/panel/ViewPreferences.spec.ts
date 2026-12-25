@@ -6,40 +6,48 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import {
-  TextureGrid,
-  UVMap
-} from "@jolly-pixel/pixel-draw.renderer";
 import { Preferences } from "@jolly-pixel/preferences";
 
 // Import Internal Dependencies
 import { ViewPreferences } from "../../src/panel/ViewPreferences.ts";
-import type { ViewCanvas } from "../../src/panel/ViewSettings.ts";
+import {
+  ViewSettings,
+  type ViewSettingsInit
+} from "../../src/panel/ViewSettings.ts";
+import { createViewCanvas } from "../fixtures/canvas.ts";
 
-function makeViewCanvas(
-  gridSize: number
-): ViewCanvas {
-  return {
-    uv: new UVMap({
-      getCanvasSize: () => {
-        return { x: 64, y: 64 };
-      }
-    }),
-    grid: new TextureGrid({ size: gridSize })
-  };
-}
+// CONSTANTS
+const kShown: ViewSettingsInit = {
+  showAll: true,
+  showRegionLabels: true,
+  showSizeLabels: true,
+  showGrid: true,
+  snapToGrid: true
+};
 
 describe("ViewPreferences", () => {
-  test("a grid shown on the canvas is shown on the next canvas and the grid size is left to the host", () => {
+  test("a view changed on the canvas is shown on the next one, the grid size left to the host", () => {
     const preferences = new Preferences();
-    const canvas = makeViewCanvas(32);
-    new ViewPreferences(preferences).follow(canvas);
+    const canvas = createViewCanvas(32);
+    const followed = new ViewPreferences(preferences);
+    followed.follow(canvas);
+    followed.follow(canvas);
 
-    canvas.grid.visible = true;
-    const next = makeViewCanvas(8);
-    new ViewPreferences(preferences).follow(next);
+    new ViewSettings(kShown).applyTo(canvas);
+    assert.deepEqual(preferences.overrides("pixel-art"), kShown);
 
-    assert.deepEqual([next.grid.visible, next.grid.size], [true, 8]);
-    assert.deepEqual(preferences.overrides("pixel-art"), { showGrid: true });
+    const next = createViewCanvas(8);
+    followed.follow(next);
+    assert.deepEqual({ ...ViewSettings.capture(next) }, kShown);
+    assert.equal(next.grid.size, 8);
+
+    canvas.grid.visible = false;
+    assert.deepEqual(preferences.overrides("pixel-art"), kShown, "a canvas left behind");
+
+    const received = { ...kShown, showAll: false, showGrid: false };
+    preferences.receive("pixel-art", received);
+    assert.deepEqual({ ...ViewSettings.capture(next) }, received);
+    assert.deepEqual(preferences.overrides("pixel-art"), received, "written back");
+    assert.equal(canvas.uv.showAll, true);
   });
 });

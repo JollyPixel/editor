@@ -10,8 +10,8 @@ import {
   IslandMap,
   NormalMapConfig,
   UVMap,
-  type IslandFace,
-  type UVRegion
+  type NormalMapSettings,
+  type NormalMapZone
 } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
@@ -22,142 +22,81 @@ const kSize = {
   x: 16,
   y: 8
 };
+const kMerged = {
+  brick: 0,
+  glass: 2
+};
 
-function regions(): UVRegion[] {
+function createOverview(
+  settings: Record<string, NormalMapZone["settings"]>,
+  faces: Record<string, number>,
+  defaults: Partial<NormalMapSettings> = {}
+): NormalMapOverview {
   const uv = new UVMap({ getCanvasSize: () => kSize });
+  for (const id of ["brick", "glass", "moss"]) {
+    uv.create({
+      id,
+      name: id.toUpperCase(),
+      width: 4,
+      height: 4
+    });
+  }
+  let config = NormalMapConfig.create(defaults);
+  for (const [regionId, zone] of Object.entries(settings)) {
+    config = config.withZone({ regionId, settings: zone });
+  }
+  const islands = Object.entries(faces).map(([regionId, x]) => {
+    return {
+      regionId,
+      geometry: { x, y: 0, width: 4, height: 4 }
+    };
+  });
 
-  return ["brick", "glass", "moss"].map((id) => uv.create({
-    id,
-    name: id.toUpperCase(),
-    width: 4,
-    height: 4
-  }));
-}
-
-function face(
-  regionId: string,
-  x: number,
-  width = 4
-): IslandFace {
-  return {
-    regionId,
-    geometry: { x, y: 0, width, height: 4 }
-  };
+  return new NormalMapOverview(
+    config,
+    [...uv.regions],
+    IslandMap.fromFaces(kSize, islands)
+  );
 }
 
 describe("NormalMapOverview", () => {
-  test("lists zones in order with their region name", () => {
-    const config = NormalMapConfig.create()
-      .withZone({ regionId: "glass", settings: "off" })
-      .withZone({ regionId: "brick", settings: { strength: 4 } });
-    const overview = new NormalMapOverview(
-      config,
-      regions(),
-      IslandMap.fromFaces(kSize, [face("brick", 0), face("glass", 8)])
+  test("lists zones in order with their region name, or their id when the region is missing", () => {
+    const overview = createOverview(
+      { glass: "off", brick: { strength: 4 }, gone: "off" },
+      { brick: 0, glass: 8 }
     );
 
     assert.deepEqual(
-      overview.zones.map((row) => [row.zone.regionId, row.name, row.region?.id]),
-      [["glass", "GLASS", "glass"], ["brick", "BRICK", "brick"]]
+      overview.zones.map((row) => [row.zone.regionId, row.name, row.region?.id, row.sharedWith]),
+      [
+        ["glass", "GLASS", "glass", []],
+        ["brick", "BRICK", "brick", []],
+        ["gone", "gone", undefined, []]
+      ]
     );
     assert.deepEqual(overview.findZoneRow("brick")?.zone.settings, { strength: 4 });
     assert.equal(overview.findZoneRow("moss"), undefined);
   });
 
-  test("a zone whose region is missing is orphaned", () => {
-    const config = NormalMapConfig.create()
-      .withZone({ regionId: "gone", settings: "off" });
-    const overview = new NormalMapOverview(
-      config,
-      regions(),
-      IslandMap.fromFaces(kSize, [])
-    );
+  test("names the newer zone a merged island resolves to, if any competes", () => {
+    const competing = createOverview({ brick: { strength: 4 }, glass: "off" }, kMerged);
+    assert.deepEqual(competing.findZoneRow("brick")?.sharedWith, ["GLASS"]);
+    assert.deepEqual(competing.findZoneRow("glass")?.sharedWith, []);
 
-    assert.equal(overview.zones[0].region, null);
-    assert.equal(overview.zones[0].name, "gone");
-    assert.deepEqual(overview.zones[0].sharedWith, []);
+    const alone = createOverview({ brick: { strength: 4 } }, { brick: 0, moss: 2 });
+    assert.deepEqual(alone.findZoneRow("brick")?.sharedWith, []);
   });
 
-  test("names the newer zone a merged island resolves to", () => {
-    const config = NormalMapConfig.create()
-      .withZone({ regionId: "brick", settings: { strength: 4 } })
-      .withZone({ regionId: "glass", settings: "off" });
-    const overview = new NormalMapOverview(
-      config,
-      regions(),
-      IslandMap.fromFaces(kSize, [face("brick", 0), face("glass", 2)])
-    );
+  test("wrapFallback counts the wrapping islands a target governs that are not one rect", () => {
+    const defaults = createOverview({}, { ...kMerged, moss: 8 });
+    assert.deepEqual(defaults.wrapFallback(null), { islands: 1, remainder: true });
 
-    assert.deepEqual(overview.findZoneRow("brick")?.sharedWith, ["GLASS"]);
-    assert.deepEqual(overview.findZoneRow("glass")?.sharedWith, []);
-  });
+    const zoned = createOverview({ glass: { strength: 1 } }, kMerged);
+    assert.deepEqual(zoned.wrapFallback(null), { islands: 0, remainder: true });
+    assert.deepEqual(zoned.wrapFallback("glass"), { islands: 1, remainder: false });
 
-  test("a merged island without a competing zone shares nothing", () => {
-    const config = NormalMapConfig.create()
-      .withZone({ regionId: "brick", settings: { strength: 4 } });
-    const overview = new NormalMapOverview(
-      config,
-      regions(),
-      IslandMap.fromFaces(kSize, [face("brick", 0), face("moss", 2)])
-    );
-
-    assert.deepEqual(overview.findZoneRow("brick")?.sharedWith, []);
-  });
-
-  describe("wrapFallback", () => {
-    test("counts the islands the defaults govern that are not one rect", () => {
-      const overview = new NormalMapOverview(
-        NormalMapConfig.create(),
-        regions(),
-        IslandMap.fromFaces(kSize, [
-          face("brick", 0),
-          face("glass", 2),
-          face("moss", 8)
-        ])
-      );
-
-      assert.deepEqual(overview.wrapFallback(null), {
-        islands: 1,
-        remainder: true
-      });
-    });
-
-    test("leaves out islands a zone governs", () => {
-      const config = NormalMapConfig.create()
-        .withZone({ regionId: "glass", settings: { strength: 1 } });
-      const overview = new NormalMapOverview(
-        config,
-        regions(),
-        IslandMap.fromFaces(kSize, [face("brick", 0), face("glass", 2)])
-      );
-
-      assert.deepEqual(overview.wrapFallback(null), {
-        islands: 0,
-        remainder: true
-      });
-      assert.deepEqual(overview.wrapFallback("glass"), {
-        islands: 1,
-        remainder: false
-      });
-    });
-
-    test("ignores islands that do not wrap", () => {
-      const config = NormalMapConfig.create({ border: "clamp" })
-        .withZone({ regionId: "glass", settings: "off" });
-      const overview = new NormalMapOverview(
-        config,
-        regions(),
-        IslandMap.fromFaces(kSize, [face("brick", 0), face("glass", 2)])
-      );
-
-      assert.deepEqual(overview.wrapFallback(null), {
-        islands: 0,
-        remainder: false
-      });
-      assert.deepEqual(overview.wrapFallback("glass"), {
-        islands: 0,
-        remainder: false
-      });
-    });
+    const clamped = createOverview({ glass: "off" }, kMerged, { border: "clamp" });
+    assert.deepEqual(clamped.wrapFallback(null), { islands: 0, remainder: false });
+    assert.deepEqual(clamped.wrapFallback("glass"), { islands: 0, remainder: false });
   });
 });

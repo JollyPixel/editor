@@ -3,20 +3,10 @@ import type {
   Locator,
   Page
 } from "@playwright/test";
-import type { Mode } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
-import type { TexturePoint } from "./canvas.ts";
+import { canvasManager } from "./canvasManager.ts";
 import type { PixelDrawPanel } from "../../../src/index.ts";
-
-export interface ActiveTextureState {
-  activeTextureId: string | null;
-  textureIds: string[];
-  size: TexturePoint;
-  mode: Mode;
-  camera: TexturePoint;
-  canUndo: boolean;
-}
 
 export class TextureTabs {
   readonly strip: Locator;
@@ -37,13 +27,10 @@ export class TextureTabs {
     return this.#panel.getByRole("button", { name: `Close ${name}` });
   }
 
-  activeState(): Promise<ActiveTextureState> {
-    return this.#panel.evaluate((element: PixelDrawPanel) => {
-      const canvas = element.canvasManager;
-      if (canvas === null) {
-        throw new Error("The pixel-art panel has no canvas.");
-      }
+  async activeState() {
+    const manager = await canvasManager(this.#panel);
 
+    return this.#panel.evaluate((element: PixelDrawPanel, canvas) => {
       return {
         activeTextureId: element.activeTextureId,
         textureIds: element.textures.map((texture) => texture.id),
@@ -52,7 +39,7 @@ export class TextureTabs {
         camera: { ...canvas.viewport.camera },
         canUndo: canvas.canUndo()
       };
-    });
+    }, manager);
   }
 }
 
@@ -61,6 +48,7 @@ export class ImportDialog {
   readonly addAsNew: Locator;
   readonly replaceCurrent: Locator;
   readonly cancel: Locator;
+  readonly uvSize: Locator;
 
   constructor(
     page: Page
@@ -69,5 +57,6 @@ export class ImportDialog {
     this.addAsNew = page.getByRole("button", { name: "Add as new" });
     this.replaceCurrent = page.getByRole("button", { name: "Replace current" });
     this.cancel = page.getByRole("button", { name: "Cancel" });
+    this.uvSize = page.locator("[part=import-uv-size] select");
   }
 }

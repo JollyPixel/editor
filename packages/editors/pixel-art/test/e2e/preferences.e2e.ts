@@ -6,53 +6,47 @@ import {
 } from "./fixtures.ts";
 import { pngFile } from "./support/files.ts";
 
-test("drawing modes survive refresh", async({ panel }) => {
-  for (const mode of ["fill", "uv"] as const) {
-    await panel.modes.select(mode);
+test("the mode, the docked picker and each UV visibility survive a reload", async({ panel }) => {
+  const { colors, modes, viewOptions } = panel;
+  await expect(colors.dockToggle).toHaveAttribute("aria-pressed", "false");
+
+  for (const [mode, docked, view] of [
+    ["fill", true, { all: true, labels: false, size: true }],
+    ["uv", false, { all: false, labels: true, size: false }]
+  ] as const) {
+    await colors.toggleDock();
+    await viewOptions.apply(view);
+    await modes.select(mode);
     await panel.reload();
-    expect(await panel.modes.active()).toBe(mode);
+
+    expect(await modes.active()).toBe(mode);
+    await expect(colors.dockToggle).toHaveAttribute("aria-pressed", String(docked));
+    await expect(colors.dock).toBeVisible({ visible: docked });
+    await viewOptions.expectState(view);
   }
 });
 
-test("UV visibility preferences survive refresh independently", async({ panel }) => {
-  const { viewOptions } = panel;
-  await panel.modes.select("uv");
-
-  for (const state of [
-    { all: true, labels: false, size: true },
-    { all: false, labels: true, size: false }
-  ]) {
-    await viewOptions.apply(state);
-    await panel.reload();
-    await panel.modes.select("uv");
-    await viewOptions.open();
-    await expect(viewOptions.showAll).toBeChecked({ checked: state.all });
-    await expect(viewOptions.labels).toBeChecked({ checked: state.labels });
-    await expect(viewOptions.size).toBeChecked({ checked: state.size });
-    await viewOptions.close();
-  }
-});
-
-test.describe("texture preferences", () => {
+test.describe("import policy add", () => {
   test.use({ editor: playground({ importPolicy: "add" }) });
 
-  test("visibility preferences follow the active texture", async({ panel }) => {
-    const { viewOptions } = panel;
-    await panel.modes.select("uv");
+  test("Import adds a tab without asking, and the mode and visibility follow the active texture", async({
+    panel
+  }) => {
+    const { modes, textures, viewOptions } = panel;
     await viewOptions.apply({ all: true, labels: true });
-    await panel.modes.select("fill");
-    await panel.import(await pngFile("second.png", { x: 32, y: 32 }, []));
-    await expect(panel.textures.tabs).toHaveCount(2);
-    expect(await panel.modes.active()).toBe("fill");
-    await panel.modes.select("uv");
-    await viewOptions.open();
-    await expect(viewOptions.showAll).toBeChecked();
-    await expect(viewOptions.labels).toBeChecked();
-    await viewOptions.showAll.uncheck();
-    await viewOptions.close();
-    await panel.textures.tabs.first().click();
-    await viewOptions.open();
-    await expect(viewOptions.showAll).not.toBeChecked();
-    await expect(viewOptions.labels).toBeChecked();
+    await modes.select("fill");
+
+    await panel.import(await pngFile("second.png", { x: 32, y: 32 }));
+    await expect(textures.tabs).toHaveText([/.+/, "second"]);
+    await expect(panel.importDialog.dialog).toBeHidden();
+    expect(await textures.activeState()).toMatchObject({
+      mode: "fill",
+      size: { x: 32, y: 32 }
+    });
+    await viewOptions.expectState({ all: true, labels: true });
+
+    await viewOptions.apply({ all: false });
+    await textures.tabs.first().click();
+    await viewOptions.expectState({ all: false, labels: true });
   });
 });

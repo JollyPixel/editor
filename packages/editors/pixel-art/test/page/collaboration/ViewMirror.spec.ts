@@ -48,6 +48,7 @@ class FakeCanvas implements MirroredCanvas {
 }
 
 class FakePanel extends EventTarget implements MirroredPanel {
+  readonly disabled = new Set<string>();
   readonly canvases = new Map([
     ["grass", new FakeCanvas()],
     ["stone", new FakeCanvas()]
@@ -56,7 +57,7 @@ class FakePanel extends EventTarget implements MirroredPanel {
 
   get textures() {
     return [...this.canvases.keys()].map((id) => {
-      return { id };
+      return { id, disabled: this.disabled.has(id) };
     });
   }
 
@@ -193,6 +194,9 @@ describe("ViewMirror", () => {
 
     PeerFollow.page.personId = "ada";
     const unknownTexture = [panel.activeTextureId, grass.framing.zoom];
+    panel.disabled.add("stone");
+    ada(room, { texture: "stone" });
+    assert.equal(panel.activeTextureId, "grass");
     ada(room, { texture: "grass", mode: "uv" });
     mirror.dispose();
 

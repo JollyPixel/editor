@@ -4,45 +4,26 @@ import {
   BLACK,
   CLEAR
 } from "./support/canvas.ts";
-import type { PixelArtPanel } from "./support/panel.ts";
-import type { PixelDrawPanel } from "../../src/index.ts";
 
 test("strokes and undos reach a peer and survive a reload", async({ panel, peerPanel }) => {
-  const pixel = [{ x: 10, y: 10 }];
-
   await panel.modes.select("paint");
-  await panel.canvas.click(pixel[0]);
-  await expect.poll(() => peerPanel.canvas.pixels(pixel)).toEqual([BLACK]);
+  await panel.canvas.click({ x: 10, y: 10 });
+  await peerPanel.canvas.expectPixels([10, 10, BLACK]);
   await expect(peerPanel.undoButton).toBeDisabled();
 
   await panel.canvas.click({ x: 12, y: 10 });
+  await peerPanel.canvas.expectPixels([12, 10, BLACK]);
   await panel.undoButton.click();
-  await expect.poll(() => peerPanel.canvas.pixels([
-    { x: 10, y: 10 },
-    { x: 12, y: 10 }
-  ])).toEqual([BLACK, CLEAR]);
+  await peerPanel.canvas.expectPixels([10, 10, BLACK], [12, 10, CLEAR]);
 
   await panel.reload();
-  await expect.poll(() => panel.canvas.pixels(pixel)).toEqual([BLACK]);
+  await panel.canvas.expectPixels([10, 10, BLACK]);
 });
 
 test("UV regions made and rotated from the toolbar converge on a peer", async({
   panel,
   peerPanel
 }) => {
-  function regions(
-    target: PixelArtPanel
-  ) {
-    return target.root.evaluate((element: PixelDrawPanel) => {
-      const canvasManager = element.canvasManager;
-      if (canvasManager === null) {
-        throw new Error("The pixel-art panel has no canvas.");
-      }
-
-      return Array.from(canvasManager.uv.regions, (region) => region.toJSON());
-    });
-  }
-
   await panel.modes.select("uv");
   await panel.viewOptions.apply({ all: true });
   await panel.uv.createCube.click();
@@ -50,10 +31,10 @@ test("UV regions made and rotated from the toolbar converge on a peer", async({
   await panel.uv.rotateClockwise.click();
   await panel.uv.createRamp.click();
 
-  const local = await regions(panel);
+  const local = await panel.uv.regions();
   expect(local).toMatchObject([
     { rect: { rotation: 1 } },
     { faces: { left: { shape: "triangle" } } }
   ]);
-  await expect.poll(() => regions(peerPanel)).toEqual(local);
+  await expect.poll(() => peerPanel.uv.regions()).toEqual(local);
 });

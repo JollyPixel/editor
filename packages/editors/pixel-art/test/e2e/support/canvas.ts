@@ -1,10 +1,16 @@
 // Import Third-party Dependencies
-import type { Locator } from "@playwright/test";
-import { measureBox } from "@jolly-pixel/e2e";
+import {
+  expect,
+  type Locator
+} from "@playwright/test";
+import {
+  measureBox,
+  type MouseButton
+} from "@jolly-pixel/e2e";
 
 // Import Internal Dependencies
+import { canvasManager } from "./canvasManager.ts";
 import type { PngFile } from "./files.ts";
-import type { PixelDrawPanel } from "../../../src/index.ts";
 
 // CONSTANTS
 export const BLACK = "#000000ff";
@@ -25,11 +31,17 @@ export interface PixelRect extends TexturePoint {
   color: string;
 }
 
-export type MouseButton = "left" | "right" | "middle";
-
 export interface DragOptions {
   button?: MouseButton;
   steps?: number;
+}
+
+export type ExpectedPixel = [x: number, y: number, color: string];
+
+function toHex(
+  bytes: Iterable<number>
+): string {
+  return `#${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 }
 
 export class TextureCanvas {
@@ -45,20 +57,15 @@ export class TextureCanvas {
     this.stage = panel.locator(".stage");
   }
 
-  screenPoint(
+  async screenPoint(
     point: TexturePoint
   ): Promise<TexturePoint> {
-    return this.#panel.evaluate((element: PixelDrawPanel, target) => {
-      const canvasManager = element.canvasManager;
-      if (canvasManager === null) {
-        throw new Error("The pixel-art panel has no canvas.");
-      }
+    const manager = await canvasManager(this.#panel);
 
-      return canvasManager.viewport.textureClientPosition(
-        target,
-        canvasManager.canvas().getBoundingClientRect()
-      );
-    }, point);
+    return manager.evaluate((canvas, target) => canvas.viewport.textureClientPosition(
+      target,
+      canvas.canvas().getBoundingClientRect()
+    ), point);
   }
 
   async drag(
@@ -103,13 +110,10 @@ export class TextureCanvas {
   }
 
   async seed(
-    rects: PixelRect[]
+    ...rects: PixelRect[]
   ): Promise<void> {
-    await this.#panel.evaluate((element: PixelDrawPanel, args) => {
-      const canvas = element.canvasManager;
-      if (canvas === null) {
-        throw new Error("The pixel-art panel has no canvas.");
-      }
+    const manager = await canvasManager(this.#panel);
+    await manager.evaluate((canvas, args) => {
       const source = document.createElement("canvas");
       source.width = args.size.x;
       source.height = args.size.y;
@@ -117,14 +121,9 @@ export class TextureCanvas {
       if (context === null) {
         throw new Error("The seed canvas has no 2D context.");
       }
-      for (const rect of args.rects) {
-        context.fillStyle = rect.color;
-        context.fillRect(
-          rect.x,
-          rect.y,
-          rect.width ?? 1,
-          rect.height ?? 1
-        );
+      for (const { x, y, width = 1, height = 1, color } of args.rects) {
+        context.fillStyle = color;
+        context.fillRect(x, y, width, height);
       }
       canvas.document.runLocalRestore(() => {
         canvas.texture = source;
@@ -135,33 +134,34 @@ export class TextureCanvas {
     });
   }
 
-  pixels(
-    points: TexturePoint[]
-  ): Promise<string[]> {
-    return this.#panel.evaluate((element: PixelDrawPanel, targets) => {
-      const canvasManager = element.canvasManager;
-      if (canvasManager === null) {
-        throw new Error("The pixel-art panel has no canvas.");
-      }
-      const { buffer } = canvasManager.document;
+  async expectPixels(
+    ...expected: ExpectedPixel[]
+  ): Promise<void> {
+    const manager = await canvasManager(this.#panel);
+    const points = expected.map(([x, y]) => {
+      return { x, y };
+    });
 
-      return buffer.samplePixels(targets).map(({ r, g, b, a }) => {
-        const bytes = [r, g, b, a];
+    await expect.poll(async() => {
+      const pixels = await manager.evaluate(
+        (canvas, targets) => canvas.document.buffer.samplePixels(targets),
+        points
+      );
 
-        return `#${bytes.map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
-      });
-    }, points);
+      return pixels.map(({ r, g, b, a }, index) => [
+        points[index].x,
+        points[index].y,
+        toHex([r, g, b, a])
+      ]);
+    }).toEqual(expected);
   }
 
-  renderedPixels(
+  async renderedPixels(
     points: TexturePoint[]
   ): Promise<string[]> {
-    return this.#panel.evaluate((element: PixelDrawPanel, targets) => {
-      const canvasManager = element.canvasManager;
-      if (canvasManager === null) {
-        throw new Error("The pixel-art panel has no canvas.");
-      }
-      const canvas = canvasManager.canvas();
+    const manager = await canvasManager(this.#panel);
+    const pixels = await manager.evaluate((manager, targets) => {
+      const canvas = manager.canvas();
       const bounds = canvas.getBoundingClientRect();
       const context = canvas.getContext("2d");
       if (context === null) {
@@ -169,50 +169,40 @@ export class TextureCanvas {
       }
 
       return targets.map((target) => {
-        const client = canvasManager.viewport.textureClientPosition(target, bounds);
-        const rgba = context.getImageData(
+        const client = manager.viewport.textureClientPosition(target, bounds);
+
+        return Array.from(context.getImageData(
           Math.floor((client.x - bounds.left) * canvas.width / bounds.width),
           Math.floor((client.y - bounds.top) * canvas.height / bounds.height),
           1,
           1
-        ).data;
-
-        return `#${Array.from(rgba, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+        ).data);
       });
     }, points);
+
+    return pixels.map(toHex);
   }
 
-  size(): Promise<TexturePoint> {
-    return this.#panel.evaluate((element: PixelDrawPanel) => {
-      const canvasManager = element.canvasManager;
-      if (canvasManager === null) {
-        throw new Error("The pixel-art panel has no canvas.");
-      }
+  async size(): Promise<TexturePoint> {
+    const manager = await canvasManager(this.#panel);
 
-      return canvasManager.textureSize;
-    });
+    return manager.evaluate((canvas) => canvas.textureSize);
   }
 
   async dragFileOver(
     point: TexturePoint
   ): Promise<void> {
     const screen = await this.screenPoint(point);
-    await this.#panel.evaluate((element: PixelDrawPanel, { x, y }) => {
-      const transfer = new DataTransfer();
-      transfer.items.add(new File([], "over.png", { type: "image/png" }));
-      const stage = element.shadowRoot?.querySelector(".stage") ?? null;
-      if (stage === null) {
-        throw new Error("The pixel-art panel has no stage.");
-      }
-      stage.dispatchEvent(
-        new DragEvent("dragover", {
-          bubbles: true,
-          cancelable: true,
-          clientX: x,
-          clientY: y,
-          dataTransfer: transfer
-        })
-      );
+    await this.stage.evaluate((stage, { x, y }) => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File([], "over.png", { type: "image/png" }));
+      stage.dispatchEvent(new DragEvent("dragover", {
+        bubbles: true,
+        cancelable: true,
+        clientX: x,
+        clientY: y,
+        dataTransfer
+      }));
     }, screen);
   }
 

@@ -17,10 +17,6 @@ import {
   TextureTabs
 } from "./textures.ts";
 import { UvToolbar } from "./uvToolbar.ts";
-import type {
-  PixelDrawPanel,
-  UvAccess
-} from "../../../src/index.ts";
 
 export class PixelArtPanel {
   readonly page: Page;
@@ -34,7 +30,6 @@ export class PixelArtPanel {
   readonly textures: TextureTabs;
   readonly importDialog: ImportDialog;
   readonly topRow: Locator;
-  readonly bottomToolbar: Locator;
   readonly undoButton: Locator;
   readonly redoButton: Locator;
   readonly clearButton: Locator;
@@ -58,7 +53,6 @@ export class PixelArtPanel {
     this.textures = new TextureTabs(this.root);
     this.importDialog = new ImportDialog(page);
     this.topRow = this.root.locator("[part=top-row]");
-    this.bottomToolbar = this.root.locator("[part=history-file-toolbar]");
     this.undoButton = this.#button("Undo");
     this.redoButton = this.#button("Redo");
     this.clearButton = this.#button("Clear texture");
@@ -82,16 +76,6 @@ export class PixelArtPanel {
     file: PngFile
   ): Promise<void> {
     await this.root.locator(".file-input").setInputFiles(file);
-  }
-
-  async changeUvAccess(
-    access: UvAccess
-  ): Promise<void> {
-    await this.root.evaluate((element: PixelDrawPanel, value) => {
-      element.uvAccess = value;
-
-      return element.updateComplete;
-    }, access);
   }
 
   async reload(): Promise<void> {

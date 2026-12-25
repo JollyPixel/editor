@@ -8,99 +8,75 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import {
   Color,
-  ColorSpace,
-  type RGBA
+  ColorSpace
 } from "@jolly-pixel/color";
 
 // Import Internal Dependencies
 import { swatchRing } from "../../src/color/swatchRing.ts";
 
-// CONSTANTS
-const kOpaqueSwatches = [
-  "#ffffff",
-  "#000000",
-  "#fff27a",
-  "#3c5bd6",
-  "#123a33",
-  "#c2333c",
-  "#8a93a3",
-  "#777777"
-];
-
-function rgba(
+function measureRing(
   input: string
-): RGBA {
-  const color = Color.parse(input);
-  assert.ok(color !== null);
+) {
+  const swatch = Color.parse(input);
+  assert.ok(swatch);
+  const { light, dark } = swatchRing(swatch);
 
-  return color;
-}
-
-function linear(
-  channel: number
-): number {
-  return channel <= 0.04045 ?
-    channel / 12.92 :
-    ((channel + 0.055) / 1.055) ** 2.4;
+  return {
+    swatch,
+    light: Color.from(light),
+    dark: Color.from(dark)
+  };
 }
 
 function luminance(
-  color: RGBA
+  color: Color
 ): number {
-  return (0.2126 * linear(color.r)) + (0.7152 * linear(color.g)) + (0.0722 * linear(color.b));
-}
-
-function contrast(
-  first: RGBA,
-  second: RGBA
-): number {
-  const a = luminance(first);
-  const b = luminance(second);
-
-  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  return color.contrastWith(Color.black);
 }
 
 describe("swatchRing", () => {
   test("keeps at least 3:1 contrast with opaque swatches in both schemes", () => {
-    for (const input of kOpaqueSwatches) {
-      const swatch = rgba(input);
-      const ring = swatchRing(swatch);
+    for (const input of [
+      "#ffffff",
+      "#000000",
+      "#fff27a",
+      "#3c5bd6",
+      "#123a33",
+      "#c2333c",
+      "#8a93a3",
+      "#777777"
+    ]) {
+      const { swatch, light, dark } = measureRing(input);
 
-      assert.ok(contrast(ring.light, swatch) >= 3, `${input} on light`);
-      assert.ok(contrast(ring.dark, swatch) >= 3, `${input} on dark`);
+      assert.ok(light.contrastWith(swatch) >= 3, `${input} on light`);
+      assert.ok(dark.contrastWith(swatch) >= 3, `${input} on dark`);
     }
   });
 
-  test("draws a lighter ring in the dark scheme and a darker one in the light scheme", () => {
-    const swatch = rgba("#3c5bd6");
-    const ring = swatchRing(swatch);
+  test("is darker in the light scheme and lighter in the dark one, unless the swatch is near white", () => {
+    const blue = measureRing("#3c5bd6");
+    assert.ok(luminance(blue.dark) > luminance(blue.swatch));
+    assert.ok(luminance(blue.light) < luminance(blue.swatch));
 
-    assert.ok(luminance(ring.dark) > luminance(swatch));
-    assert.ok(luminance(ring.light) < luminance(swatch));
-  });
-
-  test("falls back to a darker ring on a near-white swatch in the dark scheme", () => {
-    const swatch = rgba("#fff27a");
-
-    assert.ok(luminance(swatchRing(swatch).dark) < luminance(swatch));
+    const yellow = measureRing("#fff27a");
+    assert.ok(luminance(yellow.dark) < luminance(yellow.swatch));
   });
 
   test("keeps the hue of a saturated swatch", () => {
-    const swatch = rgba("#c2333c");
+    const { swatch, light, dark } = measureRing("#c2333c");
     const { h } = ColorSpace.oklch.fromRgb(swatch);
-    const ring = swatchRing(swatch);
 
-    for (const shade of [ring.light, ring.dark]) {
+    for (const shade of [light, dark]) {
       const delta = Math.abs(ColorSpace.oklch.fromRgb(shade).h - h);
       assert.ok(Math.min(delta, 360 - delta) < 10);
     }
   });
 
   test("measures a transparent swatch against the light checkerboard", () => {
-    const ring = swatchRing(rgba("rgba(0, 0, 0, 0)"));
-    const checker = rgba("#cccccc");
+    const { light, dark } = measureRing("rgba(0, 0, 0, 0)");
+    const checker = luminance(measureRing("#cccccc").swatch);
 
-    assert.ok(luminance(ring.dark) < luminance(checker));
-    assert.ok(luminance(ring.light) < luminance(checker));
+    assert.ok(luminance(dark) < checker);
+    assert.ok(luminance(light) < checker);
   });
 });

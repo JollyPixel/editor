@@ -1,22 +1,17 @@
 // Import Third-party Dependencies
-import type { Locator } from "@playwright/test";
+import {
+  expect,
+  type Locator
+} from "@playwright/test";
+import type {
+  BrushColorSlot,
+  RGBA8
+} from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
-import type { PixelDrawPanel } from "../../../src/index.ts";
+import { canvasManager } from "./canvasManager.ts";
 
-export type BrushSlot = "primary" | "secondary";
-
-export interface BrushColors {
-  primary: string;
-  secondary: string;
-}
-
-export interface PaletteColor {
-  r: number;
-  g: number;
-  b: number;
-  a: number;
-}
+export type BrushColors = Record<BrushColorSlot, string>;
 
 export class ColorPicker {
   readonly root: Locator;
@@ -48,9 +43,8 @@ export class ColorControls {
   readonly backgroundSwatch: Locator;
   readonly swap: Locator;
   readonly grid: Locator;
-  readonly gridSlots: Locator;
-  readonly popover: Locator;
   readonly popoverDialog: Locator;
+  readonly slotDialog: Locator;
   readonly popoverPicker: ColorPicker;
   readonly #panel: Locator;
 
@@ -66,15 +60,13 @@ export class ColorControls {
     this.foreground = panel.locator("color-swatch.fg button");
     this.backgroundSwatch = panel.locator("color-swatch.bg");
     this.background = this.backgroundSwatch.locator("button");
-    this.swap = panel.getByRole("button", {
-      name: "Swap foreground and background colors"
-    });
+    this.swap = panel.locator("color-picker-rail .swap-btn");
     this.grid = panel.locator("color-palette-grid");
-    this.gridSlots = this.grid.locator(".grid button");
-    this.popover = panel.locator("color-picker-popover");
-    this.popoverDialog = this.popover.getByRole("dialog");
+    const popover = panel.locator("color-picker-popover");
+    this.popoverDialog = popover.getByRole("dialog");
+    this.slotDialog = popover.getByRole("dialog", { name: "Edit palette color" });
     this.popoverPicker = new ColorPicker(
-      this.popover.locator("jolly-color-picker")
+      popover.locator("jolly-color-picker")
     );
   }
 
@@ -103,26 +95,20 @@ export class ColorControls {
   }
 
   async assign(
-    slot: BrushSlot,
+    slot: BrushColorSlot,
     hex: string
   ): Promise<void> {
-    await this.#panel.evaluate((element: PixelDrawPanel, args) => {
-      const canvasManager = element.canvasManager;
-      if (canvasManager === null) {
-        throw new Error("The pixel-art panel has no canvas.");
-      }
-      canvasManager.brush[args.slot].set(args.hex, 1);
-    }, { slot, hex });
+    const manager = await canvasManager(this.#panel);
+    await manager.evaluate(
+      ({ brush }, args) => brush[args.slot].set(args.hex, 1),
+      { slot, hex }
+    );
   }
 
-  brush(): Promise<BrushColors> {
-    return this.#panel.evaluate((element: PixelDrawPanel) => {
-      const canvasManager = element.canvasManager;
-      if (canvasManager === null) {
-        throw new Error("The pixel-art panel has no canvas.");
-      }
-      const { brush } = canvasManager;
+  async brush(): Promise<BrushColors> {
+    const manager = await canvasManager(this.#panel);
 
+    return manager.evaluate(({ brush }) => {
       return {
         primary: brush.primary.asString("hex").toLowerCase(),
         secondary: brush.secondary.asString("hex").toLowerCase()
@@ -130,16 +116,21 @@ export class ColorControls {
     });
   }
 
-  paletteColor(
-    index: number
-  ): Promise<PaletteColor> {
-    return this.#panel.evaluate((element: PixelDrawPanel, slot) => {
-      const canvasManager = element.canvasManager;
-      if (canvasManager === null) {
-        throw new Error("The pixel-art panel has no canvas.");
-      }
+  async expectBrush(
+    primary: string,
+    secondary = primary
+  ): Promise<void> {
+    await expect.poll(() => this.brush()).toEqual({ primary, secondary });
+  }
 
-      return canvasManager.document.palette.colorAt(slot);
-    }, index);
+  async paletteColor(
+    slot: number
+  ): Promise<RGBA8> {
+    const manager = await canvasManager(this.#panel);
+
+    return manager.evaluate(
+      (canvas, index) => canvas.document.palette.colorAt(index),
+      slot - 1
+    );
   }
 }

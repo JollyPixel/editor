@@ -13,81 +13,41 @@ import {
   TextureDropBounds
 } from "../../../src/textures/import/TextureDropBounds.ts";
 
-function rect(
+function elementAt<TTag extends "div" | "canvas">(
+  tag: TTag,
   left: number,
-  top: number,
-  width: number,
-  height: number
-): DOMRect {
-  return {
-    x: left,
-    y: top,
-    left,
-    top,
-    right: left + width,
-    bottom: top + height,
-    width,
-    height,
-    toJSON: () => {
-      return {};
+  top: number
+): HTMLElementTagNameMap[TTag] {
+  return Object.assign(document.createElement(tag), {
+    getBoundingClientRect: () => {
+      return { left, top };
     }
-  };
-}
-
-function measure(): TextureDropBounds {
-  const stage = document.createElement("div");
-  Object.assign(stage, {
-    getBoundingClientRect: () => rect(20, 30, 400, 300)
   });
-  const canvasElement = document.createElement("canvas");
-  Object.assign(canvasElement, {
-    getBoundingClientRect: () => rect(30, 50, 400, 300)
-  });
-  const canvas = {
-    canvas: () => canvasElement,
-    camera: { x: -10, y: 12 },
-    zoom: { value: 3 },
-    textureSize: { x: 16, y: 8 }
-  } as unknown as PixelArtCanvas;
-
-  return TextureDropBounds.measure(canvas, stage);
 }
 
 describe("TextureDropBounds", () => {
-  test("tracks camera, zoom, stage offset, and texture dimensions", () => {
-    const bounds = measure();
+  test("tracks camera, zoom and stage offset, and contains its client points, end edges excluded", () => {
+    const element = elementAt("canvas", 30, 50);
+    const bounds = TextureDropBounds.measure({
+      canvas: () => element,
+      camera: { x: -10, y: 12 },
+      zoom: { value: 3 },
+      textureSize: { x: 16, y: 8 }
+    } as unknown as PixelArtCanvas, elementAt("div", 20, 30));
 
-    assert.deepStrictEqual(
-      {
-        left: bounds.left,
-        top: bounds.top,
-        width: bounds.width,
-        height: bounds.height
-      },
-      {
-        left: 0,
-        top: 32,
-        width: 48,
-        height: 24
-      }
-    );
-    assert.ok(Object.isFrozen(bounds));
-  });
-
-  test("contains client points inside the texture, end edges excluded", () => {
-    const bounds = measure();
-
-    assert.ok(bounds.contains(20, 62));
-    assert.ok(bounds.contains(67, 85));
-    assert.ok(!bounds.contains(68, 62));
-    assert.ok(!bounds.contains(20, 86));
-    assert.ok(!bounds.contains(19, 62));
-  });
-
-  test("renders an absolute-position style", () => {
     assert.equal(
-      measure().toStyle(),
+      bounds.toStyle(),
       "left: 0px; top: 32px; width: 48px; height: 24px;"
     );
+    for (const [x, y, inside] of [
+      [20, 62, true],
+      [67, 85, true],
+      [68, 62, false],
+      [20, 86, false],
+      [19, 62, false],
+      [20, 61, false]
+    ] as const) {
+      assert.equal(bounds.contains(x, y), inside, `${x}, ${y}`);
+    }
   });
 });

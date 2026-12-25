@@ -11,48 +11,32 @@ import {
   TextureImportError
 } from "../../../src/textures/import/errors/TextureImportError.ts";
 
-function createCanvas(
-  width: number,
-  height: number
-): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-
-  return canvas;
-}
-
 function createSource(
   width: number,
   height: number
 ): TextureSource {
   return new TextureSource({
-    canvas: createCanvas(width, height),
+    canvas: Object.assign(document.createElement("canvas"), { width, height }),
     fileName: "art/grass.png",
     maxTextureSize: 64
   });
 }
 
 describe("TextureSource", () => {
-  test("accepts an image within the maximum size", () => {
+  test("names an image within the maximum size, and rejects an empty or larger one", () => {
     const source = createSource(64, 32);
-
     assert.deepEqual(source.size, { x: 64, y: 32 });
     assert.equal(source.name.value, "grass");
-  });
 
-  test("rejects an empty image", () => {
-    assert.throws(() => createSource(0, 16), new TextureImportError(
-      "Could not decode the image"
-    ));
-  });
-
-  test("rejects an image larger than the maximum size on either axis", () => {
-    const error = new TextureImportError(
-      "Image exceeds the maximum texture size of 64×64"
-    );
-
-    assert.throws(() => createSource(65, 16), error);
-    assert.throws(() => createSource(16, 65), error);
+    const undecoded = "Could not decode the image";
+    const tooLarge = "Image exceeds the maximum texture size of 64×64";
+    for (const [width, height, message] of [
+      [0, 16, undecoded],
+      [16, 0, undecoded],
+      [65, 16, tooLarge],
+      [16, 65, tooLarge]
+    ] as const) {
+      assert.throws(() => createSource(width, height), new TextureImportError(message));
+    }
   });
 });

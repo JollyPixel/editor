@@ -12,252 +12,253 @@ import {
   isApplePlatform,
   KeyBindingSettings
 } from "@jolly-pixel/controls";
+import type { CanvasShortcuts } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
 import {
   CANVAS_HOVER_CHANGE_EVENT,
-  CanvasKeyboardController,
-  type CanvasHoverChangeDetail
+  CanvasKeyboardController
 } from "../../src/panel/CanvasKeyboardController.ts";
 import { PIXEL_ART_KEY_BINDINGS } from "../../src/keybindings/PixelArtKeyBindings.ts";
 import {
-  FakeShortcuts,
-  StubHost,
-  press
-} from "./fixtures/keyboard.ts";
+  createHost,
+  type TestHost
+} from "../fixtures/host.ts";
 
 // CONSTANTS
 const kMod: KeyboardEventInit = isApplePlatform() ?
   { metaKey: true } :
   { ctrlKey: true };
 
+class FakeShortcuts implements CanvasShortcuts {
+  readonly calls: string[] = [];
+  handles = true;
+  panHeld = false;
+  lineHeld = false;
+  snapBypassHeld = false;
+  pickHeld = false;
+  readonly selectAll = () => this.#record("selectAll");
+  readonly copy = () => this.#record("copy");
+  readonly paste = () => this.#record("paste");
+  readonly delete = () => this.#record("delete");
+  readonly undo = () => this.#record("undo");
+  readonly redo = () => this.#record("redo");
+  readonly rotate = (direction: string) => this.#record(`rotate:${direction}`);
+  readonly flipHorizontal = () => this.#record("flipHorizontal");
+  readonly flipVertical = () => this.#record("flipVertical");
+
+  #record(
+    name: string
+  ): boolean {
+    this.calls.push(name);
+
+    return this.handles;
+  }
+}
+
+function send(
+  type: "keydown" | "keyup",
+  key: string,
+  init: KeyboardEventInit = {},
+  target: EventTarget = document
+): KeyboardEvent {
+  const event = new KeyboardEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    key,
+    code: /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : key,
+    ...init
+  });
+  target.dispatchEvent(event);
+
+  return event;
+}
+
 describe("CanvasKeyboardController", () => {
+  let shortcuts: FakeShortcuts;
   let active: FakeShortcuts | null;
   let claimed: boolean;
-  let host: StubHost;
+  let host: TestHost;
   let controller: CanvasKeyboardController;
-  let steps: number[];
-  let tools: string[];
+  let actions: (string | number)[];
 
   beforeEach(() => {
-    active = new FakeShortcuts();
+    shortcuts = new FakeShortcuts();
+    active = shortcuts;
     claimed = false;
-    host = new StubHost();
-    steps = [];
-    tools = [];
+    host = createHost();
+    actions = [];
     controller = new CanvasKeyboardController(host, () => active, {
       guard: {
         blocks: () => claimed
       },
-      stepPalette: (offset) => steps.push(offset) > 0,
-      switchTool: (mode) => tools.push(mode) > 0,
-      armPicker: () => tools.push("pick") > 0
+      stepPalette: (offset) => actions.push(offset) > 0,
+      switchTool: (mode) => actions.push(mode) > 0,
+      armPicker: () => actions.push("pick") > 0
     });
-    controller.hostConnected();
+    host.connect();
     controller.hover(true);
   });
 
   afterEach(() => {
-    controller.hostDisconnected();
+    host.disconnect();
     document.body.replaceChildren();
   });
 
   test("routes the default chords to the canvas shortcuts and the palette", () => {
-    const shortcuts = active;
-    assert.ok(shortcuts);
-
-    press("keydown", { key: "z", code: "KeyZ", ...kMod });
-    press("keydown", { key: "Z", code: "KeyZ", shiftKey: true, ...kMod });
-    press("keydown", { key: "R", code: "KeyR", shiftKey: true });
-    press("keydown", { key: "h", code: "KeyH" });
-    press("keydown", { key: "Delete", code: "Delete" });
-    press("keydown", { key: "]", code: "BracketRight" });
-    press("keydown", { key: "[", code: "BracketLeft" });
+    const chords: [string, KeyboardEventInit][] = [
+      ["a", kMod],
+      ["c", kMod],
+      ["v", kMod],
+      ["z", kMod],
+      ["Z", { shiftKey: true, ...kMod }],
+      ["R", { shiftKey: true }],
+      ["r", {}],
+      ["h", {}],
+      ["v", {}],
+      ["Delete", {}],
+      ["]", { code: "BracketRight" }],
+      ["[", { code: "BracketLeft" }]
+    ];
+    for (const [key, init] of chords) {
+      assert.equal(send("keydown", key, init).defaultPrevented, true, key);
+    }
 
     assert.deepEqual(shortcuts.calls, [
+      "selectAll",
+      "copy",
+      "paste",
       "undo",
       "redo",
       "rotate:ccw",
+      "rotate:cw",
       "flipHorizontal",
+      "flipVertical",
       "delete"
     ]);
-    assert.deepEqual(steps, [1, -1]);
+    assert.deepEqual(actions, [1, -1]);
   });
 
   test("letters switch the tool, without repeating while held", () => {
     for (const key of ["p", "b", "i", "e", "g", "m", "u"]) {
-      const code = `Key${key.toUpperCase()}`;
-      press("keydown", { key, code });
-      press("keydown", { key, code, repeat: true });
-      press("keyup", { key, code });
+      send("keydown", key);
+      send("keydown", key, { repeat: true });
+      send("keyup", key);
     }
 
-    assert.deepEqual(tools, [
-      "move",
-      "paint",
-      "pick",
-      "erase",
-      "fill",
-      "select",
-      "uv"
-    ]);
+    assert.deepEqual(actions, ["move", "paint", "pick", "erase", "fill", "select", "uv"]);
   });
 
   test("a letter chord follows the printed letter, not the key position", () => {
-    const shortcuts = active;
-    assert.ok(shortcuts);
-
-    press("keydown", { key: "z", code: "KeyW", ...kMod });
+    send("keydown", "z", { code: "KeyW", ...kMod });
 
     assert.deepEqual(shortcuts.calls, ["undo"]);
   });
 
-  test("an unhandled shortcut keeps the browser default", () => {
-    assert.ok(active);
-    active.handles = false;
+  test("a key nothing handles keeps the browser default", () => {
+    shortcuts.handles = false;
 
-    const handled = press("keydown", { key: "c", code: "KeyC", ...kMod });
-    const ignored = press("keydown", { key: "F5", code: "F5" });
-
-    assert.equal(handled.defaultPrevented, false);
-    assert.equal(ignored.defaultPrevented, false);
+    assert.equal(send("keydown", "c", kMod).defaultPrevented, false);
+    assert.equal(send("keydown", "F5").defaultPrevented, false);
+    active = null;
+    for (const key of ["a", "c", "v", "z"]) {
+      assert.equal(send("keydown", key, kMod).defaultPrevented, false, key);
+    }
+    assert.deepEqual(shortcuts.calls, ["copy"]);
   });
 
-  test("hover() reports the change on the host", () => {
+  test("reports hover changes on the host and ignores keys off the canvas", () => {
     const reported: boolean[] = [];
     host.addEventListener(CANVAS_HOVER_CHANGE_EVENT, (event) => {
       if (event instanceof CustomEvent) {
-        const detail: CanvasHoverChangeDetail = event.detail;
-        reported.push(detail.hovering);
+        reported.push(event.detail.hovering);
       }
     });
 
     controller.hover(false);
-    controller.hover(true);
+    send("keydown", "z", kMod);
+    send("keydown", " ", { code: "Space" });
+    assert.equal(shortcuts.panHeld, false);
+    assert.deepEqual(shortcuts.calls, []);
 
+    controller.hover(true);
     assert.deepEqual(reported, [false, true]);
   });
 
-  test("ignores keys while the pointer is off the canvas", () => {
-    controller.hover(false);
-
-    press("keydown", { key: "z", code: "KeyZ", ...kMod });
-    press("keydown", { key: " ", code: "Space" });
-
-    assert.ok(active);
-    assert.deepEqual(active.calls, []);
-    assert.equal(active.panHeld, false);
-  });
-
-  test("ignores keys claimed by an input layer", () => {
-    claimed = true;
-
-    press("keydown", { key: "z", code: "KeyZ", ...kMod });
-
-    assert.ok(active);
-    assert.deepEqual(active.calls, []);
-  });
-
-  test("ignores keys typed in a text field but not on a slider", () => {
+  test("ignores keys claimed by an input layer or typed in a text field, not on a slider", () => {
     const text = document.createElement("input");
     const range = document.createElement("input");
     range.type = "range";
     document.body.append(text, range);
 
-    press("keydown", { key: "z", code: "KeyZ", ...kMod }, text);
-    press("keydown", { key: "z", code: "KeyZ", ...kMod }, range);
+    send("keydown", "z", kMod, text);
+    claimed = true;
+    send("keydown", "z", kMod);
+    assert.deepEqual(shortcuts.calls, []);
 
-    assert.ok(active);
-    assert.deepEqual(active.calls, ["undo"]);
+    claimed = false;
+    send("keydown", "z", kMod, range);
+    assert.deepEqual(shortcuts.calls, ["undo"]);
   });
 
-  test("Space holds the pan modifier and suppresses page scrolling", () => {
-    const shortcuts = active;
-    assert.ok(shortcuts);
+  test("Space and Alt hold their modifiers without reaching the browser, even once off the canvas", () => {
+    function held(): boolean[] {
+      return [shortcuts.panHeld, shortcuts.snapBypassHeld, shortcuts.pickHeld];
+    }
 
-    const keydown = press("keydown", { key: " ", code: "Space" });
-    assert.equal(keydown.defaultPrevented, true);
-    assert.equal(shortcuts.panHeld, true);
-
+    assert.equal(send("keydown", " ", { code: "Space" }).defaultPrevented, true);
+    assert.deepEqual(held(), [true, false, false]);
     controller.hover(false);
-    press("keyup", { key: " ", code: "Space" });
-    assert.equal(shortcuts.panHeld, false);
+    send("keyup", " ", { code: "Space" });
+    assert.deepEqual(held(), [false, false, false]);
+
+    controller.hover(true);
+    assert.equal(send("keydown", "Alt", { code: "AltLeft", altKey: true }).defaultPrevented, true);
+    assert.deepEqual(held(), [false, true, true]);
+    assert.equal(send("keyup", "Alt", { code: "AltLeft" }).defaultPrevented, true);
+    assert.deepEqual(held(), [false, false, false]);
   });
 
   test("Shift holds the line modifier on the canvas that saw it pressed", () => {
-    const first = active;
-    assert.ok(first);
+    send("keydown", "Shift", { code: "ShiftLeft", shiftKey: true });
+    assert.equal(shortcuts.lineHeld, true);
 
-    press("keydown", { key: "Shift", code: "ShiftLeft", shiftKey: true });
     active = new FakeShortcuts();
-    press("keyup", { key: "Shift", code: "ShiftLeft" });
-
-    assert.equal(first.lineHeld, false);
+    send("keyup", "Shift", { code: "ShiftLeft" });
+    assert.equal(shortcuts.lineHeld, false);
     assert.deepEqual(active.calls, []);
   });
 
-  test("Alt holds the snap bypass and the picker without reaching the browser menu", () => {
-    const shortcuts = active;
-    assert.ok(shortcuts);
-
-    const keydown = press("keydown", { key: "Alt", code: "AltLeft", altKey: true });
-    assert.equal(keydown.defaultPrevented, true);
-    assert.equal(shortcuts.snapBypassHeld, true);
-    assert.equal(shortcuts.pickHeld, true);
-
-    const keyup = press("keyup", { key: "Alt", code: "AltLeft" });
-    assert.equal(keyup.defaultPrevented, true);
-    assert.equal(shortcuts.snapBypassHeld, false);
-    assert.equal(shortcuts.pickHeld, false);
-  });
-
-  test("follows new key binding settings and their rebinds", () => {
-    controller.keyBindings = new KeyBindingSettings({
-      defaults: PIXEL_ART_KEY_BINDINGS,
-      overrides: {
-        undo: "Mod+u"
-      }
-    });
-    press("keydown", { key: "z", code: "KeyZ", ...kMod });
-    press("keydown", { key: "u", code: "KeyU", ...kMod });
-
-    controller.keyBindings.assign("undo", ["Mod+j"]);
-    press("keydown", { key: "u", code: "KeyU", ...kMod });
-    press("keydown", { key: "j", code: "KeyJ", ...kMod });
-
-    assert.ok(active);
-    assert.deepEqual(active.calls, ["undo", "undo"]);
-  });
-
-  test("labels follow new key binding settings and refresh the host", () => {
+  test("follows new key binding settings, their rebinds and their labels", () => {
     const before = host.updateCount;
     assert.equal(controller.labels.label("Fill", "toolFill"), "Fill (G)");
 
     controller.keyBindings = new KeyBindingSettings({
       defaults: PIXEL_ART_KEY_BINDINGS,
-      overrides: { toolFill: "f" }
+      overrides: {
+        undo: "Mod+u",
+        toolFill: "f"
+      }
     });
-
     assert.equal(controller.labels.label("Fill", "toolFill"), "Fill (F)");
     assert.equal(host.updateCount, before + 1);
-  });
 
-  test("does nothing without an active canvas", () => {
-    active = null;
-
-    const event = press("keydown", { key: "z", code: "KeyZ", ...kMod });
-
-    assert.equal(event.defaultPrevented, false);
+    send("keydown", "z", kMod);
+    assert.deepEqual(shortcuts.calls, []);
+    send("keydown", "u", kMod);
+    controller.keyBindings.assign("undo", ["Mod+j"]);
+    send("keydown", "u", kMod);
+    assert.deepEqual(shortcuts.calls, ["undo"]);
+    send("keydown", "j", kMod);
+    assert.deepEqual(shortcuts.calls, ["undo", "undo"]);
   });
 
   test("stops listening and releases held modifiers on disconnect", () => {
-    const shortcuts = active;
-    assert.ok(shortcuts);
-    press("keydown", { key: " ", code: "Space" });
+    send("keydown", " ", { code: "Space" });
+    assert.equal(shortcuts.panHeld, true);
 
-    controller.hostDisconnected();
-    press("keydown", { key: "z", code: "KeyZ", ...kMod });
-    controller.hostConnected();
+    host.disconnect();
+    send("keydown", "z", kMod);
 
     assert.equal(shortcuts.panHeld, false);
     assert.deepEqual(shortcuts.calls, []);

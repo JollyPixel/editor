@@ -7,10 +7,7 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import { Grants } from "@jolly-pixel/network/client";
-import type {
-  Mode,
-  PixelArtCanvas
-} from "@jolly-pixel/pixel-draw.renderer";
+import type { Mode } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
 import {
@@ -21,9 +18,20 @@ import {
   PIXEL_ART_CAPABILITY_TABLE,
   type PixelArtCapability
 } from "../../src/access/PixelArtAccess.ts";
+import { FakeCanvas } from "../fixtures/canvas.ts";
 
 // CONSTANTS
 const kFull = PIXEL_ART_CAPABILITY_TABLE.full;
+const kGates = [
+  "uvMode",
+  "uvStructure",
+  "regionVisibility",
+  "fillClip",
+  "pixels",
+  "palette",
+  "normalMap",
+  "viewOnly"
+] as const;
 
 function grants(
   ...capabilities: PixelArtCapability[]
@@ -31,208 +39,79 @@ function grants(
   return new Grants(capabilities);
 }
 
-function gates(
-  access: TextureAccess
-) {
-  return {
-    uvMode: access.uvMode,
-    uvStructure: access.uvStructure,
-    regionVisibility: access.regionVisibility,
-    fillClip: access.fillClip
-  };
-}
-
-describe("TextureAccess.isUvAccess", () => {
-  test("accepts the three levels and nothing else", () => {
-    for (const value of ["edit", "view", "none"]) {
-      assert.equal(TextureAccess.isUvAccess(value), true);
-    }
-    for (const value of ["", "EDIT", "uv", "toString"]) {
-      assert.equal(TextureAccess.isUvAccess(value), false);
-    }
+describe("TextureAccess", () => {
+  test("isUvAccess accepts the three levels and nothing else", () => {
+    assert.deepEqual(
+      ["edit", "view", "none", "", "EDIT", "uv", "toString"].filter(TextureAccess.isUvAccess),
+      ["edit", "view", "none"]
+    );
   });
-});
 
-describe("TextureAccess UV gates", () => {
-  const cases: {
-    title: string;
-    uvAccess: UvAccess;
-    grants: Grants<PixelArtCapability>;
-    expected: ReturnType<typeof gates>;
-  }[] = [
-    {
-      title: "full rights with editable UVs open every UV control",
-      uvAccess: "edit",
-      grants: kFull,
-      expected: {
-        uvMode: true,
-        uvStructure: true,
-        regionVisibility: true,
-        fillClip: true
-      }
-    },
-    {
-      title: "view-only UVs keep visibility and the fill clip without UV mode",
-      uvAccess: "view",
-      grants: kFull,
-      expected: {
-        uvMode: false,
-        uvStructure: false,
-        regionVisibility: true,
-        fillClip: true
-      }
-    },
-    {
-      title: "disabled UVs hide every UV control",
-      uvAccess: "none",
-      grants: kFull,
-      expected: {
-        uvMode: false,
-        uvStructure: false,
-        regionVisibility: false,
-        fillClip: false
-      }
-    },
-    {
-      title: "a texture without the uv grant can only view editable UVs",
-      uvAccess: "edit",
-      grants: grants("pixels", "uvStructure"),
-      expected: {
-        uvMode: false,
-        uvStructure: false,
-        regionVisibility: true,
-        fillClip: true
-      }
-    },
-    {
-      title: "a missing uv grant never re-enables disabled UVs",
-      uvAccess: "none",
-      grants: grants("pixels"),
-      expected: {
-        uvMode: false,
-        uvStructure: false,
-        regionVisibility: false,
-        fillClip: false
-      }
-    },
-    {
-      title: "moving regions without the uvStructure grant hides create and delete",
-      uvAccess: "edit",
-      grants: grants("uv"),
-      expected: {
-        uvMode: true,
-        uvStructure: false,
-        regionVisibility: true,
-        fillClip: true
-      }
-    }
+  const cases: [string, UvAccess, Grants<PixelArtCapability>, string[]][] = [
+    ["full rights open every gate", "edit", kFull, kGates.slice(0, -1)],
+    [
+      "view-only UVs keep visibility and the fill clip without UV mode",
+      "view",
+      kFull,
+      ["regionVisibility", "fillClip", "pixels", "palette", "normalMap"]
+    ],
+    ["disabled UVs hide every UV control", "none", kFull, ["pixels", "palette", "normalMap"]],
+    [
+      "without the uv grant, editable UVs can only be viewed",
+      "edit",
+      grants("pixels", "uvStructure"),
+      ["regionVisibility", "fillClip", "pixels"]
+    ],
+    ["a missing uv grant never re-enables disabled UVs", "none", grants("pixels"), ["pixels"]],
+    [
+      "without the uvStructure grant, regions move but are not created or deleted",
+      "edit",
+      grants("uv"),
+      ["uvMode", "regionVisibility", "fillClip"]
+    ],
+    [
+      "each capability follows its own grant",
+      "edit",
+      grants("palette"),
+      ["regionVisibility", "fillClip", "palette"]
+    ],
+    [
+      "no grant at all is view only",
+      "edit",
+      PIXEL_ART_CAPABILITY_TABLE.none,
+      ["regionVisibility", "fillClip", "viewOnly"]
+    ]
   ];
 
-  for (const { title, uvAccess, grants: granted, expected } of cases) {
+  for (const [title, uvAccess, granted, open] of cases) {
     test(title, () => {
-      assert.deepEqual(gates(new TextureAccess(uvAccess, granted)), expected);
+      const access = new TextureAccess(uvAccess, granted);
+
+      assert.deepEqual(kGates.filter((gate) => access[gate]), open);
     });
   }
-});
 
-describe("TextureAccess document gates", () => {
-  test("full rights unlock pixels, palette and normal map", () => {
-    const access = new TextureAccess("edit", kFull);
-
-    assert.equal(access.pixels, true);
-    assert.equal(access.palette, true);
-    assert.equal(access.normalMap, true);
-    assert.equal(access.viewOnly, false);
-  });
-
-  test("each capability follows its own grant", () => {
-    const access = new TextureAccess("edit", grants("palette"));
-
-    assert.equal(access.pixels, false);
-    assert.equal(access.palette, true);
-    assert.equal(access.normalMap, false);
-    assert.equal(access.viewOnly, false);
-  });
-
-  test("no grant at all is view only", () => {
-    const access = new TextureAccess("edit", PIXEL_ART_CAPABILITY_TABLE.none);
-
-    assert.equal(access.viewOnly, true);
-    assert.equal(access.pixels, false);
-  });
-});
-
-describe("TextureAccess.constrain", () => {
-  test("falls back to paint only for UV mode without UV editing", () => {
+  test("constrain falls back to paint, and allows refuses, only UV mode without UV editing", () => {
     const modes: Mode[] = ["uv", "fill", "move", "select"];
+    const canvas = { unavailableModes: new Set<Mode>(["fill"]) };
+    const edit = new TextureAccess("edit", kFull);
+    const view = new TextureAccess("view", kFull);
 
-    assert.deepEqual(
-      modes.map((mode) => new TextureAccess("edit", kFull).constrain(mode)),
-      modes
-    );
-    assert.deepEqual(
-      modes.map((mode) => new TextureAccess("view", kFull).constrain(mode)),
-      ["paint", "fill", "move", "select"]
-    );
-  });
-});
-
-describe("TextureAccess.allows", () => {
-  test("refuses UV mode without UV editing and the modes the canvas refuses", () => {
-    const modes: Mode[] = ["uv", "paint", "select"];
-    const canvas = { unavailableModes: new Set<Mode>(["paint"]) };
-
-    assert.deepEqual(
-      modes.filter((mode) => new TextureAccess("edit", kFull).allows(mode, canvas)),
-      ["uv", "select"]
-    );
-    assert.deepEqual(
-      modes.filter((mode) => new TextureAccess("view", kFull).allows(mode, canvas)),
-      ["select"]
-    );
-  });
-});
-
-describe("TextureAccess.applyTo", () => {
-  function makeCanvas(
-    mode: Mode
-  ) {
-    return {
-      mode,
-      pixelsLocked: false,
-      tools: {
-        fill: {
-          uvClip: true
-        }
-      }
-    };
-  }
-
-  test("leaves UV mode, locks pixels and drops the fill clip when UVs are disabled", () => {
-    const canvas = makeCanvas("uv");
-
-    new TextureAccess("none", grants("uv")).applyTo(
-      canvas as unknown as PixelArtCanvas
-    );
-
-    assert.deepEqual(canvas, {
-      mode: "paint",
-      pixelsLocked: true,
-      tools: {
-        fill: {
-          uvClip: false
-        }
-      }
-    });
+    assert.deepEqual(modes.map((mode) => edit.constrain(mode)), modes);
+    assert.deepEqual(modes.map((mode) => view.constrain(mode)), ["paint", "fill", "move", "select"]);
+    assert.deepEqual(modes.filter((mode) => edit.allows(mode, canvas)), ["uv", "move", "select"]);
+    assert.deepEqual(modes.filter((mode) => view.allows(mode, canvas)), ["move", "select"]);
   });
 
-  test("keeps the canvas as is when everything is granted", () => {
-    const canvas = makeCanvas("uv");
+  test("applyTo leaves UV mode, locks pixels and drops the fill clip only when they are refused", () => {
+    const canvas = new FakeCanvas();
+    canvas.mode = "uv";
+    canvas.tools.fill.uvClip = true;
 
-    new TextureAccess("edit", kFull).applyTo(
-      canvas as unknown as PixelArtCanvas
-    );
+    new TextureAccess("edit", kFull).applyTo(canvas.asCanvas());
+    assert.deepEqual([canvas.mode, canvas.pixelsLocked, canvas.tools.fill.uvClip], ["uv", false, true]);
 
-    assert.deepEqual(canvas, makeCanvas("uv"));
+    new TextureAccess("none", grants("uv")).applyTo(canvas.asCanvas());
+    assert.deepEqual([canvas.mode, canvas.pixelsLocked, canvas.tools.fill.uvClip], ["paint", true, false]);
   });
 });

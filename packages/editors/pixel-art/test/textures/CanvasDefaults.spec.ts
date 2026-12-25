@@ -14,54 +14,38 @@ import {
 // Import Internal Dependencies
 import { CanvasDefaults } from "../../src/textures/CanvasDefaults.ts";
 
-function makeCanvas() {
-  return {
-    backgroundColor: "#123456",
-    tools: {
-      uv: {
-        resizable: false
-      }
-    },
-    uv: {
-      overflow: 0,
-      net: UVNet.packed
-    }
-  };
-}
-
 describe("CanvasDefaults", () => {
-  test("with() changes one setting and keeps the others", () => {
+  test("fixes the UV size and leaves the background alone by default", () => {
+    assert.deepEqual({ ...new CanvasDefaults() }, {
+      uvResizable: false,
+      uvOverflow: 0,
+      uvNet: UVNet.packed,
+      backgroundColor: null
+    });
+  });
+
+  test("applyTo writes the UV settings, and the background once one is resolved", () => {
     const net = new UVNet([["top"], ["front"]]);
+    const canvas = {
+      backgroundColor: "#123456",
+      tools: { uv: { resizable: false } },
+      uv: { overflow: 0, net: UVNet.packed }
+    };
     const defaults = new CanvasDefaults({
       uvResizable: true,
       uvNet: net
     }).with({ uvOverflow: 4 });
 
-    assert.equal(defaults.uvResizable, true);
-    assert.equal(defaults.uvOverflow, 4);
-    assert.equal(defaults.uvNet, net);
-    assert.equal(defaults.backgroundColor, null);
-  });
+    defaults.applyTo(canvas as unknown as PixelArtCanvas);
+    assert.deepEqual(canvas, {
+      backgroundColor: "#123456",
+      tools: { uv: { resizable: true } },
+      uv: { overflow: 4, net }
+    });
 
-  test("applyTo writes the UV settings and the background", () => {
-    const canvas = makeCanvas();
-
-    new CanvasDefaults({
-      uvResizable: true,
-      uvOverflow: 2,
-      backgroundColor: "#000000"
-    }).applyTo(canvas as unknown as PixelArtCanvas);
-
-    assert.equal(canvas.tools.uv.resizable, true);
-    assert.equal(canvas.uv.overflow, 2);
+    defaults
+      .with({ backgroundColor: "#000000" })
+      .applyTo(canvas as unknown as PixelArtCanvas);
     assert.equal(canvas.backgroundColor, "#000000");
-  });
-
-  test("applyTo keeps the canvas background until one is resolved", () => {
-    const canvas = makeCanvas();
-
-    new CanvasDefaults().applyTo(canvas as unknown as PixelArtCanvas);
-
-    assert.equal(canvas.backgroundColor, "#123456");
   });
 });
