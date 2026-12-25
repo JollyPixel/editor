@@ -1,8 +1,8 @@
 // Import Node.js Dependencies
 import {
-  afterEach,
   describe,
-  test
+  test,
+  type TestContext
 } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
@@ -25,7 +25,8 @@ import { editorHandle } from "../helpers/editorHandle.ts";
 import { fakeConnection } from "../helpers/session/connection.ts";
 import {
   editorState,
-  resetStandalonePage
+  resetStandalonePage,
+  untilReady
 } from "../helpers/standalone.ts";
 
 // CONSTANTS
@@ -68,6 +69,7 @@ class MemoryHistory implements LaunchHistory {
 }
 
 async function startMount(
+  context: TestContext,
   mounting: (target: string) => Promise<void> = () => Promise.resolve()
 ) {
   const { connection } = await fakeConnection();
@@ -98,6 +100,11 @@ async function startMount(
     history,
     logger: silentLogger()
   });
+  context.after(() => {
+    mount.dispose();
+    connection.dispose();
+    resetStandalonePage();
+  });
   await mount.start(
     new EditorLaunch(new AssetId(kFirst)),
     new BootTrace(silentLogger(), new PageState())
@@ -112,18 +119,12 @@ async function startMount(
   };
 }
 
-async function untilReady(): Promise<void> {
-  do {
-    await setImmediate();
-  } while (editorState() !== "ready");
-}
-
 describe("EditorMount", () => {
-  afterEach(resetStandalonePage);
+  test("a switch mounts the next editor before releasing the previous session", async(t) => {
+    const { connection, history, events, mount } = await startMount(t);
 
-  test("a switch mounts the next editor before releasing the previous session", async() => {
-    const { connection, history, events, mount } = await startMount();
-
+    await mount.navigate(kFirst, null);
+    assert.deepEqual(events, []);
     await mount.navigate(kSecond, null);
 
     assert.deepEqual(events, [
@@ -135,14 +136,12 @@ describe("EditorMount", () => {
     assert.equal(mount.current.launch.target.value, kSecond);
     assert.deepEqual(history.recorded, [kSecond]);
     assert.equal(editorState(), "ready");
-
-    mount.dispose();
-    connection.dispose();
   });
 
-  test("a back navigation during a switch wins over it without recording either", async() => {
+  test("a back navigation during a switch wins over it without recording either", async(t) => {
     const mounted = Promise.withResolvers<void>();
-    const { connection, history, mount } = await startMount(
+    const { history, mount } = await startMount(
+      t,
       (target) => (target === kSecond ? mounted.promise : Promise.resolve())
     );
 
@@ -156,13 +155,10 @@ describe("EditorMount", () => {
 
     assert.equal(mount.current.launch.target.value, kFirst);
     assert.deepEqual(history.recorded, []);
-
-    mount.dispose();
-    connection.dispose();
   });
 
-  test("a target that cannot open leaves the current editor running", async() => {
-    const { connection, history, events, mount } = await startMount();
+  test("a target that cannot open leaves the current editor running", async(t) => {
+    const { history, events, mount } = await startMount(t);
 
     await assert.rejects(
       mount.navigate("missing", null),
@@ -173,13 +169,11 @@ describe("EditorMount", () => {
     assert.equal(mount.current.launch.target.value, kFirst);
     assert.deepEqual(history.recorded, []);
     assert.equal(editorState(), "ready");
-
-    mount.dispose();
-    connection.dispose();
   });
 
-  test("a switch whose mount fails reloads the page onto the requested target", async() => {
+  test("a switch whose mount fails reloads the page onto the requested target", async(t) => {
     const { connection, history, events, mount } = await startMount(
+      t,
       (target) => (target === kSecond ?
         Promise.reject(new Error("mount failed")) :
         Promise.resolve())
@@ -195,8 +189,5 @@ describe("EditorMount", () => {
     assert.equal(connection.assets.has(kFirst), false);
     assert.equal(editorState(), "failed");
     assert.deepEqual(history.reloaded, [kSecond]);
-
-    mount.dispose();
-    connection.dispose();
   });
 });

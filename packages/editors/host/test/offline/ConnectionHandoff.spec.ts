@@ -1,5 +1,5 @@
 // Import Node.js Dependencies
-import { describe, it } from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
 
@@ -10,9 +10,9 @@ import { CATALOG_ROOM } from "@jolly-pixel/asset-server/client";
 import { ConnectionHandoff } from "#src/offline/ConnectionHandoff.ts";
 import {
   FakeClient,
-  record,
   snapshotMessage
 } from "../helpers/rooms.ts";
+import { PEER_IDENTITY } from "../helpers/session/connection.ts";
 
 function guestHandoff() {
   const clients: FakeClient[] = [];
@@ -21,77 +21,50 @@ function guestHandoff() {
     clients.push(client);
 
     return {
-      identity: {
-        username: "guest",
-        peerId: "peer-guest",
-        color: "#00ff00"
-      },
+      identity: PEER_IDENTITY,
       client
     };
   });
 
   return {
     handoff,
-    clients,
-    sync(): void {
-      for (const client of clients) {
-        client.fakeRoom(CATALOG_ROOM).receive(
-          snapshotMessage([record("map", "voxelmap")])
-        );
-      }
-    }
+    clients
   };
 }
 
 describe("ConnectionHandoff", () => {
-  for (const first of ["launch", "connect"] as const) {
-    it(`shares one client and catalog when the ${first} comes first`, async() => {
-      const { handoff, clients, sync } = guestHandoff();
+  test("the launch read and the first connect share one client, later connects open their own", async() => {
+    for (const first of ["launch", "connect"]) {
+      const { handoff, clients } = guestHandoff();
 
       const reading = first === "launch" ? handoff.catalog() : null;
       const taken = handoff.take();
       const catalog = reading ?? handoff.catalog();
-      sync();
+      clients[0].fakeRoom(CATALOG_ROOM).receive(snapshotMessage([]));
 
-      assert.equal(clients.length, 1);
+      assert.equal(clients.length, 1, first);
       assert.strictEqual(taken.client, clients[0]);
-      assert.strictEqual(
-        await taken.openCatalog?.(taken.client, {}),
-        await catalog
-      );
-    });
-  }
+      assert.strictEqual(await taken.openCatalog?.(taken.client, {}), await catalog);
 
-  it("opens a client of its own for every later connect", () => {
-    const { handoff, clients } = guestHandoff();
+      const later = handoff.take();
+      assert.strictEqual(later.client, clients[1]);
+      assert.equal(later.openCatalog, undefined);
 
-    handoff.take();
-    const later = handoff.take();
-
-    assert.equal(clients.length, 2);
-    assert.strictEqual(later.client, clients[1]);
-    assert.equal(later.openCatalog, undefined);
+      handoff.release();
+      assert.equal(clients[0].destroyed, false);
+    }
   });
 
-  it("releases the connection of a launch read that no connect took", async() => {
-    const { handoff, clients, sync } = guestHandoff();
-
+  test("releases the connection of a launch read that no connect took", async() => {
+    const { handoff, clients } = guestHandoff();
     const catalog = handoff.catalog();
-    sync();
+    clients[0].fakeRoom(CATALOG_ROOM).receive(snapshotMessage([]));
     await catalog;
+
     handoff.release();
     await setImmediate();
 
     assert.equal(clients[0].destroyed, true);
     assert.equal(clients[0].fakeRoom(CATALOG_ROOM).leaves, 1);
-  });
-
-  it("leaves a taken connection to its taker", () => {
-    const { handoff, clients } = guestHandoff();
-
-    handoff.take();
-    handoff.release();
-
-    assert.equal(clients[0].destroyed, false);
   });
 });

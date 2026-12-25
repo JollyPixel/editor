@@ -13,6 +13,7 @@ describe("PeerFollow", () => {
 
     follow.personId = "ada";
     follow.watch((personId) => seen.push(personId), watching.signal);
+    follow.watch((personId) => seen.push(personId), AbortSignal.abort());
     follow.personId = "ada";
     follow.personId = null;
     watching.abort();
@@ -22,7 +23,7 @@ describe("PeerFollow", () => {
     assert.equal(follow.personId, "bob");
   });
 
-  test("keeps a join asked before anyone listens for the first listener", () => {
+  test("keeps the last join asked before anyone listens for the first listener", () => {
     const follow = new PeerFollow();
     const first: string[] = [];
     const second: string[] = [];
@@ -30,6 +31,7 @@ describe("PeerFollow", () => {
 
     follow.join("ada");
     follow.join("bob");
+    follow.onJoin((personId) => first.push(personId), AbortSignal.abort());
     follow.onJoin((personId) => first.push(personId), listening.signal);
     follow.onJoin((personId) => second.push(personId), listening.signal);
     follow.join("carol");
@@ -40,37 +42,27 @@ describe("PeerFollow", () => {
     assert.deepEqual(second, ["carol"]);
   });
 
-  test("reports to its shell whether the editor mirrors a view, from before it connected", () => {
+  test("offers its shell in-eye and mirroring once connected, reporting views mirrored before", () => {
     const follow = new PeerFollow();
     const reported: boolean[] = [];
+    const started: string[] = [];
 
     const releaseFirst = follow.mirror();
+    follow.startInEye("ada");
+    assert.equal(follow.offersInEye, false);
     follow.connect({
       reportMirrored: (mirrored) => reported.push(mirrored),
-      startInEye: () => undefined
+      startInEye: (personId) => started.push(personId)
     });
+    assert.equal(follow.offersInEye, true);
+    follow.startInEye("bob");
     const releaseSecond = follow.mirror();
     releaseFirst();
     releaseFirst();
-    const stillMirrors = follow.mirrors;
+    assert.equal(follow.mirrors, true);
     releaseSecond();
 
-    assert.deepEqual([stillMirrors, reported], [true, [true, false]]);
-  });
-
-  test("offers in-eye once connected to a shell, and passes the request on", () => {
-    const follow = new PeerFollow();
-    const started: string[] = [];
-
-    const before = follow.offersInEye;
-    follow.startInEye("ada");
-    follow.connect({
-      reportMirrored: () => undefined,
-      startInEye: (personId) => started.push(personId)
-    });
-    follow.startInEye("bob");
-
-    assert.deepEqual([before, follow.offersInEye], [false, true]);
+    assert.deepEqual(reported, [true, false]);
     assert.deepEqual(started, ["bob"]);
   });
 });

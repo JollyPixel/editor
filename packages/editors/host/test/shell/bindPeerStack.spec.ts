@@ -1,15 +1,15 @@
 // Import Node.js Dependencies
 import {
   describe,
-  test
+  test,
+  type TestContext
 } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import type {
   PeerListSource,
-  PresencePeer,
-  PresenceStack
+  PresencePeer
 } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
@@ -50,113 +50,99 @@ class FakePeerList implements PeerListSource {
   }
 
   change(
-    peers: readonly PresencePeer[]
+    ...peers: PresencePeer[]
   ): void {
-    this.peers = peers;
+    this.peers = [kSelf, ...peers];
     for (const listener of this.#listeners) {
-      listener(peers);
+      listener(this.peers);
     }
   }
 }
 
-function createStack(): PresenceStack {
-  return new EventTarget() as unknown as PresenceStack;
+function boundStack(
+  context: TestContext,
+  follow = new PeerFollow()
+) {
+  const stack = document.createElement("jolly-presence-stack");
+  document.body.append(stack);
+  const peers = new FakePeerList();
+  const selected: string[] = [];
+  const unbind = bindPeerStack(stack, peers, (clientId) => selected.push(clientId), { follow });
+  context.after(() => {
+    unbind();
+    stack.remove();
+  });
+
+  return {
+    follow,
+    peers,
+    selected,
+    unbind,
+    dispatch: (type: string, detail: object) => stack.dispatchEvent(new CustomEvent(type, { detail }))
+  };
 }
 
 describe("bindPeerStack", () => {
-  test("selects the connection of a clicked avatar", () => {
-    const stack = createStack();
-    const selected: string[] = [];
-    const unbind = bindPeerStack(stack, new FakePeerList(), (clientId) => selected.push(clientId), {
-      follow: new PeerFollow()
-    });
+  test("selects the connection of a clicked avatar until unbound", (t) => {
+    const { selected, unbind, dispatch } = boundStack(t);
 
-    stack.dispatchEvent(new CustomEvent("jolly-peer-select", {
-      detail: { clientId: "client-7" }
-    }));
+    dispatch("jolly-peer-select", { clientId: "client-7" });
     unbind();
-    stack.dispatchEvent(new CustomEvent("jolly-peer-select", {
-      detail: { clientId: "client-9" }
-    }));
+    dispatch("jolly-peer-select", { clientId: "client-9" });
 
     assert.deepEqual(selected, ["client-7"]);
   });
 
-  test("selects a joined person at once when listed, or as soon as they are", () => {
-    const follow = new PeerFollow();
-    const peers = new FakePeerList();
-    const selected: string[] = [];
+  test("selects a joined person at once when listed, or as soon as they are", (t) => {
+    const asked = new PeerFollow();
+    asked.join("ada");
+    const { follow, peers, selected, unbind } = boundStack(t, asked);
 
-    follow.join("ada");
-    const unbind = bindPeerStack(createStack(), peers, (clientId) => selected.push(clientId), {
-      follow
-    });
-    const early = [...selected];
-    peers.change([kSelf, kAda]);
-    peers.change([kSelf, kAda]);
+    assert.deepEqual(selected, []);
+    peers.change(kAda);
+    peers.change(kAda);
     follow.join("ada");
     unbind();
     follow.join("ada");
-    peers.change([kSelf, kAda]);
+    peers.change(kAda);
 
-    assert.deepEqual(early, []);
     assert.deepEqual(selected, ["client-7", "client-7"]);
   });
 
-  test("selects a joined guest by connection, never the local peer", () => {
-    const follow = new PeerFollow();
-    const peers = new FakePeerList();
-    const selected: string[] = [];
-    const unbind = bindPeerStack(createStack(), peers, (clientId) => selected.push(clientId), {
-      follow
-    });
-    peers.change([kSelf, kAda, kGuest]);
+  test("selects a joined guest by connection, never the local peer", (t) => {
+    const { follow, peers, selected } = boundStack(t);
+    peers.change(kAda, kGuest);
 
     follow.join("me");
     follow.join("guest-3");
-    unbind();
 
     assert.deepEqual(selected, ["guest-3"]);
   });
 
-  test("offers In-eye on a person's avatar when the page can start it", async() => {
-    const follow = new PeerFollow();
-    const peers = new FakePeerList();
-    peers.change([kSelf, kAda]);
-    const stack = document.createElement("jolly-presence-stack");
-    document.body.append(stack);
+  test("offers In-eye on another person's avatar once the page can start it", (t) => {
+    const { follow, peers, unbind, dispatch } = boundStack(t);
+    peers.change(kAda);
     const started: string[] = [];
-
-    function request(
+    function requestMenu(
       clientId: string
-    ): void {
-      stack.dispatchEvent(new CustomEvent("jolly-peer-context-request", {
-        detail: { clientId, x: 4, y: 8 }
-      }));
+    ) {
+      dispatch("jolly-peer-context-request", { clientId, x: 4, y: 8 });
+
+      return document.querySelector("jolly-context-menu");
     }
 
-    const unbind = bindPeerStack(stack, peers, () => undefined, { follow });
-    request("client-7");
-    const unoffered = document.querySelector("jolly-context-menu");
+    assert.equal(requestMenu("client-7"), null);
     follow.connect({
       reportMirrored: () => undefined,
       startInEye: (personId) => started.push(personId)
     });
-    request("self");
-    const forSelf = document.querySelector("jolly-context-menu");
-    request("client-7");
-    const menu = document.querySelector("jolly-context-menu");
-    const labels = menu?.items.map((item) => (item === "separator" ? item : item.label));
-    menu?.dispatchEvent(new CustomEvent("jolly-context-action", {
-      detail: { id: "in-eye" }
-    }));
-    unbind();
-    stack.remove();
-
-    assert.equal(unoffered, null);
-    assert.equal(forSelf, null);
-    assert.deepEqual(labels, ["In-eye"]);
+    assert.equal(requestMenu("self"), null);
+    const menu = requestMenu("client-7");
+    assert.deepEqual(menu?.items.map((item) => item !== "separator" && item.label), ["In-eye"]);
+    menu.dispatchEvent(new CustomEvent("jolly-context-action", { detail: { id: "in-eye" } }));
     assert.deepEqual(started, ["ada"]);
+
+    unbind();
     assert.equal(document.querySelector("jolly-context-menu"), null);
   });
 });

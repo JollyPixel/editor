@@ -6,130 +6,97 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import {
-  ARCHIVE_MIME_TYPE,
-  type ImportPlan,
-  type ImportReport
-} from "@jolly-pixel/asset-server/client";
-import { BINARY_KIND } from "@jolly-pixel/asset-server";
+import { ARCHIVE_MIME_TYPE } from "@jolly-pixel/asset-server/client";
 
 // Import Internal Dependencies
-import {
-  CatalogSessionArchive,
-  type ArchiveCatalog
-} from "#src/session/SessionArchive.ts";
+import { CatalogSessionArchive } from "#src/session/SessionArchive.ts";
 import { ArchiveImportDisabledError } from "#src/session/errors/ArchiveImportDisabledError.ts";
 import { SessionConnection } from "#src/session/SessionConnection.ts";
-import { OfflineServer } from "#src/offline/server/OfflineServer.ts";
+import {
+  ASSET_ID,
+  StandalonePage
+} from "../helpers/standalone.ts";
 
 // CONSTANTS
-const kPlan: ImportPlan = {
+const kPlan = {
   live: [],
   fresh: [],
   sharedDependents: [],
   incompatible: []
 };
-const kReport: ImportReport = {
+const kReport = {
   created: [],
   replaced: [],
   kept: [],
   failed: []
 };
 
-interface RecordingCatalog extends ArchiveCatalog {
-  readonly calls: unknown[][];
-}
-
-function recordingCatalog(): RecordingCatalog {
+function createArchive(
+  canImport: boolean
+) {
   const calls: unknown[][] = [];
 
   return {
     calls,
-    exportArchive: (root) => {
-      calls.push(["export", root]);
+    archive: new CatalogSessionArchive({
+      canImport,
+      catalog: {
+        exportArchive: async(root) => {
+          calls.push(["export", root]);
 
-      return Promise.resolve(new Uint8Array([1, 2, 3]));
-    },
-    planImport: (archive) => {
-      calls.push(["plan", [...archive]]);
+          return new Uint8Array([1, 2, 3]);
+        },
+        planImport: async(archive) => {
+          calls.push(["plan", ...archive]);
 
-      return Promise.resolve(kPlan);
-    },
-    importArchive: (archive, options) => {
-      calls.push(["import", [...archive], options.onConflict]);
+          return kPlan;
+        },
+        importArchive: async(archive, { onConflict }) => {
+          calls.push(["import", ...archive, onConflict]);
 
-      return Promise.resolve(kReport);
-    }
+          return kReport;
+        }
+      }
+    })
   };
 }
 
 describe("CatalogSessionArchive", () => {
-  test("exports the catalog archive as a zip blob", async() => {
-    const catalog = recordingCatalog();
-    const archive = new CatalogSessionArchive({ catalog, canImport: true });
-
-    const blob = await archive.export("map");
-
-    assert.strictEqual(blob.type, ARCHIVE_MIME_TYPE);
-    assert.deepEqual(
-      [...new Uint8Array(await blob.arrayBuffer())],
-      [1, 2, 3]
-    );
-    assert.deepEqual(catalog.calls, [["export", "map"]]);
-  });
-
-  test("plans and imports the bytes of a file", async() => {
-    const catalog = recordingCatalog();
-    const archive = new CatalogSessionArchive({ catalog, canImport: true });
+  test("exports a zip blob, plans and imports the bytes of a file", async() => {
+    const { archive, calls } = createArchive(true);
     const file = new Blob([new Uint8Array([9, 8])]);
 
-    assert.strictEqual(await archive.plan(file), kPlan);
-    assert.strictEqual(
-      await archive.import(file, { onConflict: "replace" }),
-      kReport
-    );
-    assert.deepEqual(catalog.calls, [
-      ["plan", [9, 8]],
-      ["import", [9, 8], "replace"]
+    const blob = await archive.export("map");
+    assert.equal(blob.type, ARCHIVE_MIME_TYPE);
+    assert.deepEqual(new Uint8Array(await blob.arrayBuffer()), new Uint8Array([1, 2, 3]));
+    assert.equal(await archive.plan(file), kPlan);
+    assert.equal(await archive.import(file, { onConflict: "replace" }), kReport);
+
+    assert.deepEqual(calls, [
+      ["export", "map"],
+      ["plan", 9, 8],
+      ["import", 9, 8, "replace"]
     ]);
   });
 
   test("refuses to import when the offline data does not persist", async() => {
-    const catalog = recordingCatalog();
-    const archive = new CatalogSessionArchive({ catalog, canImport: false });
+    const { archive, calls } = createArchive(false);
 
     await assert.rejects(
       archive.import(new Blob([]), { onConflict: "keep" }),
       ArchiveImportDisabledError
     );
-    assert.deepEqual(catalog.calls, []);
+    assert.deepEqual(calls, []);
   });
-});
 
-describe("SessionConnection archive port", () => {
-  test("a memory-backed offline connection exports but cannot import", async() => {
-    const server = await OfflineServer.open({
-      handlers: [],
-      seed: {
-        "notes/readme.bin": {
-          id: "readme",
-          kind: BINARY_KIND,
-          content: () => new TextEncoder().encode("hello")
-        }
-      }
-    });
-    const connection = await SessionConnection.connect(server.connect());
+  test("a memory-backed offline connection exports but cannot import", async(t) => {
+    const page = await StandalonePage.open(t);
+    const connection = await SessionConnection.connect(page.connect());
+    t.after(() => connection.dispose());
 
-    assert.strictEqual(connection.offline, server);
-    assert.strictEqual(connection.archive.canImport, false);
-
-    const blob = await connection.archive.export("readme");
-    const plan = await connection.archive.plan(blob);
-    assert.deepEqual(plan.live, [
-      { id: "readme", kind: BINARY_KIND, path: "notes/readme.bin" }
-    ]);
-
-    connection.dispose();
-    await server.close();
+    assert.equal(connection.offline?.persistent, false);
+    assert.equal(connection.archive.canImport, false);
+    const { live } = await connection.archive.plan(await connection.archive.export(ASSET_ID));
+    assert.deepEqual(live.map(({ id }) => id), [ASSET_ID]);
   });
 });

@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import { serverConnection } from "#src/connection/server.ts";
 import { silentLogger } from "../helpers/logs.ts";
-import { shellChannel } from "../helpers/shell.ts";
+import { fakeShell } from "../helpers/shell.ts";
 
 // CONSTANTS
 const kUpgradeTimeoutMs = 2_000;
@@ -25,10 +25,10 @@ describe("serverConnection", () => {
 
     const { client } = await serverConnection({
       identity: { title: "Join" },
-      shell: shellChannel({
+      shell: fakeShell({
         identity: { username: "alice", peerId: "peer-alice" },
         socket: `http://127.0.0.1:${port}/p/castle/ws-sync`
-      }),
+      }).shell,
       logger: silentLogger()
     });
     try {

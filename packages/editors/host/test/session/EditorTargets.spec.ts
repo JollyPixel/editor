@@ -10,16 +10,12 @@ import {
   CATALOG_DELETE,
   CATALOG_RENAME
 } from "@jolly-pixel/asset-server/client";
-import type { PromptOptions } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import { EditorTargets } from "#src/session/EditorTargets.ts";
 import { LastTargetError } from "#src/session/errors/LastTargetError.ts";
 import { record } from "../helpers/rooms.ts";
-import {
-  FakeNavigator,
-  FakeSessionCatalog
-} from "../helpers/session/catalog.ts";
+import { FakeSessionCatalog } from "../helpers/session/catalog.ts";
 
 interface SetupOptions {
   current?: string;
@@ -46,63 +42,43 @@ function setup(
       path: "maps/cave.voxelmap.json"
     }
   ]);
-  const navigator = new FakeNavigator();
-  const prompts: PromptOptions[] = [];
-  const targets = new EditorTargets({
-    catalog,
-    accepts: "voxelmap",
-    current,
-    navigator: {
-      navigate: (target, tag) => {
-        catalog.calls.push(`navigate ${target}`);
-
-        return navigator.navigate(target, tag);
-      }
-    },
-    browser: {
-      prompt: (prompt) => {
-        prompts.push(prompt);
-
-        return Promise.resolve(name);
-      },
-      confirm: () => {
-        catalog.calls.push("confirm");
-
-        return Promise.resolve(confirm);
-      }
-    }
-  });
+  const { calls } = catalog;
 
   return {
-    prompts,
     catalog,
-    targets,
-    navigator
+    calls,
+    targets: new EditorTargets({
+      catalog,
+      accepts: "voxelmap",
+      current,
+      navigator: {
+        navigate: async(target, tag) => void calls.push(`navigate ${target} ${tag}`)
+      },
+      browser: {
+        prompt: async({ defaultValue }) => {
+          calls.push(`prompt ${defaultValue}`);
+
+          return name;
+        },
+        confirm: async() => {
+          calls.push("confirm");
+
+          return confirm;
+        }
+      }
+    })
   };
 }
 
 describe("EditorTargets", () => {
-  test("lists the catalog records of the accepted kind by path", () => {
-    const { targets } = setup();
-
-    assert.deepEqual(
-      Array.from(targets, (target) => target.id),
-      ["cave", "forest"]
-    );
-  });
-
-  test("opening another target navigates to its current version", async() => {
-    const { targets, navigator } = setup();
+  test("lists the records of the accepted kind by path, and opens another one", async() => {
+    const { calls, targets } = setup();
+    assert.deepEqual(Array.from(targets, (target) => target.id), ["cave", "forest"]);
 
     await targets.open("forest");
     await targets.open("cave");
 
-    assert.deepEqual(navigator.navigations, [
-      {
-        target: "cave",
-        tag: null
-      }
-    ]);
+    assert.deepEqual(calls, ["navigate cave null"]);
   });
 
   test("announces catalog changes to the accepted records until disposed", async() => {
@@ -111,95 +87,76 @@ describe("EditorTargets", () => {
     targets.on("change", () => changes++);
 
     await catalog.rename("tex", "textures/bark.pixelart");
+    assert.equal(changes, 0);
     await catalog.rename("cave", "maps/grotto.voxelmap.json");
     targets.dispose();
     await catalog.rename("forest", "maps/woods.voxelmap.json");
+    catalog.refuse(CATALOG_RENAME);
 
     assert.equal(changes, 1);
   });
 
-  test("renaming asks for a name and keeps the folder and extension", async() => {
-    const { prompts, catalog, targets } = setup({ name: " woods " });
-
-    await targets.renameCurrent();
-
-    assert.equal(prompts[0].defaultValue, "forest");
-    assert.deepEqual(catalog.calls, ["rename forest maps/woods.voxelmap.json"]);
-  });
-
-  for (const name of [null, "", "forest"]) {
-    test(`renaming to ${JSON.stringify(name)} changes nothing`, async() => {
-      const { catalog, targets } = setup({ name });
+  test("renaming keeps the folder and extension, and needs another name", async() => {
+    for (const [name, expected] of [
+      [" woods ", ["rename forest maps/woods.voxelmap.json"]],
+      [null, []],
+      ["", []],
+      ["forest", []]
+    ] as const) {
+      const { calls, targets } = setup({ name });
 
       await targets.renameCurrent();
 
-      assert.deepEqual(catalog.calls, []);
-    });
-  }
+      assert.deepEqual(calls, ["prompt forest", ...expected], String(name));
+    }
+  });
 
-  for (const { current, next } of [
-    { current: "cave", next: "forest" },
-    { current: "forest", next: "cave" }
-  ]) {
-    test(`deleting ${current} opens ${next} before removing it`, async() => {
-      const { catalog, targets } = setup({ current });
+  test("deleting opens the next target before removing, once confirmed", async() => {
+    for (const [current, confirm, expected] of [
+      ["cave", true, ["navigate forest null", "remove cave"]],
+      ["forest", true, ["navigate cave null", "remove forest"]],
+      ["forest", false, []]
+    ] as const) {
+      const { calls, targets } = setup({ current, confirm });
 
       await targets.removeCurrent();
 
-      assert.deepEqual(catalog.calls, [
-        "confirm",
-        `navigate ${next}`,
-        `remove ${current}`
-      ]);
-    });
-  }
-
-  test("a cancelled delete keeps the target", async() => {
-    const { catalog, targets } = setup({ confirm: false });
-
-    await targets.removeCurrent();
-
-    assert.deepEqual(catalog.calls, ["confirm"]);
+      assert.deepEqual(calls, ["confirm", ...expected], current);
+    }
   });
 
-  test("a target other assets use is refused before asking", async() => {
-    const { catalog, targets } = setup();
+  test("refuses to delete a target in use or the last one before asking", async() => {
+    const { catalog, calls, targets } = setup();
     catalog.dependents.set("forest", [
       {
         ...record("hut", "voxelmodel"),
         path: "props/hut.voxelmodel.json"
       }
     ]);
-
     await assert.rejects(targets.removeCurrent(), {
       name: "TargetInUseError",
       dependents: ["props/hut"]
     });
-    assert.deepEqual(catalog.calls, []);
+
+    assert.equal(targets.canRemoveCurrent, true);
+    catalog.assets = catalog.assets.filter((asset) => asset.id !== "cave");
+    assert.equal(targets.canRemoveCurrent, false);
+    await assert.rejects(targets.removeCurrent(), LastTargetError);
+    assert.deepEqual(calls, []);
   });
 
   test("a role without the rename and delete rights leaves the target alone", async() => {
-    const { prompts, catalog, targets } = setup({ name: "woods" });
+    const { catalog, calls, targets } = setup({ name: "woods" });
     let changes = 0;
     targets.on("change", () => changes++);
+    assert.equal(targets.canRenameCurrent, true);
 
     catalog.refuse(CATALOG_RENAME, CATALOG_DELETE);
     await targets.renameCurrent();
     await targets.removeCurrent();
 
     assert.equal(changes, 1);
-    assert.equal(targets.canRenameCurrent, false);
-    assert.equal(targets.canRemoveCurrent, false);
-    assert.deepEqual(prompts, []);
-    assert.deepEqual(catalog.calls, []);
-  });
-
-  test("the last target of its kind cannot be deleted", async() => {
-    const { catalog, targets } = setup();
-    catalog.assets = catalog.assets.filter((asset) => asset.id !== "cave");
-
-    assert.equal(targets.canRemoveCurrent, false);
-    await assert.rejects(targets.removeCurrent(), LastTargetError);
-    assert.deepEqual(catalog.calls, []);
+    assert.deepEqual([targets.canRenameCurrent, targets.canRemoveCurrent], [false, false]);
+    assert.deepEqual(calls, []);
   });
 });

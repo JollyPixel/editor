@@ -1,25 +1,14 @@
 // Import Node.js Dependencies
-import {
-  after,
-  before
-} from "node:test";
+import { after, before } from "node:test";
+
+// Import Internal Dependencies
+import { stubProperty } from "./stub.ts";
 
 export function withoutWebNavigator(): void {
-  let original: PropertyDescriptor | undefined;
+  let restore: () => void;
 
   before(() => {
-    original = Object.getOwnPropertyDescriptor(globalThis, "navigator");
-    Object.defineProperty(globalThis, "navigator", {
-      value: {},
-      configurable: true
-    });
+    restore = stubProperty(globalThis, "navigator", {});
   });
-  after(() => {
-    if (original === undefined) {
-      Reflect.deleteProperty(globalThis, "navigator");
-    }
-    else {
-      Object.defineProperty(globalThis, "navigator", original);
-    }
-  });
+  after(() => restore());
 }

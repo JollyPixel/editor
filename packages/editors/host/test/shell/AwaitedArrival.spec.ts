@@ -1,49 +1,35 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { AwaitedArrival } from "#src/shell/AwaitedArrival.ts";
 
 describe("AwaitedArrival", () => {
-  test("hands over what it awaits once, as soon as it is found", () => {
-    const awaited = new AwaitedArrival(5_000, () => 0);
+  test("hands over what it awaits once found, until its patience runs out or it is forgotten", () => {
     const poses = new Map<string, string>();
-    function find(
-      clientId: string
-    ): string | undefined {
-      return poses.get(clientId);
-    }
-
-    const unasked = awaited.arrival(find);
-    awaited.await("client-7");
-    const early = awaited.arrival(find);
-    poses.set("client-7", "north");
-    const arrived = awaited.arrival(find);
-    const again = awaited.arrival(find);
-
-    assert.deepEqual([unasked, early, arrived, again], [null, null, "north", null]);
-  });
-
-  test("gives up once its patience has run out, or once forgotten", () => {
     let now = 0;
     const awaited = new AwaitedArrival(5_000, () => now);
-    function find(): string {
-      return "north";
+    function arrival(): string | null {
+      return awaited.arrival((id) => poses.get(id));
     }
 
+    assert.equal(arrival(), null);
     awaited.await("client-7");
-    now = 5_001;
-    const late = awaited.arrival(find);
+    assert.equal(arrival(), null);
+    poses.set("client-7", "north");
+    now = 5_000;
+    assert.equal(arrival(), "north");
+    assert.equal(arrival(), null);
+
+    awaited.await("client-7");
+    now = 10_001;
+    assert.equal(arrival(), null);
     now = 0;
-    const expired = awaited.arrival(find);
+    assert.equal(arrival(), null);
+
     awaited.await("client-7");
     awaited.forget();
-    const forgotten = awaited.arrival(find);
-
-    assert.deepEqual([late, expired, forgotten], [null, null, null]);
+    assert.equal(arrival(), null);
   });
 });

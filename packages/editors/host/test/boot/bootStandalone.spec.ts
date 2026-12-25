@@ -8,148 +8,125 @@ import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
 
 // Import Third-party Dependencies
-import { BINARY_KIND } from "@jolly-pixel/asset-server";
+import {
+  BINARY_KIND,
+  TEXTURE_KIND,
+  textureAssetKind
+} from "@jolly-pixel/asset-server";
 import type { Runtime } from "@jolly-pixel/backend.three";
 
 // Import Internal Dependencies
-import { bootStandalone, type OfflineProject } from "#src/boot/bootStandalone.ts";
+import {
+  bootStandalone,
+  type BootStandaloneOptions,
+  type OfflineProject
+} from "#src/boot/bootStandalone.ts";
 import type {
   EditorContext,
   EditorHandle,
   RuntimeEditorContext
 } from "#src/contract/EditorDefinition.ts";
 import { HOST_PARAMS } from "#src/launch/HostParams.ts";
-import { EditorRuntime } from "#src/runtime/EditorRuntime.ts";
-import type { RuntimeWidgetHost } from "#src/runtime/RuntimeWidgets.ts";
-import type { RenderCap } from "#src/runtime/EnergySaving.ts";
-import { EDITOR_STATE_ATTRIBUTE } from "#src/shell/EditorState.ts";
 import { LaunchNotFoundError } from "#src/launch/errors/LaunchNotFoundError.ts";
-import type { LaunchSource } from "#src/launch/sources/LaunchSource.ts";
+import { EditorRuntime } from "#src/runtime/EditorRuntime.ts";
 import { editorHandle } from "../helpers/editorHandle.ts";
 import { withoutWebNavigator } from "../helpers/navigator.ts";
+import { fakeParent } from "../helpers/shell.ts";
+import { resetStandalonePage } from "../helpers/standalone.ts";
+import { stubProperty } from "../helpers/stub.ts";
 import { silentLogger } from "../helpers/logs.ts";
 
-// CONSTANTS
-const kAssetId = "offline-target";
+function project(
+  accepts: string
+): OfflineProject {
+  const texture = accepts === TEXTURE_KIND;
 
-function project(): OfflineProject {
   return {
-    handlers: [],
+    handlers: texture ? [textureAssetKind()] : [],
     seed: {
-      "notes/readme.bin": {
-        id: kAssetId,
-        kind: BINARY_KIND,
+      [texture ? "textures/atlas.png" : "notes/readme.bin"]: {
+        id: `${accepts}-seed`,
+        kind: accepts,
         content: () => new Uint8Array([1])
       }
     }
   };
 }
 
-function definition(
-  mounted: Array<string> = []
+function bootPage(
+  accepts = BINARY_KIND
 ) {
-  return {
-    accepts: BINARY_KIND,
-    identity: { title: "never prompted" },
-    kinds: [],
-    mount: (context: EditorContext): Promise<EditorHandle> => {
-      mounted.push(context.launch.target.value);
+  const contexts: EditorContext[] = [];
+  const page = {
+    contexts,
+    reads: 0,
+    definition: {
+      accepts,
+      identity: { title: "never prompted" },
+      kinds: [],
+      mount: (context: EditorContext): Promise<EditorHandle> => {
+        contexts.push(context);
 
-      return Promise.resolve(editorHandle(context.session));
-    }
-  };
-}
-
-function recordingRuntimes() {
-  const created: Array<EditorRuntime> = [];
-  let disposed = 0;
-  const runtime: Pick<Runtime, "dispose"> & Pick<RuntimeWidgetHost, "viewHelper" | "metrics"> & {
-    loop: { scheduler: RenderCap; };
-  } = {
-    loop: {
-      scheduler: {
-        maxFps: Infinity
+        return Promise.resolve(editorHandle(context.session));
       }
     },
-    viewHelper: null,
-    metrics: {
-      hud: null
-    },
-    dispose: () => {
-      disposed++;
-    }
+    options: {
+      sources: [
+        {
+          read: () => {
+            page.reads++;
+
+            return Promise.resolve(undefined);
+          }
+        }
+      ],
+      offline: () => project(accepts),
+      logger: silentLogger()
+    } satisfies BootStandaloneOptions
   };
 
-  return {
-    created,
-    disposed: () => disposed,
-    create: (): Promise<EditorRuntime> => {
-      const editorRuntime = new EditorRuntime(
-        runtime as Runtime,
-        HOST_PARAMS.read("")
-      );
-      created.push(editorRuntime);
-
-      return Promise.resolve(editorRuntime);
-    }
-  };
+  return page;
 }
 
-function missingLaunch(
-  reads: { count: number; } = { count: 0 }
-): Array<LaunchSource> {
-  return [
-    {
-      read: () => {
-        reads.count++;
-
-        return Promise.resolve(undefined);
-      }
-    }
-  ];
+function offer(
+  action: string
+): HTMLElement | null {
+  return document.body.querySelector(`[data-action="${action}"]`);
 }
 
 async function answerOffer(
   action: string
 ): Promise<void> {
-  for (;;) {
-    const button = document.body.querySelector<HTMLElement>(
-      `[data-action="${action}"]`
-    );
-    if (button !== null) {
-      button.click();
-
-      return;
-    }
+  while (offer(action) === null) {
     await setImmediate();
   }
+  offer(action)?.click();
 }
 
-function frameInShell(): () => void {
-  const parent = Object.assign(new MessageChannel().port1, {
-    postMessage(): void {
-      queueMicrotask(() => window.dispatchEvent(new MessageEvent("message", {
-        source: parent,
-        origin: location.origin,
-        data: {
-          type: "jolly-launch",
-          target: kAssetId
-        }
-      })));
+function recordingRuntimes() {
+  const created: EditorRuntime[] = [];
+  const runtime = {
+    disposed: 0,
+    loop: {
+      scheduler: { maxFps: Infinity }
+    },
+    viewHelper: null,
+    metrics: { hud: null },
+    dispose: () => {
+      runtime.disposed++;
     }
-  });
-  const descriptor = Object.getOwnPropertyDescriptor(window, "parent");
-  Object.defineProperty(window, "parent", {
-    configurable: true,
-    get: () => parent
-  });
+  };
 
-  return () => {
-    if (descriptor === undefined) {
-      Reflect.deleteProperty(window, "parent");
-    }
-    else {
-      Object.defineProperty(window, "parent", descriptor);
+  return {
+    runtime,
+    created,
+    createRuntime: (): Promise<EditorRuntime> => {
+      created.push(new EditorRuntime(
+        runtime as unknown as Runtime,
+        HOST_PARAMS.read("")
+      ));
+
+      return Promise.resolve(created[0]);
     }
   };
 }
@@ -158,122 +135,100 @@ describe("bootStandalone", () => {
   withoutWebNavigator();
 
   afterEach(() => {
-    document.documentElement.removeAttribute(EDITOR_STATE_ATTRIBUTE);
     document.body.replaceChildren();
-    sessionStorage.clear();
-    window.history.replaceState(null, "", "/");
+    resetStandalonePage();
   });
 
-  test("mounts on the in-page offline server with the offline query flag", async() => {
-    window.history.replaceState(null, "", "/?offline");
-    const mounted: Array<string> = [];
+  test("mounts offline without asking on the offline query flag or forceOffline", async() => {
+    for (const [query, forceOffline] of [["/?offline", false], ["/", true]] as const) {
+      window.history.replaceState(null, "", query);
+      const page = bootPage();
 
-    const editor = await bootStandalone(definition(mounted), {
-      sources: missingLaunch(),
-      offline: project,
-      logger: silentLogger()
-    });
-    editor.dispose();
+      const editor = await bootStandalone(page.definition, { ...page.options, forceOffline });
+      editor.dispose();
 
-    assert.deepEqual(mounted, [kAssetId]);
-    assert.equal(document.body.querySelector("[data-action]"), null);
+      assert.equal(page.contexts[0].launch.target.value, "binary-seed", query);
+      assert.equal(page.reads, 0);
+      assert.equal(offer("offline"), null);
+    }
   });
 
-  test("mounts offline without asking when forceOffline is set", async() => {
-    const reads = { count: 0 };
-    const mounted: Array<string> = [];
+  test("an offline page framed by a shell takes its launch and shell channel", async(t) => {
+    const { port, push } = fakeParent();
+    port.postMessage = () => queueMicrotask(() => push({
+      type: "jolly-launch",
+      target: "binary-seed"
+    }, { origin: location.origin }));
+    t.after(stubProperty(window, "parent", port));
+    const { contexts, definition, options } = bootPage();
 
-    const editor = await bootStandalone(definition(mounted), {
-      sources: missingLaunch(reads),
-      offline: project,
-      forceOffline: true
-    });
+    const editor = await bootStandalone(definition, { ...options, forceOffline: true });
     editor.dispose();
 
-    assert.equal(reads.count, 0);
-    assert.deepEqual(mounted, [kAssetId]);
-  });
-
-  test("an offline page framed by a shell takes its launch and shell channel", async(context) => {
-    context.after(frameInShell());
-    const shells: Array<EditorContext["shell"]> = [];
-
-    const editor = await bootStandalone({
-      ...definition(),
-      mount: (editorContext) => {
-        shells.push(editorContext.shell);
-
-        return Promise.resolve(editorHandle(editorContext.session));
-      }
-    }, {
-      offline: project,
-      forceOffline: true
-    });
-    editor.dispose();
-
-    assert.equal(shells[0]?.origin, location.origin);
+    assert.equal(contexts[0].shell?.origin, location.origin);
     assert.equal(document.body.querySelector("jolly-console"), null);
   });
 
-  test("opens offline mode when the user picks it", async() => {
-    const mounted: Array<string> = [];
+  test("creates the runtime once and mounts the offline fallback the user picks with it", async() => {
+    const { contexts, definition, options } = bootPage();
+    const { runtime, created, createRuntime } = recordingRuntimes();
+    const received: EditorRuntime[] = [];
 
-    const pending = bootStandalone(definition(mounted), {
-      sources: missingLaunch(),
-      offline: project,
-      logger: silentLogger()
-    });
+    const pending = bootStandalone({
+      ...definition,
+      createRuntime,
+      mount: (context: RuntimeEditorContext) => {
+        received.push(context.runtime);
+
+        return definition.mount(context);
+      }
+    }, options);
     await answerOffer("offline");
     const editor = await pending;
     editor.dispose();
 
-    assert.deepEqual(mounted, [kAssetId]);
+    assert.equal(contexts[0].launch.target.value, "binary-seed");
+    assert.equal(created.length, 1);
+    assert.deepEqual(received, created);
+    assert.equal(runtime.disposed, 0);
   });
 
-  test("retries the online boot until the user cancels", async() => {
-    const reads = { count: 0 };
-    let projects = 0;
+  test("retries the online boot until the user cancels, then disposes the runtime", async() => {
+    const page = bootPage();
+    const { runtime, createRuntime } = recordingRuntimes();
 
-    const pending = bootStandalone(definition(), {
-      sources: missingLaunch(reads),
-      offline: () => {
-        projects++;
-
-        return project();
-      },
-      logger: silentLogger()
-    });
+    const pending = bootStandalone({ ...page.definition, createRuntime }, page.options);
     await answerOffer("retry");
     await answerOffer("cancel");
 
     await assert.rejects(pending, LaunchNotFoundError);
-    assert.equal(reads.count, 2);
-    assert.equal(projects, 0);
+    await setImmediate();
+    assert.equal(page.reads, 2);
+    assert.equal(page.contexts.length, 0);
+    assert.equal(runtime.disposed, 1);
   });
 
-  test("creates the runtime once and mounts the offline fallback with it", async() => {
-    const runtimes = recordingRuntimes();
-    const received: Array<EditorRuntime> = [];
+  test("rethrows any other error without offering offline mode", async() => {
+    const { definition, options } = bootPage();
+    const error = new Error("launch failed");
 
-    const pending = bootStandalone({
-      ...definition(),
-      createRuntime: runtimes.create,
-      mount: (context: RuntimeEditorContext) => {
-        received.push(context.runtime);
+    await assert.rejects(bootStandalone(definition, {
+      ...options,
+      sources: [{ read: () => Promise.reject(error) }]
+    }), error);
+    assert.equal(offer("offline"), null);
+  });
+});
 
-        return Promise.resolve(editorHandle(context.session));
-      }
-    }, {
-      sources: missingLaunch(),
-      offline: project,
-      logger: silentLogger()
-    });
-    await answerOffer("offline");
-    const editor = await pending;
+test("editors of different kinds open side by side on their own seeded offline data", async(t) => {
+  for (const accepts of [BINARY_KIND, TEXTURE_KIND]) {
+    const { contexts, definition, options } = bootPage(accepts);
+
+    const editor = await bootStandalone(definition, { ...options, forceOffline: true });
+    const [{ launch, session }] = contexts;
+    t.after(() => session.offline?.reset());
     editor.dispose();
 
-    assert.equal(runtimes.created.length, 1);
-    assert.deepEqual(received, runtimes.created);
-    assert.equal(runtimes.disposed(), 0);
-  });
+    assert.equal(launch.target.value, `${accepts}-seed`);
+  }
 });

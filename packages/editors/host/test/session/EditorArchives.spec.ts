@@ -2,257 +2,163 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import { CATALOG_IMPORT } from "@jolly-pixel/asset-server/client";
-
 // Import Internal Dependencies
 import { ArchiveRootError } from "#src/session/errors/ArchiveRootError.ts";
 import { ArchiveImportDisabledError } from "#src/session/errors/ArchiveImportDisabledError.ts";
 import {
-  ARCHIVE_ROOT,
-  FakeArchiveCatalog,
-  LIVE_ENTRY,
-  RESET_WARNING,
+  ANIMATION,
+  MODEL,
   archiveFile,
-  createArchive,
-  createArchives,
-  createBrowser,
-  createOfflineMode
+  fakeArchives
 } from "../helpers/session/archives.ts";
-import { FakeNavigator } from "../helpers/session/catalog.ts";
+
+// CONSTANTS
+const kAnimationFile = "run.voxelanim.json";
 
 describe("EditorArchives", () => {
-  describe("download", () => {
-    test("saves the target archive under its file stem", async() => {
-      const archive = createArchive();
-      const browser = createBrowser();
-      const archives = createArchives({ archive, browser });
-
-      await archives.download();
-
-      assert.deepEqual(archive.exported, ["model-1"]);
-      assert.equal(browser.saved.length, 1);
-      assert.equal(browser.saved[0].fileName, "robot.zip");
-      assert.equal(await browser.saved[0].text, "zip");
+  test("saves an archive under the file stem of its asset, or the given name", async() => {
+    const { archives, log } = fakeArchives({
+      used: [ANIMATION, { id: "gone", kind: ANIMATION.kind }]
     });
+    assert.deepEqual(archives.dependencies.map(({ id }) => id), [ANIMATION.id]);
 
-    test("falls back to the given name when the path has no stem", async() => {
-      const browser = createBrowser();
-      const archives = createArchives({
-        browser,
-        target: {
-          id: "model-1",
-          path: "models/"
-        }
-      });
+    await archives.download();
+    await archives.downloadAsset(ANIMATION.id);
+    assert.deepEqual(log, [
+      "export model-1",
+      "save robot.zip 3",
+      "export walk",
+      "save walk.zip 3"
+    ]);
 
-      await archives.download();
-
-      assert.equal(browser.saved[0].fileName, "model.zip");
+    const unnamed = fakeArchives({
+      target: {
+        id: "model-1",
+        path: "models/"
+      }
     });
+    await unnamed.archives.download();
+    assert.equal(unnamed.log[1], "save model.zip 3");
   });
 
-  describe("importFile", () => {
-    test("imports without asking when nothing exists, then switches to the root", async() => {
-      const archive = createArchive();
-      const browser = createBrowser();
-      const navigator = new FakeNavigator();
-      const archives = createArchives({ archive, browser, navigator });
+  test("imports an archive, asking about existing assets, then opens its root", async() => {
+    for (const [options, expected] of [
+      [{}, ["import keep", "navigate model-2 null"]],
+      [
+        { live: true },
+        ["ask 1", "import replace", "assign http://localhost:5173/?target=model-2&room=a"]
+      ],
+      [{ live: true, policy: "copy" }, ["ask 1", "import copy", "navigate model-2 null"]],
+      [{ live: true, policy: null }, ["ask 1"]]
+    ] as const) {
+      const { archives, log } = fakeArchives(options);
 
       await archives.importFile(archiveFile());
 
-      assert.deepEqual(browser.asked, []);
-      assert.deepEqual(archive.imported, [{ onConflict: "keep" }]);
-      assert.deepEqual(navigator.navigations, [
-        {
-          target: ARCHIVE_ROOT.id,
-          tag: null
-        }
-      ]);
-      assert.deepEqual(browser.assigned, []);
-    });
-
-    test("reloads onto the root when the import replaced assets", async() => {
-      const archive = createArchive({
-        live: [LIVE_ENTRY],
-        replaced: [LIVE_ENTRY]
-      });
-      const browser = createBrowser();
-      const navigator = new FakeNavigator();
-      const archives = createArchives({ archive, browser, navigator });
-
-      await archives.importFile(archiveFile());
-
-      assert.deepEqual(archive.imported, [{ onConflict: "replace" }]);
-      assert.deepEqual(navigator.navigations, []);
-      assert.deepEqual(browser.assigned, [
-        "http://localhost:5173/?target=model-2&room=a"
-      ]);
-    });
-
-    test("asks how to handle existing assets and imports with the answer", async() => {
-      const archive = createArchive({ live: [LIVE_ENTRY] });
-      const browser = createBrowser({ policy: "copy" });
-      const navigator = new FakeNavigator();
-      const archives = createArchives({ archive, browser, navigator });
-
-      await archives.importFile(archiveFile());
-
-      assert.equal(browser.asked.length, 1);
-      assert.deepEqual(archive.imported, [{ onConflict: "copy" }]);
-      assert.equal(navigator.navigations.length, 1);
-    });
-
-    test("does nothing when the question is dismissed", async() => {
-      const archive = createArchive({ live: [LIVE_ENTRY] });
-      const browser = createBrowser({ policy: null });
-      const navigator = new FakeNavigator();
-      const archives = createArchives({ archive, browser, navigator });
-
-      await archives.importFile(archiveFile());
-
-      assert.deepEqual(archive.imported, []);
-      assert.deepEqual(navigator.navigations, []);
-      assert.deepEqual(browser.assigned, []);
-    });
-
-    test("refuses an archive rooted on another kind before importing", async() => {
-      const archive = createArchive({
-        root: { id: "texture-1", kind: "pixelart" }
-      });
-      const archives = createArchives({ archive });
-
-      await assert.rejects(archives.importFile(archiveFile()), ArchiveRootError);
-      assert.deepEqual(archive.imported, []);
-    });
-
-    test("refuses an archive without a root before importing", async() => {
-      const archive = createArchive({ root: undefined });
-      const archives = createArchives({ archive });
-
-      await assert.rejects(archives.importFile(archiveFile()), ArchiveRootError);
-      assert.deepEqual(archive.imported, []);
-    });
+      assert.deepEqual(log, expected, JSON.stringify(options));
+    }
   });
 
-  describe("pickAndImport", () => {
-    test("imports the picked archive, then switches to the root", async() => {
-      const archive = createArchive();
-      const browser = createBrowser();
-      const navigator = new FakeNavigator();
-      const archives = createArchives({ archive, browser, navigator });
+  test("links an archive of an accepted dependency, reloading when it replaced one in use", async() => {
+    for (const [options, expected] of [
+      [{}, ["import keep", "link voxelanimation:walk"]],
+      [{ live: true }, ["ask 1", "import replace", "link voxelanimation:walk"]],
+      [{ live: true, used: [ANIMATION] }, ["ask 1", "import replace", "reload"]]
+    ] as const) {
+      const { archives, log, acceptAnimations } = fakeArchives({
+        root: ANIMATION,
+        live: false,
+        ..."used" in options ? { ...options, used: [...options.used] } : options
+      });
+      acceptAnimations();
+
+      await archives.importFile(archiveFile(), ANIMATION.kind);
+
+      assert.deepEqual(log, expected, JSON.stringify(options));
+    }
+  });
+
+  test("refuses an archive without the root asked for before importing it", async() => {
+    for (const [root, kind] of [
+      [{ id: "texture-1", kind: "pixelart" }, undefined],
+      [undefined, undefined],
+      [MODEL, ANIMATION.kind]
+    ] as const) {
+      const { archives, log, acceptAnimations } = fakeArchives({ root });
+      acceptAnimations();
+
+      await assert.rejects(archives.importFile(archiveFile(), kind), ArchiveRootError);
+      assert.deepEqual(log, []);
+    }
+  });
+
+  test("creates and links a file of an accepted format, until the format is released", async() => {
+    const { archives, log, acceptAnimations } = fakeArchives({
+      root: ANIMATION,
+      picked: kAnimationFile
+    });
+    const release = acceptAnimations();
+
+    await archives.pickAndImport(ANIMATION.kind);
+    assert.deepEqual(log.splice(0), [
+      "pick .zip,application/zip,.json",
+      "create animations/run.voxelanim.json voxelanimation suffix content",
+      "link voxelanimation:created"
+    ]);
+
+    release();
+    await assert.rejects(archives.importFile(archiveFile(kAnimationFile)), ArchiveRootError);
+    assert.deepEqual(log, []);
+  });
+
+  test("imports the picked archive, and nothing when the pick is cancelled", async() => {
+    for (const [picked, expected] of [
+      ["robot.zip", ["import keep", "navigate model-2 null"]],
+      [null, []]
+    ] as const) {
+      const { archives, log } = fakeArchives({ picked });
 
       await archives.pickAndImport();
 
-      assert.deepEqual(browser.picks, [".zip,application/zip"]);
-      assert.deepEqual(archive.imported, [{ onConflict: "keep" }]);
-      assert.deepEqual(navigator.navigations, [
-        {
-          target: ARCHIVE_ROOT.id,
-          tag: null
-        }
-      ]);
-    });
-
-    test("does nothing when the pick is cancelled", async() => {
-      const archive = createArchive();
-      const browser = createBrowser({ picked: null });
-      const archives = createArchives({ archive, browser });
-
-      await archives.pickAndImport();
-
-      assert.deepEqual(archive.imported, []);
-      assert.deepEqual(browser.assigned, []);
-    });
-
-    test("refuses before opening the picker when importing is disabled", async() => {
-      const browser = createBrowser();
-      const archives = createArchives({
-        archive: createArchive({ canImport: false }),
-        browser
-      });
-
-      await assert.rejects(
-        archives.pickAndImport(),
-        ArchiveImportDisabledError
-      );
-      assert.deepEqual(browser.picks, []);
-    });
-
-    test("refuses before opening the picker when the role may not import", async() => {
-      const browser = createBrowser();
-      const catalog = new FakeArchiveCatalog();
-      catalog.refused.add(CATALOG_IMPORT);
-      const archives = createArchives({
-        browser,
-        catalog
-      });
-
-      assert.equal(archives.canImport, false);
-      await assert.rejects(
-        archives.pickAndImport(),
-        ArchiveImportDisabledError
-      );
-      assert.deepEqual(browser.picks, []);
-    });
+      assert.deepEqual(log, ["pick .zip,application/zip", ...expected]);
+    }
   });
 
-  describe("reset", () => {
-    test("resets the offline data and reloads once the warning is confirmed", async() => {
-      const browser = createBrowser();
-      const offline = createOfflineMode();
-      const archives = createArchives({ browser, offline });
+  test("refuses any import when the session or the role disables it", async() => {
+    for (const options of [{ canImport: false }, { mayImport: false }]) {
+      const { archives, log, acceptAnimations } = fakeArchives(options);
+      acceptAnimations();
+      assert.equal(archives.canImport, false);
 
-      await archives.reset();
-
-      assert.deepEqual(browser.confirmed, [RESET_WARNING]);
-      assert.equal(offline.resets, 1);
-      assert.equal(browser.reloads, 1);
-    });
-
-    test("does nothing when the warning is declined", async() => {
-      const browser = createBrowser({ confirm: false });
-      const offline = createOfflineMode();
-      const archives = createArchives({ browser, offline });
-
-      await archives.reset();
-
-      assert.equal(offline.resets, 0);
-      assert.equal(browser.reloads, 0);
-    });
+      for (const importing of [
+        () => archives.pickAndImport(),
+        () => archives.importFile(archiveFile()),
+        () => archives.importFile(archiveFile(kAnimationFile))
+      ]) {
+        await assert.rejects(importing, ArchiveImportDisabledError);
+      }
+      assert.deepEqual(log, []);
+    }
   });
 
-  describe("capabilities", () => {
-    test("reflects the import capability of the session archive", () => {
-      const archives = createArchives({
-        archive: createArchive({ canImport: false })
-      });
+  test("resets persistent offline data and reloads once the warning is confirmed", async() => {
+    for (const [offline, canReset] of [
+      [{}, true],
+      [{ canReset: false }, false],
+      [{ persistent: false }, false],
+      [undefined, false]
+    ] as const) {
+      assert.equal(fakeArchives({ offline }).archives.canReset, canReset);
+    }
 
-      assert.equal(archives.canImport, false);
-    });
+    for (const [confirm, expected] of [
+      [true, ["reset", "reload"]],
+      [false, []]
+    ] as const) {
+      const { archives, log } = fakeArchives({ confirm, offline: {} });
+      await archives.reset();
 
-    test("offers reset only for persistent resettable offline data", () => {
-      const archives = createArchives({ offline: createOfflineMode() });
-      const locked = createArchives({
-        offline: createOfflineMode({ canReset: false })
-      });
-
-      assert.equal(archives.canReset, true);
-      assert.equal(locked.canReset, false);
-    });
-
-    test("has nothing to reset on volatile offline data", () => {
-      const archives = createArchives({
-        offline: createOfflineMode({ persistent: false })
-      });
-
-      assert.equal(archives.canReset, false);
-    });
-
-    test("has nothing to reset outside offline mode", () => {
-      const archives = createArchives();
-
-      assert.equal(archives.canReset, false);
-    });
+      assert.deepEqual(log, ["confirm Everything is deleted.", ...expected]);
+    }
   });
 });
