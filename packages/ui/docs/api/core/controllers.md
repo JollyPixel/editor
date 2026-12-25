@@ -53,6 +53,9 @@ onTimeChange(): void {
 }
 ```
 
+Nothing renders while the element is disconnected. An update scheduled before or
+during that time runs once it reconnects.
+
 ## `LazyTemplate`
 
 Loads the elements of a template on first use, such as a dialog.

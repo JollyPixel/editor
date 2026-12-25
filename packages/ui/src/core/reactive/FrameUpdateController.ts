@@ -6,6 +6,8 @@ import type {
 
 export class FrameUpdateController implements ReactiveController {
   #host: ReactiveControllerHost;
+  #connected = false;
+  #scheduled = false;
   #frame: number | null = null;
 
   constructor(
@@ -16,16 +18,32 @@ export class FrameUpdateController implements ReactiveController {
   }
 
   schedule(): void {
-    this.#frame ??= requestAnimationFrame(() => {
-      this.#frame = null;
-      this.#host.requestUpdate();
-    });
+    this.#scheduled = true;
+    this.#request();
+  }
+
+  hostConnected(): void {
+    this.#connected = true;
+    this.#request();
   }
 
   hostDisconnected(): void {
+    this.#connected = false;
     if (this.#frame !== null) {
       cancelAnimationFrame(this.#frame);
       this.#frame = null;
     }
+  }
+
+  #request(): void {
+    if (!this.#connected || !this.#scheduled) {
+      return;
+    }
+
+    this.#frame ??= requestAnimationFrame(() => {
+      this.#frame = null;
+      this.#scheduled = false;
+      this.#host.requestUpdate();
+    });
   }
 }
