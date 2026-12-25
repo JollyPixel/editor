@@ -7,51 +7,45 @@ import { MenuSession } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import { TrackBindingsController } from "#src/features/animation/tracks/TrackBindingsController.ts";
+import { createHost } from "../../fixtures/host.ts";
 import {
+  MENU_POINT,
   createAnimatedModel,
-  createHost
+  runMenuItem
 } from "./fixtures.ts";
 
 function setup() {
   const model = createAnimatedModel();
-  let menu = MenuSession.EMPTY;
+  const menus: MenuSession[] = [];
   const bindings = new TrackBindingsController(createHost(), {
-    openMenu: (session) => {
-      menu = session;
-    }
+    openMenu: (session) => void menus.push(session)
   });
   bindings.attach(model);
 
-  async function pick(
-    label: string
-  ): Promise<void> {
-    const item = menu.items.find((entry) => entry !== "separator" && entry.label === label);
-    assert.ok(item !== undefined && item !== "separator", `no "${label}" in the menu`);
-    await menu.run(item.id, { x: 0, y: 0 });
-  }
-
-  function rows() {
-    return bindings.state?.rows.map(({ path, state, target }) => [path, state, target]);
-  }
-
-  return { model, bindings, pick, rows };
+  return {
+    ...model,
+    menus,
+    bindings,
+    rows: () => bindings.state?.rows.map(({ path, state, target }) => [path, state, target])
+  };
 }
 
 describe("TrackBindingsController", () => {
   test("lists a track whose block was renamed, and rebinds it to a block as one undo step", async() => {
-    const { model, bindings, pick, rows } = setup();
+    const { document, history, ids, setScope, clipScope, menus, bindings, rows } = setup();
+    assert.equal(bindings.state?.setName, "Walk");
     assert.deepEqual(rows(), [], "every track binds by name");
 
-    model.document.rename(model.ids.arm, "Hand");
+    document.rename(ids.arm, "Hand");
     assert.deepEqual(rows(), [["Body/Arm", "missing", null]]);
 
-    bindings.rebind("Body/Arm", { x: 0, y: 0 });
-    await pick("Body/Hand");
+    bindings.rebind("Body/Arm", MENU_POINT);
+    await runMenuItem(menus[0], "Body/Hand");
     assert.deepEqual(rows(), [["Body/Arm", "remapped", "Body/Hand"]]);
-    assert.equal(model.history.state(model.setScope).undoLabel, "Rebind Body/Arm");
-    assert.equal(model.history.state(model.clipScope).undoCount, 0);
+    assert.equal(history.state(setScope).undoLabel, "Rebind Body/Arm");
+    assert.equal(history.state(clipScope).undoCount, 0);
 
-    model.history.undo(model.setScope);
+    history.undo(setScope);
     assert.deepEqual(rows(), [["Body/Arm", "missing", null]]);
   });
 
@@ -60,8 +54,21 @@ describe("TrackBindingsController", () => {
 
     bindings.ignore("Body/Arm");
     assert.deepEqual(rows(), [["Body/Arm", "ignored", null]]);
-
     bindings.reset("Body/Arm");
     assert.deepEqual(rows(), []);
+  });
+
+  test("changes nothing without the animation rights, and has no state without a linked set", () => {
+    const { access, animationFocus, menus, bindings, rows } = setup();
+    access.grant("hierarchy");
+
+    bindings.ignore("Body/Arm");
+    bindings.rebind("Body/Arm", MENU_POINT);
+    assert.deepEqual([bindings.state?.editable, rows(), menus], [false, [], []]);
+
+    for (const setId of ["missing", null]) {
+      animationFocus.focusSet(setId);
+      assert.equal(bindings.state, null, String(setId));
+    }
   });
 });

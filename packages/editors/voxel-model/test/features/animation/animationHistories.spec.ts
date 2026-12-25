@@ -4,22 +4,56 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import type { AnimationChange } from "@jolly-pixel/asset.voxel-animation/client";
-import {
-  ModelDocument,
-  type VoxelModelCommand
-} from "@jolly-pixel/asset.voxel-model/client";
+import type { VoxelModelCommand } from "@jolly-pixel/asset.voxel-model/client";
 
 // Import Internal Dependencies
 import {
+  ActiveHistory,
   ANIMATION_LIBRARY,
-  createEditorHistory,
+  animationScope,
   scopeOfModelChange
 } from "#src/features/history/index.ts";
-import { animationKey } from "#src/state/index.ts";
 import {
-  HISTORY_KEY,
-  createHistoryModel
-} from "./historyModel.ts";
+  animationKey,
+  type AnimationFocus
+} from "#src/state/index.ts";
+import {
+  animationKeyAt,
+  createAnimatedModel,
+  createAnimationFixture
+} from "./fixtures.ts";
+
+// CONSTANTS
+const kWalk = { setId: "walk", clipId: null };
+const kWave = { setId: "walk", clipId: "wave" };
+const kRun = { setId: "walk", clipId: "run" };
+const kSprint = { setId: "walk", clipId: "sprint" };
+
+function createHistoryModel(
+  options: { own?: boolean; } = {}
+) {
+  const model = createAnimatedModel(options);
+  const { document, history, historyFocus, access, tab, set } = model;
+  set.addClip({ id: "run", name: "Run", length: 24000 });
+  function scope(
+    target: AnimationFocus | typeof ANIMATION_LIBRARY
+  ) {
+    return target === ANIMATION_LIBRARY ? target : animationScope(target, document.tree.animationSets);
+  }
+
+  return {
+    ...model,
+    active: new ActiveHistory({ history, tab, animate: historyFocus, access }),
+    state: (target: Parameters<typeof scope>[0]) => history.state(scope(target)),
+    undo: (target: Parameters<typeof scope>[0]) => history.undo(scope(target)),
+    key: (target: { setId: string; clipId: string; }, label: string) => history.record(
+      scope(target),
+      label,
+      () => set.writeKey(target.clipId, "Body/Arm", "position", animationKeyAt(12000, 5))
+    ),
+    keyedX: (clipId: string) => set.set.clip(clipId)?.keyAt("Body/Arm", "position", 12000)?.value.x
+  };
+}
 
 describe("scopeOfModelChange", () => {
   test("sends bindings to their set, own set and library edits to the library, tree edits to Build", () => {
@@ -39,12 +73,12 @@ describe("scopeOfModelChange", () => {
     );
   });
 
-  test("a binding change files under its set's key before the set opens", () => {
-    const document = new ModelDocument();
-    const history = createEditorHistory({ document });
+  test("a binding change files under its set's key, apart from the link", () => {
+    const { document, history } = createAnimationFixture();
     document.linkAnimationSet({ id: "walk", kind: "voxelanimation" });
 
     assert.equal(document.remapAnimationTrack("walk", "Body/Arm", null), true);
+
     assert.equal(history.state(animationKey("walk")).undoLabel, "Ignore Body/Arm");
     assert.deepEqual(
       (["texture", "material", ANIMATION_LIBRARY] as const).map((scope) => history.state(scope).undoLabel),
@@ -53,144 +87,205 @@ describe("scopeOfModelChange", () => {
   });
 });
 
-describe("scopeOfAnimationChange", () => {
-  for (const own of [false, true]) {
-    test(`files an unrecorded key edit under the focused clip's key, ${own ? "own" : "shared"} set`, () => {
-      const model = createHistoryModel({ own });
-      const focused = model.animationSession.focused;
-      assert.ok(focused);
-
-      model.set.writeKey(model.clipId, "Body/Arm", "position", HISTORY_KEY);
-
-      assert.equal(model.history.state(focused.key).undoLabel, "Key Arm");
-    });
-  }
-});
-
 describe("AnimationHistories", () => {
   test("files the own set's edits in the library, and a shared set's edits in the set's scope", () => {
-    const model = createHistoryModel({ own: true });
-    const { document, history, set } = model;
+    const { document, history, set, state, undo, animations } = createHistoryModel({ own: true });
     const walkScope = animationKey("walk");
 
     set.removeClip("run");
     assert.equal(history.state(walkScope).canUndo, false);
-    assert.equal(model.state(ANIMATION_LIBRARY).undoLabel, "Delete clip Run");
+    assert.equal(state(ANIMATION_LIBRARY).undoLabel, "Delete clip Run");
 
     document.shareAnimationSet("walk");
-    set.changeClip(model.clipId, { name: "Hello" });
+    set.changeClip("wave", { name: "Hello" });
     assert.equal(history.state(walkScope).undoLabel, "Rename clip Wave");
-
-    assert.equal(model.undo(ANIMATION_LIBRARY), true);
-    assert.equal(model.state(ANIMATION_LIBRARY).undoLabel, "Delete clip Run");
-  });
-
-  test("files library edits in the library scope", () => {
-    const model = createHistoryModel();
-    const { animations, document } = model;
+    assert.equal(undo(ANIMATION_LIBRARY), true);
+    assert.equal(state(ANIMATION_LIBRARY).undoLabel, "Delete clip Run");
 
     animations.unlink("walk");
-    assert.equal(model.state(ANIMATION_LIBRARY).undoLabel, "Unlink animation set");
-
-    assert.equal(model.undo(ANIMATION_LIBRARY), true);
+    assert.equal(state(ANIMATION_LIBRARY).undoLabel, "Unlink animation set");
+    assert.equal(undo(ANIMATION_LIBRARY), true);
     assert.equal(document.tree.animationSets.has("walk"), true);
   });
 
-  test("keeps one scope per clip, and the set's own edits in the set's scope", () => {
-    const model = createHistoryModel();
-    const { set } = model;
+  test("keeps one scope per clip, own or shared, and the set's own edits in the set's scope", () => {
+    for (const own of [false, true]) {
+      const { set, key, state } = createHistoryModel({ own });
+      set.writeKey("wave", "Body/Arm", "position", animationKeyAt(12000, 5));
+      assert.equal(state(kWave).undoLabel, "Key Arm", `an unrecorded edit, own: ${own}`);
+      key(kRun, "Key run");
+      assert.equal(state(kWave).undoCount, 1, `own: ${own}`);
+    }
 
-    model.key(model.wave, "Key wave");
-    model.key(model.run, "Key run");
+    const { set, key, state, undo, keyedX } = createHistoryModel();
+    key(kWave, "Key wave");
+    key(kRun, "Key run");
     set.changeClip("run", { fps: 12 });
     set.changeClip("run", { name: "Sprint" });
 
-    assert.equal(model.state(model.wave).undoLabel, "Key wave");
-    assert.equal(model.state(model.run).undoCount, 2);
-    assert.equal(model.state(model.walkSet).undoLabel, "Rename clip Run");
-    assert.equal(model.state(model.walkSet).undoCount, 2);
+    assert.equal(state(kWave).undoLabel, "Key wave");
+    assert.equal(state(kRun).undoCount, 2);
+    assert.deepEqual([state(kWalk).undoLabel, state(kWalk).undoCount], ["Rename clip Run", 2]);
 
-    assert.equal(model.undo(model.wave), true);
-    assert.equal(model.toKey(model.wave.clipId), undefined);
-    assert.equal(model.toKey("run"), 5);
+    assert.equal(undo(kWave), true);
+    assert.deepEqual([keyedX("wave"), keyedX("run")], [undefined, 5]);
     assert.equal(set.set.clip("run")?.timeline.rate.fps, 12);
-    assert.equal(model.state(model.walkSet).undoCount, 2, "an undo in a clip files nothing in the set");
+    assert.equal(state(kWalk).undoCount, 2, "an undo in a clip files nothing in the set");
   });
 
   test("drops a clip's scope with the clip, and its return starts empty", () => {
-    const model = createHistoryModel();
-    const { set } = model;
-    model.key(model.run, "Key run");
+    const { set, key, state, undo, keyedX } = createHistoryModel();
+    key(kRun, "Key run");
 
     set.removeClip("run");
-    assert.equal(model.state(model.run).canUndo, false);
-    assert.equal(model.state(model.walkSet).undoLabel, "Delete clip Run");
+    assert.equal(state(kRun).canUndo, false);
+    assert.equal(state(kWalk).undoLabel, "Delete clip Run");
 
-    assert.equal(model.undo(model.walkSet), true);
-    assert.equal(model.toKey("run"), 5);
-    assert.equal(model.state(model.run).canUndo, false);
+    assert.equal(undo(kWalk), true);
+    assert.equal(keyedX("run"), 5);
+    assert.equal(state(kRun).canUndo, false);
   });
 
   test("opens a history for a clip that a reload brings back", () => {
-    const model = createHistoryModel();
-    const { set } = model;
+    const { set, key, state } = createHistoryModel();
     set.addClip({ id: "sprint", name: "Sprint", length: 24000 });
     const snapshot = set.set.toJSON();
     set.removeClip("sprint");
-    set.load(snapshot);
-    const sprint = { setId: "walk", clipId: "sprint" };
-    model.key(sprint, "Key sprint");
 
-    assert.equal(model.state(sprint).undoLabel, "Key sprint");
+    set.load(snapshot);
+    key(kSprint, "Key sprint");
+
+    assert.equal(state(kSprint).undoLabel, "Key sprint");
   });
 
   test("keeps a clip's steps and focus while the reconciler rewinds and replays its creation", () => {
-    const model = createHistoryModel();
-    const { set, animationFocus } = model;
+    const { set, key, state, animationFocus } = createHistoryModel();
     const changes: AnimationChange[] = [];
     const unsubscribe = set.subscribe("change", (change) => changes.push(change));
     set.addClip({ id: "sprint", name: "Sprint", length: 24000 });
     unsubscribe();
-    const [added] = changes;
-    const sprint = { setId: "walk", clipId: "sprint" };
-    model.key(sprint, "Key sprint");
+    key(kSprint, "Key sprint");
     animationFocus.focusClip("walk", "sprint");
 
+    const [added] = changes;
     set.revert([added.image]);
     set.replayPending(added.command);
 
-    assert.equal(model.state(sprint).undoLabel, "Key sprint");
-    assert.deepEqual(animationFocus.focus, sprint);
+    assert.equal(state(kSprint).undoLabel, "Key sprint");
+    assert.deepEqual(animationFocus.focus, kSprint);
   });
 
-  test("closing a set drops its scopes and its clips' scopes", () => {
-    const model = createHistoryModel();
-    const { animations } = model;
-    const targets = [model.walkSet, model.wave, model.run];
-    model.key(model.wave, "Key wave");
-    model.key(model.run, "Key run");
-    assert.deepEqual(targets.map((target) => model.state(target).canUndo), [true, true, true]);
+  test("closing a set, or disposing, drops its scopes and its clips' scopes", () => {
+    for (const close of ["unlink", "dispose"] as const) {
+      const { animations, dispose, key, state } = createHistoryModel();
+      key(kWave, "Key wave");
+      key(kRun, "Key run");
+      const scopes = [kWalk, kWave, kRun];
+      assert.deepEqual(scopes.map((scope) => state(scope).canUndo), [true, true, true], close);
 
-    animations.unlink("walk");
+      if (close === "unlink") {
+        animations.unlink("walk");
+      }
+      else {
+        dispose();
+      }
+      assert.deepEqual(scopes.map((scope) => state(scope).canUndo), [false, false, false], close);
+    }
+  });
+});
 
-    assert.deepEqual(targets.map((target) => model.state(target).canUndo), [false, false, false]);
+describe("ActiveHistory", () => {
+  test("undoes in the focused clip, then the focused set, and the tab outside Animate", () => {
+    const { active, animationFocus, tab, key, keyedX } = createHistoryModel();
+    key(kRun, "Key run");
+    tab.activate("animate");
+    assert.deepEqual([active.targetName, active.state.canUndo], ["Wave", false]);
+
+    animationFocus.focusClip("walk", "run");
+    assert.equal(active.state.undoLabel, "Key run");
+    assert.equal(active.undo(), true);
+    assert.equal(keyedX("run"), undefined);
+    assert.equal(active.redo(), true);
+    assert.equal(keyedX("run"), 5);
+
+    animationFocus.focusSet("walk");
+    assert.deepEqual([active.targetName, active.state.undoLabel], ["Walk", "Add clip Run"]);
+    animationFocus.focusClip("walk", "ghost");
+    assert.deepEqual([active.state.canUndo, active.undo(), active.redo()], [false, false, false]);
+
+    tab.activate("texture");
+    assert.deepEqual([active.targetName, active.state.undoLabel], [null, "Add Arm"]);
   });
 
-  test("a peer's key edit refuses only the clip step that wrote it", () => {
-    const model = createHistoryModel();
-    const { set } = model;
-    model.key(model.wave, "Key wave");
-    model.key(model.run, "Key run");
+  test("a read-only viewer can neither undo nor redo, and is told when rights change", () => {
+    const { active, access, tab, animationFocus, key, keyedX } = createHistoryModel();
+    key(kRun, "Key run");
+    tab.activate("animate");
+    animationFocus.focusClip("walk", "run");
+    let changes = 0;
+    active.on("change", () => changes++);
+
+    access.grant();
+    assert.deepEqual([active.readOnly, active.undo(), changes, keyedX("run")], [true, false, 1, 5]);
+    access.grant("animations");
+    assert.deepEqual([active.readOnly, active.undo()], [false, true]);
+    access.grant();
+    assert.deepEqual([active.redo(), keyedX("run")], [false, undefined]);
+  });
+
+  test("with nothing focused, undoes in the library, which holds the own set's steps", () => {
+    const { active, tab, animationFocus, set } = createHistoryModel({ own: true });
+    tab.activate("animate");
+    animationFocus.focusSet(null);
+    set.removeClip("wave");
+
+    assert.deepEqual([active.targetName, active.state.undoLabel], ["this model", "Delete clip Wave"]);
+    assert.equal(active.undo(), true);
+    assert.equal(set.set.clip("wave")?.name, "Wave");
+  });
+
+  test("tells listeners when the focused history or its clip's name changes, until disposed", () => {
+    const { active, tab, animationFocus, set, key } = createHistoryModel();
+    tab.activate("animate");
+    animationFocus.focusClip("walk", "run");
+    const changes: [string | null, number][] = [];
+    active.on("change", ({ undoCount }) => changes.push([active.targetName, undoCount]));
+
+    key(kWave, "Key wave");
+    key(kRun, "Key run");
+    set.changeClip("wave", { name: "Hello" });
+    set.changeClip("run", { name: "Sprint" });
+    assert.deepEqual(changes, [["Run", 1], ["Sprint", 1]]);
+
+    set.removeClip("run");
+    assert.equal(active.state.undoLabel, "Delete clip Sprint");
+    assert.deepEqual(changes.at(-1), ["Walk", active.state.undoCount]);
+
+    const { length } = changes;
+    active.dispose();
+    set.changeClip("wave", { name: "Bye" });
+    assert.equal(changes.length, length);
+  });
+
+  test("a peer's key edit refuses only the clip step that wrote it, which undo skips and reports", () => {
+    const { active, tab, animationFocus, set, key, state, keyedX } = createHistoryModel();
+    key(kWave, "Key wave");
+    key(kRun, "Key run");
+    tab.activate("animate");
+    animationFocus.focusClip("walk", "run");
+    const skipped: (string | null)[] = [];
+    active.on("skipped", ({ label }) => skipped.push(label));
 
     set.applyRemote({
       action: "key-set",
       clipId: "run",
       path: "Body/Arm",
       channel: "position",
-      key: { ...HISTORY_KEY, value: { x: 9, y: 0, z: 0 } }
+      key: animationKeyAt(12000, 9)
     }, "peer");
+    assert.deepEqual([kRun, kWave].map((clip) => state(clip).refused.length), [1, 0]);
 
-    assert.equal(model.state(model.run).refused.length, 1);
-    assert.equal(model.state(model.wave).refused.length, 0);
+    active.undo();
+    assert.deepEqual([skipped, keyedX("run")], [["Key run"], 9]);
   });
 });

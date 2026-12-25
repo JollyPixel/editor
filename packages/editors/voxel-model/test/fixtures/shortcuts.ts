@@ -11,11 +11,8 @@ import {
   type ModelAction
 } from "../../src/keybindings/modelActions.ts";
 
-export function modelShortcutLabels(): ShortcutLabels<ModelAction> {
-  return new ShortcutLabels(
-    new KeyboardLayoutStore(),
-    new KeyBindingSettings({
-      defaults: MODEL_KEY_BINDINGS
-    })
-  );
+export function modelShortcutLabels(
+  keyBindings = new KeyBindingSettings({ defaults: MODEL_KEY_BINDINGS })
+): ShortcutLabels<ModelAction> {
+  return new ShortcutLabels(new KeyboardLayoutStore(), keyBindings);
 }

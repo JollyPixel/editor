@@ -8,76 +8,45 @@ import {
 
 // Import Third-party Dependencies
 import { PeerFollow } from "@jolly-pixel/editor.host";
-import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
 import {
   mirrorView,
   type ModelViewState
-} from "../../src/collaboration/mirrorView.ts";
-import { TRANSFORM_MODE_ORDER } from "../../src/features/transform/gizmo/gizmoTools.ts";
-import { TransformTool } from "../../src/features/transform/TransformTool.ts";
-import type {
-  ModelBlock,
-  ModelBlocksEvents
-} from "../../src/scene/blocks/index.ts";
+} from "#src/collaboration/mirrorView.ts";
+import { TransformTool } from "#src/features/transform/TransformTool.ts";
 import {
   AnimationFocusStore,
-  BlockSelectionStore,
   MaterialFocusStore,
   TabStore
-} from "../../src/state/index.ts";
-import {
-  createRoomHarness,
-  type RoomHarness
-} from "./roomHarness.ts";
+} from "#src/state/index.ts";
+import { createModelFixture } from "../fixtures/model.ts";
+import { createRoom } from "../fixtures/room.ts";
+import { buildTarget } from "../fixtures/transformTargets.ts";
 
-class FakeBlocks extends Emitter<ModelBlocksEvents> {
-  missing = new Set(["gone"]);
+// CONSTANTS
+const kView: ModelViewState = {
+  tab: "texture",
+  mode: "pos",
+  space: "local",
+  selected: null,
+  material: null,
+  animationSet: null,
+  animationClip: null
+};
 
-  get(
-    uuid: string
-  ): ModelBlock | undefined {
-    return this.missing.has(uuid) ? undefined : {} as ModelBlock;
-  }
-
-  add(
-    uuid: string
-  ): void {
-    this.missing.delete(uuid);
-    this.emit("blockAdded", {} as ModelBlock);
-  }
-}
-
-interface MirrorHarness {
-  harness: RoomHarness;
-  blocks: FakeBlocks;
-  tab: TabStore;
-  tool: TransformTool;
-  selection: BlockSelectionStore;
-  materialFocus: MaterialFocusStore;
-  animationFocus: AnimationFocusStore;
-  release(): void;
-}
-
-function mirrored(): MirrorHarness {
-  const harness = createRoomHarness();
+function mirrored() {
+  const room = createRoom();
+  const { document, blocks, selection, addBlock } = createModelFixture();
   const tab = new TabStore();
-  const tool = new TransformTool({
-    modes: TRANSFORM_MODE_ORDER,
-    snapField: "snap",
-    writable: true,
-    locks: () => false,
-    end: () => undefined,
-    commit: () => undefined
-  });
-  const selection = new BlockSelectionStore();
-  selection.select("mine");
+  const tool = new TransformTool(buildTarget());
   const materialFocus = new MaterialFocusStore();
   const animationFocus = new AnimationFocusStore();
-  const blocks = new FakeBlocks();
+  const mine = addBlock().uuid;
+  selection.select(mine);
+  materialFocus.edit("my-material");
   const release = mirrorView({
-    room: harness.room,
+    room,
     tab,
     tool,
     selection,
@@ -86,18 +55,35 @@ function mirrored(): MirrorHarness {
     animationFocus
   });
 
-  return { harness, blocks, tab, tool, selection, materialFocus, animationFocus, release };
-}
+  return {
+    room,
+    document,
+    selection,
+    tool,
+    mine,
+    release,
+    addBlock,
+    view(): ModelViewState {
+      const { setId, clipId } = animationFocus.focus;
 
-function ada(
-  harness: RoomHarness,
-  view: ModelViewState
-): void {
-  harness.addPeer("client-7", {
-    profile: { username: "Ada", peerId: "ada" },
-    presence: { mirror: view }
-  });
-  harness.emit("peer-joined", { clientId: "client-7" });
+      return {
+        tab: tab.active,
+        mode: tool.mode,
+        space: tool.space,
+        selected: selection.selected,
+        material: materialFocus.edited,
+        animationSet: setId,
+        animationClip: clipId
+      };
+    },
+    follow(mirror: unknown): void {
+      room.addPeer("client-7", {
+        profile: { username: "Ada", peerId: "ada" },
+        presence: { mirror }
+      });
+      PeerFollow.page.personId = "ada";
+    }
+  };
 }
 
 afterEach(() => {
@@ -105,105 +91,61 @@ afterEach(() => {
 });
 
 describe("mirrorView", () => {
-  test("shares the local tab, transform mode and selected block", () => {
-    const { harness, tool, release } = mirrored();
+  test("shares the local view, and stops once released", () => {
+    const { room, tool, selection, view, mine, release } = mirrored();
 
     tool.mode = "angle";
     release();
+    const shared = { ...kView, mode: "angle", selected: mine, material: "my-material" };
+    assert.deepEqual(room.presence.mirror, shared);
+    assert.deepEqual(view(), shared);
 
-    assert.deepEqual(harness.published.at(-1)?.mirror, {
-      tab: "texture",
-      mode: "angle",
-      space: "local",
-      selected: "mine",
-      material: null,
-      animationSet: null,
-      animationClip: null
-    });
+    selection.select(null);
+    assert.deepEqual(room.presence.mirror, shared);
   });
 
-  test("takes the followed person's tab, mode and block, then gives its own back unselected", () => {
-    const { harness, tab, tool, selection, release } = mirrored();
-    ada(harness, {
+  test("takes the whole view of the followed person, then gives its own back unselected", () => {
+    const { follow, view, addBlock } = mirrored();
+    const theirs: ModelViewState = {
       tab: "animate",
       mode: "size",
       space: "world",
-      selected: "theirs",
-      material: null,
-      animationSet: null,
-      animationClip: null
-    });
-
-    PeerFollow.page.personId = "ada";
-    const adopted = [tab.active, tool.mode, tool.space, selection.selected];
-    PeerFollow.page.personId = null;
-    release();
-
-    assert.deepEqual(adopted, ["animate", "size", "world", "theirs"]);
-    assert.deepEqual(
-      [tab.active, tool.mode, tool.space, selection.selected],
-      ["texture", "pos", "local", null]
-    );
-  });
-
-  test("takes the material they edit and the clip they animate, then gives its own back", () => {
-    const { harness, materialFocus, animationFocus, release } = mirrored();
-    materialFocus.edit("my-material");
-    ada(harness, {
-      tab: "animate",
-      mode: "pos",
-      space: "local",
-      selected: null,
+      selected: addBlock().uuid,
       material: "their-material",
       animationSet: "set-1",
       animationClip: "walk"
-    });
+    };
 
-    PeerFollow.page.personId = "ada";
-    const adopted = [materialFocus.edited, animationFocus.focus];
+    follow(theirs);
+    assert.deepEqual(view(), theirs);
+
     PeerFollow.page.personId = null;
-    release();
-
-    assert.deepEqual(adopted, ["their-material", { setId: "set-1", clipId: "walk" }]);
-    assert.equal(materialFocus.edited, "my-material");
-    assert.deepEqual(animationFocus.focus, { setId: null, clipId: null });
+    assert.deepEqual(view(), { ...kView, material: "my-material" });
   });
 
-  test("selects nothing when the followed person's block is not here", () => {
-    const { harness, selection, release } = mirrored();
-    ada(harness, {
-      tab: "texture",
-      mode: "pos",
-      space: "local",
-      selected: "gone",
-      material: null,
-      animationSet: null,
-      animationClip: null
-    });
+  test("selects the followed person's block only once the model holds it", () => {
+    const { document, selection, follow, addBlock } = mirrored();
+    const late = addBlock();
+    const node = document.tree.nodes.block(late.uuid);
+    assert.ok(node);
+    document.remove(late.uuid);
 
-    PeerFollow.page.personId = "ada";
-    release();
-
+    follow({ ...kView, selected: late.uuid });
     assert.equal(selection.selected, null);
+    document.applyRemote({ action: "node-added", node });
+    assert.equal(selection.selected, late.uuid);
   });
 
-  test("selects the followed person's block once the model holds it", () => {
-    const { harness, blocks, selection, release } = mirrored();
-    ada(harness, {
-      tab: "texture",
-      mode: "pos",
-      space: "local",
-      selected: "gone",
-      material: null,
-      animationSet: null,
-      animationClip: null
-    });
-    PeerFollow.page.personId = "ada";
-    const skipped = selection.selected;
+  test("ignores a view it cannot read, and reads fields of the wrong type as none", () => {
+    for (const mirror of ["texture", null, { tab: "code" }, { mode: "spin" }, { space: "screen" }]) {
+      const { follow, view, mine } = mirrored();
+      follow(typeof mirror === "object" && mirror !== null ? { ...kView, ...mirror } : mirror);
+      assert.equal(view().selected, mine, JSON.stringify(mirror));
+      PeerFollow.page.personId = null;
+    }
 
-    blocks.add("gone");
-    release();
-
-    assert.deepEqual([skipped, selection.selected], [null, "gone"]);
+    const { follow, view } = mirrored();
+    follow({ ...kView, selected: 1, material: 2, animationSet: 3, animationClip: 4 });
+    assert.deepEqual(view(), kView);
   });
 });

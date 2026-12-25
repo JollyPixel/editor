@@ -16,25 +16,19 @@ import {
 import { ViewLighting } from "#src/scene/ViewLighting.ts";
 import { ViewSettingsStore } from "#src/state/index.ts";
 
-function createPreview(): PreviewEnvironment {
+function createHarness() {
   const night = new EnvironmentDocument();
   const { version: _version, ...sections } = Systems.ENVIRONMENT_PRESETS.night;
   night.change(sections);
-
-  return new PreviewEnvironment({
+  const preview = new PreviewEnvironment({
     catalog: {
-      records: () => [
-        { id: "night", kind: "environment", path: "Night.environment.json" }
-      ],
+      records: () => [{ id: "night", kind: "environment", path: "Night.environment.json" }],
       subscribe: () => () => undefined
     },
-    open: (assetId) => (
-      assetId === "night" ? { document: night, release: () => undefined } : null
-    )
+    open: () => {
+      return { document: night, release: () => undefined };
+    }
   });
-}
-
-function createHarness() {
   const graph = new ThreeSceneGraph();
   const { scene } = graph;
   const view = new ViewSettingsStore(new Preferences());
@@ -50,14 +44,10 @@ function createHarness() {
     sceneManager: { graph },
     invalidate: () => undefined
   };
-  const room = {
-    createRenderTarget: () => environment
-  };
-  const preview = createPreview();
   const lighting = new ViewLighting({
     world: world as unknown as Systems.World<THREE.WebGPURenderer, any>,
     view,
-    room: room as unknown as BakedRoomEnvironment,
+    room: { createRenderTarget: () => environment } as unknown as BakedRoomEnvironment,
     preview,
     casters: () => [],
     theme: "dark"
@@ -92,12 +82,13 @@ describe("ViewLighting", () => {
     assert.ok(released);
   });
 
-  test("dims the key light at night", () => {
+  test("warms the key light by day, and dims it at night", () => {
     const { view, lighting } = createHarness();
     const litKey = lighting.key.intensity;
 
+    view.update({ lighting: "day" });
+    assert.ok(lighting.key.color.r > lighting.key.color.b);
     view.update({ lighting: "night" });
-
     assert.ok(lighting.key.intensity < litKey);
   });
 
@@ -116,14 +107,6 @@ describe("ViewLighting", () => {
     lighting.theme = "dark";
     view.update({ keyLight: "top" });
     assert.equal(scene.backgroundNode, daySky);
-  });
-
-  test("warms the key light by day", () => {
-    const { view, lighting } = createHarness();
-
-    view.update({ lighting: "day" });
-
-    assert.ok(lighting.key.color.r > lighting.key.color.b);
   });
 
   test("enables key light shadows only while they are on and the view is lit", () => {

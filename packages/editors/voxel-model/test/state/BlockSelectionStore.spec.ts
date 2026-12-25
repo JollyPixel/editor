@@ -5,59 +5,29 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import { BlockSelectionStore } from "#src/state/index.ts";
 
-describe("BlockSelectionStore select", () => {
-  test("updates the selected id and emits it", () => {
+describe("BlockSelectionStore", () => {
+  test("emits every selection, even unchanged, but a hover only when it changes", () => {
     const store = new BlockSelectionStore();
-    const selections: (string | null)[] = [];
-    store.on("select", (uuid) => selections.push(uuid));
+    const events: (string | null)[][] = [];
+    store.on("select", (uuid) => events.push(["select", uuid]));
+    store.on("hover", (uuid) => events.push(["hover", uuid]));
 
-    store.select("a");
-    store.select("b");
+    for (const uuid of ["a", "a", null]) {
+      store.select(uuid);
+      store.hover(uuid);
+      assert.deepEqual([store.selected, store.hovered], [uuid, uuid]);
+    }
 
-    assert.equal(store.selected, "b");
-    assert.deepEqual(selections, ["a", "b"]);
+    assert.deepEqual(events, [
+      ["select", "a"],
+      ["hover", "a"],
+      ["select", "a"],
+      ["select", null],
+      ["hover", null]
+    ]);
   });
 
-  test("emits even when the selection is unchanged", () => {
-    const store = new BlockSelectionStore();
-    let emitted = 0;
-    store.on("select", () => emitted++);
-
-    store.select("a");
-    store.select("a");
-
-    assert.equal(emitted, 2);
-  });
-});
-
-describe("BlockSelectionStore hover", () => {
-  test("updates the hovered id and emits it", () => {
-    const store = new BlockSelectionStore();
-    const hovers: (string | null)[] = [];
-    store.on("hover", (uuid) => hovers.push(uuid));
-
-    store.hover("a");
-    store.hover("b");
-    store.hover(null);
-
-    assert.equal(store.hovered, null);
-    assert.deepEqual(hovers, ["a", "b", null]);
-  });
-
-  test("hovering the same id again does not re-emit", () => {
-    const store = new BlockSelectionStore();
-    let emitted = 0;
-    store.on("hover", () => emitted++);
-
-    store.hover("a");
-    store.hover("a");
-
-    assert.equal(emitted, 1);
-  });
-});
-
-describe("BlockSelectionStore emphasize", () => {
-  test("emits the group without repeats, and an empty group only to clear one", () => {
+  test("emits an emphasized group without repeats, and an empty one only to clear it", () => {
     const store = new BlockSelectionStore();
     const emitted: string[][] = [];
     store.on("emphasize", (uuids) => emitted.push([...uuids]));
@@ -70,19 +40,16 @@ describe("BlockSelectionStore emphasize", () => {
     assert.deepEqual(emitted, [["a", "b"], []]);
     assert.deepEqual(store.emphasized, []);
   });
-});
 
-describe("BlockSelectionStore forget", () => {
-  test("clears only the marks that point at the forgotten id", () => {
+  test("forgets only the marks that point at the forgotten id", () => {
     const store = new BlockSelectionStore();
     store.select("a");
     store.hover("b");
     store.emphasize(["a", "c"]);
 
     store.forget("a");
-
-    assert.equal(store.selected, null);
-    assert.equal(store.hovered, "b");
-    assert.deepEqual(store.emphasized, ["c"]);
+    assert.deepEqual([store.selected, store.hovered, store.emphasized], [null, "b", ["c"]]);
+    store.forget("b");
+    assert.equal(store.hovered, null);
   });
 });

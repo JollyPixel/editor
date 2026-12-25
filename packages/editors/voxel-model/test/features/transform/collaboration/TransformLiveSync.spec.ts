@@ -2,188 +2,178 @@
 import assert from "node:assert/strict";
 import {
   describe,
-  test
+  test,
+  type TestContext
 } from "node:test";
 
+// Import Third-party Dependencies
+import { Emitter } from "@openally/emitt";
+import { BlockTransform } from "@jolly-pixel/asset.voxel-model/client";
+
 // Import Internal Dependencies
+import { TransformLiveSync } from "#src/features/transform/collaboration/TransformLiveSync.ts";
+import { createRoom } from "../../../fixtures/room.ts";
 import {
-  WAVE,
-  clearLive,
-  createLiveSyncHarness,
-  isGlowing,
-  liveX,
-  publishLive
-} from "./liveSyncHarness.ts";
+  at,
+  pivotMarker
+} from "../../../fixtures/blocks.ts";
+import { createModelFixture } from "../../../fixtures/model.ts";
+
+function createHarness(
+  t: TestContext,
+  clip: string | null = null
+) {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });
+  const room = createRoom();
+  room.seedPeer("bob");
+  const { blocks, addBlock } = createModelFixture();
+  const block = addBlock();
+  const views = new Emitter<{ change: () => void; }>();
+  const frames = { requested: 0 };
+  let shown = clip;
+  const sync = new TransformLiveSync({
+    room,
+    blocks,
+    view: {
+      key: () => shown,
+      shownTransform: () => BlockTransform.create(),
+      subscribe: (listener) => views.subscribe("change", listener)
+    },
+    requestFrame: () => frames.requested++
+  });
+  t.after(() => sync.dispose());
+
+  function receive(
+    transformLive: unknown
+  ): void {
+    room.patchPeerPresence("bob", { transformLive });
+  }
+
+  return {
+    room,
+    block,
+    frames,
+    sync,
+    receive,
+    show(key: string): void {
+      shown = key;
+      views.emit("change");
+    },
+    drag(x: number, view = clip): void {
+      receive({ uuid: block.uuid, transform: at(x), view });
+    },
+    state: () => [block.position.x, pivotMarker(block).visible]
+  };
+}
 
 describe("TransformLiveSync", () => {
-  test("requests a frame for each live transform and once the stream expires", (t) => {
-    t.mock.timers.enable({ apis: ["setTimeout"] });
-    const harness = createLiveSyncHarness();
-    const block = harness.addBlock();
+  test("moves and marks the real block during a peer's drag, and waits in place for its commit", (t) => {
+    const { drag, receive, state, frames } = createHarness(t);
 
-    publishLive(harness, block.uuid, 5);
-    publishLive(harness, block.uuid, 6);
-    assert.equal(harness.frames.requested, 2);
-
-    t.mock.timers.tick(5000);
-    assert.equal(harness.frames.requested, 3);
-    harness.sync.dispose();
+    drag(5);
+    assert.deepEqual(state(), [5, true]);
+    drag(6);
+    assert.equal(frames.requested, 2);
+    receive(null);
+    assert.deepEqual(state(), [6, false]);
   });
 
-  test("moves the real block to the live position", () => {
-    const harness = createLiveSyncHarness();
-    const block = harness.addBlock();
+  test("puts the block back once its stream is silent for 5 seconds", (t) => {
+    const { drag, state, frames } = createHarness(t);
 
-    publishLive(harness, block.uuid, 5);
-
-    assert.equal(block.position.x, 5);
-    harness.sync.dispose();
-  });
-
-  test("ignores a live payload whose transform is malformed", () => {
-    const harness = createLiveSyncHarness();
-    const block = harness.addBlock();
-
-    harness.emit("peer-presence", {
-      clientId: "bob",
-      patch: {
-        transformLive: {
-          uuid: block.uuid,
-          transform: { position: { x: 5, y: 0, z: "0" } }
-        }
-      }
-    });
-
-    assert.equal(block.position.x, 0);
-    assert.ok(!isGlowing(block));
-    harness.sync.dispose();
-  });
-
-  test("does not revert an explicit clear, since the authoritative commit is imminent", () => {
-    const harness = createLiveSyncHarness();
-    const block = harness.addBlock();
-
-    publishLive(harness, block.uuid, 5);
-    clearLive(harness);
-
-    assert.equal(block.position.x, 5);
-    harness.sync.dispose();
-  });
-
-  test("reverts once the stream goes silent", (t) => {
-    t.mock.timers.enable({ apis: ["setTimeout"] });
-    const harness = createLiveSyncHarness();
-    const block = harness.addBlock();
-
-    publishLive(harness, block.uuid, 5);
+    drag(5);
+    t.mock.timers.tick(3000);
+    drag(6);
     t.mock.timers.tick(4999);
-    assert.equal(block.position.x, 5);
-
+    assert.deepEqual(state(), [6, true]);
     t.mock.timers.tick(1);
-    assert.equal(block.position.x, 0);
-    harness.sync.dispose();
+    assert.deepEqual(state(), [0, false]);
+    assert.equal(frames.requested, 3);
   });
 
-  test("keeps a drag that outlasts the expiry, as long as updates keep arriving", (t) => {
-    t.mock.timers.enable({ apis: ["setTimeout"] });
-    const harness = createLiveSyncHarness();
-    const block = harness.addBlock();
+  test("puts the block back when the peer leaves, and keeps it in place on dispose", (t) => {
+    const { drag, state, sync, room } = createHarness(t);
 
-    publishLive(harness, block.uuid, 5);
-    t.mock.timers.tick(3000);
-    publishLive(harness, block.uuid, 6);
-    t.mock.timers.tick(3000);
+    drag(5);
+    room.removePeer("bob");
+    assert.deepEqual(state(), [0, false]);
 
-    assert.equal(block.position.x, 6);
-    assert.ok(isGlowing(block));
-    harness.sync.dispose();
+    room.seedPeer("bob");
+    drag(5);
+    sync.dispose();
+    assert.deepEqual(state(), [5, false]);
   });
 
-  test("reverts when the peer disconnects mid-drag", () => {
-    const harness = createLiveSyncHarness();
-    const block = harness.addBlock();
+  test("ignores a malformed stream", (t) => {
+    const { block, receive, state } = createHarness(t);
+    const { uuid, transform } = block;
 
-    publishLive(harness, block.uuid, 5);
-    harness.removePeer("bob");
-    harness.emit("peer-left", { clientId: "bob" });
-
-    assert.equal(block.position.x, 0);
-    harness.sync.dispose();
+    for (const payload of [
+      "drag",
+      { uuid: 1, transform, view: null },
+      { uuid, transform: { position: { x: 5, y: 0, z: "0" } }, view: null },
+      { uuid, transform, view: 1 },
+      { uuid: "gone", transform, view: null }
+    ]) {
+      receive(payload);
+      assert.deepEqual(state(), [0, false], JSON.stringify(payload));
+    }
   });
 
-  test("shows a peer-colored outline while the stream is live, removed once it ends", () => {
-    const harness = createLiveSyncHarness();
-    const block = harness.addBlock();
-
-    publishLive(harness, block.uuid, 5);
-    assert.ok(isGlowing(block));
-
-    clearLive(harness);
-    assert.ok(!isGlowing(block));
-    harness.sync.dispose();
-  });
-
-  test("does not clear a peer's selection glow once their drag stream ends", () => {
-    const harness = createLiveSyncHarness();
-    const block = harness.addBlock();
+  test("keeps the peer's selection glow once their drag ends", (t) => {
+    const { block, drag, receive } = createHarness(t);
 
     block.emphasize("#112233", "selection:bob");
-    publishLive(harness, block.uuid, 5);
-    clearLive(harness);
+    drag(5);
+    receive(null);
 
-    assert.ok(isGlowing(block), "bob's selection glow must survive the end of their drag stream");
-    block.clearEmphasis("selection:bob");
-    harness.sync.dispose();
+    assert.equal(pivotMarker(block).visible, true);
   });
 
-  test("leaves the block at its last live position on dispose", () => {
-    const harness = createLiveSyncHarness();
-    const block = harness.addBlock();
+  test("shows only the drags made in the view I have open", (t) => {
+    for (const [mine, theirs, x] of [
+      ["wave", "wave", 5],
+      ["wave", "run", 0],
+      ["wave", null, 0],
+      [null, "wave", 0]
+    ] as const) {
+      t.mock.timers.reset();
+      const { drag, block } = createHarness(t, mine);
 
-    publishLive(harness, block.uuid, 5);
-    harness.sync.dispose();
+      drag(5, theirs);
 
-    assert.equal(block.position.x, 5);
-  });
-
-  test("publishes a throttled live transform that ends on the latest one, and null on clear", (t) => {
-    t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });
-    const harness = createLiveSyncHarness();
-    const block = harness.addBlock();
-    function at(
-      x: number
-    ) {
-      return {
-        ...block.transform,
-        position: { x, y: 0, z: 0 }
-      };
+      assert.equal(block.position.x, x, `${theirs} seen from ${mine}`);
     }
-
-    harness.sync.publish(block.uuid, at(1));
-    harness.sync.publish(block.uuid, at(2));
-    harness.sync.publish(block.uuid, at(3));
-    t.mock.timers.tick(50);
-    harness.sync.publish(block.uuid, at(4));
-    harness.sync.clear();
-    t.mock.timers.tick(50);
-
-    assert.deepEqual(
-      harness.published.map((patch) => liveX(patch.transformLive)),
-      [1, 3, null]
-    );
-    harness.sync.dispose();
   });
 
-  test("publishes the shown view with the transform", () => {
-    const harness = createLiveSyncHarness();
-    const block = harness.addBlock();
+  test("poses a block again once its clip drag is cleared or I leave the clip", (t) => {
+    const { drag, receive, show, state } = createHarness(t, "wave");
 
-    harness.view.show(WAVE);
-    harness.sync.publish(block.uuid, block.transform);
+    drag(5);
+    receive(null);
+    assert.deepEqual(state(), [0, false]);
 
-    assert.deepEqual(harness.published, [{
-      transformLive: { uuid: block.uuid, transform: block.transform, view: WAVE }
-    }]);
-    harness.sync.dispose();
+    drag(5);
+    show("run");
+    assert.deepEqual(state(), [0, false]);
+  });
+
+  test("publishes the latest transform and its view every 50 ms at most, and null on clear", (t) => {
+    const { block, sync, room } = createHarness(t, "wave");
+    const { uuid } = block;
+
+    sync.publish(uuid, at(1));
+    sync.publish(uuid, at(2));
+    sync.publish(uuid, at(3));
+    t.mock.timers.tick(50);
+    sync.publish(uuid, at(4));
+    sync.clear();
+    t.mock.timers.tick(50);
+
+    assert.deepEqual(room.presencePatches.map(({ transformLive }) => transformLive), [
+      { uuid, transform: at(1), view: "wave" },
+      { uuid, transform: at(3), view: "wave" },
+      null
+    ]);
   });
 });

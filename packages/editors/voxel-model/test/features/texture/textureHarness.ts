@@ -3,14 +3,13 @@ import {
   PixelDocument,
   type PixelCommand
 } from "@jolly-pixel/pixel-draw.renderer";
-import {
-  BlockTransform,
-  type ModelChange,
-  type UVLayoutData,
-  type VoxelModelSnapshot
+import type {
+  ModelChange,
+  UVLayoutData
 } from "@jolly-pixel/asset.voxel-model/client";
 
 // Import Internal Dependencies
+import { blockRegionId } from "#src/features/texture/blockRegionId.ts";
 import { BlockTextures } from "#src/features/texture/BlockTextures.ts";
 import type { ModelBlock } from "#src/scene/blocks/index.ts";
 import { createModelFixture } from "../../fixtures/model.ts";
@@ -18,7 +17,6 @@ import { modelAccess } from "../../fixtures/modelAccess.ts";
 
 // CONSTANTS
 export const TEXTURE_SIZE = { x: 256, y: 256 };
-export const TORSO_REGION_ID = "block-torso";
 
 export function stackedAt(
   x: number,
@@ -30,74 +28,48 @@ export function stackedAt(
   };
 }
 
-export function torsoSnapshot(
-  uv: UVLayoutData
-): VoxelModelSnapshot {
-  return {
-    nodes: [
-      {
-        kind: "block",
-        id: "torso",
-        parentId: null,
-        name: "Torso",
-        transform: BlockTransform.create(),
-        flipAxes: { x: false, y: false, z: false },
-        shape: { type: "box" },
-        uv
-      }
-    ],
-    materials: [],
-    animationSets: [],
-    referenceImage: null
-  };
+export function readUv(
+  block: ModelBlock | undefined,
+  index = 1
+): [x: number, y: number] {
+  const attribute = block?.mesh.geometry.getAttribute("uv");
+
+  return [
+    (attribute?.getX(index) ?? NaN) * TEXTURE_SIZE.x,
+    (1 - (attribute?.getY(index) ?? NaN)) * TEXTURE_SIZE.y
+  ];
 }
 
 export function createTextureHarness() {
+  const model = createModelFixture();
+  const pixels = new PixelDocument({ size: TEXTURE_SIZE });
   const pixelEvents: PixelCommand[] = [];
-  const pixels = new PixelDocument({
-    size: TEXTURE_SIZE
-  });
   pixels.on("command", (command) => pixelEvents.push(command));
-  const { document, blocks, selection, addBlock } = createModelFixture();
   const frames = { requested: 0 };
   const access = modelAccess();
+  const early = model.addBlock({ uv: stackedAt(0) });
   const textures = new BlockTextures({
+    ...model,
     pixels,
-    document,
-    blocks,
-    selection,
     access,
     requestFrame: () => frames.requested++
   });
   const changes: ModelChange[] = [];
-  document.on("change", (change) => changes.push(change));
+  model.document.on("change", (change) => changes.push(change));
 
   return {
+    ...model,
     access,
     pixels,
     pixelEvents,
     uv: pixels.uv,
-    document,
-    blocks,
-    selection,
-    addBlock,
+    early,
+    regionId: blockRegionId(early.uuid),
     textures,
     changes,
-    frames
+    frames,
+    actions: () => changes.map(({ command }) => command.action),
+    storedUv: (block: ModelBlock) => model.document.tree.nodes.block(block.uuid)?.uv,
+    front: ({ uuid }: Pick<ModelBlock, "uuid">) => pixels.uv.get(blockRegionId(uuid))?.slotGeometry("front")
   };
-}
-
-export function readUv(
-  block: ModelBlock,
-  index: number
-): [number, number] {
-  const attribute = block.mesh.geometry.getAttribute("uv");
-
-  return [attribute.getX(index), attribute.getY(index)];
-}
-
-export function readRegionId(
-  block: ModelBlock
-): string {
-  return `block-${block.uuid}`;
 }

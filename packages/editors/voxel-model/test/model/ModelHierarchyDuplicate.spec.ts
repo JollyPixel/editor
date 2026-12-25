@@ -11,16 +11,45 @@ import {
 } from "@jolly-pixel/asset.voxel-model/client";
 
 // Import Internal Dependencies
+import type { DuplicateOptions } from "#src/model/index.ts";
 import type { ModelBlock } from "#src/scene/blocks/index.ts";
 import {
+  assertCloseTo,
+  at
+} from "../fixtures/blocks.ts";
+import {
   NO_MIRROR,
-  at,
-  createHierarchyFixture,
-  readShape
+  createHierarchyFixture
 } from "../fixtures/hierarchy.ts";
 
 // CONSTANTS
 const kCone: BlockShapeJSON = { type: "cone", sides: 8 };
+const kLayout: UVLayoutData = {
+  state: "stacked",
+  rect: { x: 7, y: 0, width: 16, height: 16 }
+};
+
+function createFixture() {
+  const fixture = createHierarchyFixture();
+
+  function duplicate(
+    id: string,
+    options: Partial<DuplicateOptions> = {}
+  ): string {
+    fixture.commands.length = 0;
+    const duplicateId = fixture.hierarchy.duplicate(id, {
+      name: "Copy",
+      includeChildren: false,
+      mirrorAxes: NO_MIRROR,
+      ...options
+    });
+    assert.ok(duplicateId !== null);
+
+    return duplicateId;
+  }
+
+  return { ...fixture, duplicate };
+}
 
 function meshCentre(
   block: ModelBlock | undefined
@@ -31,199 +60,60 @@ function meshCentre(
   return new THREE.Box3().setFromObject(block.mesh).getCenter(new THREE.Vector3());
 }
 
-function assertNear(
-  actual: THREE.Vector3,
-  expected: THREE.Vector3
-): void {
-  assert.ok(
-    actual.distanceTo(expected) < 1e-6,
-    `${actual.toArray()} is not ${expected.toArray()}`
-  );
-}
-
-function layoutAt(
-  x: number
-): UVLayoutData {
-  return {
-    state: "stacked",
-    rect: { x, y: 0, width: 16, height: 16 }
-  };
-}
-
 describe("ModelHierarchy.duplicate", () => {
-  test("copies a block under the given name with its UV layout", () => {
-    const { document, blocks, addBlock, hierarchy } = createHierarchyFixture();
+  test("copies a block in place, with everything but its id and name, as one command", () => {
+    const { document, blocks, addBlock, duplicate, read, actions } = createFixture();
+    const materialId = document.addMaterial({ name: "Metal" }) ?? undefined;
     const source = addBlock({
       name: "Arm",
+      materialId,
+      shape: kCone,
       transform: at(1, 2, 3),
-      uv: layoutAt(7)
+      flipAxes: { x: false, y: true, z: false },
+      uv: kLayout
     });
 
-    const duplicateId = hierarchy.duplicate(source.uuid, {
-      name: "Left Arm",
-      includeChildren: false,
-      mirrorAxes: NO_MIRROR
-    });
+    const id = duplicate(source.uuid, { name: "Left Arm" });
 
-    assert.ok(duplicateId);
-    assert.equal(blocks.get(duplicateId)?.name, "Left Arm");
-    assert.deepEqual(blocks.get(duplicateId)?.transform, source.transform);
-    assert.deepEqual(document.tree.nodes.block(duplicateId)?.uv, layoutAt(7));
-  });
-
-  test("gives the copy of a block the same material and shape", () => {
-    const { document, blocks, addBlock, hierarchy } = createHierarchyFixture();
-    const metalId = document.addMaterial({ name: "Metal" });
-    assert.ok(metalId !== null);
-    const source = addBlock({ materialId: metalId, shape: { type: "plane" } });
-
-    const duplicateId = hierarchy.duplicate(source.uuid, {
-      name: "Copy",
-      includeChildren: false,
-      mirrorAxes: NO_MIRROR
-    });
-
-    assert.ok(duplicateId !== null);
-    assert.equal(document.tree.nodes.block(duplicateId)?.materialId, metalId);
+    assert.deepEqual(actions(), ["node-added"]);
+    assert.deepEqual(read(id), { ...read(source.uuid), id, name: "Left Arm" });
     assert.equal(document.tree.materials.size, 1);
-    assert.deepEqual(document.tree.nodes.block(duplicateId)?.shape, { type: "plane" });
-    assert.deepEqual(blocks.get(duplicateId)?.shape, { type: "plane" });
+    assertCloseTo(meshCentre(blocks.get(id)), meshCentre(source).toArray());
   });
 
-  test("keeps the flip of a flipped block on its copy", () => {
-    const { document, blocks, addBlock, hierarchy } = createHierarchyFixture();
-    const flipAxes = { x: false, y: true, z: false };
-    const source = addBlock({ shape: kCone, flipAxes, transform: at(0, 2) });
-
-    const duplicateId = hierarchy.duplicate(source.uuid, {
-      name: "Copy",
-      includeChildren: false,
-      mirrorAxes: NO_MIRROR
-    });
-
-    assert.ok(duplicateId !== null);
-    assert.deepEqual(document.tree.nodes.block(duplicateId)?.flipAxes, flipAxes);
-    assertNear(meshCentre(blocks.get(duplicateId)), meshCentre(source));
-  });
-
-  test("copies a folder subtree, renaming the blocks that keep their block parent", () => {
-    const { addBlock, hierarchy } = createHierarchyFixture();
-    const folderId = hierarchy.createFolder("Limbs", null);
-    const arm = addBlock({ name: "Arm", parentId: folderId });
+  test("copies a subtree only when asked, renaming the blocks that keep their block parent", () => {
+    const { addBlock, hierarchy, folder, duplicate, shape } = createFixture();
+    const limbs = folder("Limbs");
+    const arm = addBlock({ name: "Arm", parentId: limbs });
     addBlock({ name: "Hand", parentId: arm.uuid });
 
-    assert.ok(folderId !== null);
-    const duplicateId = hierarchy.duplicate(folderId, {
-      name: "Limbs Copy",
-      includeChildren: true,
-      mirrorAxes: NO_MIRROR
-    });
+    const copy = duplicate(limbs, { name: "Limbs Copy", includeChildren: true });
+    assert.equal(hierarchy.isFolder(copy), true);
+    duplicate(limbs, { name: "Empty" });
 
-    assert.deepEqual(readShape(hierarchy.nodes()), [
+    assert.deepEqual(shape(), [
       ["Limbs", [["Arm", ["Hand"]]]],
+      "Empty",
       ["Limbs Copy", [["Arm 2", ["Hand"]]]]
     ]);
-    assert.ok(duplicateId && hierarchy.isFolder(duplicateId));
   });
 
-  test("never gives the copied block a sibling's name", () => {
-    const { addBlock, hierarchy } = createHierarchyFixture();
-    const source = addBlock({ name: "Arm" });
-    addBlock({ name: "Arm Copy" });
-
-    const duplicateId = hierarchy.duplicate(source.uuid, {
-      name: "Arm Copy",
-      includeChildren: false,
-      mirrorAxes: NO_MIRROR
-    });
-
-    assert.equal(hierarchy.nodes().find(({ id }) => id === duplicateId)?.name, "Arm Copy 2");
-  });
-
-  test("leaves the children behind unless asked for them", () => {
-    const { addBlock, hierarchy } = createHierarchyFixture();
-    const body = addBlock({ name: "Body" });
-    addBlock({ name: "Head", parentId: body.uuid });
-
-    hierarchy.duplicate(body.uuid, {
-      name: "Body Copy",
-      includeChildren: false,
-      mirrorAxes: NO_MIRROR
-    });
-
-    assert.deepEqual(readShape(hierarchy.nodes()), [
-      ["Body", ["Head"]],
-      "Body Copy"
-    ]);
-  });
-
-  test("lands right after its source among its siblings", () => {
-    const { addBlock, hierarchy } = createHierarchyFixture();
-    const folderId = hierarchy.createFolder("Limbs", null);
-    const arm = addBlock({ name: "Arm", parentId: folderId });
-    addBlock({ name: "Leg", parentId: folderId });
+  test("lands right after its source among its siblings, never under one's name", () => {
+    const { addBlock, folder, duplicate, shape } = createFixture();
+    const parentId = folder("Limbs");
+    const arm = addBlock({ name: "Arm", parentId });
+    addBlock({ name: "Leg", parentId });
     const torso = addBlock({ name: "Torso" });
-    addBlock({ name: "Head" });
+    addBlock({ name: "Copy" });
 
-    hierarchy.duplicate(arm.uuid, {
-      name: "Arm Copy",
-      includeChildren: false,
-      mirrorAxes: NO_MIRROR
-    });
-    hierarchy.duplicate(torso.uuid, {
-      name: "Torso Copy",
-      includeChildren: false,
-      mirrorAxes: NO_MIRROR
-    });
+    duplicate(arm.uuid, { name: "Arm Copy" });
+    duplicate(torso.uuid);
 
-    assert.deepEqual(readShape(hierarchy.nodes()), [
-      ["Limbs", ["Arm", "Arm Copy", "Leg"]],
-      "Torso",
-      "Torso Copy",
-      "Head"
-    ]);
+    assert.deepEqual(shape(), [["Limbs", ["Arm", "Arm Copy", "Leg"]], "Torso", "Copy 2", "Copy"]);
   });
 
-  test("adds a copy in place as one command", () => {
-    const { addBlock, hierarchy, commands } = createHierarchyFixture();
-    const arm = addBlock({ name: "Arm" });
-    addBlock({ name: "Leg" });
-    commands.length = 0;
-
-    hierarchy.duplicate(arm.uuid, {
-      name: "Arm Copy",
-      includeChildren: false,
-      mirrorAxes: NO_MIRROR
-    });
-
-    assert.deepEqual(commands.map(({ action }) => action), ["node-added"]);
-  });
-
-  test("mirrors every duplicated block when an axis is requested", () => {
-    const { document, blocks, addBlock, hierarchy } = createHierarchyFixture();
-    const source = addBlock({ transform: at(2) });
-    const mirrorAxes = { x: true, y: false, z: false };
-
-    const duplicateId = hierarchy.duplicate(source.uuid, {
-      name: "Mirror",
-      includeChildren: false,
-      mirrorAxes
-    });
-
-    assert.ok(duplicateId !== null);
-    assert.deepStrictEqual(
-      blocks.get(duplicateId)?.worldPosition,
-      new THREE.Vector3(-2, 0, 0)
-    );
-    assert.deepEqual(document.tree.nodes.block(duplicateId)?.flipAxes, mirrorAxes);
-    assert.deepEqual(
-      document.tree.nodes.block(duplicateId)?.transform.position,
-      { x: -2, y: 0, z: 0 }
-    );
-  });
-
-  test("mirrors a flipped block by cancelling its flip on the mirrored axis", () => {
-    const { document, blocks, addBlock, hierarchy } = createHierarchyFixture();
+  test("mirrors the copy, cancelling the source's flip on the mirrored axis", () => {
+    const { blocks, addBlock, duplicate, read } = createFixture();
     const source = addBlock({
       shape: kCone,
       flipAxes: { x: true, y: true, z: false },
@@ -233,29 +123,20 @@ describe("ModelHierarchy.duplicate", () => {
       })
     });
 
-    const duplicateId = hierarchy.duplicate(source.uuid, {
-      name: "Mirror",
-      includeChildren: false,
-      mirrorAxes: { x: false, y: true, z: false }
-    });
+    const id = duplicate(source.uuid, { mirrorAxes: { ...NO_MIRROR, y: true } });
 
-    assert.ok(duplicateId !== null);
-    assert.deepEqual(
-      document.tree.nodes.block(duplicateId)?.flipAxes,
-      { x: true, y: false, z: false }
-    );
-    assertNear(
-      meshCentre(blocks.get(duplicateId)),
-      meshCentre(source).multiply(new THREE.Vector3(1, -1, 1))
+    assert.deepEqual(read(id).flipAxes, { x: true, y: false, z: false });
+    assert.deepEqual(read(id).transform.position, { x: 1, y: -2, z: 0 });
+    assertCloseTo(
+      meshCentre(blocks.get(id)),
+      meshCentre(source).multiply(new THREE.Vector3(1, -1, 1)).toArray()
     );
   });
 
   test("returns null for an unknown source", () => {
-    const { hierarchy } = createHierarchyFixture();
+    const { hierarchy } = createFixture();
+    const options = { name: "Copy", includeChildren: true, mirrorAxes: NO_MIRROR };
 
-    assert.equal(
-      hierarchy.duplicate("missing", { name: "Copy", includeChildren: true, mirrorAxes: NO_MIRROR }),
-      null
-    );
+    assert.equal(hierarchy.duplicate("missing", options), null);
   });
 });

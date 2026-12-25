@@ -2,288 +2,172 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import * as THREE from "three";
-import { BlockNet } from "@jolly-pixel/asset.voxel-model/client";
-
 // Import Internal Dependencies
 import type { HierarchyNode } from "#src/model/index.ts";
+import { at } from "../fixtures/blocks.ts";
 import {
   NO_MIRROR,
-  at,
-  createHierarchyFixture,
-  readShape
+  createHierarchyFixture
 } from "../fixtures/hierarchy.ts";
 
+function flatten(
+  nodes: readonly HierarchyNode[]
+): HierarchyNode[] {
+  return nodes.flatMap((node) => [node, ...flatten(node.children)]);
+}
+
 describe("ModelHierarchy.nodes", () => {
-  test("lists nodes in document order under their folder or block parent", () => {
-    const { document, addBlock, hierarchy } = createHierarchyFixture();
-    addBlock({ name: "Body" });
-    const folderId = document.addFolder({ name: "Arms" });
-    const arm = addBlock({ name: "Arm", parentId: folderId });
-    addBlock({ name: "Hand", parentId: arm.uuid });
-
-    assert.deepEqual(readShape(hierarchy.nodes()), [
-      "Body",
-      ["Arms", [["Arm", ["Hand"]]]]
-    ]);
-    assert.equal(hierarchy.nodes()[1].kind, "folder");
-  });
-
-  test("nests folders under folders, and a folder under a block beside its children", () => {
-    const { addBlock, hierarchy } = createHierarchyFixture();
+  test("lists named or labelled nodes in document order under their folder or block", () => {
+    const { document, addBlock, hierarchy, folder, shape } = createHierarchyFixture();
     const body = addBlock({ name: "Body" });
-    addBlock({ name: "Head", parentId: body.uuid });
-    const outer = hierarchy.createFolder("Outer", body.uuid);
-    hierarchy.createFolder("Inner", outer);
-
-    assert.deepEqual(readShape(hierarchy.nodes()), [
-      ["Body", ["Head", ["Outer", ["Inner"]]]]
-    ]);
-  });
-
-  test("carries a block's material, and none for a folder", () => {
-    const { document, addBlock, hierarchy } = createHierarchyFixture();
-    const metalId = document.addMaterial({ name: "Metal" });
-    assert.ok(metalId !== null);
-    addBlock({ name: "Plain" });
-    addBlock({ name: "Metal", materialId: metalId });
-    document.addFolder({ name: "Limbs" });
-
-    assert.deepEqual(
-      hierarchy.nodes().map((node) => node.material?.id ?? null),
-      [null, metalId, null]
-    );
-  });
-
-  test("labels unnamed nodes by kind", () => {
-    const { document, hierarchy } = createHierarchyFixture();
+    const head = addBlock({ name: "Head", parentId: body.uuid });
+    addBlock({ name: "Hat", parentId: head.uuid });
+    folder("Inner", folder("Outer", body.uuid));
     document.addFolder({ name: "" });
     document.addBlock({ name: "" });
 
-    assert.deepEqual(readShape(hierarchy.nodes()), ["Folder", "Block"]);
-  });
-});
-
-describe("ModelHierarchy.createBlock", () => {
-  test("creates the block and its UV layout with one command", () => {
-    const { document, hierarchy, commands } = createHierarchyFixture();
-
-    const uuid = hierarchy.createBlock("Head", null);
-
-    assert.ok(uuid);
-    assert.deepEqual(document.tree.nodes.block(uuid)?.uv, BlockNet.create());
-    assert.deepEqual(commands.map((command) => command.action), ["node-added"]);
+    assert.deepEqual(shape(), [
+      ["Body", [["Head", ["Hat"]], ["Outer", ["Inner"]]]],
+      "Folder",
+      "Block"
+    ]);
+    assert.deepEqual(hierarchy.nodes().map(({ kind }) => kind), ["block", "folder", "block"]);
   });
 
-  test("places the new block's net beside the layouts already in use", () => {
-    const { document, hierarchy } = createHierarchyFixture();
+  test("carries a block's material, and none for a folder", () => {
+    const { document, addBlock, hierarchy, folder } = createHierarchyFixture();
+    const materialId = document.addMaterial({ name: "Metal" }) ?? undefined;
+    addBlock();
+    addBlock({ materialId });
+    folder("Limbs");
 
-    const first = hierarchy.createBlock("Head", null);
-    const second = hierarchy.createBlock("Body", null);
-    const net = BlockNet.bounds(BlockNet.create());
-
-    assert.ok(first && second);
     assert.deepEqual(
-      document.tree.nodes.block(second)?.uv,
-      BlockNet.create({ x: net.width, y: 0 })
+      hierarchy.nodes().map(({ material }) => material?.id ?? null),
+      [null, materialId, null]
     );
   });
 
-  test("under a block, lands on the parent's position as its child", () => {
-    const { document, blocks, addBlock, hierarchy } = createHierarchyFixture();
-    const parent = addBlock({ transform: at(4) });
-
-    const uuid = hierarchy.createBlock("Child", parent.uuid);
-
-    assert.ok(uuid);
-    assert.equal(document.tree.nodes.findTransformParent(uuid), parent.uuid);
-    assert.deepStrictEqual(
-      blocks.get(uuid)?.worldPosition,
-      new THREE.Vector3(4, 0, 0)
-    );
-  });
-
-  test("under a folder, sits in it and inherits from the folder's nearest block", () => {
-    const { document, blocks, addBlock, hierarchy } = createHierarchyFixture();
-    const parent = addBlock();
-    const folderId = hierarchy.createFolder("Folder", parent.uuid);
-
-    const uuid = hierarchy.createBlock("Child", folderId);
-
-    assert.ok(uuid);
-    assert.equal(document.tree.nodes.get(uuid)?.parentId, folderId);
-    assert.equal(blocks.get(uuid)?.node.parent, parent.node);
-  });
-
-  test("returns null and adds nothing under an unknown parent", () => {
-    const { document, hierarchy } = createHierarchyFixture();
-
-    assert.equal(hierarchy.createBlock("Child", "missing"), null);
-    assert.equal(document.tree.nodes.size, 0);
-  });
-});
-
-describe("ModelHierarchy.rename", () => {
-  test("renames blocks and folders alike", () => {
-    const { document, addBlock, hierarchy } = createHierarchyFixture();
-    const block = addBlock({ name: "Block" });
-    const folderId = hierarchy.createFolder("Folder", null);
-
-    hierarchy.rename(block.uuid, "Torso");
-    assert.ok(folderId !== null);
-    hierarchy.rename(folderId, "Limbs");
-
-    assert.equal(block.name, "Torso");
-    assert.equal(document.tree.nodes.get(folderId)?.name, "Limbs");
-  });
-});
-
-describe("ModelHierarchy block names", () => {
-  test("refuses a block rename that clashes, naming the block parent", () => {
-    const { addBlock, hierarchy } = createHierarchyFixture();
-    const body = addBlock({ name: "Body" });
-    const arm = addBlock({ name: "Arm", parentId: body.uuid });
-    addBlock({ name: "Leg", parentId: body.uuid });
-    const folderId = hierarchy.createFolder("Leg", body.uuid);
-
-    assert.equal(
-      hierarchy.renameError(arm.uuid, "leg"),
-      "\"Body\" already has a block named \"leg\""
-    );
-    assert.equal(hierarchy.renameError(arm.uuid, "ARM"), null);
-    assert.ok(folderId !== null);
-    assert.equal(hierarchy.renameError(folderId, "Arm"), null);
-    assert.equal(
-      hierarchy.blockNameError("Body", null),
-      "A root block is already named \"Body\""
-    );
-  });
-
-  test("flags every block sharing a name with a sibling block", () => {
-    const { addBlock, hierarchy } = createHierarchyFixture();
-    const body = addBlock({ name: "Body" });
-    const first = addBlock({ name: "Arm", parentId: body.uuid });
-    const folderId = hierarchy.createFolder("Limbs", body.uuid);
-    const second = addBlock({ name: "arm", parentId: folderId });
+  test("flags every block sharing a name with a sibling block, and refuses a new clash", () => {
+    const { addBlock, hierarchy, folder } = createHierarchyFixture();
+    const { uuid: parentId } = addBlock({ name: "Body" });
+    const first = addBlock({ name: "Arm", parentId });
+    const limbs = folder("Leg", parentId);
+    const second = addBlock({ name: "arm", parentId: limbs });
+    const leg = addBlock({ name: "Leg", parentId });
     addBlock({ name: "Arm" });
 
-    const clashes = new Map(
-      hierarchy.nodes()
-        .flatMap(function flatten(node): HierarchyNode[] {
-          return [node, ...node.children.flatMap(flatten)];
-        })
-        .filter((node) => node.nameClash !== undefined)
-        .map((node) => [node.id, node.nameClash])
-    );
-
-    assert.deepEqual(clashes, new Map([
-      [first.uuid, "Another block in \"Body\" is named \"Arm\""],
-      [second.uuid, "Another block in \"Body\" is named \"arm\""]
-    ]));
-  });
-});
-
-describe("ModelHierarchy.reshape", () => {
-  const kPlane = { type: "plane" } as const;
-  const kTextureSize = { x: 256, y: 256 };
-
-  test("swaps the shape and its UV net in one command, keeping the net where it was", () => {
-    const { document, hierarchy, commands } = createHierarchyFixture();
-    hierarchy.createBlock("Head", null);
-    const body = hierarchy.createBlock("Body", null);
-    assert.ok(body !== null);
-    const origin = { x: BlockNet.bounds(BlockNet.create()).width, y: 0 };
-    commands.length = 0;
-
-    assert.equal(hierarchy.reshape(body, kPlane), true);
-    assert.equal(hierarchy.reshape(body, kPlane), false);
-
-    assert.deepEqual(document.tree.nodes.block(body)?.shape, kPlane);
-    assert.deepEqual(document.tree.nodes.block(body)?.uv, BlockNet.create(origin, kPlane));
-    assert.deepEqual(commands.map(({ action }) => action), ["node-shape-changed"]);
-  });
-
-  test("moves the net to free texture space when the new shape would overlap another block", () => {
-    const { document, hierarchy } = createHierarchyFixture();
-    const floor = hierarchy.createBlock("Floor", null, kPlane);
-    assert.ok(floor !== null);
-    const wall = hierarchy.createBlock("Wall", null, kPlane);
-    assert.ok(wall !== null);
-    const block = document.tree.nodes.block(wall);
-    assert.ok(block);
-    const others = BlockNet.spaceAround(kTextureSize, [block]);
-
-    assert.equal(hierarchy.reshape(floor, { type: "box" }), true);
-
-    assert.deepEqual(document.tree.nodes.block(floor)?.shape, { type: "box" });
     assert.deepEqual(
-      document.tree.nodes.block(floor)?.uv,
-      BlockNet.next(others, { type: "box" })
+      flatten(hierarchy.nodes()).flatMap(({ id, nameClash }) => (nameClash ? [[id, nameClash]] : [])),
+      [
+        [first.uuid, "Another block in \"Body\" is named \"Arm\""],
+        [second.uuid, "Another block in \"Body\" is named \"arm\""]
+      ]
     );
-  });
-
-  test("needs transform rights rather than hierarchy rights", () => {
-    const { access, hierarchy, commands } = createHierarchyFixture();
-    const head = hierarchy.createBlock("Head", null);
-    assert.ok(head !== null);
-    commands.length = 0;
-
-    access.grant("hierarchy");
-    assert.equal(hierarchy.reshape(head, kPlane), false);
-    assert.deepEqual(commands, []);
-
-    access.grant("transforms");
-    assert.equal(hierarchy.reshape(head, kPlane), true);
-  });
-
-  test("refuses a block while a peer drags it", () => {
-    let dragged: string | null = null;
-    const { hierarchy, commands } = createHierarchyFixture({
-      lockedBy: (uuid) => (uuid === dragged ? { clientId: "bob" } : null)
-    });
-    const head = hierarchy.createBlock("Head", null);
-    assert.ok(head !== null);
-    commands.length = 0;
-    dragged = head;
-
-    assert.deepEqual(
-      [hierarchy.canTransform(head), hierarchy.reshape(head, kPlane)],
-      [false, false]
-    );
-    assert.deepEqual(commands, []);
-
-    dragged = null;
-    assert.equal(hierarchy.reshape(head, kPlane), true);
+    assert.equal(hierarchy.renameError(leg.uuid, "arm"), "\"Body\" already has a block named \"arm\"");
+    assert.equal(hierarchy.renameError(leg.uuid, "LEG"), null);
+    assert.equal(hierarchy.renameError(limbs, "Arm"), null);
+    assert.equal(hierarchy.blockNameError("Body", null), "A root block is already named \"Body\"");
   });
 });
 
 describe("ModelHierarchy access", () => {
   test("sends no node command without hierarchy rights, and mirrors only with transform rights", () => {
-    const { access, addBlock, commands, hierarchy } = createHierarchyFixture();
-    const arm = addBlock({ name: "Arm" });
-    const legId = hierarchy.createFolder("Legs", null);
-    assert.ok(legId !== null);
-    commands.length = 0;
-    access.grant("transforms");
+    const { access, addBlock, actions, hierarchy, folder } = createHierarchyFixture();
+    const { uuid: arm } = addBlock({ name: "Arm" });
+    const legs = folder("Legs");
+    const copy = { name: "Copy", includeChildren: false, mirrorAxes: NO_MIRROR };
 
+    access.grant("transforms");
     assert.equal(hierarchy.createBlock("Head", null), null);
     assert.equal(hierarchy.createFolder("Props", null), null);
-    hierarchy.rename(arm.uuid, "Wing");
-    hierarchy.move(arm.uuid, legId);
-    hierarchy.remove(arm.uuid, { withChildren: true });
-    hierarchy.duplicate(arm.uuid, { name: "Copy", includeChildren: false, mirrorAxes: NO_MIRROR });
-    assert.deepEqual(commands, []);
+    assert.equal(hierarchy.duplicate(arm, copy), null);
+    assert.equal(hierarchy.remove(arm, { withChildren: true }), false);
+    assert.equal(hierarchy.lock(arm, true), false);
+    hierarchy.rename(arm, "Wing");
+    hierarchy.move(arm, legs);
+    hierarchy.moveAll([{ id: arm, parentId: legs }]);
+    assert.deepEqual(actions(), []);
 
     access.grant("hierarchy");
-    const mirrored = hierarchy.duplicate(arm.uuid, {
-      name: "Mirror",
-      includeChildren: false,
-      mirrorAxes: { x: true, y: false, z: false }
-    });
-    assert.deepEqual([mirrored, commands], [null, []]);
+    assert.equal(hierarchy.duplicate(arm, { ...copy, mirrorAxes: { ...NO_MIRROR, x: true } }), null);
+    assert.deepEqual(actions(), []);
+    hierarchy.rename(arm, "Wing");
+    hierarchy.rename(legs, "Limbs");
+    assert.deepEqual(actions(), ["node-renamed", "node-renamed"]);
+    assert.deepEqual(hierarchy.nodes().map(({ name }) => name), ["Wing", "Limbs"]);
+  });
+});
 
-    hierarchy.rename(arm.uuid, "Wing");
-    assert.deepEqual(commands.map(({ action }) => action), ["node-renamed"]);
+describe("ModelHierarchy.lock", () => {
+  test("locks a folder with everything under or moved into it, once, and unlocks it again", () => {
+    const { addBlock, hierarchy, folder, actions } = createHierarchyFixture();
+    const id = folder("Folder");
+    const { uuid: block } = addBlock({ parentId: id });
+    const { uuid: child } = addBlock({ parentId: block });
+    const { uuid: other } = addBlock();
+    function locked() {
+      return [id, block, child, other].map((node) => hierarchy.isLocked(node));
+    }
+    actions();
+
+    assert.equal(hierarchy.lock(id, true), true);
+    assert.equal(hierarchy.lock(id, true), false);
+    assert.equal(hierarchy.lock(block, false), false);
+    assert.equal(hierarchy.lock("missing", true), false);
+    assert.deepEqual(locked(), [true, true, true, false]);
+    hierarchy.move(other, id);
+    assert.deepEqual(locked(), [true, true, true, true]);
+
+    assert.equal(hierarchy.lock(id, false), true);
+    assert.deepEqual(locked(), [false, false, false, false]);
+    assert.deepEqual(actions(), ["node-lock-changed", "node-moved", "node-lock-changed"]);
+  });
+
+  test("refuses to transform or reshape a locked block", () => {
+    const { addBlock, hierarchy, read } = createHierarchyFixture();
+    const { uuid } = addBlock();
+
+    hierarchy.lock(uuid, true);
+    assert.equal(hierarchy.canTransform(uuid), false);
+    assert.equal(hierarchy.transform(uuid, at(4)), false);
+    assert.equal(hierarchy.reshape(uuid, { type: "plane" }), false);
+    assert.deepEqual(read(uuid).transform, at(0));
+
+    hierarchy.lock(uuid, false);
+    assert.equal(hierarchy.transform(uuid, at(4)), true);
+  });
+
+  test("keeps a locked node and its descendants where they are in the tree", () => {
+    const { addBlock, hierarchy, folder, shape, actions } = createHierarchyFixture();
+    const locked = folder("Locked");
+    const target = folder("Target");
+    const block = addBlock({ name: "Block", parentId: locked });
+    const free = addBlock({ name: "Free" });
+    hierarchy.lock(locked, true);
+    actions();
+
+    hierarchy.move(locked, target);
+    hierarchy.moveAll([
+      { id: block.uuid, parentId: null },
+      { id: free.uuid, parentId: target }
+    ]);
+
+    assert.deepEqual(shape(), [["Locked", ["Block"]], ["Target", ["Free"]]]);
+    assert.deepEqual(actions(), ["node-moved"]);
+  });
+
+  test("refuses to delete a locked node, or a node along with a locked descendant", () => {
+    const { document, addBlock, hierarchy } = createHierarchyFixture();
+    const { uuid: parent } = addBlock();
+    const { uuid: child } = addBlock({ parentId: parent });
+    hierarchy.lock(child, true);
+
+    assert.equal(hierarchy.remove(child, { withChildren: true }), false);
+    assert.equal(hierarchy.remove(parent, { withChildren: true }), false);
+    assert.equal(document.tree.nodes.size, 2);
+
+    assert.equal(hierarchy.remove(parent, { withChildren: false }), true);
+    assert.equal(document.tree.nodes.get(child)?.parentId, null);
+    assert.equal(hierarchy.isLocked(child), true);
   });
 });

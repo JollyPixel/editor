@@ -20,35 +20,40 @@ async function mountControl() {
   control.images = fixture.images;
   document.body.append(control);
   await control.updateComplete;
+  const { renderRoot } = control;
+
+  async function settle(): Promise<void> {
+    await setImmediate();
+    await control.updateComplete;
+  }
 
   return {
     ...fixture,
     model: fixture.document,
-    control,
-    trigger(): HTMLElement {
-      const trigger = control.renderRoot.querySelector<HTMLElement>(".trigger");
-      assert.ok(trigger);
-
-      return trigger;
-    },
-    action(
+    renderRoot,
+    settle,
+    shown: () => renderRoot.querySelector(".trigger")?.hasAttribute("data-active"),
+    actions: () => Array.from(
+      renderRoot.querySelectorAll<Button>("[data-action]"),
+      ({ dataset, disabled }) => [dataset.action, disabled]
+    ),
+    async click(
       name: string
-    ): Button | null {
-      return control.renderRoot.querySelector<Button>(`[data-action="${name}"]`);
+    ): Promise<void> {
+      const button = renderRoot.querySelector<Button>(`[data-action="${name}"]`);
+      assert.ok(button, name);
+      button.click();
+      await settle();
     },
     async edit(
       field: string,
       type: "jolly-input" | "jolly-change",
       value: unknown
     ): Promise<void> {
-      const element = control.renderRoot.querySelector(`[data-field="${field}"]`);
+      const element = renderRoot.querySelector(`[data-field="${field}"]`);
       assert.ok(element, field);
       element.dispatchEvent(new CustomEvent(type, { detail: { value } }));
-      await control.updateComplete;
-    },
-    async settle(): Promise<void> {
-      await setImmediate();
-      await control.updateComplete;
+      await settle();
     }
   };
 }
@@ -58,86 +63,66 @@ afterEach(() => {
 });
 
 describe("ReferenceControl", () => {
-  test("offers only an asset or a file while the model has no image", async() => {
-    const { control, trigger, action } = await mountControl();
+  test("offers an asset or a file without an image, and only to remove the one it has", async() => {
+    const { model, renderRoot, shown, actions, click, edit } = await mountControl();
+    const sources = [["choose", false], ["import", false]];
+    assert.deepEqual([actions(), shown()], [sources, false]);
+    assert.equal(renderRoot.querySelector("jolly-fields"), null);
 
-    assert.ok(action("choose"));
-    assert.ok(action("import"));
-    assert.equal(action("remove"), null);
-    assert.equal(control.renderRoot.querySelector("jolly-fields"), null);
-    assert.equal(trigger().hasAttribute("data-active"), false);
-  });
-
-  test("marks the button while the image shows and removes it on demand", async() => {
-    const { model, trigger, action, edit, settle } = await mountControl();
-
-    action("choose")?.click();
-    await settle();
-    assert.equal(trigger().hasAttribute("data-active"), true);
-
+    await click("choose");
+    assert.deepEqual([actions(), shown()], [[["remove", false]], true]);
     await edit("shown", "jolly-change", false);
-    assert.equal(trigger().hasAttribute("data-active"), false);
+    assert.equal(shown(), false);
 
-    action("remove")?.click();
-    await settle();
+    await click("remove");
     assert.equal(model.tree.referenceImage, null);
-    assert.equal(action("remove"), null);
+    assert.deepEqual(actions(), sources);
   });
 
   test("previews a dragged value and saves the released one", async() => {
-    const { model, images, action, edit, settle } = await mountControl();
-    action("import")?.click();
-    await settle();
+    const { model, images, click, edit } = await mountControl();
+    await click("import");
 
-    await edit("height", "jolly-input", 6);
-    assert.equal(images.image?.height, 6);
-    assert.equal(model.tree.referenceImage?.height, 100);
-
-    await edit("height", "jolly-change", 7);
-    assert.equal(model.tree.referenceImage?.height, 7);
-  });
-
-  test("offers only to remove an image the model has", async() => {
-    const { action, settle } = await mountControl();
-
-    action("choose")?.click();
-    await settle();
-
-    assert.ok(action("remove"));
-    assert.equal(action("choose"), null);
-    assert.equal(action("import"), null);
+    for (const [field, dragged, released] of [["height", 6, 7], ["opacity", 0.2, 0.3]] as const) {
+      const stored = model.tree.referenceImage?.[field];
+      await edit(field, "jolly-input", dragged);
+      assert.equal(images.image?.[field], dragged);
+      assert.equal(model.tree.referenceImage?.[field], stored);
+      await edit(field, "jolly-change", released);
+      assert.equal(model.tree.referenceImage?.[field], released);
+    }
   });
 
   test("says why an import failed and when the asset is gone", async() => {
-    const { control, assets, action, settle } = await mountControl();
-    function problem(): string | null | undefined {
-      return control.renderRoot.querySelector(".problem")?.textContent;
+    const { renderRoot, assets, click, settle } = await mountControl();
+    function problem() {
+      return renderRoot.querySelector(".problem")?.textContent ?? null;
     }
+
     assets.failure = new Error("Too large");
-    action("import")?.click();
-    await settle();
+    await click("import");
     assert.equal(problem(), "Too large");
 
-    action("choose")?.click();
-    await settle();
+    await click("choose");
+    assert.equal(problem(), null);
     assets.delete("sheet");
     await settle();
     assert.equal(problem(), "The image no longer exists.");
   });
 
   test("disables what the role cannot do", async() => {
-    const { access, assets, control, action, settle } = await mountControl();
+    const { access, assets, renderRoot, actions, click, settle } = await mountControl();
     assets.creatable = false;
     access.grant("reference");
     await settle();
-    assert.equal(action("choose")?.disabled, false);
-    assert.equal(action("import")?.disabled, true);
+    assert.deepEqual(actions(), [["choose", false], ["import", true]]);
 
-    action("choose")?.click();
-    await settle();
+    await click("choose");
     access.grant();
     await settle();
-    assert.equal(action("remove")?.disabled, true);
-    assert.equal(control.renderRoot.querySelector("[data-field=\"height\"]")?.hasAttribute("readonly"), true);
+    assert.deepEqual(actions(), [["remove", true]]);
+    for (const field of renderRoot.querySelectorAll<HTMLElement>("[data-field]")) {
+      assert.equal(field.hasAttribute("readonly"), true, String(field.dataset.field));
+    }
   });
 });

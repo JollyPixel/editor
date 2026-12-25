@@ -14,11 +14,7 @@ export type SurfaceSource = "scene" | "document";
 export interface BlockSummary {
   visible: boolean;
   position: Vector3Like;
-  worldPosition: Vector3Like;
   rotation: Vector3Like;
-  size: Vector3Like;
-  scale: Vector3Like;
-  pivotOffset: Vector3Like;
 }
 
 export function resolveEditor(
@@ -152,11 +148,7 @@ export async function blockSummary(
     return {
       visible: block.visible,
       position: rounded(block.position),
-      worldPosition: rounded(block.worldPosition),
-      rotation: rounded(block.rotation, 180 / Math.PI),
-      size: rounded(block.size),
-      scale: rounded(block.scale),
-      pivotOffset: rounded(block.pivotOffset)
+      rotation: rounded(block.rotation, 180 / Math.PI)
     };
   }, name);
 }

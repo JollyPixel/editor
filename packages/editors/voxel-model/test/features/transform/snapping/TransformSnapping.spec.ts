@@ -26,21 +26,20 @@ function setup() {
 }
 
 describe("TransformSnapping", () => {
-  test("snaps models to quarter units and 15 degrees by default", () => {
-    assert.deepEqual(setup().snapping.steps, {
+  test("snaps models by default, and keeps a separate state for posing, off at first", () => {
+    const { snapping, tool, preferences } = setup();
+    assert.deepEqual(snapping.steps, {
       to: "faces",
       move: 0.25,
       rotate: Math.PI / 12,
       size: 0.25,
       scale: 0.1
     });
-  });
+    assert.deepEqual(snapping.settings, ["snapTo", "snapMove", "snapRotate", "snapSize", "snapScale"]);
 
-  test("keeps one state for modelling and one for posing, off at first", () => {
-    const { snapping, tool, preferences } = setup();
-
-    assert.equal(preferences.values(VOXEL_MODEL_PREFERENCES).snapAnimate, false);
     tool.use(animateTarget());
+    assert.equal(snapping.steps, null);
+    assert.deepEqual(snapping.settings, ["snapTo", "snapMove", "snapRotate", "snapScale"]);
     snapping.toggle();
     tool.use(buildTarget());
     snapping.toggle();
@@ -48,20 +47,6 @@ describe("TransformSnapping", () => {
     assert.equal(snapping.steps, null);
     const { snap, snapAnimate } = preferences.values(VOXEL_MODEL_PREFERENCES);
     assert.deepEqual({ snap, snapAnimate }, { snap: false, snapAnimate: true });
-  });
-
-  test("lists one step per mode the target edits", () => {
-    const { snapping, tool } = setup();
-    assert.deepEqual(
-      snapping.settings,
-      ["snapTo", "snapMove", "snapRotate", "snapSize", "snapScale"]
-    );
-
-    tool.use(animateTarget());
-    assert.deepEqual(
-      snapping.settings,
-      ["snapTo", "snapMove", "snapRotate", "snapScale"]
-    );
   });
 
   test("reports preference and target changes until released, not mode changes", () => {

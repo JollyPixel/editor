@@ -6,29 +6,23 @@ import assert from "node:assert/strict";
 import { NameDraft } from "#src/shared/dialogs/NameDraft.ts";
 
 describe("NameDraft", () => {
-  test("starts on its fallback and resolves a blank text to it", () => {
-    const draft = new NameDraft("Block");
+  test("resolves its trimmed text, or its fallback, and validates that name", () => {
+    const taken = new Set(["Arm", ""]);
+    const draft = NameDraft.from({
+      defaultName: "Block",
+      validate: (name) => (taken.has(name) ? "taken" : null)
+    });
 
-    assert.equal(draft.text, "Block");
-    assert.equal(draft.edit("  ").name, "Block");
-    assert.equal(draft.edit(" Arm ").name, "Arm");
-  });
+    assert.deepEqual([draft.text, draft.name, draft.error], ["Block", "Block", null]);
+    const arm = draft.edit(" Arm ");
+    assert.deepEqual([arm.text, arm.name, arm.error], [" Arm ", "Arm", "taken"]);
+    const blank = draft.edit("  ");
+    assert.deepEqual([blank.name, blank.error], ["Block", null]);
 
-  test("validates the resolved name, not the raw text", () => {
-    const draft = new NameDraft("Block", (name) => (name === "Arm" || name === "" ? "refused" : null));
-
-    assert.equal(draft.edit(" Arm ").error, "refused");
-    assert.equal(draft.edit("").error, null);
-  });
-
-  test("revalidates its unchanged text against names taken since the last edit", () => {
-    const taken = new Set<string>();
-    const draft = new NameDraft("Block", (name) => (taken.has(name) ? "taken" : null)).edit("Arm");
-
-    taken.add("Arm");
-
-    assert.equal(draft.error, null);
-    assert.equal(draft.revalidate().error, "taken");
-    assert.equal(draft.revalidate().text, "Arm");
+    taken.add("Block");
+    assert.equal(blank.error, null);
+    assert.equal(blank.revalidate().error, "taken");
+    assert.equal(blank.revalidate().text, "  ");
+    assert.equal(new NameDraft("Block").error, null);
   });
 });

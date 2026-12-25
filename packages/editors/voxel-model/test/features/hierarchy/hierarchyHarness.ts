@@ -1,90 +1,47 @@
 // Import Third-party Dependencies
-import type { ReactiveControllerHost } from "lit";
+import type { ContextMenuEntry } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
-import type { ModelHierarchy } from "#src/model/index.ts";
-import {
-  PresenceStore,
-  TabStore
-} from "#src/state/index.ts";
 import {
   HierarchyController,
   type HierarchyView
 } from "#src/features/hierarchy/HierarchyController.ts";
 import {
-  createEditorHistory,
-  type EditorHistory
-} from "#src/features/history/index.ts";
-import type {
-  NameDialogContext,
-  NameDialogResult
-} from "#src/shared/dialogs/NameDialog.ts";
-import type {
-  HierarchyDuplicateContext,
-  HierarchyDuplicateResult
-} from "#src/features/hierarchy/dialogs/HierarchyDuplicateDialog.ts";
-import type {
-  DeleteContext,
-  DeleteResult
-} from "#src/shared/dialogs/DeleteDialog.ts";
-import {
-  createModelFixture,
-  type ModelFixture
-} from "../../fixtures/model.ts";
+  PresenceStore,
+  TabStore
+} from "#src/state/index.ts";
+import { createHierarchyFixture } from "../../fixtures/hierarchy.ts";
+import { createHost } from "../../fixtures/host.ts";
 import { modelShortcutLabels } from "../../fixtures/shortcuts.ts";
-import { createHierarchy } from "../../fixtures/hierarchy.ts";
-import {
-  modelAccess,
-  type TestModelAccess
-} from "../../fixtures/modelAccess.ts";
 
-// CONSTANTS
-export const MENU_POINT = {
-  x: 0,
-  y: 0
-};
+type Answer<TPrompt extends keyof HierarchyView> = Awaited<ReturnType<HierarchyView[TPrompt]>>;
 
 export interface DialogAnswers {
-  name?: NameDialogResult | null;
-  duplicate?: HierarchyDuplicateResult | null;
-  delete?: DeleteResult | null;
-}
-
-export interface DialogCalls {
-  name: NameDialogContext[];
-  duplicate: HierarchyDuplicateContext[];
-  delete: DeleteContext[];
-  renamed: string[];
-  materialShown: number;
-  framed: string[][];
-}
-
-export interface HierarchyHarness extends ModelFixture {
-  access: TestModelAccess;
-  controller: HierarchyController;
-  hierarchy: ModelHierarchy;
-  history: EditorHistory;
-  calls: DialogCalls;
-  tab: TabStore;
-  updates(): number;
+  name?: Answer<"promptName">;
+  duplicate?: Answer<"promptDuplicate">;
+  delete?: Answer<"promptDelete">;
 }
 
 export function createHierarchyHarness(
-  answers: DialogAnswers = {}
-): HierarchyHarness {
-  const fixture = createModelFixture();
-  const { document, blocks, selection } = fixture;
-  const access = modelAccess();
-  const hierarchy = createHierarchy(fixture, access);
-  const calls: DialogCalls = {
-    name: [],
-    duplicate: [],
-    delete: [],
-    renamed: [],
+  answers: DialogAnswers = {},
+  fixture = createHierarchyFixture()
+) {
+  const calls = {
+    name: [] as Parameters<HierarchyView["promptName"]>[0][],
+    duplicate: [] as Parameters<HierarchyView["promptDuplicate"]>[0][],
+    delete: [] as Parameters<HierarchyView["promptDelete"]>[0][],
+    renamed: [] as string[],
     materialShown: 0,
-    framed: []
+    framed: [] as string[][],
+    updates: 0
   };
-  const view: HierarchyView = {
+  const host = {
+    ...createHost(),
+    requestUpdate: () => {
+      calls.updates++;
+    }
+  };
+  const controller = new HierarchyController(host, {
     promptName(context) {
       calls.name.push(context);
 
@@ -100,68 +57,45 @@ export function createHierarchyHarness(
 
       return Promise.resolve(answers.delete ?? null);
     },
-    beginRename(id) {
-      calls.renamed.push(id);
-    },
-    showMaterial() {
-      calls.materialShown++;
-    }
-  };
-  let updates = 0;
-  const host: ReactiveControllerHost = {
-    addController: (controller) => controller.hostConnected?.(),
-    removeController: () => undefined,
-    requestUpdate: () => {
-      updates++;
-    },
-    updateComplete: Promise.resolve(true)
-  };
-  const tab = new TabStore();
-  const history = createEditorHistory({ document });
-  const controller = new HierarchyController(host, view);
-  controller.attach({
-    access,
-    document,
-    blocks,
-    selection,
-    hierarchy,
-    presence: new PresenceStore(),
-    tab,
-    history,
-    shortcuts: modelShortcutLabels(),
-    framing: {
-      frame(uuids) {
-        calls.framed.push([...uuids]);
-      }
-    }
+    beginRename: (id) => void calls.renamed.push(id),
+    showMaterial: () => void calls.materialShown++
   });
+  const tab = new TabStore();
+  const presence = new PresenceStore();
+  controller.attach({
+    ...fixture,
+    presence,
+    tab,
+    shortcuts: modelShortcutLabels(),
+    framing: { frame: (uuids) => void calls.framed.push([...uuids]) }
+  });
+
+  function menuItems(
+    id: string | null,
+    branch?: "shape" | "material-menu"
+  ): readonly ContextMenuEntry[] {
+    const { items } = controller.openMenu(id);
+    const entry = items.find((item) => item !== "separator" && item.id === branch);
+
+    return branch === undefined || entry === undefined || entry === "separator" ? items : entry.items ?? [];
+  }
 
   return {
     ...fixture,
-    access,
     controller,
-    hierarchy,
-    history,
     calls,
     tab,
-    updates: () => updates
+    presence,
+    labels: (...menu: Parameters<typeof menuItems>) => menuItems(...menu)
+      .map((entry) => (entry === "separator" ? "-" : entry.label)),
+    enabled: (...menu: Parameters<typeof menuItems>) => menuItems(...menu)
+      .flatMap((entry) => (entry === "separator" || entry.disabled === true ? [] : [entry.label])),
+    choose: (id: string | null, action: string) => controller.openMenu(id).run(action, { x: 0, y: 0 }),
+    addSelected(name: string): string {
+      const { uuid } = fixture.addBlock({ name });
+      fixture.selection.select(uuid);
+
+      return uuid;
+    }
   };
-}
-
-export function selectBlock(
-  harness: HierarchyHarness,
-  name: string
-): string {
-  const block = harness.addBlock({ name });
-  harness.selection.select(block.uuid);
-
-  return block.uuid;
-}
-
-export async function chooseFromMenu(
-  harness: HierarchyHarness,
-  id: string | null,
-  action: string
-): Promise<void> {
-  await harness.controller.openMenu(id).run(action, MENU_POINT);
 }

@@ -10,16 +10,15 @@ import assert from "node:assert/strict";
 import { Preferences } from "@jolly-pixel/preferences";
 import type {
   Button,
-  ContextMenu,
-  ContextMenuItem
+  ContextMenu
 } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
-import "../../../src/features/view/ViewBar.ts";
-import { TransformSnapping } from "../../../src/features/transform/snapping/TransformSnapping.ts";
-import { TransformTool } from "../../../src/features/transform/TransformTool.ts";
-import { ViewSettingsStore } from "../../../src/state/index.ts";
-import type { ViewAngle } from "../../../src/features/view/viewAngles.ts";
+import "#src/features/view/ViewBar.ts";
+import { TransformSnapping } from "#src/features/transform/snapping/TransformSnapping.ts";
+import { TransformTool } from "#src/features/transform/TransformTool.ts";
+import { ViewSettingsStore } from "#src/state/index.ts";
+import type { ViewAngle } from "#src/features/view/viewAngles.ts";
 import { createReferenceFixture } from "../../fixtures/reference.ts";
 import {
   animateTarget,
@@ -47,58 +46,36 @@ async function mountViewBar(
       format: (action) => (action === "view.front" ? "Numpad1" : null),
       subscribe: () => () => undefined
     },
-    framing: {
-      lookFrom: (angle) => {
-        looks.push(angle);
-      }
-    },
+    framing: { lookFrom: (angle) => void looks.push(angle) },
     reference: createReferenceFixture().images
   });
   await bar.updateComplete;
+
+  function query<TElement extends Element>(
+    selector: string
+  ): TElement {
+    const element = bar.renderRoot.querySelector<TElement>(selector);
+    assert.ok(element, selector);
+
+    return element;
+  }
 
   return {
     looks,
     tool,
     view,
     bar,
-    button(
-      tool: string
-    ): Button {
-      const button = bar.renderRoot.querySelector<Button>(`jolly-button[data-tool="${tool}"]`);
-      assert.ok(button);
-
-      return button;
-    },
-    menu(
-      id: string
-    ): ContextMenu {
-      const menu = bar.renderRoot.querySelector<ContextMenu>(`#${id}`);
-      assert.ok(menu);
-
-      return menu;
-    },
+    query,
+    button: (name: string) => query<Button>(`jolly-button[data-tool="${name}"]`),
+    items: (name: string) => query<ContextMenu>(`#${name}-menu`).items.filter((item) => item !== "separator"),
     async choose(
-      id: string,
-      action: string
+      name: string,
+      id: string
     ): Promise<void> {
-      const element = bar.renderRoot.querySelector(`#${id}`);
-      assert.ok(element);
-      element.dispatchEvent(
-        new CustomEvent("jolly-context-action", { detail: { id: action } })
-      );
+      query(`#${name}-menu`).dispatchEvent(new CustomEvent("jolly-context-action", { detail: { id } }));
       await bar.updateComplete;
     }
   };
-}
-
-function effect(
-  menu: ContextMenu,
-  id: string
-): ContextMenuItem {
-  const item = menu.items.find((entry) => entry !== "separator" && entry.id === id);
-  assert.ok(item !== undefined && item !== "separator", `no "${id}" effect`);
-
-  return item;
 }
 
 afterEach(() => {
@@ -106,66 +83,64 @@ afterEach(() => {
 });
 
 describe("ViewBar", () => {
-  test("lists every camera angle with its shortcut and looks from the chosen one", async() => {
-    const { looks, button, menu, choose } = await mountViewBar();
-    const items = menu("camera-menu").items.filter((entry) => entry !== "separator");
+  test("opens every menu on hover, toward the right, with the reference image after the camera", async() => {
+    const { bar, button } = await mountViewBar();
+    const menus = [...bar.renderRoot.querySelectorAll<ContextMenu>("jolly-context-menu")];
 
+    assert.deepEqual(menus.map(({ hover, align }) => [hover, align]), [
+      [true, "start"],
+      [true, "start"],
+      [true, "start"]
+    ]);
     assert.equal(button("camera").title, "Camera angle");
-    assert.deepEqual(
-      items.map(({ id }) => id),
-      ["front", "back", "left", "right", "top", "bottom", "threeQuarter"]
-    );
-    assert.equal(items[0].shortcut, "Numpad1");
-    assert.equal(items[1].shortcut, undefined);
+    assert.equal(button("camera").nextElementSibling?.localName, "jolly-model-editor-reference-control");
+  });
 
-    await choose("camera-menu", "top");
+  test("lists every camera angle with its shortcut and looks from the chosen one", async() => {
+    const { looks, items, choose } = await mountViewBar();
 
+    assert.deepEqual(items("camera").map(({ id, shortcut }) => [id, shortcut]), [
+      ["front", "Numpad1"],
+      ["back", undefined],
+      ["left", undefined],
+      ["right", undefined],
+      ["top", undefined],
+      ["bottom", undefined],
+      ["threeQuarter", undefined]
+    ]);
+    await choose("camera", "top");
     assert.deepEqual(looks, ["top"]);
   });
 
-  test("puts the reference image button right after the camera angle", async() => {
-    const { button } = await mountViewBar();
-
-    assert.equal(
-      button("camera").nextElementSibling?.localName,
-      "jolly-model-editor-reference-control"
-    );
-  });
-
-  test("names the lighting button after the current mode and switches it from its menu", async() => {
+  test("names the lighting button after the mode its menu sets, unless an environment is linked", async() => {
     const { view, button, choose } = await mountViewBar();
 
     assert.equal(button("lighting").title, "Lighting: Studio");
-    await choose("lighting-menu", "night");
-
+    await choose("lighting", "night");
     assert.equal(view.settings.lighting, "night");
     assert.equal(button("lighting").title, "Lighting: Night");
+    assert.equal(button("lighting").disabled, false);
+
+    assert.equal((await mountViewBar(true)).button("lighting").disabled, true);
   });
 
-  test("opens every menu on hover, below its button and toward the right", async() => {
-    const { bar } = await mountViewBar();
-
-    for (const menu of bar.renderRoot.querySelectorAll<ContextMenu>("jolly-context-menu")) {
-      assert.equal(menu.hover, true, menu.id);
-      assert.equal(menu.align, "start", menu.id);
+  test("checks the effects that are on, flips the chosen one, and disables what needs light", async() => {
+    const { view, bar, items, choose } = await mountViewBar();
+    function effects() {
+      return items("effects").map(({ id, checked, disabled }) => [id, checked, disabled]);
     }
-  });
 
-  test("disables the lighting button while an environment is linked", async() => {
-    const { button } = await mountViewBar(true);
+    await choose("effects", "glow");
+    assert.equal(view.settings.glow, false);
+    assert.deepEqual(effects(), [
+      ["shadows", false, false],
+      ["reflections", true, false],
+      ["glow", false, false]
+    ]);
 
-    assert.equal(button("lighting").disabled, true);
-  });
-
-  test("lists the effects as checked items and flips the chosen one", async() => {
-    const { view, menu, choose } = await mountViewBar();
-    const glow = view.settings.glow;
-
-    assert.equal(effect(menu("effects-menu"), "glow").checked, glow);
-    await choose("effects-menu", "glow");
-
-    assert.equal(view.settings.glow, !glow);
-    assert.equal(effect(menu("effects-menu"), "glow").checked, !glow);
+    view.update({ lighting: "flat" });
+    await bar.updateComplete;
+    assert.deepEqual(effects().map(([, , disabled]) => disabled), [true, true, false]);
   });
 
   test("toggles the grid and the highlights from pressed buttons", async() => {
@@ -175,35 +150,20 @@ describe("ViewBar", () => {
       assert.equal(button(field).pressed, true, field);
       button(field).click();
       await bar.updateComplete;
-
-      assert.equal(view.settings[field], false, field);
-      assert.equal(button(field).pressed, false, field);
+      assert.deepEqual([view.settings[field], button(field).pressed], [false, false], field);
     }
   });
 
   test("edits the snapping of the tool's target, without a size step while animating", async() => {
-    const { tool, bar } = await mountViewBar();
-    const control = bar.renderRoot.querySelector("jolly-editor-snap-control");
-    assert.ok(control);
-    assert.equal(control.label, "Snap (G)");
-    assert.equal(control.toggle, "snap");
-    assert.ok(control.settings.includes("snapSize"));
+    const { tool, bar, query } = await mountViewBar();
+    const control = query<HTMLElementTagNameMap["jolly-editor-snap-control"]>("jolly-editor-snap-control");
+    function snap() {
+      return [control.label, control.toggle, control.settings.includes("snapSize")];
+    }
 
+    assert.deepEqual(snap(), ["Snap (G)", "snap", true]);
     tool.use(animateTarget());
     await bar.updateComplete;
-
-    assert.equal(control.toggle, "snapAnimate");
-    assert.equal(control.settings.includes("snapSize"), false);
-  });
-
-  test("disables shadows and reflections under flat lighting", async() => {
-    const { view, bar, menu } = await mountViewBar();
-
-    view.update({ lighting: "flat" });
-    await bar.updateComplete;
-
-    assert.equal(effect(menu("effects-menu"), "shadows").disabled, true);
-    assert.equal(effect(menu("effects-menu"), "reflections").disabled, true);
-    assert.equal(effect(menu("effects-menu"), "glow").disabled, false);
+    assert.deepEqual(snap(), ["Snap (G)", "snapAnimate", false]);
   });
 });

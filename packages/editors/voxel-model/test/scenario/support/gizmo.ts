@@ -1,5 +1,8 @@
 // Import Third-party Dependencies
-import type { Page } from "@playwright/test";
+import type {
+  JSHandle,
+  Page
+} from "@playwright/test";
 import type {
   Mesh,
   Object3D,
@@ -8,6 +11,7 @@ import type {
 import { nextFrames } from "@jolly-pixel/e2e/editor";
 
 // Import Internal Dependencies
+import type { VoxelModelEditor } from "#src/boot/VoxelModelEditor.ts";
 import {
   toClientPoint,
   type ScreenPoint,
@@ -20,6 +24,22 @@ const kCenter = { x: 0, y: 0, z: 0 };
 
 export type Axis = "X" | "Y" | "Z";
 
+function viewSnapshot(
+  editor: JSHandle<VoxelModelEditor>
+): Promise<ViewSnapshot> {
+  return editor.evaluate(({ editing, runtime }) => {
+    const { camera } = editing.gizmo.controls;
+    const { left, top, width, height } = runtime.world.renderer.canvas.getBoundingClientRect();
+    camera.updateMatrixWorld(true);
+
+    return {
+      projection: camera.projectionMatrix.toArray(),
+      world: camera.matrixWorld.toArray(),
+      bounds: { left, top, width, height }
+    };
+  });
+}
+
 export async function blockPoint(
   page: Page,
   name: string,
@@ -27,37 +47,20 @@ export async function blockPoint(
 ): Promise<ScreenPoint> {
   const editor = await resolveEditor(page);
 
-  const { view, point } = await editor.evaluate(({ editing, runtime }, blockName) => {
-    const { blocks, gizmo } = editing;
-    const block = [...blocks.values()]
+  const point = await editor.evaluate(({ editing }, blockName) => {
+    const block = [...editing.blocks.values()]
       .find((candidate) => candidate.name === blockName);
     if (block === undefined) {
       throw new Error(`No block named '${blockName}'.`);
     }
 
-    const { camera } = gizmo.controls;
-    const bounds = runtime.world.renderer.canvas.getBoundingClientRect();
     block.mesh.updateWorldMatrix(true, false);
-    camera.updateMatrixWorld(true);
-    const snapshot: ViewSnapshot = {
-      projection: camera.projectionMatrix.toArray(),
-      world: camera.matrixWorld.toArray(),
-      bounds: {
-        left: bounds.left,
-        top: bounds.top,
-        width: bounds.width,
-        height: bounds.height
-      }
-    };
-    const { x, y, z } = block.mesh.getWorldPosition(camera.position.clone());
+    const { x, y, z } = block.mesh.getWorldPosition(block.mesh.position.clone());
 
-    return {
-      view: snapshot,
-      point: { x, y, z }
-    };
+    return { x, y, z };
   }, name);
 
-  return toClientPoint(view, {
+  return toClientPoint(await viewSnapshot(editor), {
     x: point.x + offset.x,
     y: point.y + offset.y,
     z: point.z + offset.z
@@ -76,12 +79,11 @@ export async function gizmoHandlePoints(
   }, editor);
   await nextFrames(page);
 
-  const { view, points } = await editor.evaluate(({ editing, runtime }, axisName) => {
+  const points = await editor.evaluate(({ editing }, axisName) => {
     const kDragRatio = 3;
     const { gizmo } = editing;
     const { controls } = gizmo;
-    const { camera, helper } = controls;
-    const bounds = runtime.world.renderer.canvas.getBoundingClientRect();
+    const { helper } = controls;
 
     function isMesh(
       object: Object3D | undefined
@@ -101,7 +103,6 @@ export async function gizmoHandlePoints(
       throw new Error(`No picker mesh under '${handleName}'.`);
     }
 
-    camera.updateMatrixWorld(true);
     helper.updateMatrixWorld(true);
     const origin = helper.position.clone()
       .setFromMatrixPosition(helper.matrixWorld);
@@ -123,22 +124,10 @@ export async function gizmoHandlePoints(
 
       return { x, y, z };
     }
-    const snapshot: ViewSnapshot = {
-      projection: camera.projectionMatrix.toArray(),
-      world: camera.matrixWorld.toArray(),
-      bounds: {
-        left: bounds.left,
-        top: bounds.top,
-        width: bounds.width,
-        height: bounds.height
-      }
-    };
 
-    return {
-      view: snapshot,
-      points: [worldPointAt(1), worldPointAt(kDragRatio)]
-    };
+    return [worldPointAt(1), worldPointAt(kDragRatio)];
   }, axis);
+  const view = await viewSnapshot(editor);
 
   return [
     toClientPoint(view, points[0]),

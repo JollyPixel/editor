@@ -3,69 +3,17 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import {
-  NO_MIRROR,
-  readShape
-} from "../../fixtures/hierarchy.ts";
-import {
-  MENU_POINT,
-  chooseFromMenu,
-  createHierarchyHarness,
-  selectBlock
-} from "./hierarchyHarness.ts";
-import {
-  listEnabledLabels,
-  listLabels,
-  materialItems,
-  shapeItems
-} from "./menuLabels.ts";
+import { NO_MIRROR } from "../../fixtures/hierarchy.ts";
+import { createHierarchyHarness } from "./hierarchyHarness.ts";
 
-describe("HierarchyController without hierarchy rights", () => {
-  test("keeps materials and view actions in the row menu, redrawing when rights change", () => {
-    const harness = createHierarchyHarness();
-    const block = harness.addBlock({ name: "Body" });
-    const before = harness.updates();
-
-    harness.access.grant("materials");
-
-    assert.deepEqual([harness.controller.writable, harness.updates()], [false, before + 1]);
-    assert.deepEqual(
-      listEnabledLabels(harness.controller.openMenu(block.uuid).items),
-      ["Material", "Focus", "Isolate"]
-    );
-    assert.deepEqual(listEnabledLabels(harness.controller.openMenu(null).items), []);
-
-    harness.access.grant("hierarchy");
-    assert.equal(harness.controller.writable, true);
-    assert.deepEqual(
-      listEnabledLabels(materialItems(harness.controller.openMenu(block.uuid).items)),
-      ["Edit Material…"]
-    );
-  });
-});
-
-describe("HierarchyController outside the Texture tab", () => {
-  test("keeps materials and view actions in the row menu", () => {
-    const harness = createHierarchyHarness();
-    const block = harness.addBlock({ name: "Body" });
-
-    harness.tab.activate("material");
-
-    assert.deepEqual(
-      listEnabledLabels(harness.controller.openMenu(block.uuid).items),
-      ["Material", "Focus", "Isolate"]
-    );
-    assert.deepEqual(listEnabledLabels(shapeItems(harness.controller.openMenu(block.uuid).items)), []);
-    assert.deepEqual(listEnabledLabels(harness.controller.openMenu(null).items), []);
-  });
-});
+// CONSTANTS
+const kCone = { type: "cone", sides: 8 } as const;
 
 describe("HierarchyController.openMenu", () => {
-  test("offers a block its material, view actions and one child block", () => {
-    const harness = createHierarchyHarness();
-    const block = harness.addBlock();
+  test("lists the actions of a block, a folder, the tree and none for a missing node", () => {
+    const { addBlock, folder, labels } = createHierarchyHarness();
 
-    assert.deepEqual(listLabels(harness.controller.openMenu(block.uuid).items), [
+    assert.deepEqual(labels(addBlock().uuid), [
       "Add Child Block",
       "Rename",
       "Duplicate",
@@ -81,66 +29,7 @@ describe("HierarchyController.openMenu", () => {
       "-",
       "Delete"
     ]);
-  });
-
-  test("offers Center Pivot only while the pivot is off the shape's centre of mass", () => {
-    const harness = createHierarchyHarness();
-    const box = harness.addBlock({ name: "Box" });
-    const cone = harness.addBlock({ name: "Cone", shape: { type: "cone", sides: 8 } });
-    function centerPivot(
-      uuid: string
-    ): boolean {
-      return listEnabledLabels(harness.controller.openMenu(uuid).items).includes("Center Pivot");
-    }
-
-    assert.deepEqual([centerPivot(box.uuid), centerPivot(cone.uuid)], [false, true]);
-  });
-
-  test("offers every shape but the block's own, none without transform rights", () => {
-    const harness = createHierarchyHarness();
-    const block = harness.addBlock();
-
-    assert.deepEqual(
-      listEnabledLabels(shapeItems(harness.controller.openMenu(block.uuid).items)),
-      ["Plane", "Cylinder", "Cone", "Torus"]
-    );
-
-    harness.access.grant("hierarchy");
-
-    assert.deepEqual(
-      listEnabledLabels(shapeItems(harness.controller.openMenu(block.uuid).items)),
-      []
-    );
-  });
-
-  test("locks a folder from its menu, freezing the blocks under it until unlocked", async() => {
-    const harness = createHierarchyHarness();
-    const folderId = harness.hierarchy.createFolder("Limbs", null);
-    assert.ok(folderId !== null);
-    const block = harness.addBlock({ parentId: folderId });
-
-    await chooseFromMenu(harness, folderId, "lock");
-
-    assert.equal(harness.hierarchy.isLocked(block.uuid), true);
-    const folderMenu = harness.controller.openMenu(folderId).items;
-    assert.equal(listLabels(folderMenu).includes("Unlock"), true);
-    assert.equal(listEnabledLabels(folderMenu).includes("Delete"), false);
-    const blockMenu = listEnabledLabels(harness.controller.openMenu(block.uuid).items);
-    assert.deepEqual(
-      ["Lock", "Shape", "Center Pivot", "Delete"].filter((label) => blockMenu.includes(label)),
-      []
-    );
-
-    await chooseFromMenu(harness, folderId, "unlock");
-    assert.equal(harness.hierarchy.isLocked(block.uuid), false);
-  });
-
-  test("offers a folder both kinds of child and a material for its blocks", () => {
-    const harness = createHierarchyHarness();
-    const folderId = harness.hierarchy.createFolder("Limbs", null);
-    assert.ok(folderId !== null);
-
-    assert.deepEqual(listLabels(harness.controller.openMenu(folderId).items), [
+    assert.deepEqual(labels(folder("Limbs")), [
       "Add Block",
       "Add Folder",
       "Rename",
@@ -157,18 +46,7 @@ describe("HierarchyController.openMenu", () => {
       "-",
       "Delete"
     ]);
-  });
-
-  test("is empty for a node that is gone", () => {
-    const harness = createHierarchyHarness();
-
-    assert.deepEqual(harness.controller.openMenu("missing").items, []);
-  });
-
-  test("offers the tree itself only the root adds", () => {
-    const harness = createHierarchyHarness();
-
-    assert.deepEqual(listLabels(harness.controller.openMenu(null).items), [
+    assert.deepEqual(labels(null), [
       "Add Block",
       "Add Folder",
       "-",
@@ -176,53 +54,83 @@ describe("HierarchyController.openMenu", () => {
       "Expand All",
       "Collapse All"
     ]);
+    assert.deepEqual(labels("missing"), []);
+  });
+
+  test("keeps materials and view actions without hierarchy rights or outside the Texture tab", () => {
+    const { controller, access, calls, addBlock, enabled } = createHierarchyHarness();
+    const { uuid } = addBlock();
+    const { updates } = calls;
+
+    access.grant("materials");
+    assert.deepEqual([controller.writable, calls.updates], [false, updates + 1]);
+    assert.deepEqual([enabled(uuid), enabled(null)], [["Material", "Focus", "Isolate"], []]);
+    access.grant("hierarchy");
+    assert.equal(controller.writable, true);
+    assert.deepEqual(enabled(uuid, "material-menu"), ["Edit Material…"]);
+    assert.deepEqual(enabled(uuid, "shape"), []);
+
+    const other = createHierarchyHarness();
+    const block = other.addBlock().uuid;
+    other.tab.activate("material");
+    assert.deepEqual([other.enabled(block), other.enabled(null)], [["Material", "Focus", "Isolate"], []]);
+    assert.deepEqual(other.enabled(block, "shape"), []);
+  });
+
+  test("offers every shape but the block's own, and Center Pivot off the centre of mass", async() => {
+    const { hierarchy, addBlock, enabled, choose, read } = createHierarchyHarness();
+    const { uuid: box } = addBlock({ name: "Box" });
+    const { uuid: cone } = addBlock({ name: "Cone", shape: kCone });
+
+    assert.deepEqual(enabled(box, "shape"), ["Plane", "Cylinder", "Cone", "Torus"]);
+    assert.deepEqual([box, cone].map((id) => enabled(id).includes("Center Pivot")), [false, true]);
+
+    await choose(box, "torus");
+    assert.equal(read(box).shape.type, "torus");
+    await choose(cone, "center-pivot");
+    assert.equal(hierarchy.canCenterPivot(cone), false);
+  });
+
+  test("locks a folder, freezing the blocks under it until unlocked", async() => {
+    const { hierarchy, addBlock, folder, labels, enabled, choose } = createHierarchyHarness();
+    const id = folder("Limbs");
+    const { uuid } = addBlock({ parentId: id });
+
+    await choose(id, "lock");
+    assert.equal(hierarchy.isLocked(uuid), true);
+    assert.equal(labels(id).includes("Unlock"), true);
+    assert.equal(enabled(id).includes("Delete"), false);
+    assert.deepEqual(
+      enabled(uuid).filter((label) => ["Lock", "Shape", "Center Pivot", "Delete"].includes(label)),
+      []
+    );
+
+    await choose(id, "unlock");
+    assert.equal(hierarchy.isLocked(uuid), false);
   });
 });
 
 describe("HierarchyController.openMenu run", () => {
-  test("renames through the view and selects the block to show its material", async() => {
-    const harness = createHierarchyHarness();
-    const block = harness.addBlock();
-
-    await chooseFromMenu(harness, block.uuid, "rename");
-    await chooseFromMenu(harness, block.uuid, "material");
-
-    assert.deepEqual(harness.calls.renamed, [block.uuid]);
-    assert.equal(harness.calls.materialShown, 1);
-    assert.equal(harness.selection.selected, block.uuid);
-  });
-
-  test("reshapes the row's block from the Shape submenu", async() => {
-    const harness = createHierarchyHarness();
-    const block = harness.addBlock({ name: "Hat" });
-
-    await chooseFromMenu(harness, block.uuid, "torus");
-
-    assert.equal(harness.hierarchy.nodes()[0].shape?.type, "torus");
-  });
-
-  test("adds a child under the row it was opened on", async() => {
-    const harness = createHierarchyHarness({
+  test("adds under the row or tree it was opened on, whatever is selected", async() => {
+    const { hierarchy, folder, choose, addSelected, shape } = createHierarchyHarness({
       name: { name: "Arm", choice: "cone" }
     });
-    const folderId = harness.hierarchy.createFolder("Limbs", null);
-    assert.ok(folderId !== null);
+    addSelected("Body");
+    const limbs = folder("Limbs");
 
-    await chooseFromMenu(harness, folderId, "add-block");
-    await chooseFromMenu(harness, folderId, "add-folder");
+    await choose(limbs, "add-block");
+    await choose(limbs, "add-folder");
+    await choose(null, "add-block");
 
-    const [limbs] = harness.hierarchy.nodes();
-    assert.deepEqual(readShape([limbs]), [
-      ["Limbs", ["Arm", "Arm"]]
-    ]);
+    assert.deepEqual(shape(), ["Body", ["Limbs", ["Arm", "Arm"]], "Arm"]);
     assert.deepEqual(
-      limbs.children.map((child) => [child.kind, child.shape]),
-      [["block", { type: "cone", sides: 8 }], ["folder", null]]
+      hierarchy.nodes()[1].children.map((child) => [child.kind, child.shape]),
+      [["block", kCone], ["folder", null]]
     );
   });
 
-  test("duplicates and deletes the row it was opened on, not the selection", async() => {
-    const harness = createHierarchyHarness({
+  test("renames, duplicates, deletes or edits the row it was opened on, not the selection", async() => {
+    const { controller, calls, selection, addBlock, addSelected, choose, shape } = createHierarchyHarness({
       duplicate: {
         name: "Left Arm",
         includeChildren: false,
@@ -230,57 +138,140 @@ describe("HierarchyController.openMenu run", () => {
       },
       delete: { deleteChildren: true }
     });
-    const arm = harness.addBlock({ name: "Arm" });
-    const leg = harness.addBlock({ name: "Leg" });
-    harness.selection.select(leg.uuid);
+    const { uuid } = addBlock({ name: "Arm" });
+    const leg = addSelected("Leg");
 
-    await chooseFromMenu(harness, arm.uuid, "duplicate");
-    assert.deepEqual(readShape(harness.hierarchy.nodes()), ["Arm", "Left Arm", "Leg"]);
-
-    await chooseFromMenu(harness, arm.uuid, "delete");
-    assert.deepEqual(readShape(harness.hierarchy.nodes()), ["Left Arm", "Leg"]);
+    await choose(uuid, "rename");
+    assert.deepEqual([calls.renamed, selection.selected], [[uuid], leg]);
+    await choose(uuid, "material");
+    assert.deepEqual([calls.materialShown, controller.selected, selection.selected], [1, [uuid], uuid]);
+    selection.select(leg);
+    await choose(uuid, "duplicate");
+    assert.deepEqual(shape(), ["Arm", "Left Arm", "Leg"]);
+    selection.select(leg);
+    await choose(uuid, "delete");
+    assert.deepEqual(shape(), ["Left Arm", "Leg"]);
   });
 
-  test("does nothing for a node removed while the menu was open", async() => {
-    const harness = createHierarchyHarness({
-      delete: { deleteChildren: true }
-    });
-    const arm = harness.addBlock();
-    const menu = harness.controller.openMenu(arm.uuid);
-    harness.document.remove(arm.uuid);
+  test("does nothing for a removed node, or an action the menu did not list", async() => {
+    const { controller, calls, document, addSelected, choose } = createHierarchyHarness();
+    const id = addSelected("Body");
+    const menu = controller.openMenu(id);
 
-    await menu.run("delete", MENU_POINT);
+    await choose(null, "delete");
+    await choose(id, "unknown");
+    document.remove(id);
+    await menu.run("delete", { x: 0, y: 0 });
 
-    assert.deepEqual(harness.calls.delete, []);
+    assert.deepEqual([calls.delete, calls.renamed], [[], []]);
   });
 
-  test("adds at the root from the tree's menu, whatever is selected", async() => {
-    const harness = createHierarchyHarness({
-      name: { name: "Arm", choice: "box" }
-    });
-    selectBlock(harness, "Body");
+  test("isolates a block with its children, then shows everything again", async() => {
+    const { addBlock, choose, enabled } = createHierarchyHarness();
+    const arm = addBlock();
+    const blocks = [arm, addBlock({ parentId: arm.uuid }), addBlock()];
 
-    await chooseFromMenu(harness, null, "add-block");
-
-    assert.deepEqual(readShape(harness.hierarchy.nodes()), ["Body", "Arm"]);
+    await choose(arm.uuid, "isolate");
+    assert.deepEqual(blocks.map(({ visible }) => visible), [true, true, false]);
+    assert.equal(enabled(null).includes("Show All"), true);
+    await choose(null, "show-all");
+    assert.deepEqual(blocks.map(({ visible }) => visible), [true, true, true]);
   });
 
-  test("ignores a row action chosen on the tree's menu", async() => {
+  test("frames a folder's blocks, and collapses and expands its whole subtree", async() => {
+    const { controller, calls, addBlock, folder, choose } = createHierarchyHarness();
+    const limbs = folder("Limbs");
+    const arm = addBlock({ parentId: limbs });
+    const hand = addBlock({ parentId: arm.uuid });
+    addBlock();
+
+    await choose(limbs, "focus");
+    assert.deepEqual(calls.framed, [[arm.uuid, hand.uuid]]);
+    await choose(limbs, "collapse-all");
+    assert.deepEqual(controller.expanded, []);
+    await choose(limbs, "expand-all");
+    assert.deepEqual([...controller.expanded].sort(), [limbs, arm.uuid].sort());
+  });
+});
+
+describe("HierarchyController Material submenu", () => {
+  function createMaterials() {
     const harness = createHierarchyHarness();
-    selectBlock(harness, "Body");
+    const metal = harness.document.addMaterial({ name: "Metal" });
+    assert.ok(metal !== null);
 
-    await chooseFromMenu(harness, null, "delete");
+    return {
+      ...harness,
+      metal,
+      materialsOf: (...ids: string[]) => ids.map((id) => harness.read(id).materialId ?? null)
+    };
+  }
 
-    assert.deepEqual(harness.calls.delete, []);
+  test("lists the library, the block's own material disabled", () => {
+    const { document, addBlock, labels, enabled, metal } = createMaterials();
+    document.addMaterial({ name: "Glass" });
+    const { uuid } = addBlock({ materialId: metal });
+
+    assert.deepEqual(labels(uuid, "material-menu"), [
+      "Edit Material…",
+      "-",
+      "None",
+      "Metal",
+      "Glass",
+      "-",
+      "New Material",
+      "-",
+      "Copy Material",
+      "Paste Material"
+    ]);
+    assert.deepEqual(
+      enabled(uuid, "material-menu"),
+      ["Edit Material…", "None", "Glass", "New Material", "Copy Material"]
+    );
   });
 
-  test("ignores an unknown action", async() => {
-    const harness = createHierarchyHarness();
-    const block = harness.addBlock();
+  test("assigns to a block, or every block under a folder, as one Material step", async() => {
+    const { calls, history, selection, addBlock, folder, choose, metal, materialsOf } = createMaterials();
+    const parentId = folder("Limbs");
+    const { uuid: arm } = addBlock({ parentId });
+    const { uuid: hand } = addBlock({ parentId: arm });
+    const { uuid: body } = addBlock();
 
-    await chooseFromMenu(harness, block.uuid, "unknown");
+    await choose(body, `assign:${metal}`);
+    assert.deepEqual(materialsOf(body), [metal]);
+    assert.deepEqual([calls.materialShown, selection.selected], [1, body]);
+    history.undo("material");
+    assert.deepEqual(materialsOf(body), [null]);
 
-    assert.deepEqual(harness.calls.renamed, []);
-    assert.deepEqual(harness.calls.delete, []);
+    await choose(parentId, `assign:${metal}`);
+    assert.deepEqual(materialsOf(arm, hand, body), [metal, metal, null]);
+    assert.equal(history.state("material").undoLabel, "Set Metal on 2 blocks");
+    await choose(parentId, "unassign");
+    assert.equal(history.state("material").undoLabel, "Set no material on 2 blocks");
+    history.undo("material");
+    history.undo("material");
+    assert.deepEqual(materialsOf(arm, hand), [null, null]);
+  });
+
+  test("pastes the material copied from another block, and creates one from a preset", async() => {
+    const { document, access, history, addBlock, choose, metal, materialsOf } = createMaterials();
+    const { uuid: source } = addBlock({ materialId: metal });
+    const { uuid: target } = addBlock();
+
+    await choose(source, "copy-material");
+    access.grant("hierarchy");
+    await choose(target, "paste-material");
+    assert.deepEqual(materialsOf(target), [null], "the role may not edit materials");
+    access.grant("hierarchy", "materials");
+    await choose(target, "paste-material");
+    assert.deepEqual(materialsOf(target), [metal]);
+
+    await choose(target, "preset:glass");
+    const [, glass] = document.tree.materials.materials();
+    assert.equal(glass.name, "Glass");
+    assert.deepEqual(materialsOf(target), [glass.id]);
+    history.undo("material");
+    assert.equal(document.tree.materials.material(glass.id), undefined);
+    assert.deepEqual(materialsOf(target), [metal]);
   });
 });

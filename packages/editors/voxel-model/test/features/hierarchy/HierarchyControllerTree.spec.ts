@@ -2,273 +2,152 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Internal Dependencies
+// Import Third-party Dependencies
 import {
-  PresenceStore,
-  TabStore
-} from "#src/state/index.ts";
-import { createModelFixture } from "../../fixtures/model.ts";
-import {
-  createHierarchy,
-  readShape
-} from "../../fixtures/hierarchy.ts";
-import {
-  createHierarchyHarness,
-  type HierarchyHarness
-} from "./hierarchyHarness.ts";
-import { modelShortcutLabels } from "../../fixtures/shortcuts.ts";
+  PeerMarks,
+  type JollyReparentDetail
+} from "@jolly-pixel/ui";
 
-function toggleVisible(
-  harness: HierarchyHarness,
-  id: string,
-  visible: boolean
-): void {
-  harness.controller.handleToggleVisible(
-    new CustomEvent("jolly-toggle-visible", {
-      detail: {
-        id,
-        visible
-      }
-    })
-  );
+// Import Internal Dependencies
+import { createHierarchyFixture } from "../../fixtures/hierarchy.ts";
+import { BOB } from "../../fixtures/peers.ts";
+import { createHierarchyHarness } from "./hierarchyHarness.ts";
+
+function createTree(
+  fixture = createHierarchyFixture()
+) {
+  const harness = createHierarchyHarness({}, fixture);
+  const { controller } = harness;
+
+  return {
+    ...harness,
+    show: (id: string, visible: boolean) => controller.handleToggleVisible(
+      new CustomEvent("jolly-toggle-visible", { detail: { id, visible } })
+    ),
+    lock: (id: string, locked: boolean) => controller.handleToggleLock(
+      new CustomEvent("jolly-toggle-lock", { detail: { id, locked } })
+    ),
+    drop: (
+      movedIds: string[],
+      targetId: string,
+      where: JollyReparentDetail["where"]
+    ) => controller.handleReparent(
+      new CustomEvent("jolly-reparent", { detail: { movedIds, targetId, where } })
+    )
+  };
 }
 
-describe("HierarchyController.editable", () => {
+describe("HierarchyController tree", () => {
+  test("shows and expands the nodes of a document loaded before attaching, with its peers", () => {
+    const fixture = createHierarchyFixture();
+    const parentId = fixture.folder("Limbs");
+    const { uuid } = fixture.addBlock({ name: "Arm", parentId });
+    const { controller, presence } = createTree(fixture);
+
+    assert.deepEqual(controller.expanded, [parentId]);
+    presence.blockSelections = new PeerMarks([[BOB, uuid]]);
+    const [folder] = controller.nodes;
+    assert.equal(folder.label, "Limbs");
+    assert.deepEqual(folder.children?.map(({ label, badges }) => [label, badges]), [
+      ["Arm", [{ color: "#ff0000", title: "Bob" }]]
+    ]);
+  });
+
   test("edits only in Texture, redrawing when the tab changes", () => {
-    const { controller, tab, updates } = createHierarchyHarness();
-    const before = updates();
+    const { controller, tab, calls, addSelected } = createTree();
+    assert.equal(controller.showsGeometry, false);
+    addSelected("Body");
 
-    tab.activate("animate");
-    assert.deepEqual([controller.editable, updates()], [false, before + 1]);
-
-    tab.activate("material");
-    assert.equal(controller.editable, false);
-
-    tab.activate("texture");
-    assert.equal(controller.editable, true);
-  });
-});
-
-describe("HierarchyController.handleToggleVisible", () => {
-  test("hides only that block's mesh and reflects it on its row", () => {
-    const harness = createHierarchyHarness();
-    const body = harness.addBlock({ name: "Body" });
-    const arm = harness.addBlock({
-      name: "Arm",
-      parentId: body.uuid
-    });
-
-    toggleVisible(harness, body.uuid, false);
-
-    assert.equal(body.mesh.visible, false);
-    assert.equal(arm.mesh.visible, true);
-    const [row] = harness.controller.nodes;
-    assert.equal(row.visible, false);
-    assert.equal(row.children?.[0].visible, true);
+    for (const [active, editable] of [["animate", false], ["material", false], ["texture", true]] as const) {
+      const { updates } = calls;
+      tab.activate(active);
+      assert.deepEqual(
+        [controller.editable, controller.showsGeometry, calls.updates],
+        [editable, editable, updates + 1],
+        active
+      );
+    }
   });
 
-  test("a folder follows its blocks: showing one child turns it back on", () => {
-    const harness = createHierarchyHarness();
-    const folderId = harness.hierarchy.createFolder("Limbs", null);
-    assert.ok(folderId !== null);
-    const arm = harness.addBlock({ name: "Arm", parentId: folderId });
-    const leg = harness.addBlock({ name: "Leg", parentId: folderId });
+  test("selects a clicked block, and no block for a folder", () => {
+    const { controller, selection, addBlock, folder } = createTree();
+    const { uuid } = addBlock();
+    const limbs = folder("Limbs");
 
-    toggleVisible(harness, folderId, false);
-    assert.deepEqual([arm.visible, leg.visible], [false, false]);
-    assert.equal(harness.controller.nodes[0].visible, false);
-
-    toggleVisible(harness, arm.uuid, true);
-    assert.equal(harness.controller.nodes[0].visible, true);
-
-    toggleVisible(harness, folderId, false);
-    assert.deepEqual([arm.visible, leg.visible], [false, false]);
-
-    toggleVisible(harness, folderId, true);
-    assert.deepEqual([arm.visible, leg.visible], [true, true]);
+    for (const [id, block] of [[uuid, uuid], [limbs, null]] as const) {
+      controller.handleSelect(new CustomEvent("jolly-select", { detail: { selected: [id], id } }));
+      assert.deepEqual([controller.selected, selection.selected], [[id], block]);
+    }
   });
 
-  test("a folder reaches blocks in nested folders and under other blocks", () => {
-    const harness = createHierarchyHarness();
-    const outerId = harness.hierarchy.createFolder("Outer", null);
-    assert.ok(outerId !== null);
-    const innerId = harness.hierarchy.createFolder("Inner", outerId);
-    assert.ok(innerId !== null);
-    const hand = harness.addBlock({ name: "Hand", parentId: innerId });
-    const finger = harness.addBlock({ name: "Finger", parentId: hand.uuid });
+  test("activating toggles a folder and leaves a block as it is", () => {
+    const { controller, addBlock, folder } = createTree();
+    const parentId = folder("Limbs");
+    const { uuid } = addBlock({ parentId });
+    addBlock({ parentId: uuid });
+    assert.deepEqual(controller.expanded, [parentId, uuid]);
 
-    toggleVisible(harness, outerId, false);
-    assert.deepEqual([hand.visible, finger.visible], [false, false]);
-    const [outer] = harness.controller.nodes;
-    assert.equal(outer.visible, false);
-    assert.equal(outer.children?.[0].visible, false);
-
-    toggleVisible(harness, finger.uuid, true);
-    const [shown] = harness.controller.nodes;
-    assert.equal(shown.visible, true);
-    assert.equal(shown.children?.[0].visible, true);
-  });
-});
-
-describe("HierarchyController.handleActivate", () => {
-  test("toggles a folder and leaves a block as it is", () => {
-    const harness = createHierarchyHarness();
-    const folderId = harness.hierarchy.createFolder("Limbs", null);
-    assert.ok(folderId !== null);
-    const block = harness.addBlock({ parentId: folderId });
-    const wasExpanded = harness.controller.expanded.includes(folderId);
-
-    for (const id of [folderId, block.uuid]) {
-      harness.controller.handleActivate(new CustomEvent("jolly-activate", {
-        detail: {
-          id,
-          shiftKey: false
-        }
-      }));
+    for (const id of [parentId, uuid]) {
+      controller.handleActivate(new CustomEvent("jolly-activate", { detail: { id, shiftKey: false } }));
     }
 
-    assert.equal(harness.controller.expanded.includes(folderId), !wasExpanded);
-    assert.equal(harness.controller.expanded.includes(block.uuid), false);
-  });
-});
-
-describe("HierarchyController.editMaterial", () => {
-  test("selects the block in the tree and the scene, then shows its material", () => {
-    const harness = createHierarchyHarness();
-    const block = harness.addBlock();
-
-    harness.controller.editMaterial(block.uuid);
-
-    assert.deepEqual(harness.controller.selected, [block.uuid]);
-    assert.equal(harness.selection.selected, block.uuid);
-    assert.equal(harness.calls.materialShown, 1);
-  });
-});
-
-describe("HierarchyController.handleReparent", () => {
-  function reparent(
-    harness: HierarchyHarness,
-    movedIds: string[],
-    targetId: string,
-    where: "above" | "inside" | "below"
-  ): void {
-    harness.controller.handleReparent(new CustomEvent("jolly-reparent", {
-      detail: {
-        movedIds,
-        targetId,
-        where
-      }
-    }));
-  }
-
-  test("reorders siblings from above and below drops", () => {
-    const harness = createHierarchyHarness();
-    const a = harness.addBlock({ name: "A" });
-    const b = harness.addBlock({ name: "B" });
-    const c = harness.addBlock({ name: "C" });
-
-    reparent(harness, [c.uuid], a.uuid, "above");
-    assert.deepEqual(readShape(harness.hierarchy.nodes()), ["C", "A", "B"]);
-
-    reparent(harness, [c.uuid, a.uuid], b.uuid, "below");
-    assert.deepEqual(readShape(harness.hierarchy.nodes()), ["B", "C", "A"]);
+    assert.deepEqual(controller.expanded, [uuid]);
   });
 
-  test("keeps the drop position when a row changes parent", () => {
-    const harness = createHierarchyHarness();
-    const body = harness.addBlock({ name: "Body" });
-    const head = harness.addBlock({ name: "Head", parentId: body.uuid });
-    harness.addBlock({ name: "Tail", parentId: body.uuid });
-    const arm = harness.addBlock({ name: "Arm" });
+  test("hides a block without its children, and a folder with every block under it", () => {
+    const { controller, addBlock, folder, show } = createTree();
+    const outer = folder("Outer");
+    const hand = addBlock({ parentId: folder("Inner", outer) });
+    const finger = addBlock({ parentId: hand.uuid });
+    function visible() {
+      const [row] = controller.nodes;
 
-    reparent(harness, [arm.uuid], head.uuid, "below");
+      return [hand.visible, finger.visible, row.visible, row.children?.[0].visible];
+    }
 
-    assert.deepEqual(
-      readShape(harness.hierarchy.nodes()),
-      [["Body", ["Head", "Arm", "Tail"]]]
-    );
+    show(hand.uuid, false);
+    assert.deepEqual(visible(), [false, true, true, true]);
+    show(outer, false);
+    assert.deepEqual(visible(), [false, false, false, false]);
+    show(finger.uuid, true);
+    assert.deepEqual(visible(), [false, true, true, true]);
+    show(outer, true);
+    assert.deepEqual(visible(), [true, true, true, true]);
   });
-});
 
-describe("HierarchyController.handleToggleLock", () => {
-  function toggleLock(
-    harness: HierarchyHarness,
-    id: string,
-    locked: boolean
-  ): void {
-    harness.controller.handleToggleLock(
-      new CustomEvent("jolly-toggle-lock", {
-        detail: {
-          id,
-          locked
-        }
-      })
-    );
-  }
+  test("keeps the drop position among siblings and in another parent", () => {
+    const { addBlock, drop, shape } = createTree();
+    const [a, b, c] = ["A", "B", "C"].map((name) => addBlock({ name }).uuid);
 
-  test("locks the row with the rows under it and keeps them out of a drop", () => {
-    const harness = createHierarchyHarness();
-    const body = harness.addBlock({ name: "Body" });
-    const arm = harness.addBlock({ name: "Arm", parentId: body.uuid });
-    const tail = harness.addBlock({ name: "Tail" });
+    drop([c], a, "above");
+    assert.deepEqual(shape(), ["C", "A", "B"]);
+    drop([c, a], b, "below");
+    assert.deepEqual(shape(), ["B", "C", "A"]);
 
-    toggleLock(harness, body.uuid, true);
+    const { uuid: head } = addBlock({ name: "Head", parentId: b });
+    addBlock({ name: "Tail", parentId: b });
+    drop([a], head, "below");
+    assert.deepEqual(shape(), [["B", ["Head", "A", "Tail"]], "C"]);
+  });
 
-    const [bodyRow, tailRow] = harness.controller.nodes;
+  test("locks a row with the rows under it and keeps them out of a drop", () => {
+    const { controller, hierarchy, addBlock, lock, drop, shape } = createTree();
+    const { uuid: body } = addBlock({ name: "Body" });
+    const { uuid: arm } = addBlock({ name: "Arm", parentId: body });
+    const { uuid: tail } = addBlock({ name: "Tail" });
+
+    lock(body, true);
+    const [bodyRow, tailRow] = controller.nodes;
     assert.deepEqual(
       [bodyRow.locked, bodyRow.children?.[0].locked, tailRow.locked],
       [true, "inherited", false]
     );
+    drop([arm], tail, "inside");
+    assert.deepEqual(shape(), [["Body", ["Arm"]], "Tail"]);
 
-    harness.controller.handleReparent(new CustomEvent("jolly-reparent", {
-      detail: {
-        movedIds: [arm.uuid],
-        targetId: tail.uuid,
-        where: "inside"
-      }
-    }));
-    assert.deepEqual(readShape(harness.hierarchy.nodes()), [["Body", ["Arm"]], "Tail"]);
-
-    toggleLock(harness, arm.uuid, false);
-    assert.equal(harness.hierarchy.isLocked(arm.uuid), true);
-    toggleLock(harness, body.uuid, false);
-    assert.equal(harness.hierarchy.isLocked(arm.uuid), false);
-  });
-});
-
-describe("HierarchyController.attach", () => {
-  test("expands the folders of a document loaded before attaching", () => {
-    const fixture = createModelFixture();
-    const { document, blocks, selection } = fixture;
-    const folderId = document.addFolder({ name: "Limbs" });
-    document.addBlock({
-      name: "Arm",
-      parentId: folderId
-    });
-
-    const harness = createHierarchyHarness();
-    harness.controller.attach({
-      access: harness.access,
-      document,
-      blocks,
-      selection,
-      hierarchy: createHierarchy(fixture, harness.access),
-      presence: new PresenceStore(),
-      tab: new TabStore(),
-      history: harness.history,
-      shortcuts: modelShortcutLabels(),
-      framing: {
-        frame: () => undefined
-      }
-    });
-
-    const [folder] = harness.controller.nodes;
-
-    assert.equal(folder.label, "Limbs");
-    assert.deepEqual(
-      folder.children?.map((child) => child.label),
-      ["Arm"]
-    );
-    assert.deepEqual(harness.controller.expanded, [folderId]);
+    lock(arm, false);
+    assert.equal(hierarchy.isLocked(arm), true);
+    lock(body, false);
+    assert.equal(hierarchy.isLocked(arm), false);
   });
 });

@@ -10,59 +10,36 @@ import { type ThreeRenderComponent } from "@jolly-pixel/backend.three";
 // Import Internal Dependencies
 import { ViewportRenderer } from "#src/scene/ViewportRenderer.ts";
 
-function createCamera(
-  placed: string[]
-): ThreeRenderComponent {
-  return {
-    label: "camera",
-    threeCamera: new THREE.PerspectiveCamera(),
-    depth: 3,
-    overlay: true,
-    viewport: null,
-    prepareRender: () => {
-      placed.push("camera");
-    }
-  };
-}
-
-function createRenderer(
-  components: ThreeRenderComponent[]
-) {
-  return {
-    renderComponents: components,
-    addRenderComponent: (component: ThreeRenderComponent) => {
-      components.push(component);
-    },
-    removeRenderComponent: (component: ThreeRenderComponent) => {
-      components.splice(components.indexOf(component), 1);
-    }
-  };
-}
-
 describe("ViewportRenderer", () => {
-  test("takes the camera's place and places it before the pre-draw steps", () => {
-    const placed: string[] = [];
-    const camera = createCamera(placed);
-    const components = [camera];
+  test("takes the place of a rendering camera, and places it before the pre-draw steps", () => {
+    const calls: string[] = [];
+    const camera: ThreeRenderComponent = {
+      label: "camera",
+      threeCamera: new THREE.PerspectiveCamera(),
+      depth: 3,
+      overlay: true,
+      viewport: null,
+      prepareRender: () => calls.push("camera")
+    };
+    const renderComponents: ThreeRenderComponent[] = [];
+    const renderer = {
+      renderComponents,
+      addRenderComponent: (component: ThreeRenderComponent) => renderComponents.push(component),
+      removeRenderComponent: () => renderComponents.pop()
+    };
     const viewport = new ViewportRenderer(camera);
-    viewport.addPreDrawStep(() => placed.push("outlines"));
+    viewport.addPreDrawStep(() => calls.push("outlines"));
 
-    viewport.replaceCamera(createRenderer(components));
+    assert.throws(() => viewport.replaceCamera(renderer), /must render before/);
+    assert.equal(renderComponents.length, 0);
+
+    renderComponents.push(camera);
+    viewport.replaceCamera(renderer);
     viewport.prepareRender(new Systems.CanvasDimensions(800, 600));
 
-    assert.deepEqual(components, [viewport]);
-    assert.equal(viewport.depth, 3);
-    assert.equal(viewport.overlay, true);
-    assert.equal(viewport.label, "camera");
-    assert.deepEqual(placed, ["camera", "outlines"]);
-  });
-
-  test("refuses to replace a camera that does not render yet", () => {
-    const camera = createCamera([]);
-    const viewport = new ViewportRenderer(camera);
-    const components: ThreeRenderComponent[] = [];
-
-    assert.throws(() => viewport.replaceCamera(createRenderer(components)));
-    assert.deepEqual(components, []);
+    assert.deepEqual(renderComponents, [viewport]);
+    assert.deepEqual([viewport.depth, viewport.overlay, viewport.label], [3, true, "camera"]);
+    assert.equal(viewport.threeCamera, camera.threeCamera);
+    assert.deepEqual(calls, ["camera", "outlines"]);
   });
 });
