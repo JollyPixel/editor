@@ -6,276 +6,128 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import {
-  MessageParser,
-  SchemaParser
-} from "@jolly-pixel/network";
+import { assertVerdicts } from "@jolly-pixel/asset.common/testing";
+import { MessageParser, SchemaParser } from "@jolly-pixel/network";
 import { NormalMapConfig } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
 import {
   blocksetCommandProtocol,
   blocksetCommandSchema,
+  blocksetEditCommandSchema,
   blocksetSnapshotSchema
-} from "#src/network/blockset/BlocksetCommand.schema.ts";
+} from "#src/network/server.ts";
+import { HEADER } from "../../helpers/commands.ts";
 
 // CONSTANTS
-const kHeader = {
-  clientId: "client-A",
-  seq: 1,
-  timestamp: 1000
+const kParser = new MessageParser(blocksetCommandProtocol);
+const kStroke = {
+  action: "stroke",
+  metadata: { color: { r: 0, g: 0, b: 0, a: 255 }, positions: [{ x: 0, y: 0 }] }
 };
-const kBlack = {
-  r: 0,
-  g: 0,
-  b: 0,
-  a: 255
-};
+const kNormalMap = NormalMapConfig.create().toJSON();
 
-function accepts(
-  payload: unknown
-): boolean {
-  return new MessageParser(blocksetCommandProtocol).parse(payload).ok;
+function blockDefined(
+  fields: object
+): object {
+  return {
+    action: "block-defined",
+    block: { id: 3, name: "stone", shapeId: "cube", ...fields }
+  };
 }
 
-describe("blocksetCommandSchema", () => {
-  test("keeps every field of a defined block", () => {
-    const block = {
-      id: 3,
-      name: "stone",
-      shapeId: "cube",
-      faceTextures: {
-        top: [1, 0]
-      },
-      collidable: false,
-      properties: {
-        hardness: 2
-      }
-    };
+function groupDefined(
+  fields: object
+): object {
+  return {
+    action: "material-group-defined",
+    group: { id: "gold", ...fields }
+  };
+}
 
-    assert.deepStrictEqual(
-      blocksetCommandSchema.parse({
-        action: "block-defined",
-        block
-      }),
-      {
-        action: "block-defined",
-        block
-      }
-    );
+test("blocksetCommandSchema keeps every field of a defined block, off-grid tiles included", () => {
+  const command = blockDefined({
+    faceTextures: { top: [0.25, 2.75] },
+    defaultTexture: { col: 1.3125, row: 0.5 },
+    collidable: false,
+    properties: { hardness: 2 }
   });
 
-  test("keeps tile refs placed off the tile grid", () => {
-    const block = {
-      id: 3,
-      name: "stone",
-      shapeId: "cube",
-      defaultTexture: { col: 1.3125, row: 0.5 },
-      faceTextures: {
-        top: [0.25, 2.75]
-      }
-    };
-
-    assert.deepStrictEqual(
-      blocksetCommandSchema.parse({
-        action: "block-defined",
-        block
-      }),
-      {
-        action: "block-defined",
-        block
-      }
-    );
-  });
-
-  test("refuses a defined block with malformed optional fields", () => {
-    const fields = [
-      { faceTextures: { top: "stone" } },
-      { defaultTexture: { col: 1 } },
-      { collidable: "no" },
-      { alphaMode: "glass" },
-      { properties: { hardness: [2] } }
-    ];
-    for (const field of fields) {
-      const parsed = blocksetCommandSchema.safeParse({
-        action: "block-defined",
-        block: {
-          id: 3,
-          name: "stone",
-          shapeId: "cube",
-          ...field
-        }
-      });
-
-      assert.equal(parsed.success, false, JSON.stringify(field));
-    }
-  });
+  assert.deepEqual(blocksetCommandSchema.parse(command), command);
 });
 
 describe("blocksetCommandProtocol", () => {
-  test("accepts a pixel stroke and parses it to its action", () => {
-    const parsed = new MessageParser(blocksetCommandProtocol).parse({
-      ...kHeader,
-      action: "stroke",
-      metadata: {
-        color: kBlack,
-        positions: [{ x: 0, y: 0 }]
-      }
-    });
+  test("takes pixel strokes, which are edits too, under their action", () => {
+    const parsed = new MessageParser(blocksetCommandProtocol).parse({ ...HEADER, ...kStroke });
 
-    assert.strictEqual(parsed.ok, true);
-    assert.strictEqual(parsed.val.event, "stroke");
+    assert.ok(parsed.ok);
+    assert.equal(parsed.val.event, "stroke");
+    assert.ok(blocksetEditCommandSchema.safeParse(kStroke).success);
   });
 
-  test("accepts block, material group and tile size commands", () => {
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "block-defined",
-      block: { id: 3, name: "slope", shapeId: "slope" }
-    }), true);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "block-moved",
-      blockId: 3,
-      toIndex: 0
-    }), true);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "material-group-defined",
-      group: { id: "gold", roughness: 0.3, metalness: 1, emissive: "#FFaa00" }
-    }), true);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "tile-size-updated",
-      tileSize: 16
-    }), true);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "material-group-renamed",
-      groupId: "wet",
-      to: "soaked"
-    }), true);
+  test("takes well-formed blocks only", () => {
+    assertVerdicts(kParser, [
+      blockDefined({}),
+      { action: "block-moved", blockId: 3, toIndex: 0 },
+      { action: "block-removed", blockId: 3 }
+    ], [
+      blockDefined({ id: 0 }),
+      blockDefined({ id: 0x10000 }),
+      blockDefined({ name: undefined }),
+      blockDefined({ shapeId: undefined }),
+      blockDefined({ faceTextures: { top: "stone" } }),
+      blockDefined({ defaultTexture: { col: 1 } }),
+      blockDefined({ collidable: "no" }),
+      blockDefined({ alphaMode: "glass" }),
+      blockDefined({ properties: { hardness: [2] } }),
+      { action: "block-moved", blockId: 3 },
+      { action: "voxel-set", layerId: "Ground", metadata: {} }
+    ], HEADER);
   });
 
-  test("accepts normal map commands and a material group normal scale", () => {
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "normal-map-toggled",
-      metadata: {
-        config: NormalMapConfig.create().toJSON()
-      }
-    }), true);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "normal-map-zone-set",
-      metadata: {
-        zone: { regionId: "block-1", settings: "off" },
-        index: 0
-      }
-    }), true);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "material-group-defined",
-      group: { id: "stone", normalScale: 2.5 }
-    }), true);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "material-group-defined",
-      group: { id: "stone", normalScale: -1 }
-    }), false);
+  test("takes material groups within their ranges only", () => {
+    assertVerdicts(kParser, [
+      groupDefined({ roughness: 0.3, metalness: 1, emissive: "#FFaa00", swatch: "#FFaa00" }),
+      groupDefined({ normalScale: 2.5, lightLevel: 0 }),
+      groupDefined({ lightLevel: 15 }),
+      { action: "material-group-renamed", groupId: "wet", to: "soaked" }
+    ], [
+      groupDefined({ metalness: 2 }),
+      groupDefined({ swatch: "gold" }),
+      groupDefined({ normalScale: -1 }),
+      groupDefined({ lightLevel: 16 }),
+      groupDefined({ lightLevel: 7.5 }),
+      { action: "material-group-renamed", groupId: "wet", to: "" }
+    ], HEADER);
   });
 
-  test("accepts a material group swatch colour only as #rrggbb", () => {
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "material-group-defined",
-      group: { id: "gold", swatch: "#FFaa00" }
-    }), true);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "material-group-defined",
-      group: { id: "gold", swatch: "gold" }
-    }), false);
-  });
-
-  test("accepts a material group light level only as an integer from 0 to 15", () => {
-    for (const [lightLevel, valid] of [[15, true], [0, true], [16, false], [7.5, false]] as const) {
-      assert.strictEqual(accepts({
-        ...kHeader,
-        action: "material-group-defined",
-        group: { id: "glowstone", lightLevel }
-      }), valid);
-    }
-  });
-
-  test("rejects a layer command, a bad finish or a bad tile size", () => {
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "voxel-set",
-      layerId: "Ground",
-      metadata: {}
-    }), false);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "block-defined",
-      block: { id: 0, name: "Stone", shapeId: "cube" }
-    }), false);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "block-defined",
-      block: { id: 0x10000, name: "Stone", shapeId: "cube" }
-    }), false);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "block-defined",
-      block: { id: 1 }
-    }), false);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "material-group-defined",
-      group: { id: "gold", metalness: 2 }
-    }), false);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "tile-size-updated",
-      tileSize: 1.5
-    }), false);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "tile-size-updated",
-      tileSize: 8192
-    }), false);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "material-group-renamed",
-      groupId: "wet",
-      to: ""
-    }), false);
+  test("takes blend groups, tile sizes and normal maps within their ranges only", () => {
+    const zone = { regionId: "block-1", settings: "off" };
+    assertVerdicts(kParser, [
+      { action: "blend-group-defined", group: { id: "soil", width: 64, pattern: "bayer" } },
+      { action: "blend-group-removed", groupId: "soil" },
+      { action: "tile-size-updated", tileSize: 16 },
+      { action: "normal-map-toggled", metadata: { config: kNormalMap } },
+      { action: "normal-map-zone-set", metadata: { zone, index: 0 } }
+    ], [
+      { action: "blend-group-defined", group: { id: "soil", width: 65 } },
+      { action: "blend-group-defined", group: { id: "soil", pattern: "stripes" } },
+      { action: "tile-size-updated", tileSize: 1.5 },
+      { action: "tile-size-updated", tileSize: 8192 }
+    ], HEADER);
   });
 });
 
-describe("blocksetSnapshotSchema", () => {
-  test("requires pixels next to the document fields", () => {
-    const parser = new SchemaParser(blocksetSnapshotSchema);
-    const snapshot = {
-      tileSize: 8,
-      pixels: { size: { x: 8, y: 8 }, pixels: new Uint8Array() },
-      blocks: [],
-      materialGroups: [{ id: "gold" }]
-    };
+test("blocksetSnapshotSchema requires pixels next to the document fields", () => {
+  const parser = new SchemaParser(blocksetSnapshotSchema);
+  const pixels = { size: { x: 8, y: 8 }, pixels: new Uint8Array() };
+  const snapshot = { tileSize: 8, pixels, blocks: [], materialGroups: [{ id: "gold" }] };
 
-    assert.strictEqual(parser.parse(snapshot).ok, true);
-    assert.strictEqual(parser.parse({
-      ...snapshot,
-      pixels: {
-        ...snapshot.pixels,
-        normalMap: NormalMapConfig.create().toJSON()
-      }
-    }).ok, true);
-    assert.strictEqual(parser.parse({ ...snapshot, pixels: {} }).ok, false);
-    assert.strictEqual(
-      parser.parse({ ...snapshot, materialGroups: [{ id: "" }] }).ok,
-      false
-    );
-  });
+  assertVerdicts(parser, [
+    {},
+    { pixels: { ...pixels, normalMap: kNormalMap } }
+  ], [
+    { pixels: {} },
+    { materialGroups: [{ id: "" }] }
+  ], snapshot);
 });

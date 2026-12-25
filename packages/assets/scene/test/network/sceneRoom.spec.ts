@@ -6,162 +6,100 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import {
-  LiveAssetRoom,
-  mockAssetRoom
-} from "@jolly-pixel/asset-server/testing";
+import { LiveAssetSession } from "@jolly-pixel/asset-server/testing";
 
 // Import Internal Dependencies
-import {
-  sceneAssetKind,
-  type SceneTree
-} from "#src/index.ts";
-import { SceneTransform } from "#src/model/SceneTransform.ts";
-import { sceneDocumentKind } from "#src/network/sceneDocumentKind.ts";
-import type { SceneSnapshot } from "#src/model/types.ts";
-import type { SceneNetworkCommand } from "#src/network/types.ts";
+import { sceneAssetKind } from "#src/index.ts";
+import { sceneDocumentKind } from "#src/network/client.ts";
+import type { SceneCommand } from "#src/model/types.ts";
 import {
   actor,
-  loadedTree,
-  networkCommand,
-  sampleActors,
-  sceneFile
+  added,
+  at,
+  HOUSE,
+  ids,
+  sceneFile,
+  template
 } from "../helpers/scene.ts";
 
-function serverTree(
-  server: LiveAssetRoom<SceneTree, SceneNetworkCommand>
-): SceneTree {
-  return loadedTree(server.state.toJSON().nodes);
-}
+function openSession() {
+  const session = new LiveAssetSession(sceneAssetKind(), sceneDocumentKind(), {
+    converged: ({ tree }, state) => assert.deepEqual(tree.toJSON(), state.toJSON())
+  });
+  session.state.load(sceneFile());
 
-async function createRoom(): Promise<LiveAssetRoom<SceneTree, SceneNetworkCommand>> {
-  const server = new LiveAssetRoom(sceneAssetKind());
-  server.state.load(sceneFile(sampleActors()));
-  await server.connect("A");
-  await server.connect("B");
-
-  return server;
-}
-
-async function connectClient(
-  server: LiveAssetRoom<SceneTree, SceneNetworkCommand>,
-  clientId: string
-) {
-  const room = mockAssetRoom<SceneNetworkCommand, SceneSnapshot>(clientId);
-  const { document } = sceneDocumentKind().syncDocument(room);
-  await server.connect(clientId);
-
-  return {
-    document,
-    deliver(): void {
-      for (const message of server.take<SceneSnapshot>(clientId)) {
-        room.receive(message);
-      }
-    },
-    async flush(): Promise<void> {
-      for (const sent of room.sent.splice(0)) {
-        await server.receive(clientId, sent);
-      }
-    }
-  };
+  return session;
 }
 
 describe("scene room", () => {
-  test("keeps two peers' concurrent edits of different fields of one component", async() => {
-    const server = await createRoom();
+  test("keeps concurrent edits of different fields of one component", async() => {
+    const session = openSession();
 
-    await server.receive("A", networkCommand({
-      action: "component-changed",
-      id: "light",
-      data: { intensity: 2 }
-    }, { clientId: "A", basis: 0 }));
-    await server.receive("B", networkCommand({
-      action: "component-changed",
-      id: "light",
-      data: { color: "#ff0000" }
-    }, { clientId: "B", basis: 0 }));
+    for (const [clientId, data] of [["A", { intensity: 2 }], ["C", { color: "#ff0000" }]] as const) {
+      await session.send(clientId, { action: "component-changed", id: "light", data }, { basis: 0 });
+    }
 
-    assert.deepEqual(serverTree(server).component("light")?.data, {
-      intensity: 2,
-      color: "#ff0000"
-    });
+    assert.deepEqual(session.state.component("light")?.data, { intensity: 2, color: "#ff0000" });
   });
 
-  test("refuses an undo that would remove an actor a peer renamed since", async() => {
-    const server = await createRoom();
+  test("refuses to remove a subtree edited since the basis, and removes it without a basis", async() => {
+    const session = openSession();
+    const removal: SceneCommand = { action: "node-removed", id: "A" };
+    await session.send("A", { action: "node-renamed", id: "B", name: "Renamed" });
 
-    await server.receive("A", networkCommand({
-      action: "node-renamed",
-      id: "B",
-      name: "Renamed"
-    }, { clientId: "A" }));
-    await server.receive("B", networkCommand({
-      action: "node-removed",
-      id: "A"
-    }, { clientId: "B", basis: 0 }));
+    await session.send("C", removal, { basis: 0 });
+    assert.equal(session.state.has("A"), true);
 
-    assert.equal(serverTree(server).has("A"), true);
-  });
-
-  test("lets a removal without a basis win over earlier edits", async() => {
-    const server = await createRoom();
-
-    await server.receive("A", networkCommand({
-      action: "node-renamed",
-      id: "B",
-      name: "Renamed"
-    }, { clientId: "A" }));
-    await server.receive("B", networkCommand({
-      action: "node-removed",
-      id: "A"
-    }, { clientId: "B" }));
-
-    assert.equal(serverTree(server).has("A"), false);
-  });
-
-  test("refuses an environment that is not an environment asset", async() => {
-    const server = await createRoom();
-
-    await assert.rejects(() => server.receive("A", networkCommand({
-      action: "environment-changed",
-      environment: { id: "level", kind: "scene" }
-    } as never, { clientId: "A" })), TypeError);
+    await session.send("C", removal);
+    assert.equal(session.state.has("A"), false);
   });
 
   test("converges when a peer removes the parent of a pending local actor", async() => {
-    const server = await createRoom();
-    const client = await connectClient(server, "C");
-    client.deliver();
+    const session = openSession();
+    const { document } = await session.join("B");
 
-    client.document.addActor({ id: "D", name: "D", parentId: "A" });
-    await server.receive("A", networkCommand({ action: "node-removed", id: "A" }, { clientId: "A" }));
-    client.deliver();
-    await client.flush();
-    client.deliver();
+    document.addActor({ id: "N", name: "N", parentId: "A" });
+    await session.send("A", { action: "node-removed", id: "A" });
+    await session.settle();
 
-    assert.deepEqual(client.document.tree.toJSON(), server.state.toJSON());
-    assert.equal(serverTree(server).has("D"), false);
+    assert.equal(session.state.has("N"), false);
   });
 
   test("converges on sibling order when a peer inserts before a pending move", async() => {
-    const server = await createRoom();
-    const client = await connectClient(server, "C");
-    client.deliver();
+    const session = openSession();
+    const { document } = await session.join("B");
 
-    client.document.move("C", { parentId: null }, {
-      transform: SceneTransform.create(),
-      beforeId: "A"
-    });
-    await server.receive("A", networkCommand({
-      action: "node-added",
-      nodes: [actor("Z")],
-      beforeId: "A"
-    }, { clientId: "A" }));
-    client.deliver();
-    await client.flush();
-    client.deliver();
+    document.move("C", { parentId: null }, { transform: at(0), beforeId: "A" });
+    await session.send("A", { ...added(actor("Z")), beforeId: "A" });
+    await session.settle();
 
-    assert.deepEqual(client.document.tree.toJSON(), server.state.toJSON());
-    assert.deepEqual([...serverTree(server).nodeIds()], ["Z", "C", "A", "B"]);
+    assert.deepEqual(ids(session.state.nodes()).slice(0, 3), ["Z", "C", "A"]);
+  });
+
+  test("refuses a command that breaks the protocol", async() => {
+    const session = openSession();
+    const before = session.state.toJSON();
+    const commands: object[] = [
+      added(),
+      { action: "node-added", nodes: [{ ...template("N"), parentId: "A" }] },
+      { action: "node-added", nodes: [{ ...template("N"), prefab: HOUSE }] },
+      { action: "node-added", nodes: [{ ...template("N"), template: { id: "T" } }] },
+      { action: "node-added", nodes: [{ ...actor("N"), exported: true }] },
+      { action: "node-renamed", id: "", name: "N" },
+      { action: "actor-layers-changed", id: "A", layers: -1 },
+      { action: "actor-transformed", id: "A", transform: {} },
+      { action: "component-assets-changed", id: "light", assets: {} },
+      { action: "component-bindings-changed", id: "light", bindings: {} },
+      { action: "actor-overridden", id: "P", path: "room//door", set: { name: "Door" } },
+      { action: "environment-changed", environment: HOUSE }
+    ];
+
+    for (const command of commands) {
+      await assert.rejects(session.send("A", command), TypeError, JSON.stringify(command));
+    }
+    assert.deepEqual(session.state.toJSON(), before);
+
+    await session.send("A", added(template("N", { exported: true })));
+    assert.equal(session.state.template("N")?.exported, true);
   });
 });

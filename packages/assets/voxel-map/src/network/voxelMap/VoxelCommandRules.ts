@@ -7,7 +7,9 @@ import {
   isVoxelObjectLayerCommand,
   parseVoxelTemplate,
   parseVoxelWorld,
+  voxelPatchWrites,
   BlocksetList,
+  VOXEL_ABSENT,
   VoxelWorld,
   type VoxelPatch,
   type VoxelWorldCommandTarget,
@@ -18,6 +20,7 @@ import {
 import type { VoxelMapNetworkCommand } from "./types.ts";
 import {
   isVoxelCellCommand,
+  type VoxelCellCommand,
   narrowVoxelCellCommand,
   voxelCommandKeys
 } from "./VoxelCommandKeys.ts";
@@ -42,7 +45,8 @@ export const VOXEL_COMMAND_RULES: network.KeyedCommandArbiterOptions<
 
     return !isVoxelCellCommand(command) || (
       isWellFormedPatch(command.metadata) &&
-      command.metadata.cells.length > 0
+      command.metadata.cells.length > 0 &&
+      fitsLayer(state, command)
     );
   },
   writes: (command) => (command.action === "world-replace" ?
@@ -77,6 +81,24 @@ function targetsExist(
     default:
       return source !== undefined;
   }
+}
+
+function fitsLayer(
+  { world }: VoxelWorldCommandTarget,
+  command: VoxelCellCommand
+): boolean {
+  const layer = world.findLayerById(command.layerId);
+  if (layer === undefined) {
+    return false;
+  }
+
+  for (const { position, packed } of voxelPatchWrites(command.metadata)) {
+    if (packed !== VOXEL_ABSENT && !layer.canHold(position)) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 function loads(

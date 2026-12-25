@@ -9,61 +9,65 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import type {
   PeerStrokePixel,
+  RGBA8,
   Vec2
 } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
 import { PixelStrokeGhostSync } from "#src/network/presence/PixelStrokeGhostSync.ts";
 import {
+  BLUE,
   command,
   gray,
+  packed,
+  RED,
   wholeCanvasCommands
 } from "../../fixtures/commands.ts";
 import { asCanvas } from "../../helpers/canvas.ts";
 import {
-  readCalls,
-  nextFrame
+  mockGhostLayer,
+  nextFrame,
+  readCalls
 } from "../../helpers/mock.ts";
 import { MockRoom } from "../../helpers/room.ts";
 
-type StrokeListener = (pixels: PeerStrokePixel[]) => void;
-
-// CONSTANTS
-const kRed = { r: 255, g: 0, b: 0, a: 255 };
-const kPixel: PeerStrokePixel = {
-  x: 1,
-  y: 2,
-  color: kRed
-};
-
-function redPixel(
+function pixel(
   x: number,
-  y = 0
+  color = RED
 ): PeerStrokePixel {
   return {
     x,
-    y,
-    color: kRed
+    y: 0,
+    color
   };
 }
 
-function createHost() {
+function frame(
+  from: number,
+  ...spans: [color: RGBA8, xy: number[]][]
+): Record<string, unknown> {
   return {
-    onStrokeProgress: undefined as StrokeListener | undefined,
-    peerPresence: {
-      strokes: {
-        set: mock.fn<(clientId: string, pixels: PeerStrokePixel[]) => void>(),
-        remove: mock.fn<(clientId: string) => void>(),
-        clearAll: mock.fn<() => void>(),
-        removeOverlapping: mock.fn<(positions: Vec2[]) => void>()
-      }
+    strokeGhost: {
+      from,
+      spans: spans.map(([color, xy]) => {
+        return { color, xy };
+      })
     }
   };
 }
 
 function setup() {
+  const strokes = {
+    ...mockGhostLayer<PeerStrokePixel[]>(),
+    removeOverlapping: mock.fn<(positions: Vec2[]) => void>()
+  };
+  const previous = mock.fn<(pixels: PeerStrokePixel[]) => void>();
+  const host = {
+    onStrokeProgress: previous as (pixels: PeerStrokePixel[]) => void,
+    peerPresence: { strokes }
+  };
   const room = new MockRoom();
-  const host = createHost();
+  room.seedPeer("seeded", { presence: frame(0, [RED, [9, 0]]) });
   const sync = new PixelStrokeGhostSync({
     room,
     canvas: asCanvas(host)
@@ -72,187 +76,148 @@ function setup() {
   return {
     room,
     host,
-    strokes: host.peerPresence.strokes,
+    previous,
+    strokes,
     sync
   };
 }
 
 describe("PixelStrokeGhostSync — local strokes", () => {
-  test("chains the existing onStrokeProgress listener and restores it on destroy", () => {
-    const host = createHost();
-    const previous = mock.fn<StrokeListener>();
-    host.onStrokeProgress = previous;
-    const sync = new PixelStrokeGhostSync({
-      room: new MockRoom(),
-      canvas: asCanvas(host)
-    });
-
-    host.onStrokeProgress?.([kPixel]);
-    sync.destroy();
-
-    assert.deepStrictEqual(readCalls(previous), [[[kPixel]]]);
-    assert.strictEqual(host.onStrokeProgress, previous);
-  });
-
-  test("reports stroke progress as a strokeGhost frame", async() => {
+  test("each frame publishes only the pixels added since the last one, in color spans", async() => {
     const { room, host } = setup();
-
-    host.onStrokeProgress?.([kPixel]);
+    const stroke = [pixel(0), pixel(1), pixel(2), pixel(3, BLUE)];
+    host.onStrokeProgress(stroke.slice(0, 1));
+    assert.deepEqual(room.presencePatches, []);
+    await nextFrame();
+    host.onStrokeProgress(stroke.slice(0, 2));
+    host.onStrokeProgress(stroke);
+    await nextFrame();
+    host.onStrokeProgress(stroke);
     await nextFrame();
 
-    assert.deepStrictEqual(room.presencePatches, [{
-      strokeGhost: { from: 0, spans: [{ color: kRed, xy: [1, 2] }] }
-    }]);
-  });
-
-  test("sends only the pixels added since the previous frame", async() => {
-    const { room, host } = setup();
-
-    host.onStrokeProgress?.([redPixel(0)]);
-    await nextFrame();
-    host.onStrokeProgress?.([redPixel(0), redPixel(1)]);
-    host.onStrokeProgress?.([redPixel(0), redPixel(1), redPixel(2)]);
-    await nextFrame();
-    host.onStrokeProgress?.([redPixel(0), redPixel(1), redPixel(2)]);
-    await nextFrame();
-
-    assert.deepStrictEqual(room.presencePatches, [
-      { strokeGhost: { from: 0, spans: [{ color: kRed, xy: [0, 0] }] } },
-      {
-        strokeGhost: {
-          from: 1,
-          spans: [
-            { color: kRed, xy: [1, 0] },
-            { color: kRed, xy: [2, 0] }
-          ]
-        }
-      }
+    assert.deepEqual(room.presencePatches, [
+      frame(0, [RED, [0, 0]]),
+      frame(1, [RED, [1, 0]], [RED, [2, 0]], [BLUE, [3, 0]])
     ]);
   });
 
-  test("resends the whole stroke once it no longer extends the previous one", async() => {
+  test("a stroke that no longer extends the last one is published whole", async() => {
     const { room, host } = setup();
-
-    host.onStrokeProgress?.([redPixel(0), redPixel(1)]);
+    for (const stroke of [
+      [pixel(0), pixel(1)],
+      [pixel(0), pixel(2)],
+      [pixel(0, BLUE), pixel(2)],
+      [pixel(0, BLUE)]
+    ]) {
+      host.onStrokeProgress(stroke);
+      await nextFrame();
+    }
+    host.onStrokeProgress([pixel(0, BLUE), pixel(1)]);
+    host.onStrokeProgress([pixel(5)]);
     await nextFrame();
-    host.onStrokeProgress?.([redPixel(0), redPixel(2)]);
-    await nextFrame();
 
-    assert.deepStrictEqual(room.presencePatches.at(-1), {
-      strokeGhost: { from: 0, spans: [{ color: kRed, xy: [0, 0, 2, 0] }] }
-    });
+    assert.deepEqual(room.presencePatches, [
+      frame(0, [RED, [0, 0, 1, 0]]),
+      frame(0, [RED, [0, 0, 2, 0]]),
+      frame(0, [BLUE, [0, 0]], [RED, [2, 0]]),
+      frame(0, [BLUE, [0, 0]]),
+      frame(0, [RED, [5, 0]])
+    ]);
   });
 
-  test("an empty stroke progress drops the pending report and clears the ghost", async() => {
-    const { room, host } = setup();
+  test("an empty stroke drops the queued frame and clears the ghost", async() => {
+    const { room, host, previous } = setup();
+    host.onStrokeProgress([pixel(1)]);
+    host.onStrokeProgress([]);
+    await nextFrame();
+    assert.deepEqual(room.presencePatches, [{ strokeGhost: null }]);
+    assert.deepEqual(readCalls(previous), [[[pixel(1)]], [[]]]);
 
-    host.onStrokeProgress?.([kPixel]);
-    host.onStrokeProgress?.([]);
+    host.onStrokeProgress([pixel(1), pixel(2)]);
+    await nextFrame();
+    assert.deepEqual(room.presencePatches.at(-1), frame(0, [RED, [1, 0, 2, 0]]));
+  });
+
+  test("destroy drops the queued frame, the ghosts and its own listeners", async() => {
+    const { room, host, previous, strokes, sync } = setup();
+    const left = mock.fn();
+    room.on("peer-left", left);
+    host.onStrokeProgress([pixel(1)]);
+    sync.destroy();
+    room.presents("peer-B", frame(0, [RED, [1, 0]]));
+    room.deliverCommand(command("resized", { size: { x: 1, y: 1 } }));
+    room.removePeer("seeded");
     await nextFrame();
 
-    assert.deepStrictEqual(room.presencePatches, [{ strokeGhost: null }]);
+    assert.deepEqual(room.presencePatches, []);
+    assert.equal(host.onStrokeProgress, previous);
+    assert.equal(strokes.set.mock.callCount(), 1);
+    assert.equal(strokes.clearAll.mock.callCount(), 1);
+    assert.equal(left.mock.callCount(), 1);
   });
 });
 
-describe("PixelStrokeGhostSync — remote peers", () => {
-  test("draws a peer's frames on the stroke overlay as one growing stroke", () => {
+describe("PixelStrokeGhostSync — peers", () => {
+  test("frames grow a peer's stroke, from the seeded one or mid-stroke, until one restarts it", () => {
     const { room, strokes } = setup();
+    room.presents("seeded", frame(1, [BLUE, [1, 0]]));
+    room.presents("late", frame(40, [RED, [3, 0]]));
+    room.presents("seeded", frame(0, [RED, [5, 0]]));
 
-    room.emit("peer-presence", {
-      clientId: "peer-B",
-      patch: { strokeGhost: { from: 0, spans: [{ color: kRed, xy: [0, 0] }] } }
-    });
-    room.emit("peer-presence", {
-      clientId: "peer-B",
-      patch: { strokeGhost: { from: 1, spans: [{ color: kRed, xy: [1, 0] }] } }
-    });
-
-    assert.deepStrictEqual(strokes.set.mock.calls.at(-1)?.arguments, [
-      "peer-B",
-      [redPixel(0), redPixel(1)]
+    assert.deepEqual(
+      readCalls(strokes.set).slice(1).map(([clientId, pixels]) => [clientId, pixels.length]),
+      [["seeded", 2], ["late", 1], ["seeded", 1]]
+    );
+    assert.deepEqual(readCalls(strokes.set).map(([, pixels]) => pixels), [
+      [pixel(9), pixel(1, BLUE)],
+      [pixel(9), pixel(1, BLUE)],
+      [pixel(3)],
+      [pixel(5)]
     ]);
   });
 
-  test("restarts a peer's stroke on a frame from the first pixel", () => {
+  test("a still ghost stays until its peer clears it, sends a malformed one or leaves", (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
     const { room, strokes } = setup();
+    t.mock.timers.tick(60_000);
+    assert.equal(strokes.remove.mock.callCount(), 0);
 
-    room.emit("peer-presence", {
-      clientId: "peer-B",
-      patch: { strokeGhost: { from: 0, spans: [{ color: kRed, xy: [0, 0] }] } }
-    });
-    room.emit("peer-presence", {
-      clientId: "peer-B",
-      patch: { strokeGhost: { from: 0, spans: [{ color: kRed, xy: [5, 0] }] } }
-    });
-
-    assert.deepStrictEqual(strokes.set.mock.calls.at(-1)?.arguments, [
-      "peer-B",
-      [redPixel(5)]
-    ]);
-  });
-
-  test("draws the pixels of a frame joined mid-stroke", () => {
-    const { room, strokes } = setup();
-
-    room.emit("peer-presence", {
-      clientId: "peer-B",
-      patch: { strokeGhost: { from: 40, spans: [{ color: kRed, xy: [3, 0] }] } }
-    });
-
-    assert.deepStrictEqual(readCalls(strokes.set), [["peer-B", [redPixel(3)]]]);
-  });
-
-  test("ignores a malformed strokeGhost payload", () => {
-    const { room, strokes } = setup();
-
-    for (const strokeGhost of [
-      [kPixel],
+    const malformed = [
+      [pixel(1)],
       { from: -1, spans: [] },
-      { from: 0, spans: [{ color: kRed, xy: [1] }] },
-      { from: 0, spans: [{ color: "red", xy: [1, 1] }] }
-    ]) {
-      room.emit("peer-presence", { clientId: "peer-B", patch: { strokeGhost } });
+      { from: 0.5, spans: [] },
+      { from: 0, spans: [{ color: RED, xy: [1] }] },
+      { from: 0, spans: [{ color: RED, xy: [1, 0.5] }] },
+      { from: 0, spans: [{ color: "red", xy: [1, 1] }] },
+      { from: 0, spans: [{ color: { ...RED, a: null }, xy: [1, 1] }] }
+    ];
+    for (const strokeGhost of [null, ...malformed]) {
+      strokes.set.mock.resetCalls();
+      strokes.remove.mock.resetCalls();
+      room.presents("peer-B", frame(0, [RED, [1, 0]]));
+      room.presents("peer-B", { strokeGhost });
+      assert.equal(strokes.set.mock.callCount(), 1, JSON.stringify(strokeGhost));
+      assert.deepEqual(readCalls(strokes.remove), [["peer-B"]], JSON.stringify(strokeGhost));
     }
 
-    assert.strictEqual(strokes.set.mock.callCount(), 0);
+    room.removePeer("seeded");
+    assert.deepEqual(readCalls(strokes.remove).at(-1), ["seeded"]);
   });
 
-  test("removes a leaving peer's ghost and clears all ghosts on snapshot", () => {
-    const { room, strokes } = setup();
-    room.emit("peer-presence", {
-      clientId: "peer-B",
-      patch: { strokeGhost: { from: 0, spans: [{ color: kRed, xy: [1, 2] }] } }
-    });
-
-    room.emit("peer-left", { clientId: "peer-B" });
-    room.deliverSnapshot();
-
-    assert.deepStrictEqual(readCalls(strokes.remove), [["peer-B"]]);
-    assert.strictEqual(strokes.clearAll.mock.callCount(), 1);
-  });
-});
-
-describe("PixelStrokeGhostSync — reconciliation", () => {
-  test("a stroke command removes ghosts overlapping its positions", () => {
+  test("a stroke clears the ghosts it overlaps; a snapshot or whole-canvas command clears them all", () => {
     const { room, strokes } = setup();
     const positions = [{ x: 1, y: 2 }];
-
-    room.deliverCommand(command("stroke", {
-      color: gray(0),
-      positions
-    }, { clientId: "peer-B" }));
-
-    assert.deepStrictEqual(readCalls(strokes.removeOverlapping), [[positions]]);
-    assert.strictEqual(strokes.remove.mock.callCount(), 0);
-  });
-
-  test("whole-canvas commands clear every ghost", () => {
-    const { room, strokes } = setup();
+    room.deliverCommand(packed(command("stroke", { color: gray(0), positions })));
+    room.deliverCommand(command("uv-region-deleted", { id: "r1" }));
+    assert.deepEqual(readCalls(strokes.removeOverlapping), [[positions]]);
+    assert.equal(strokes.clearAll.mock.callCount(), 0);
 
     for (const received of wholeCanvasCommands()) {
       room.deliverCommand(received);
     }
-
-    assert.strictEqual(strokes.clearAll.mock.callCount(), 3);
+    room.deliverSnapshot();
+    assert.equal(strokes.clearAll.mock.callCount(), 4);
+    room.presents("seeded", frame(1, [RED, [4, 0]]));
+    assert.deepEqual(readCalls(strokes.set).at(-1), ["seeded", [pixel(4)]]);
   });
 });

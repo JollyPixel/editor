@@ -1,299 +1,198 @@
 // Import Node.js Dependencies
-import { describe, test } from "node:test";
+import {
+  describe,
+  test
+} from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import { assertVerdicts } from "@jolly-pixel/asset.common/testing";
 import { MessageParser } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
-import { voxelModelCommandProtocol } from "#src/network/voxelModelCommandProtocol.ts";
-import type { VoxelModelCommand } from "#src/model/types.ts";
+import { VOXEL_MODEL_CAPABILITIES } from "#src/asset/capabilities.ts";
 import { MaterialSurface } from "#src/model/materials/MaterialSurface.ts";
+import { voxelModelCommandProtocol } from "#src/network/voxelModelCommandProtocol.ts";
 import {
+  blockAdded,
+  blockNode,
+  folderAdded,
+  folderNode,
+  materialAdded,
+  materialFolderAdded,
   REFERENCE_IMAGE,
   TRANSFORM,
   UV,
-  blockNode,
-  folderNode,
-  material,
-  materialFolder
+  WALK
 } from "../helpers/commands.ts";
-const kCommands: readonly VoxelModelCommand[] = [
-  {
-    action: "node-added",
-    node: blockNode("node-1"),
-    beforeId: "node-2"
-  },
-  {
-    action: "node-removed",
-    id: "node-1"
-  },
-  {
-    action: "node-renamed",
-    id: "node-1",
-    name: "Renamed"
-  },
-  {
-    action: "node-moved",
-    id: "node-1",
-    parentId: "node-2",
-    transforms: [{ id: "node-1", transform: TRANSFORM }],
-    beforeId: "node-3"
-  },
-  {
-    action: "node-transformed",
-    id: "node-1",
-    transform: TRANSFORM
-  },
-  {
-    action: "node-uv-changed",
-    id: "node-1",
-    uv: UV
-  },
-  {
-    action: "node-shape-changed",
-    id: "node-1",
-    shape: { type: "plane" },
-    uv: UV
-  },
-  {
-    action: "node-material-changed",
-    id: "node-1",
-    materialId: "material-1"
-  },
-  { action: "node-lock-changed", id: "node-1", locked: true },
-  {
-    action: "material-added",
-    material: material("material-1", "folder-1"),
-    beforeId: "material-2"
-  },
-  {
-    action: "material-folder-added",
-    folder: materialFolder("folder-1")
-  },
-  {
-    action: "material-moved",
-    id: "material-1",
-    parentId: null,
-    beforeId: "folder-1"
-  },
-  {
-    action: "material-removed",
-    id: "material-1"
-  },
-  {
-    action: "material-renamed",
-    id: "material-1",
-    name: "Glass"
-  },
-  {
-    action: "material-changed",
-    id: "material-1",
-    surface: MaterialSurface.create()
-  },
-  {
-    action: "animation-set-linked",
-    link: {
-      id: "set-1",
-      kind: "voxelanimation",
-      bindings: [{ path: "body/arm", target: null }]
-    }
-  },
-  {
-    action: "animation-set-unlinked",
-    id: "set-1"
-  },
-  {
-    action: "animation-set-owned",
-    id: "set-1",
-    own: false
-  },
-  {
-    action: "animation-binding-changed",
-    id: "set-1",
-    path: "body/arm",
-    target: "Body/Hand"
-  },
-  {
-    action: "animation-binding-cleared",
-    id: "set-1",
-    path: "body/arm"
-  },
-  {
-    action: "reference-image-changed",
-    image: REFERENCE_IMAGE
-  }
-];
 
-function parse(
-  payload: unknown
-) {
-  return new MessageParser(voxelModelCommandProtocol).parse(payload);
-}
-
-function accepts(
-  payload: unknown
-): boolean {
-  return parse(payload).ok;
-}
-
+// CONSTANTS
 const kHeader = {
   clientId: "client-A",
   seq: 1,
   timestamp: 1000
 };
+const kParser = new MessageParser(voxelModelCommandProtocol);
+const kNode = { id: "node-1" };
+const kMaterial = { id: "material-1" };
+const kMove = { action: "node-moved", ...kNode, parentId: null, transforms: [] };
+const kTransform = { action: "node-transformed", ...kNode, transform: TRANSFORM };
+const kBinding = { action: "animation-binding-changed", id: "walk", path: "Arm", target: null };
+const kTorus = { type: "torus", sides: 8, ringSides: 6, thickness: 0.35 };
+
+function shaped(
+  shape: object
+): object {
+  return { action: "node-shape-changed", ...kNode, shape, uv: UV };
+}
+
+function resurfaced(
+  surface: object
+): object {
+  return { action: "material-changed", ...kMaterial, surface };
+}
+
+function pictured(
+  fields: object
+): object {
+  return { action: "reference-image-changed", image: { ...REFERENCE_IMAGE, ...fields } };
+}
 
 describe("voxelModelCommandProtocol", () => {
-  test("declares one event per command action", () => {
-    assert.deepStrictEqual(
-      voxelModelCommandProtocol.events,
-      kCommands.map((command) => command.action)
-    );
-  });
+  test("parses every command to its action, and only with a network header", () => {
+    const commands = [
+      { ...blockAdded("node-1"), beforeId: "node-2" },
+      { action: "node-removed", ...kNode },
+      { action: "node-renamed", ...kNode, name: "Renamed" },
+      { ...kMove, parentId: "node-2", transforms: [{ ...kNode, transform: TRANSFORM }], beforeId: "node-3" },
+      kTransform,
+      { action: "node-uv-changed", ...kNode, uv: UV },
+      shaped({ type: "plane" }),
+      { action: "node-material-changed", ...kNode, materialId: "material-1" },
+      { action: "node-lock-changed", ...kNode, locked: true },
+      { ...materialAdded("material-1", "folder-1"), beforeId: "material-2" },
+      materialFolderAdded("folder-1"),
+      { action: "material-moved", ...kMaterial, parentId: null, beforeId: "folder-1" },
+      { action: "material-removed", ...kMaterial },
+      { action: "material-renamed", ...kMaterial, name: "Glass" },
+      resurfaced(MaterialSurface.create()),
+      { action: "animation-set-linked", link: { ...WALK, bindings: [{ path: "Arm", target: null }] } },
+      { action: "animation-set-unlinked", id: "walk" },
+      { action: "animation-set-owned", id: "walk", own: false },
+      { ...kBinding, target: "Body/Hand" },
+      { action: "animation-binding-cleared", id: "walk", path: "Arm" },
+      pictured({})
+    ] as { action: string; }[];
+    const actions = commands.map(({ action }) => action);
 
-  for (const command of kCommands) {
-    test(`parses ${command.action} to its action`, () => {
-      const parsed = parse({ ...kHeader, ...command });
-
-      assert.strictEqual(parsed.ok, true);
-      assert.strictEqual(parsed.val.event, command.action);
-    });
-
-    test(`rejects ${command.action} without a network header`, () => {
-      assert.strictEqual(accepts(command), false);
-    });
-  }
-
-  test("takes a null reference image to remove it and rejects one out of range", () => {
-    const command = {
-      ...kHeader,
-      action: "reference-image-changed"
-    };
-
-    assert.strictEqual(accepts({ ...command, image: null }), true);
-    assert.strictEqual(accepts(command), false);
-    for (const patch of [
-      { height: 0 },
-      { opacity: 0 },
-      { x: 1000 }
-    ]) {
-      assert.strictEqual(
-        accepts({ ...command, image: { ...REFERENCE_IMAGE, ...patch } }),
-        false,
-        JSON.stringify(patch)
-      );
+    assert.deepEqual(voxelModelCommandProtocol.events, actions);
+    assert.deepEqual(VOXEL_MODEL_CAPABILITIES.flatMap(({ events }) => events).sort(), actions.sort());
+    for (const command of commands) {
+      const parsed = kParser.parse({ ...kHeader, ...command });
+      assert.ok(parsed.ok, command.action);
+      assert.equal(parsed.val.event, command.action);
+      assert.deepEqual(parsed.val.message, { ...kHeader, ...command });
+      assert.equal(kParser.parse(command).ok, false, command.action);
     }
   });
 
-  test("rejects an unknown action", () => {
-    assert.strictEqual(
-      accepts({ ...kHeader, action: "node-exploded", id: "node-1" }),
-      false
-    );
+  test("takes well-formed nodes, told apart by kind", () => {
+    const { uv: _uv, ...unmapped } = blockNode("b");
+    assertVerdicts(kParser, [
+      folderAdded("f"),
+      { action: "node-added", node: { ...folderNode("f"), locked: true } }
+    ], [
+      { action: "node-added", node: { ...folderNode("f"), kind: "group" } },
+      { action: "node-added", node: { ...folderNode("b"), kind: "block" } },
+      { action: "node-added", node: unmapped },
+      { action: "node-added", node: { ...unmapped, uv: { state: "stacked" } } },
+      { action: "node-exploded", ...kNode },
+      { action: "node-removed" },
+      { action: "node-removed", id: 42 },
+      { action: "node-moved", ...kNode, parentId: null },
+      { ...kMove, parentId: 42 },
+      { action: "node-material-changed", ...kNode },
+      { action: "node-uv-changed", ...kNode },
+      { action: "node-uv-changed", ...kNode, uv: { state: "unfolded" } }
+    ], kHeader);
+    assertVerdicts(kParser, [
+      kMove,
+      { action: "node-material-changed", ...kNode, materialId: null }
+    ], [], kHeader);
   });
 
-  test("rejects a command missing a required field", () => {
-    assert.strictEqual(accepts({ ...kHeader, action: "node-removed" }), false);
-    assert.strictEqual(
-      accepts({ ...kHeader, action: "node-moved", id: "node-1", parentId: null }),
-      false
-    );
+  test("takes a transform with an optional flip and UV layout", () => {
+    assertVerdicts(kParser, [
+      { ...kTransform, uv: UV },
+      { ...kTransform, flipAxes: { x: true, y: false, z: true } }
+    ], [
+      { ...kTransform, uv: { state: "stacked" } },
+      { ...kTransform, flipAxes: { x: true, y: false } }
+    ], kHeader);
   });
 
-  test("rejects a required field of the wrong type", () => {
-    assert.strictEqual(
-      accepts({ ...kHeader, action: "node-removed", id: 42 }),
-      false
-    );
-    assert.strictEqual(
-      accepts({
-        ...kHeader,
-        action: "node-moved",
-        id: "node-1",
-        parentId: 42,
-        transforms: []
-      }),
-      false
-    );
+  test("takes only the parameters a shape has, within their ranges", () => {
+    assertVerdicts(kParser, [
+      shaped({ type: "cone", sides: 3 }),
+      shaped({ type: "cylinder", sides: 32 }),
+      shaped(kTorus),
+      shaped({ ...kTorus, ringSides: 3, thickness: 0.05 }),
+      shaped({ ...kTorus, ringSides: 32, thickness: 0.95 })
+    ], [
+      { ...shaped({ type: "plane" }), uv: undefined },
+      shaped({ type: "blob" }),
+      shaped({ type: "plane", sides: 4 }),
+      shaped({ type: "box", sides: 4 }),
+      shaped({ type: "cone" }),
+      shaped({ type: "cone", sides: 4.5 }),
+      shaped({ type: "cylinder", sides: 2 }),
+      shaped({ type: "cylinder", sides: 33 }),
+      shaped({ type: "cylinder", sides: 8, thickness: 0.5 }),
+      shaped({ type: "torus", sides: 8 }),
+      shaped({ ...kTorus, ringSides: 2 }),
+      shaped({ ...kTorus, ringSides: 33 }),
+      shaped({ ...kTorus, thickness: 0.96 }),
+      shaped({ ...kTorus, thickness: 0.04 })
+    ], kHeader);
   });
 
-  test("accepts a nullable parent", () => {
-    assert.strictEqual(
-      accepts({
-        ...kHeader,
-        action: "node-moved",
-        id: "node-1",
-        parentId: null,
-        transforms: []
-      }),
-      true
-    );
+  test("takes surfaces of one valid field or more, and removals that keep a folder's contents", () => {
+    const removal = { action: "material-removed", ...kMaterial };
+    assertVerdicts(kParser, [
+      resurfaced({ roughness: 0.2 }),
+      { ...removal, keepContents: true }
+    ], [
+      resurfaced({}),
+      resurfaced({ shine: 1 }),
+      resurfaced({ opacity: 1.5 }),
+      resurfaced({ color: "red" }),
+      { ...removal, keepContents: "yes" }
+    ], kHeader);
   });
 
-  test("adds a folder or a block, told apart by kind", () => {
-    assert.strictEqual(
-      accepts({ ...kHeader, action: "node-added", node: folderNode("f") }),
-      true
-    );
-    assert.strictEqual(
-      accepts({
-        ...kHeader,
-        action: "node-added",
-        node: { ...folderNode("f"), kind: "group" }
-      }),
-      false
-    );
-    assert.strictEqual(
-      accepts({
-        ...kHeader,
-        action: "node-added",
-        node: { kind: "block", id: "b", parentId: null, name: "b" }
-      }),
-      false
-    );
+  test("takes track bindings with a path, to a named target or none", () => {
+    assertVerdicts(kParser, [kBinding], [
+      { ...kBinding, path: "" },
+      { ...kBinding, target: "" },
+      { ...kBinding, target: undefined },
+      { action: "animation-binding-cleared", id: "walk", path: "" },
+      { action: "animation-set-linked", link: { ...WALK, bindings: [{ path: "", target: null }] } }
+    ], kHeader);
   });
 
-  test("requires a valid UV layout on a block", () => {
-    const { uv: _uv, ...unmapped } = blockNode("node-1");
-    const added = {
-      ...kHeader,
-      action: "node-added",
-      node: blockNode("node-1")
-    };
-
-    assert.strictEqual(accepts(added), true);
-    assert.strictEqual(accepts({ ...added, node: unmapped }), false);
-    assert.strictEqual(
-      accepts({ ...added, node: { ...added.node, uv: { state: "stacked" } } }),
-      false
-    );
-  });
-
-  test("takes a null material id to clear a block's material but requires the field", () => {
-    const command = {
-      ...kHeader,
-      action: "node-material-changed",
-      id: "node-1"
-    };
-
-    assert.strictEqual(accepts({ ...command, materialId: null }), true);
-    assert.strictEqual(accepts(command), false);
-  });
-
-  test("rejects a material surface out of range or with a malformed color", () => {
-    const command = {
-      ...kHeader,
-      action: "material-changed",
-      id: "material-1"
-    };
-
-    assert.strictEqual(
-      accepts({ ...command, surface: MaterialSurface.create({ opacity: 1.5 }) }),
-      false
-    );
-    assert.strictEqual(
-      accepts({ ...command, surface: MaterialSurface.create({ color: "red" }) }),
-      false
-    );
+  test("takes a reference image within its limits, or null to remove it", () => {
+    assertVerdicts(kParser, [
+      { action: "reference-image-changed", image: null },
+      pictured({ height: 1, x: -200, opacity: 0.05 }),
+      pictured({ height: 400, y: 200, opacity: 1 })
+    ], [
+      { action: "reference-image-changed" },
+      pictured({ height: 0 }),
+      pictured({ height: 401 }),
+      pictured({ opacity: 0 }),
+      pictured({ opacity: 1.1 }),
+      pictured({ x: 1000 }),
+      pictured({ y: -201 })
+    ], kHeader);
   });
 });

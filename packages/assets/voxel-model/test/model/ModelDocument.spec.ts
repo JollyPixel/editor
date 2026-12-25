@@ -1,298 +1,276 @@
 // Import Node.js Dependencies
-import { describe, test } from "node:test";
+import {
+  describe,
+  test
+} from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
-  ModelDocument,
-  type ModelChange
-} from "#src/model/ModelDocument.ts";
-import {
   modelChangeLabel,
   removedModelNodes
 } from "#src/model/command/modelCommands.ts";
-import { BlockTransform } from "#src/model/nodes/BlockTransform.ts";
-import { BlockNet } from "#src/model/uv/BlockNet.ts";
 import { MaterialSurface } from "#src/model/materials/MaterialSurface.ts";
-import type { UVLayoutData } from "#src/model/types.ts";
+import {
+  ModelDocument,
+  type ModelChange
+} from "#src/model/ModelDocument.ts";
+import type { VoxelModelCommand } from "#src/model/types.ts";
+import { BlockNet } from "#src/model/uv/BlockNet.ts";
+import {
+  blockAdded,
+  blockNode,
+  createTree,
+  EMPTY_MODEL,
+  folderAdded,
+  folderNode,
+  material,
+  materialAdded,
+  materialFolderAdded,
+  REFERENCE_IMAGE,
+  TRANSFORM,
+  UV,
+  WALK
+} from "../helpers/commands.ts";
 
-// CONSTANTS
-const kUv: UVLayoutData = {
-  state: "stacked",
-  rect: { x: 0, y: 0, width: 16, height: 16 }
-};
-
-function recordChanges(
-  document: ModelDocument
-): ModelChange[] {
+function openModel(
+  ...commands: VoxelModelCommand[]
+) {
+  const document = new ModelDocument();
+  document.load(createTree(...commands).toJSON());
   const changes: ModelChange[] = [];
   document.on("change", (change) => changes.push(change));
 
-  return changes;
+  return { document, changes };
 }
 
 describe("ModelDocument", () => {
-  test("tags local block and folder edits with a local origin", () => {
-    const document = new ModelDocument();
-    const changes = recordChanges(document);
-
-    const folderId = document.addFolder({ name: "Limbs" });
-    const blockId = document.addBlock({ name: "Arm", parentId: folderId });
-    assert.ok(blockId !== null);
-    document.rename(blockId, "Leg");
-
-    assert.deepEqual(
-      changes.map((change) => [change.command.action, change.origin]),
-      [
-        ["node-added", "local"],
-        ["node-added", "local"],
-        ["node-renamed", "local"]
-      ]
+  test("each edit commits its command, labelled after what it touched", () => {
+    const { document, changes } = openModel(
+      blockAdded("Arm"),
+      folderAdded("Limbs"),
+      materialAdded("Iron"),
+      materialFolderAdded("Metals")
     );
-    assert.deepEqual(document.tree.nodes.get(blockId), {
-      kind: "block",
-      id: blockId,
-      parentId: folderId,
-      name: "Leg",
-      transform: BlockTransform.create(),
-      flipAxes: { x: false, y: false, z: false },
-      shape: { type: "box" },
-      uv: BlockNet.create()
+    const arm = { id: "Arm" };
+    const props = { id: "Props" };
+    const iron = { id: "Iron" };
+    const walk = { id: "walk", path: "Tail" };
+    const flipAxes = { x: true, y: false, z: false };
+    const transforms = [{ ...arm, transform: TRANSFORM }];
+    const plane = { type: "plane" } as const;
+    const { bindings: _bindings, ...reference } = WALK;
+    const cases: [edit: () => unknown, command: VoxelModelCommand, label: string][] = [
+      [
+        () => document.addBlock({ id: "Leg", name: "Leg", parentId: "Limbs", uv: UV, materialId: "Iron" }),
+        blockAdded("Leg", "Limbs", { materialId: "Iron" }),
+        "Add Leg"
+      ],
+      [
+        () => document.addFolder({ id: "Props", name: "Props", beforeId: "Arm" }),
+        { ...folderAdded("Props"), beforeId: "Arm" },
+        "Add Props"
+      ],
+      [
+        () => document.rename("Props", "Bits"),
+        { action: "node-renamed", ...props, name: "Bits" },
+        "Rename Props"
+      ],
+      [
+        () => document.lock("Props", true),
+        { action: "node-lock-changed", ...props, locked: true },
+        "Lock Bits"
+      ],
+      [
+        () => document.lock("Props", false),
+        { action: "node-lock-changed", ...props, locked: false },
+        "Unlock Bits"
+      ],
+      [
+        () => document.move("Arm", "Limbs", { transforms, beforeId: "Leg" }),
+        { action: "node-moved", ...arm, parentId: "Limbs", transforms, beforeId: "Leg" },
+        "Move Arm"
+      ],
+      [
+        () => document.move("Arm", null),
+        { action: "node-moved", ...arm, parentId: null, transforms: [] },
+        "Move Arm"
+      ],
+      [
+        () => document.transform("Arm", TRANSFORM, { flipAxes, uv: UV }),
+        { action: "node-transformed", ...arm, transform: TRANSFORM, flipAxes, uv: UV },
+        "Transform Arm"
+      ],
+      [
+        () => document.transform("Arm", TRANSFORM),
+        { action: "node-transformed", ...arm, transform: TRANSFORM },
+        "Transform Arm"
+      ],
+      [() => document.updateUv("Arm", UV), { action: "node-uv-changed", ...arm, uv: UV }, "Edit UVs of Arm"],
+      [
+        () => document.updateShape("Arm", plane, UV),
+        { action: "node-shape-changed", ...arm, shape: plane, uv: UV },
+        "Set shape of Arm"
+      ],
+      [
+        () => document.assignMaterial("Arm", "Iron"),
+        { action: "node-material-changed", ...arm, materialId: "Iron" },
+        "Set material of Arm"
+      ],
+      [() => document.remove("Arm"), { action: "node-removed", ...arm }, "Delete Arm"],
+      [
+        () => document.addMaterial({ id: "Gold", name: "Gold", parentId: "Metals" }),
+        materialAdded("Gold", "Metals"),
+        "Add material Gold"
+      ],
+      [
+        () => document.addMaterialFolder({ id: "Woods", name: "Woods", beforeId: "Iron" }),
+        { ...materialFolderAdded("Woods"), beforeId: "Iron" },
+        "Add folder Woods"
+      ],
+      [
+        () => document.moveMaterial("Iron", "Metals", "Gold"),
+        { action: "material-moved", ...iron, parentId: "Metals", beforeId: "Gold" },
+        "Move Iron"
+      ],
+      [
+        () => document.changeMaterial("Iron", { opacity: 0.5 }),
+        { action: "material-changed", ...iron, surface: { opacity: 0.5 } },
+        "Edit Iron"
+      ],
+      [
+        () => document.renameMaterial("Iron", "Steel"),
+        { action: "material-renamed", ...iron, name: "Steel" },
+        "Rename Iron"
+      ],
+      [() => document.removeMaterial("Iron"), { action: "material-removed", ...iron }, "Delete Steel"],
+      [
+        () => document.removeMaterial("Metals", { keepContents: true }),
+        { action: "material-removed", id: "Metals", keepContents: true },
+        "Delete Metals"
+      ],
+      [
+        () => document.linkAnimationSet(reference, { own: true }),
+        { action: "animation-set-linked", link: { ...WALK, own: true } },
+        "Link animation set"
+      ],
+      [
+        () => document.shareAnimationSet("walk"),
+        { action: "animation-set-owned", id: "walk", own: false },
+        "Share animations as a set"
+      ],
+      [
+        () => document.remapAnimationTrack("walk", "Tail", null),
+        { action: "animation-binding-changed", ...walk, target: null },
+        "Ignore Tail"
+      ],
+      [
+        () => document.remapAnimationTrack("walk", "Tail", "Leg"),
+        { action: "animation-binding-changed", ...walk, target: "Leg" },
+        "Rebind Tail"
+      ],
+      [
+        () => document.clearAnimationTrackRemap("walk", "Tail"),
+        { action: "animation-binding-cleared", ...walk },
+        "Reset Tail"
+      ],
+      [
+        () => document.unlinkAnimationSet("walk"),
+        { action: "animation-set-unlinked", id: "walk" },
+        "Unlink animation set"
+      ],
+      [
+        () => document.changeReferenceImage(REFERENCE_IMAGE),
+        { action: "reference-image-changed", image: REFERENCE_IMAGE },
+        "Change reference image"
+      ],
+      [
+        () => document.changeReferenceImage(null),
+        { action: "reference-image-changed", image: null },
+        "Remove reference image"
+      ]
+    ];
+
+    for (const [edit, command, label] of cases) {
+      assert.ok(edit(), label);
+      const [change, ...others] = changes.splice(0);
+      assert.deepEqual(change.command, command);
+      assert.equal(modelChangeLabel(change), label);
+      assert.equal(change.origin, "local");
+      assert.deepEqual(others, []);
+    }
+  });
+
+  test("gives new entries their own id and default content", () => {
+    const { document } = openModel();
+    const [first, second] = [0, 1].map(() => document.addMaterial({ name: "Glow" }));
+    const box = document.addBlock({ name: "Box" });
+    const floor = document.addBlock({ name: "Floor", shape: { type: "plane" } });
+    assert.ok(first && second && box && floor);
+
+    assert.notEqual(first, second);
+    assert.deepEqual(document.tree.toJSON(), {
+      ...EMPTY_MODEL,
+      nodes: [
+        blockNode(box, null, { name: "Box", uv: BlockNet.create() }),
+        blockNode(floor, null, {
+          name: "Floor",
+          shape: { type: "plane" },
+          uv: BlockNet.create(undefined, { type: "plane" })
+        })
+      ],
+      materials: [first, second].map((id) => {
+        return { ...material(id), name: "Glow", surface: MaterialSurface.create() };
+      })
     });
   });
 
-  test("refuses an edit its tree rejects, without a change", () => {
-    const document = new ModelDocument();
-    const changes = recordChanges(document);
+  test("refuses a local or remote edit its tree rejects, without a change", () => {
+    const { document, changes } = openModel(folderAdded("a"), folderAdded("b", "a"));
+    const before = document.tree.toJSON();
 
     assert.equal(document.addBlock({ name: "Arm", parentId: "missing" }), null);
+    assert.equal(document.addMaterial({ name: "Lost", parentId: "a" }), null);
     assert.equal(document.rename("missing", "x"), false);
-    assert.equal(document.remove("missing"), false);
-    assert.deepEqual(changes, []);
-  });
-
-  test("applies a remote command once, tagged remote", () => {
-    const document = new ModelDocument();
-    const changes = recordChanges(document);
-
-    document.applyRemote({
-      action: "node-added",
-      node: {
-        kind: "folder",
-        id: "f",
-        parentId: null,
-        name: "Limbs"
-      }
-    });
-
-    assert.equal(document.tree.nodes.has("f"), true);
-    assert.deepEqual(
-      changes.map((change) => change.origin),
-      ["remote"]
+    assert.equal(
+      document.applyRemote({ action: "node-moved", id: "a", parentId: "b", transforms: [] }),
+      false
     );
-  });
 
-  test("skips a remote command the local tree rejects", () => {
-    const document = new ModelDocument();
-    const a = document.addFolder({ id: "a", name: "A" });
-    const b = document.addFolder({ id: "b", name: "B" });
-    assert.ok(b !== null);
-    document.move(b, a);
-    const changes = recordChanges(document);
-
-    const applied = document.applyRemote({
-      action: "node-moved",
-      id: "a",
-      parentId: "b",
-      transforms: []
-    });
-
-    assert.equal(applied, false);
-    assert.equal(document.tree.nodes.get("a")?.parentId, null);
     assert.deepEqual(changes, []);
+    assert.deepEqual(document.tree.toJSON(), before);
   });
 
   test("reports every node a removal takes with it, and none for other changes", () => {
-    const document = new ModelDocument();
-    const folderId = document.addFolder({ name: "Limbs" });
-    const blockId = document.addBlock({ name: "Arm", parentId: folderId });
-    const changes = recordChanges(document);
+    const { document, changes } = openModel(folderAdded("limbs"), blockAdded("arm", "limbs"));
 
-    assert.ok(blockId !== null);
-    document.rename(blockId, "Leg");
-    assert.ok(folderId !== null);
-    document.remove(folderId);
+    document.rename("arm", "Leg");
+    document.applyRemote({ action: "node-removed", id: "limbs" });
 
+    assert.deepEqual(changes.map(({ origin }) => origin), ["local", "remote"]);
     assert.deepEqual(
-      changes.map((change) => removedModelNodes(change).map((node) => node.id)),
-      [[], [folderId, blockId]]
+      changes.map(removedModelNodes),
+      [[], [folderNode("limbs"), blockNode("arm", "limbs", { name: "Leg" })]]
     );
-    assert.equal(document.tree.nodes.size, 0);
-  });
-
-  test("names a change after the node or material it touched", () => {
-    const document = new ModelDocument();
-    const iron = document.addMaterial({ name: "Iron" });
-    assert.ok(iron !== null);
-    const arm = document.addBlock({ name: "Arm" });
-    assert.ok(arm !== null);
-    const changes = recordChanges(document);
-
-    document.addBlock({ name: "Leg" });
-    document.rename(arm, "Left Arm");
-    document.assignMaterial(arm, iron);
-    document.changeMaterial(iron, { opacity: 0.5 });
-    document.remove(arm);
-    document.removeMaterial(iron);
-
-    assert.deepEqual(changes.map(modelChangeLabel), [
-      "Add Leg",
-      "Rename Arm",
-      "Set material of Left Arm",
-      "Edit Iron",
-      "Delete Left Arm",
-      "Delete Iron"
-    ]);
   });
 
   test("loads a snapshot as one reset, with no change events", () => {
-    const document = new ModelDocument();
-    document.addBlock({ name: "Stale" });
-    const changes = recordChanges(document);
+    const { document, changes } = openModel(blockAdded("stale"));
     let resets = 0;
     document.on("reset", () => resets++);
 
-    document.load({
-      nodes: [
-        {
-          kind: "folder",
-          id: "f",
-          parentId: null,
-          name: "Limbs"
-        }
-      ],
-      materials: [],
-      animationSets: [],
-      referenceImage: null
-    });
+    document.load({ ...EMPTY_MODEL, nodes: [folderNode("f")] });
 
     assert.equal(resets, 1);
     assert.deepEqual(changes, []);
-    assert.deepEqual(
-      [...document.tree.nodes.values()].map((node) => node.id),
-      ["f"]
-    );
+    assert.deepEqual(document.tree.toJSON().nodes, [folderNode("f")]);
   });
 
-  test("adds a block with its UV layout in one command", () => {
-    const document = new ModelDocument();
-    const changes = recordChanges(document);
+  test("labels a peer keeping an animation set on the model", () => {
+    const { document, changes } = openModel({ action: "animation-set-linked", link: WALK });
 
-    const id = document.addBlock({ name: "Arm", uv: kUv });
+    document.applyRemote({ action: "animation-set-owned", id: "walk", own: true });
 
-    assert.equal(changes.length, 1);
-    assert.ok(id !== null);
-    assert.deepEqual(document.tree.nodes.block(id)?.uv, kUv);
-  });
-
-  test("changes the UV layout of a block only", () => {
-    const document = new ModelDocument();
-    const changes = recordChanges(document);
-    const blockId = document.addBlock({ name: "Arm" });
-    assert.ok(blockId !== null);
-    const folderId = document.addFolder({ name: "Limbs" });
-    assert.ok(folderId !== null);
-
-    assert.equal(document.updateUv(blockId, kUv), true);
-    assert.equal(document.updateUv(folderId, kUv), false);
-
-    assert.deepEqual(document.tree.nodes.block(blockId)?.uv, kUv);
-    assert.deepEqual(
-      changes.map((change) => change.command.action),
-      ["node-added", "node-added", "node-uv-changed"]
-    );
-  });
-
-  test("reshapes a block with its UV layout in one command", () => {
-    const document = new ModelDocument();
-    const blockId = document.addBlock({ name: "Floor", shape: { type: "plane" } });
-    assert.ok(blockId !== null);
-    const folderId = document.addFolder({ name: "Limbs" });
-    assert.ok(folderId !== null);
-    const planeUv = BlockNet.create(undefined, { type: "plane" });
-    const changes = recordChanges(document);
-
-    assert.deepEqual(document.tree.nodes.block(blockId)?.shape, { type: "plane" });
-    assert.deepEqual(document.tree.nodes.block(blockId)?.uv, planeUv);
-
-    assert.equal(document.updateShape(blockId, { type: "box" }, kUv), true);
-    assert.equal(document.updateShape(folderId, { type: "plane" }, planeUv), false);
-
-    const block = document.tree.nodes.block(blockId);
-    assert.ok(block);
-    assert.deepEqual(block.shape, { type: "box" });
-    assert.deepEqual(block.uv, kUv);
-    assert.deepEqual(changes.map((change) => change.command.action), ["node-shape-changed"]);
-  });
-
-  test("adds a material with the default surface and blocks pointing to it", () => {
-    const document = new ModelDocument();
-
-    const glass = document.addMaterial({ name: "Glass" });
-    assert.ok(glass !== null);
-    const plain = document.addBlock({ name: "Plain" });
-    assert.ok(plain !== null);
-    const window = document.addBlock({ name: "Window", materialId: glass });
-    assert.ok(window !== null);
-
-    assert.deepEqual(document.tree.materials.material(glass)?.surface, MaterialSurface.create());
-    assert.equal(document.tree.nodes.block(plain)?.materialId, undefined);
-    assert.equal(document.tree.nodes.block(window)?.materialId, glass);
-    assert.equal(document.addBlock({ name: "Ghost", materialId: "missing" }), null);
-  });
-
-  test("keeps a name another material already has, told apart by its id", () => {
-    const document = new ModelDocument();
-    const first = document.addMaterial({ name: "Glow" });
-    assert.ok(first !== null);
-    const second = document.addMaterial({
-      name: "Glow",
-      surface: MaterialSurface.create({ emissive: "#ff0000" })
-    });
-    assert.ok(second !== null);
-
-    assert.notEqual(first, second);
-    assert.deepEqual(
-      [...document.tree.materials.values()].map(({ name }) => name),
-      ["Glow", "Glow"]
-    );
-  });
-
-  test("sorts materials into folders, moves them and deletes a folder with its content", () => {
-    const document = new ModelDocument();
-    const metals = document.addMaterialFolder({ name: "Metals" });
-    assert.ok(metals !== null);
-    const glass = document.addMaterial({ name: "Glass" });
-    assert.ok(glass !== null);
-    const steel = document.addMaterial({ name: "Steel", parentId: metals });
-    assert.ok(steel !== null);
-    const gold = document.addMaterial({ name: "Gold", parentId: metals, beforeId: steel });
-    assert.ok(gold !== null);
-    const bolt = document.addBlock({ name: "Bolt", materialId: steel });
-    assert.ok(bolt !== null);
-
-    assert.equal(document.moveMaterial(glass, null, metals), true);
-    assert.equal(document.moveMaterial(metals, metals), false);
-    assert.equal(document.addMaterial({ name: "Lost", parentId: glass }), null);
-    assert.deepEqual(
-      [...document.tree.materials.values()].map(({ name }) => name),
-      ["Glass", "Metals", "Gold", "Steel"]
-    );
-
-    document.removeMaterial(metals);
-
-    assert.deepEqual([...document.tree.materials.values()].map(({ id }) => id), [glass]);
-    assert.equal(document.tree.materials.has(gold), false);
-    assert.equal(document.tree.nodes.block(bolt)?.materialId, undefined);
+    assert.deepEqual(changes.map(modelChangeLabel), ["Keep animations on this model"]);
   });
 });

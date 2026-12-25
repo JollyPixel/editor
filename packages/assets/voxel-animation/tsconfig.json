@@ -11,12 +11,6 @@
       "path": "../../asset-server"
     },
     {
-      "path": "../../asset-source"
-    },
-    {
-      "path": "../../event-store"
-    },
-    {
       "path": "../../network"
     },
     {

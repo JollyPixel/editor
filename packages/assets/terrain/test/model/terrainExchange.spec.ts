@@ -18,8 +18,7 @@ import {
 // Import Internal Dependencies
 import { stripPeers } from "../helpers/exchange.ts";
 import {
-  heights,
-  networkCommand
+  heights
 } from "../helpers/terrain.ts";
 
 // CONSTANTS
@@ -41,7 +40,7 @@ function flatGrid(
 
 describe("terrain heightmap import", () => {
   test("covers loaded, unloaded and new chunks, updates the overview, and undoes as one step", async(t) => {
-    const { server, route, document, history, read } = await stripPeers(t);
+    const { server, settle, document, history, read } = await stripPeers(t);
     const rect = new ChunkRect({ x: 11, z: 0, columns: 3, rows: 1 });
     const created = new ChunkCoord(13, 0);
     const samples = document.terrain.overview.samples(kFar);
@@ -52,7 +51,7 @@ describe("terrain heightmap import", () => {
     assert.equal(before.length, 2);
     const grid = flatGrid(rect, 1, 50);
     assert.equal(history.record("terrain", null, () => document.importHeights(grid, before)), true);
-    await route();
+    await settle();
 
     for (const coord of rect.coords()) {
       assert.equal(server.state.terrain.chunk(coord)?.height(3, 3), 50);
@@ -61,7 +60,7 @@ describe("terrain heightmap import", () => {
     assert.equal(document.terrain.has(kFar), false);
 
     assert.equal(history.undo("terrain"), true);
-    await route();
+    await settle();
 
     assert.equal(server.state.terrain.chunk(kFar)?.height(3, 3), kFar.x);
     assert.equal(server.state.terrain.chunk(new ChunkCoord(11, 0))?.height(3, 3), 11);
@@ -71,26 +70,23 @@ describe("terrain heightmap import", () => {
   });
 
   test("moves an unloaded chunk to the chosen tier, and undo brings back its heights and holes", async(t) => {
-    const { server, route, document, history, read } = await stripPeers(t);
+    const { server, send, settle, document, history, read } = await stripPeers(t);
     const holes = new Uint8Array(HOLE_BYTES);
     holes[0] = 1;
-    await server.receive("X", networkCommand(
-      {
-        action: "tier-changed",
-        x: kFar.x,
-        z: 0,
-        tier: 1,
-        heights: heights(kFar.x),
-        holes
-      },
-      { clientId: "X" }
-    ));
-    await route();
+    await send("X", {
+      action: "tier-changed",
+      x: kFar.x,
+      z: 0,
+      tier: 1,
+      heights: heights(kFar.x),
+      holes
+    });
+    await settle();
     const rect = new ChunkRect({ x: kFar.x, z: 0, columns: 1, rows: 1 });
 
     const before = await read(rect);
     history.record("terrain", null, () => document.importHeights(flatGrid(rect, 2, 8), before));
-    await route();
+    await settle();
 
     const refined = server.state.terrain.chunk(kFar);
     assert.ok(refined);
@@ -102,7 +98,7 @@ describe("terrain heightmap import", () => {
     assert.equal(samples[0], 8);
 
     assert.equal(history.undo("terrain"), true);
-    await route();
+    await settle();
 
     const restored = server.state.terrain.chunk(kFar);
     assert.ok(restored);
@@ -113,56 +109,53 @@ describe("terrain heightmap import", () => {
   });
 
   test("undoing a tier change on a loaded chunk restores the chunks imported beside it", async(t) => {
-    const { server, route, document, history, read } = await stripPeers(t);
+    const { server, send, settle, document, history, read } = await stripPeers(t);
     const beside = new ChunkCoord(2, 0);
     const refined = encodeHeightBytes(new Float32Array(ChunkGrid.at(2).sampleCount).fill(2));
-    await server.receive("X", networkCommand(
-      { action: "tier-changed", x: beside.x, z: 0, tier: 2, heights: refined },
-      { clientId: "X" }
-    ));
-    await route();
+    await send("X", { action: "tier-changed", x: beside.x, z: 0, tier: 2, heights: refined });
+    await settle();
     const rect = new ChunkRect({ x: 1, z: 0, columns: 2, rows: 1 });
 
     const before = await read(rect);
     history.record("terrain", null, () => document.importHeights(flatGrid(rect, 2, 50), before));
-    await route();
+    await settle();
     assert.equal(history.undo("terrain"), true);
-    await route();
+    await settle();
 
     assert.equal(server.state.terrain.chunk(new ChunkCoord(1, 0))?.tier, 1);
     assert.equal(server.state.terrain.chunk(beside)?.sample(100, 100), 2);
   });
 
   test("redo brings an import back on unloaded chunks and on a new one, and undoes again", async(t) => {
-    const { server, route, document, history, read } = await stripPeers(t);
+    const { server, settle, document, history, read } = await stripPeers(t);
     const rect = new ChunkRect({ x: 11, z: 0, columns: 3, rows: 1 });
     const created = new ChunkCoord(13, 0);
     const before = await read(rect);
     history.record("terrain", null, () => document.importHeights(flatGrid(rect, 1, 50), before));
-    await route();
+    await settle();
 
     history.undo("terrain");
-    await route();
+    await settle();
     assert.equal(history.redo("terrain"), true);
-    await route();
+    await settle();
     assert.equal(server.state.terrain.chunk(kFar)?.height(3, 3), 50);
     assert.equal(server.state.terrain.chunk(created)?.height(3, 3), 50);
 
     assert.equal(history.undo("terrain"), true);
-    await route();
+    await settle();
     assert.equal(server.state.terrain.chunk(kFar)?.height(3, 3), kFar.x);
     assert.equal(server.state.terrain.knows(created), false);
   });
 
   test("an import whose chunks changed since they were read writes nothing", async(t) => {
-    const { server, route, document, read } = await stripPeers(t);
+    const { server, send, settle, document, read } = await stripPeers(t);
     const rect = new ChunkRect({ x: 1, z: 0, columns: 2, rows: 1 });
     const before = await read(rect);
-    await server.receive("X", networkCommand({ action: "chunk-removed", x: 2, z: 0 }, { clientId: "X" }));
-    await route();
+    await send("X", { action: "chunk-removed", x: 2, z: 0 });
+    await settle();
 
     assert.equal(document.importHeights(flatGrid(rect, 1, 50), before), false);
-    await route();
+    await settle();
     assert.equal(server.state.terrain.chunk(new ChunkCoord(1, 0))?.height(3, 3), 1);
   });
 
@@ -181,7 +174,7 @@ describe("terrain heightmap import", () => {
   });
 
   test("a whole rectangle exported then imported keeps every height", async(t) => {
-    const { server, route, document, history, read } = await stripPeers(t);
+    const { server, settle, document, history, read } = await stripPeers(t);
     const rect = new ChunkRect({ x: 11, z: 0, columns: 2, rows: 1 });
     const before = await read(rect);
 
@@ -194,7 +187,7 @@ describe("terrain heightmap import", () => {
     assert.equal(grid.width, 128);
 
     history.record("terrain", null, () => document.importHeights(grid, before));
-    await route();
+    await settle();
 
     assert.equal(server.state.terrain.chunk(kFar)?.height(0, 0), 12);
     assert.equal(server.state.terrain.chunk(new ChunkCoord(11, 0))?.height(63, 63), 11);

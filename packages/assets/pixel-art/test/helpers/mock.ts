@@ -1,3 +1,6 @@
+// Import Node.js Dependencies
+import { mock } from "node:test";
+
 export interface RecordedCalls<TArgs extends unknown[]> {
   mock: {
     calls: readonly { arguments: TArgs; }[];
@@ -15,4 +18,12 @@ export function nextFrame(): Promise<void> {
   requestAnimationFrame(() => resolve());
 
   return promise;
+}
+
+export function mockGhostLayer<TState>() {
+  return {
+    set: mock.fn<(clientId: string, state: TState) => void>(),
+    remove: mock.fn<(clientId: string) => void>(),
+    clearAll: mock.fn<() => void>()
+  };
 }

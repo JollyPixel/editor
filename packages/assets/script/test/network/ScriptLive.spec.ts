@@ -7,60 +7,76 @@ import { roomBinding } from "@jolly-pixel/asset-server/testing";
 
 // Import Internal Dependencies
 import { scriptAssetKind } from "#src/asset/scriptAssetKind.ts";
-import type { ScriptText } from "#src/model/ScriptText.ts";
+import { ScriptText } from "#src/model/ScriptText.ts";
 import { TextEdit } from "#src/model/TextEdit.ts";
+import { ScriptLive } from "#src/network/ScriptLive.ts";
 import type { ScriptNetworkCommand } from "#src/network/types.ts";
 import { ScriptSession } from "../helpers/ScriptSession.ts";
 
 function insertion(
-  clientId: string,
   at: number,
-  insert: string
+  insert: string,
+  basis = 0
 ): ScriptNetworkCommand {
   return {
     action: "edited",
     changes: [{ at, insert }],
-    clientId,
+    clientId: "A",
     seq: 1,
     timestamp: 0,
-    basis: 0
+    basis
   };
 }
 
 function openLive(
-  state: ScriptText,
-  version: () => number
+  restored = 0,
+  capacity?: number
 ) {
-  const { commands, kind } = scriptAssetKind();
-  assert.ok(commands?.live);
+  let version = restored;
+  const state = new ScriptText("ab");
+  const live = new ScriptLive(
+    roomBinding({ kind: "script", state, version: () => version }),
+    { capacity }
+  );
 
-  return commands.live(roomBinding({
-    kind,
+  return {
+    live,
     state,
-    version
-  }));
+    changes: (command: ScriptNetworkCommand) => live.arbitrate(command)?.command.changes ?? null,
+    commit: (command: ScriptNetworkCommand) => live.arbitrate(command)?.commit?.(++version)
+  };
 }
 
 describe("script live arbitration", () => {
   test("refuses an edit based on the text from before a reload", () => {
-    const state = scriptAssetKind().create("a");
-    state.replace("ab");
-    let version = 0;
-    const live = openLive(state, () => version);
+    const { live, state, changes, commit } = openLive();
 
-    live.arbitrate(insertion("A", 0, "x"))?.commit?.(++version);
+    commit(insertion(0, "x"));
     state.replace("replaced");
-    live.reloaded?.();
+    live.reloaded();
 
-    assert.equal(live.arbitrate(insertion("B", 1, "y")), null);
+    assert.equal(changes(insertion(1, "y")), null);
+    assert.deepEqual(changes(insertion(1, "y", 1)), [{ at: 1, insert: "y" }]);
   });
 
-  test("refuses an edit inserting a carriage return", () => {
-    const state = scriptAssetKind().create("a");
-    const live = openLive(state, () => 0);
+  test("refuses an edit inserting a carriage return or outside the text", () => {
+    const { changes } = openLive();
 
-    assert.equal(live.arbitrate(insertion("A", 0, "x\r\n")), null);
-    assert.notEqual(live.arbitrate(insertion("A", 0, "x\n")), null);
+    assert.equal(changes(insertion(0, "x\r\n")), null);
+    assert.equal(changes(insertion(3, "x")), null);
+    assert.deepEqual(changes(insertion(0, "x\n")), [{ at: 0, insert: "x\n" }]);
+  });
+
+  test("rebases an edit onto the commits it missed, restored ones included, as far as it keeps them", () => {
+    const { live, changes, commit } = openLive(1, 2);
+    live.restore(insertion(0, "x"), 1);
+    assert.deepEqual(changes(insertion(1, "y")), [{ at: 2, insert: "y" }]);
+
+    commit(insertion(0, "x", 1));
+    commit(insertion(0, "x", 2));
+
+    assert.equal(changes(insertion(0, "y")), null);
+    assert.deepEqual(changes(insertion(0, "y", 1)), [{ at: 0, insert: "y" }]);
   });
 });
 
@@ -73,17 +89,18 @@ describe("script live format", () => {
       }
     });
     const alice = await session.join("A");
-    alice.script.document.edit(TextEdit.insertion(0, "x"));
-    await session.settle();
+    alice.document.edit(TextEdit.insertion(0, "x"));
+    await session.settleOn("xa\nb\n");
+    const { document } = await session.join("B");
 
-    const bob = await session.join("B");
-    const saved = await scriptAssetKind().serialize(session.server.state);
-
-    assert.deepEqual(bob.script.document.format.toJSON(), {
+    assert.deepEqual(document.format.toJSON(), {
       indentStyle: "tab",
       indentSize: 2,
       tabWidth: 2
     });
-    assert.equal(new TextDecoder().decode(saved), "xa\r\nb\r\n");
+    assert.equal(
+      new TextDecoder().decode(await scriptAssetKind().serialize(session.state)),
+      "xa\r\nb\r\n"
+    );
   });
 });

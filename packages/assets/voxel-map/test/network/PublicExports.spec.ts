@@ -1,43 +1,45 @@
 // Import Node.js Dependencies
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  describe,
-  test
-} from "node:test";
 
 // Import Internal Dependencies
 import * as root from "#src/index.ts";
 import * as client from "#src/network/client.ts";
 import * as server from "#src/network/server.ts";
 
-describe("public entry points", () => {
-  test("root exports persistence APIs of both kinds only", () => {
-    assert.strictEqual(typeof root.voxelMapAssetKind, "function");
-    assert.strictEqual(typeof root.VoxelMapState, "function");
-    assert.strictEqual(typeof root.blocksetAssetKind, "function");
-    assert.strictEqual(typeof root.BlocksetState, "function");
-    assert.strictEqual(typeof root.blocksetFileFromPng, "function");
-    assert.strictEqual(root.BLOCKSET_ASSET.kind, root.BLOCKSET_KIND);
-    assert.strictEqual("VoxelSyncClient" in root, false);
-    assert.strictEqual("BlocksetSyncClient" in root, false);
-  });
-
-  test("client exports browser synchronization and history of maps and blocksets", () => {
-    assert.strictEqual(typeof client.VoxelSyncClient, "function");
-    assert.strictEqual(typeof client.VoxelEdits, "function");
-    assert.strictEqual(typeof client.voxelHistoryRegistration, "function");
-    assert.strictEqual(typeof client.voxelMapDocumentKind, "function");
-    assert.strictEqual(typeof client.BlocksetSyncClient, "function");
-    assert.strictEqual(typeof client.SyncedBlockset, "function");
-    assert.strictEqual(typeof client.blocksetDocumentKind, "function");
-    assert.strictEqual(typeof client.createBlocksetAsset, "function");
-    assert.strictEqual(typeof client.blocksetAsset, "function");
-    assert.strictEqual(client.BLOCKSET_KIND, root.BLOCKSET_KIND);
-  });
-
-  test("server exports authoritative synchronization of both rooms", () => {
-    assert.strictEqual(typeof server.VOXEL_COMMAND_RULES, "object");
-    assert.strictEqual(typeof server.BLOCKSET_COMMAND_RULES, "object");
-    assert.strictEqual(typeof server.blocksetCommandProtocol, "object");
-  });
+test("each entry point exports its own API, and the root no browser sync", () => {
+  const entries: [entry: object, names: string[]][] = [
+    [
+      root,
+      [
+        "BLOCKSET_ASSET",
+        "blocksetAssetKind",
+        "blocksetFileFromPng",
+        "BlocksetState",
+        "voxelMapAssetKind",
+        "VoxelMapState"
+      ]
+    ],
+    [
+      client,
+      [
+        "BLOCKSET_KIND",
+        "blocksetAsset",
+        "blocksetDocumentKind",
+        "BlocksetSyncClient",
+        "createBlocksetAsset",
+        "SyncedBlockset",
+        "VoxelEdits",
+        "voxelHistoryRegistration",
+        "voxelMapDocumentKind",
+        "VoxelSyncClient"
+      ]
+    ],
+    [server, ["BLOCKSET_COMMAND_RULES", "blocksetCommandProtocol", "VOXEL_COMMAND_RULES"]]
+  ];
+  for (const [entry, names] of entries) {
+    assert.deepEqual(names.filter((name) => !(name in entry)), []);
+  }
+  assert.equal("VoxelSyncClient" in root, false);
+  assert.equal("BlocksetSyncClient" in root, false);
 });

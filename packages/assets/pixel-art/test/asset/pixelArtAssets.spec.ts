@@ -1,55 +1,35 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import type { CatalogCreateOptions } from "@jolly-pixel/asset-server/client";
 import {
   createPixelArtFile,
-  decodePixelArtFile
+  encodePixelArtFile
 } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
 import {
-  PIXEL_ART_KIND,
-  createPixelArtAsset
+  createPixelArtAsset,
+  PIXEL_ART_KIND
 } from "#src/network/client.ts";
 
-describe("createPixelArtAsset", () => {
-  test("creates an encoded pixel-art file with a suffixed path on conflict", async() => {
-    const calls: [string, Uint8Array, CatalogCreateOptions | undefined][] = [];
-    const catalog = {
-      async create(
-        path: string,
-        content: Uint8Array,
-        options?: CatalogCreateOptions
-      ) {
-        calls.push([path, content, options]);
+test("createPixelArtAsset creates an encoded file, suffixing its path on conflict", async() => {
+  const calls: [string, Uint8Array, CatalogCreateOptions | undefined][] = [];
+  const catalog = {
+    async create(
+      ...args: [string, Uint8Array, CatalogCreateOptions?]
+    ) {
+      calls.push([args[0], args[1], args[2]]);
 
-        return "asset-2";
-      }
-    };
-    const file = createPixelArtFile({
-      x: 2,
-      y: 3
-    });
+      return "asset-2";
+    }
+  };
+  const file = createPixelArtFile({ x: 2, y: 3 });
 
-    const assetId = await createPixelArtAsset(catalog, "art.pixelart", file);
-
-    assert.equal(assetId, "asset-2");
-    assert.equal(calls.length, 1);
-    const [path, content, options] = calls[0];
-    assert.equal(path, "art.pixelart");
-    assert.deepEqual(decodePixelArtFile(content).size, {
-      x: 2,
-      y: 3
-    });
-    assert.deepEqual(options, {
-      kind: PIXEL_ART_KIND,
-      onConflict: "suffix"
-    });
-  });
+  assert.equal(await createPixelArtAsset(catalog, "art.pixelart", file), "asset-2");
+  assert.deepEqual(calls, [
+    ["art.pixelart", encodePixelArtFile(file), { kind: PIXEL_ART_KIND, onConflict: "suffix" }]
+  ]);
 });

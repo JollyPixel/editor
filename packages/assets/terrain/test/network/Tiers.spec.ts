@@ -23,7 +23,6 @@ import {
 } from "../helpers/peers.ts";
 import {
   holeTile,
-  networkCommand,
   tileHeights
 } from "../helpers/terrain.ts";
 
@@ -45,56 +44,50 @@ function refineCommand(
 
 describe("terrain tiers", () => {
   test("a refinement reaches the room at x2 and undoes back to the x1 heights and holes", async() => {
-    const { history, document, server, route, sculpt } = await historySetup();
+    const { history, document, server, settle, sculpt } = await historySetup();
     sculpt(3);
     document.patch("holes", [{ tile: EDGE_TILE, holes: holeTile(true) }]);
-    await route();
+    await settle();
     const original = server.state.terrain.chunk(kChunk);
     assert.ok(original);
     const heights = original.copyHeights();
     const holes = original.holes.copy();
 
     history.record("terrain", null, () => document.changeTier(kChunk.x, kChunk.z, 2));
-    await route();
+    await settle();
     const refined = server.state.terrain.chunk(kChunk);
     assert.ok(refined);
     assert.equal(refined.tier, 2);
     assert.equal(refined.holes.isHole(1, 65), true);
-    assert.deepEqual(terrainSnapshot(document), terrainSnapshot(server.state));
 
     assert.equal(history.undo("terrain"), true);
-    await route();
+    await settle();
     const restored = server.state.terrain.chunk(kChunk);
     assert.ok(restored);
     assert.deepEqual([restored.tier, restored.copyHeights(), restored.holes.copy()], [1, heights, holes]);
-    assert.deepEqual(terrainSnapshot(document), terrainSnapshot(server.state));
   });
 
   test("a x1 sculpt crossing a peer's refinement settles on the x2 chunk without a snapshot", async() => {
-    const { server, document, sculpt, route } = await edgePeerSetup();
+    const { server, send, document, sculpt, settle } = await edgePeerSetup();
     let resets = 0;
     document.on("reset", () => resets++);
     sculpt(5);
-    await server.receive("A", networkCommand(refineCommand(server.state.terrain), { clientId: "A" }));
-    await route();
+    await send("A", refineCommand(server.state.terrain));
+    await settle();
 
     const chunk = document.terrain.chunk(kChunk);
     assert.ok(chunk);
     assert.equal(chunk.tier, 2);
-    assert.deepEqual(terrainSnapshot(document), terrainSnapshot(server.state));
     assert.equal(resets, 0);
   });
 
   test("undoing a refinement is skipped once a peer has sculpted the refined chunk", async() => {
-    const { history, document, server, route, skipped } = await historySetup();
+    const { history, document, send, settle, skipped } = await historySetup();
     history.record("terrain", null, () => document.changeTier(kChunk.x, kChunk.z, 2));
-    await route();
+    await settle();
     const patch = TILE_COMMANDS.heights.encode({ tile: kRefinedTile, heights: tileHeights(-2) });
-    await server.receive("A", networkCommand(
-      { action: "heights-patched", tiles: [patch] },
-      { clientId: "A", timestamp: Date.now() + 1000 }
-    ));
-    await route();
+    await send("A", { action: "heights-patched", tiles: [patch] }, { timestamp: Date.now() + 1000 });
+    await settle();
 
     const chunk = document.terrain.chunk(kChunk);
     assert.ok(chunk);
@@ -105,10 +98,10 @@ describe("terrain tiers", () => {
 
   test("a refined chunk's heights and holes round-trip through its parts in any order", async() => {
     const handler = terrainAssetKind();
-    const { server, document, route } = await edgePeerSetup();
+    const { server, document, settle } = await edgePeerSetup();
     document.patch("holes", [{ tile: EDGE_TILE, holes: holeTile(true) }]);
     document.changeTier(kChunk.x, kChunk.z, 4);
-    await route();
+    await settle();
 
     const manifest = await handler.serialize(server.state);
     assert.ok(handler.parts);

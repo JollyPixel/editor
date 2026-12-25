@@ -1,5 +1,8 @@
 // Import Node.js Dependencies
-import { describe, test } from "node:test";
+import {
+  describe,
+  test
+} from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
@@ -7,287 +10,189 @@ import { InvalidEntryError } from "@jolly-pixel/asset.common";
 
 // Import Internal Dependencies
 import { captureModelImage } from "#src/model/command/modelCommands.ts";
-import type { ModelImages } from "#src/model/command/modelImages.ts";
-import { ModelTree } from "#src/model/ModelTree.ts";
+import { restoreModelImages } from "#src/model/command/modelImages.ts";
 import type {
   VoxelModelCommand,
   VoxelModelSnapshot
 } from "#src/model/types.ts";
 import {
-  TRANSFORM,
   blockAdded,
   blockNode,
+  createTree,
+  EMPTY_MODEL,
   folderAdded,
   folderNode,
   material,
   materialAdded,
-  materialFolder,
-  materialFolderAdded
+  materialFolderAdded,
+  REFERENCE_IMAGE,
+  TRANSFORM,
+  WALK
 } from "../helpers/commands.ts";
 
-function createTree(
-  ...commands: VoxelModelCommand[]
-): ModelTree {
-  const tree = new ModelTree();
-  for (const command of commands) {
-    assert.equal(tree.accepts(command), true);
-    tree.apply(command);
-  }
-
-  return tree;
-}
-
 describe("ModelTree.load", () => {
-  test("loads a child listed before its parent", () => {
-    const tree = new ModelTree();
+  test("loads copies of a whole snapshot, a child listed before its parent included", () => {
+    const node = blockNode("arm", "body", { materialId: "glass" });
+    const referenceImage = { ...REFERENCE_IMAGE };
+    const snapshot: VoxelModelSnapshot = {
+      nodes: [node, blockNode("body")],
+      materials: [material("glass")],
+      animationSets: [WALK],
+      referenceImage
+    };
+    const tree = createTree(blockAdded("stale"));
 
-    tree.load({
-      nodes: [blockNode("arm", "body"), blockNode("body")],
-      materials: [],
-      animationSets: [],
-      referenceImage: null
+    tree.load(snapshot);
+    Object.assign(node, { name: "Changed" });
+    referenceImage.height = 1;
+
+    assert.deepEqual(tree.toJSON(), {
+      ...snapshot,
+      nodes: [blockNode("body"), blockNode("arm", "body", { materialId: "glass" })],
+      referenceImage: REFERENCE_IMAGE
     });
-
-    assert.equal(tree.nodes.get("arm")?.parentId, "body");
   });
 
-  test("rejects a repeated id, a missing parent or material and a cycle", () => {
-    const link = { id: "walk", kind: "voxelanimation", bindings: [] };
+  test("rejects a broken snapshot and keeps what it held", () => {
+    const own = { ...WALK, own: true };
     const cases: Partial<VoxelModelSnapshot>[] = [
       { nodes: [blockNode("a"), folderNode("a")] },
       { nodes: [blockNode("a", "ghost")] },
       { nodes: [folderNode("a", "b"), folderNode("b", "a")] },
       { nodes: [folderNode("a", "a")] },
-      { nodes: [{ ...blockNode("a"), materialId: "ghost" }], materials: [material("glass")] },
+      { nodes: [blockNode("a", null, { materialId: "ghost" })], materials: [material("glass")] },
+      { nodes: [blockNode("a", null, { materialId: "metals" })], materials: [folderNode("metals")] },
       { materials: [material("glass"), material("glass")] },
       { materials: [material("glass"), material("steel", "glass")] },
       { materials: [material("steel", "ghost")] },
-      { materials: [materialFolder("a", "b"), materialFolder("b", "a")] },
-      { nodes: [{ ...blockNode("a"), materialId: "metals" }], materials: [materialFolder("metals")] },
-      { animationSets: [link, link] },
+      { materials: [folderNode("a", "b"), folderNode("b", "a")] },
+      { animationSets: [WALK, WALK] },
+      { animationSets: [own, { ...own, id: "run" }] },
       {
-        animationSets: [{
-          ...link,
-          bindings: [{ path: "arm", target: null }, { path: "ARM", target: "Hand" }]
-        }]
+        animationSets: [
+          { ...WALK, bindings: [{ path: "arm", target: null }, { path: "ARM", target: "Hand" }] }
+        ]
       }
     ];
-
-    for (const snapshot of cases) {
-      assert.throws(
-        () => new ModelTree().load({
-          nodes: [],
-          materials: [],
-          animationSets: [],
-          referenceImage: null,
-          ...snapshot
-        }),
-        InvalidEntryError
-      );
-    }
-  });
-
-  test("keeps the current nodes and materials when a load is rejected", () => {
     const tree = createTree(materialAdded("glass"), blockAdded("body"));
+    const before = tree.toJSON();
 
-    assert.throws(() => tree.load({
-      nodes: [blockNode("a", "ghost")],
-      materials: [material("metal")],
-      animationSets: [],
-      referenceImage: null
-    }));
-
-    assert.ok(tree.nodes.has("body"));
-    assert.equal(tree.nodes.has("a"), false);
-    assert.ok(tree.materials.has("glass"));
-    assert.equal(tree.materials.has("metal"), false);
-  });
-});
-
-describe("captureEntryImages", () => {
-  test("returns the nodes a command changes, as they are before it", () => {
-    const tree = createTree(
-      folderAdded("f"),
-      blockAdded("a", "f"),
-      blockAdded("b")
-    );
-
-    assert.deepEqual(beforeImage(tree, blockAdded("c")).nodes, []);
-    assert.deepEqual(
-      beforeImage(tree, { action: "node-removed", id: "f" }).nodes.map((node) => node.id),
-      ["f", "a"]
-    );
-    assert.deepEqual(
-      beforeImage(tree, {
-        action: "node-moved",
-        id: "a",
-        parentId: null,
-        transforms: [{ id: "a", transform: TRANSFORM }, { id: "b", transform: TRANSFORM }]
-      }).nodes.map((node) => node.id),
-      ["a", "b"]
-    );
-    assert.deepEqual(
-      beforeImage(tree, { action: "node-renamed", id: "b", name: "B" }),
-      { nodes: [blockNode("b")], materials: [], animationSets: [] }
-    );
-    assert.deepEqual(
-      beforeImage(tree, { action: "node-renamed", id: "missing", name: "B" }).nodes,
-      []
-    );
-  });
-
-  test("returns the blocks a material removal clears", () => {
-    const tree = createTree(
-      materialFolderAdded("metals"),
-      materialAdded("iron", "metals"),
-      materialAdded("glass"),
-      { action: "node-added", node: { ...blockNode("a"), materialId: "iron" } },
-      { action: "node-added", node: { ...blockNode("b"), materialId: "glass" } }
-    );
-
-    assert.deepEqual(
-      beforeImage(tree, { action: "material-removed", id: "metals" }).nodes.map((node) => node.id),
-      ["a"]
-    );
-    assert.deepEqual(
-      beforeImage(tree, { action: "material-removed", id: "metals", keepContents: true }).nodes,
-      []
-    );
-    assert.deepEqual(
-      beforeImage(tree, { action: "material-renamed", id: "glass", name: "Glass" }).nodes,
-      []
-    );
-  });
-
-  test("returns the library entries a command changes, as they are before it", () => {
-    const tree = createTree(
-      materialFolderAdded("metals"),
-      materialAdded("iron", "metals"),
-      materialAdded("glass")
-    );
-    function readMaterials(
-      command: VoxelModelCommand
-    ): unknown {
-      return beforeImage(tree, command).materials;
+    for (const fields of cases) {
+      assert.throws(
+        () => tree.load({ ...EMPTY_MODEL, ...fields }),
+        InvalidEntryError,
+        JSON.stringify(fields)
+      );
+      assert.deepEqual(tree.toJSON(), before);
     }
-
-    assert.deepEqual(readMaterials(materialAdded("gold")), []);
-    assert.deepEqual(readMaterials(blockAdded("a")), []);
-    assert.deepEqual(
-      readMaterials({ action: "material-removed", id: "metals" }),
-      [materialFolder("metals"), material("iron", "metals")]
-    );
-    assert.deepEqual(
-      readMaterials({ action: "material-removed", id: "metals", keepContents: true }),
-      [materialFolder("metals"), material("iron", "metals")]
-    );
-    assert.deepEqual(
-      readMaterials({ action: "material-changed", id: "glass", surface: { opacity: 0.5 } }),
-      [material("glass")]
-    );
-    assert.deepEqual(
-      readMaterials({ action: "material-moved", id: "missing", parentId: null }),
-      []
-    );
   });
 });
 
-describe("ModelTree.placeable", () => {
-  test("keeps a beforeId the tree would accept and drops one it would refuse", () => {
-    const tree = createTree(
-      folderAdded("limbs"),
-      blockAdded("arm", "limbs"),
-      blockAdded("body"),
-      materialAdded("iron")
-    );
-
-    const leg = blockNode("leg", "limbs");
-    const kept: VoxelModelCommand = { action: "node-added", node: leg, beforeId: "arm" };
-    const stale: VoxelModelCommand = { action: "node-added", node: leg, beforeId: "body" };
-
-    assert.deepEqual(tree.placeable(kept), kept);
-    assert.deepEqual(tree.placeable(stale), { action: "node-added", node: leg });
-    assert.equal(tree.accepts(stale), false);
-    assert.equal(tree.accepts(tree.placeable(stale)), true);
-    const move: VoxelModelCommand = {
-      action: "node-moved",
-      id: "body",
-      parentId: "limbs",
-      transforms: [],
-      beforeId: "gone"
-    };
-    assert.deepEqual(
-      tree.placeable(move),
-      { action: "node-moved", id: "body", parentId: "limbs", transforms: [] }
-    );
-    assert.deepEqual(
-      tree.placeable({ action: "material-moved", id: "iron", parentId: null, beforeId: "iron" }),
-      { action: "material-moved", id: "iron", parentId: null }
-    );
+test("captureModelImage holds the entries a command changes, as they are before it", () => {
+  const tree = createTree(
+    materialFolderAdded("metals"),
+    materialAdded("iron", "metals"),
+    materialAdded("glass"),
+    folderAdded("f"),
+    blockAdded("a", "f", { materialId: "iron" }),
+    blockAdded("b", null, { materialId: "glass" }),
+    { action: "animation-set-linked", link: WALK }
+  );
+  const transforms = ["a", "b"].map((id) => {
+    return { id, transform: TRANSFORM };
   });
+  const cases: [command: VoxelModelCommand, nodes: string[], materials: string[], sets: string[]][] = [
+    [blockAdded("c"), [], [], []],
+    [{ action: "node-removed", id: "f" }, ["f", "a"], [], []],
+    [{ action: "node-moved", id: "a", parentId: null, transforms }, ["a", "b"], [], []],
+    [{ action: "node-renamed", id: "b", name: "B" }, ["b"], [], []],
+    [{ action: "node-renamed", id: "missing", name: "B" }, [], [], []],
+    [materialAdded("gold"), [], [], []],
+    [{ action: "material-removed", id: "metals" }, ["a"], ["metals", "iron"], []],
+    [{ action: "material-removed", id: "metals", keepContents: true }, [], ["metals", "iron"], []],
+    [{ action: "material-removed", id: "missing", keepContents: true }, [], [], []],
+    [{ action: "material-changed", id: "glass", surface: { opacity: 0.5 } }, [], ["glass"], []],
+    [{ action: "material-moved", id: "missing", parentId: null }, [], [], []],
+    [{ action: "animation-set-unlinked", id: "walk" }, [], [], ["walk"]],
+    [{ action: "animation-set-linked", link: { ...WALK, id: "run" } }, [], [], []]
+  ];
+
+  for (const [command, nodes, materials, sets] of cases) {
+    assert.deepEqual(captureModelImage(tree, command).before, {
+      nodes: nodes.map((id) => tree.nodes.get(id)),
+      materials: materials.map((id) => tree.materials.get(id)),
+      animationSets: sets.map((id) => tree.animationSets.get(id))
+    }, JSON.stringify(command));
+  }
+});
+
+test("restoreModelImages takes a tree back to before the first of several commands", () => {
+  const tree = createTree(blockAdded("arm"), { action: "reference-image-changed", image: REFERENCE_IMAGE });
+  const before = tree.toJSON();
+  const images = ([
+    { action: "node-renamed", id: "arm", name: "Left" },
+    { action: "reference-image-changed", image: null },
+    { action: "node-renamed", id: "arm", name: "Right" }
+  ] as const).map((command) => {
+    const image = captureModelImage(tree, command);
+    tree.apply(command);
+
+    return image;
+  });
+
+  assert.deepEqual(restoreModelImages(tree, images), before);
+  assert.deepEqual(restoreModelImages(tree, []), tree.toJSON());
+});
+
+test("ModelTree.placeable keeps a beforeId the tree would accept and drops one it would refuse", () => {
+  const tree = createTree(
+    folderAdded("limbs"),
+    blockAdded("arm", "limbs"),
+    blockAdded("body"),
+    materialAdded("iron")
+  );
+  const leg = blockAdded("leg", "limbs");
+  const move = { action: "node-moved", id: "body", parentId: "limbs", transforms: [] } as const;
+  const sort = { action: "material-moved", id: "iron", parentId: null } as const;
+
+  assert.deepEqual(tree.placeable({ ...leg, beforeId: "arm" }), { ...leg, beforeId: "arm" });
+  assert.deepEqual(tree.placeable({ ...leg, beforeId: "body" }), leg);
+  assert.deepEqual(tree.placeable({ ...move, transforms: [], beforeId: "gone" }), move);
+  assert.deepEqual(tree.placeable({ ...sort, beforeId: "iron" }), sort);
 });
 
 describe("ModelTree block names", () => {
-  function renamed(
-    id: string,
-    name: string
-  ): VoxelModelCommand {
-    return {
-      action: "node-renamed",
-      id,
-      name
-    };
-  }
-
   test("compares names among blocks sharing a block parent, through folders", () => {
-    const tree = createTree(
+    const { nodes } = createTree(
       blockAdded("body"),
       blockAdded("arm", "body"),
       folderAdded("limbs", "body"),
       blockAdded("leg", "limbs")
     );
-
-    assert.equal(tree.nodes.blockNamesUnder("body").has(" ARM "), true);
-    assert.equal(tree.nodes.blockNamesUnder("limbs").has("arm"), true);
-    assert.equal(tree.nodes.blockNamesUnder("body").has("leg"), true);
-    assert.equal(tree.nodes.blockNamesUnder(null).has("arm"), false);
-    assert.equal(tree.nodes.blockNamesUnder("arm").has("arm"), false);
-    assert.equal(tree.nodes.blockNamesUnder("body", "arm").has("arm"), false);
-    assert.equal(tree.nodes.blockNamesUnder("body").has("limbs"), false);
+    const cases: [parentId: string | null, name: string, taken: boolean][] = [
+      ["body", " ARM ", true],
+      ["limbs", "arm", true],
+      ["body", "leg", true],
+      ["body", "limbs", false],
+      ["arm", "arm", false],
+      [null, "arm", false]
+    ];
+    for (const [parentId, name, taken] of cases) {
+      assert.equal(nodes.blockNamesUnder(parentId).has(name), taken, `${name} under ${parentId}`);
+    }
+    assert.equal(nodes.blockNamesUnder("body", "arm").has("arm"), false);
   });
 
-  test("picks the first free numbered name among the siblings only", () => {
-    const tree = createTree(
+  test("reports every block whose name clashes with a sibling's", () => {
+    const { nodes } = createTree(
       blockAdded("body"),
-      blockAdded("a", "body"),
-      blockAdded("b", "body"),
-      renamed("a", "Block"),
-      renamed("b", "Block 2")
-    );
-
-    assert.equal(tree.nodes.blockNamesUnder("body").free("block"), "block 3");
-    assert.equal(tree.nodes.blockNamesUnder(null).free("Block"), "Block");
-  });
-
-  test("accepts clashing names and reports every block involved", () => {
-    const tree = createTree(
-      blockAdded("body"),
-      blockAdded("a", "body"),
+      blockAdded("a", "body", { name: "arm" }),
       folderAdded("limbs", "body"),
-      blockAdded("b", "limbs"),
+      blockAdded("b", "limbs", { name: "Arm" }),
       blockAdded("c", "body"),
-      blockAdded("d"),
-      renamed("a", "arm"),
-      renamed("b", "Arm"),
-      renamed("d", "arm")
+      blockAdded("d", null, { name: "arm" })
     );
 
-    assert.deepEqual(tree.nodes.blockNameClashes(), new Set(["a", "b"]));
+    assert.deepEqual(nodes.blockNameClashes(), new Set(["a", "b"]));
   });
 });
-
-function beforeImage(
-  ...args: Parameters<typeof captureModelImage>
-): ModelImages {
-  return captureModelImage(...args).before;
-}

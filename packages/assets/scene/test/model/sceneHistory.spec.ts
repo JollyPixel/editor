@@ -8,204 +8,148 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   ComponentChange,
-  OverrideChange,
-  SceneDocument,
-  SceneTransform,
+  TemplateReference,
+  type SceneDocument,
   type SceneImage
 } from "#src/index.ts";
-import { component } from "../helpers/scene.ts";
+import type { SceneCommand } from "#src/model/types.ts";
 import {
+  actor,
+  added,
+  at,
+  component,
+  DUSK,
   HISTORY_SCOPE,
-  historyScene
-} from "../helpers/sceneHistory.ts";
+  historyScene,
+  LIBRARY
+} from "../helpers/scene.ts";
+
+type Edit = (document: SceneDocument) => unknown;
+type PeerCase = [
+  name: string,
+  edit: Edit,
+  peer: SceneCommand,
+  undone: boolean,
+  read: Edit,
+  expected: unknown
+];
+
+function intensity(
+  id: string,
+  value: number
+): Edit {
+  return (document) => document.changeComponent(id, new ComponentChange({ data: { intensity: value } }));
+}
+
+function addLamp(
+  document: SceneDocument
+): unknown {
+  return document.addActor({ id: "N", name: "N", components: [component("n1", { intensity: 1 })] });
+}
 
 describe("scene history", () => {
-  const edits: [string, (document: SceneDocument) => unknown][] = [
-    ["adding an actor", (document) => document.addActor({
-      id: "D",
-      name: "D",
-      parentId: "A",
-      beforeId: "B",
-      components: [component("d1")]
-    })],
-    ["removing an actor with children", (document) => document.remove("A")],
-    ["moving an actor", (document) => document.move("C", { parentId: "A" }, {
-      transform: SceneTransform.create({ position: { x: 1, y: 2, z: 3 } }),
-      beforeId: "B"
-    })],
-    ["moving an actor onto an anchor", (document) => document.move("C", {
-      parentId: "A",
-      anchor: { component: "mesh", key: "object:spawn" }
-    }, {
-      transform: SceneTransform.create()
-    })],
-    ["renaming an actor", (document) => document.rename("B", "Bee")],
-    ["hiding an actor", (document) => document.changeVisibility("B", false)],
-    ["putting an actor on other layers", (document) => document.changeLayers("B", 0b1010)],
-    ["transforming an actor", (document) => document.transform("C", {
-      rotation: { x: 0, y: 90, z: 0 }
-    })],
-    ["adding a component", (document) => document.addComponent("B", {
-      id: "c2",
-      type: "Mesh"
-    })],
-    ["removing a component", (document) => document.removeComponent("light")],
-    ["reordering a component", (document) => document.moveComponent("mesh", "light")],
-    ["changing and unsetting component fields", (document) => document.changeComponent(
-      "light",
-      new ComponentChange({
-        data: { intensity: 3, range: 5 },
-        unset: ["color"]
-      })
-    )],
-    ["filling an asset slot", (document) => document.changeComponentAssets("light", {
-      cookie: { id: "texture-1", kind: "pixelart" }
-    })],
-    ["binding a component", (document) => document.changeComponentBindings("light", {
-      banks: { component: "mesh", output: "slice" }
-    })],
-    ["overriding a binding", (document) => document.override(
-      OverrideChange.component({
-        id: "P",
-        path: "water",
-        set: { bindings: { banks: { component: "mesh", output: "slice" } } }
-      })
-    )],
-    ["connecting a signal", (document) => document.connect("light", {
-      signal: "toggled",
-      target: "mesh",
-      method: "show",
-      once: true
-    })],
-    ["changing the environment", (document) => document.changeEnvironment({
-      id: "dusk",
-      kind: "environment"
-    })],
-    ["overriding and unsetting fields of an inner actor", (document) => document.override(
-      OverrideChange.actor({
-        id: "P",
-        path: "door",
-        set: { transform: { position: { x: 1, y: 0, z: 0 } } },
-        unset: ["name"]
-      })
-    )],
-    ["overriding a component inside a nested instance", (document) => document.override(
-      OverrideChange.component({
-        id: "P",
-        path: "room/lamp",
-        set: {
-          data: { intensity: 2 },
-          assets: { cookie: { id: "texture-1", kind: "pixelart" } }
-        }
-      })
-    )],
-    ["removing a prefab instance with overrides", (document) => document.remove("P")],
-    ["adding a folder", (document) => document.addFolder({ id: "N", name: "N", parentId: "A" })],
-    ["moving a folder with its actors", (document) => document.moveFolder("F", "A")],
-    ["moving a folder and rebasing its actors", (document) => document.moveFolder("F", "A", {
-      transforms: [{
-        id: "G",
-        transform: SceneTransform.create({ position: { x: 4, y: 0, z: 0 } })
-      }]
-    })],
-    ["hiding a folder", (document) => document.changeVisibility("F", false)],
-    ["removing a folder with its actors", (document) => document.remove("F")]
-  ];
+  test("undoes what a peer left alone, and refuses what a peer changed since", () => {
+    const door = { action: "actor-overridden", id: "P", path: "door" } as const;
+    const cases: PeerCase[] = [
+      [
+        "an actor whose component a peer edited",
+        addLamp,
+        { action: "component-changed", id: "n1", data: { intensity: 4 } },
+        false,
+        ({ tree }) => tree.has("N"),
+        true
+      ],
+      [
+        "an actor a peer put a node under, at any depth",
+        (document) => document.addSubtree([actor("N"), actor("M", { parentId: "N" })]),
+        added(actor("L", { parentId: "M" })),
+        false,
+        ({ tree }) => tree.has("N"),
+        true
+      ],
+      [
+        "one component field, a peer editing another",
+        intensity("light", 3),
+        { action: "component-changed", id: "light", data: { color: "#ff0000" } },
+        true,
+        ({ tree }) => tree.component("light")?.data,
+        { intensity: 1, color: "#ff0000" }
+      ],
+      [
+        "one override field, a peer overriding another",
+        (document) => document.changeVisibility("P/door", false),
+        { ...door, set: { name: "Peer door" } },
+        true,
+        ({ tree }) => tree.actor("P")?.overrides?.actors?.door,
+        { name: "Peer door" }
+      ],
+      [
+        "an override a peer rewrote",
+        (document) => document.rename("P/door", "Mine"),
+        { ...door, set: { name: "Theirs" } },
+        false,
+        ({ tree }) => tree.actor("P")?.overrides?.actors?.door,
+        { name: "Theirs" }
+      ]
+    ];
 
-  for (const [name, edit] of edits) {
-    test(`undo and redo of ${name} restore each side`, () => {
+    for (const [name, edit, peer, undone, read, expected] of cases) {
       const { document, history } = historyScene();
-      const before = document.tree.toJSON();
+      history.record(HISTORY_SCOPE, null, () => edit(document));
 
-      history.record(HISTORY_SCOPE, null, () => assert.ok(edit(document)));
-      const after = document.tree.toJSON();
+      assert.ok(document.applyRemote(peer, "peer"), name);
 
-      assert.ok(history.undo(HISTORY_SCOPE));
-      assert.deepEqual(document.tree.toJSON(), before);
-      assert.ok(history.redo(HISTORY_SCOPE));
-      assert.deepEqual(document.tree.toJSON(), after);
-    });
-  }
-
-  test("undo of a disconnect puts the connection back in its place, even with its target removed", () => {
-    const { document, history } = historyScene();
-    document.connect("light", { id: "c1", signal: "toggled", target: "mesh", method: "show" });
-    document.connect("light", { id: "c2", signal: "toggled", target: "mesh", method: "hide" });
-    document.removeComponent("mesh");
-    const before = document.tree.toJSON();
-
-    history.record(HISTORY_SCOPE, null, () => assert.ok(document.disconnect("light", "c1")));
-
-    assert.ok(history.undo(HISTORY_SCOPE));
-    assert.deepEqual(document.tree.toJSON(), before);
+      assert.equal(history.undo(HISTORY_SCOPE), undone, name);
+      assert.deepEqual(read(document), expected, name);
+    }
   });
 
-  test("rewinds pending edits to the actors they found", () => {
-    const { document } = historyScene();
-    const before = document.tree.toJSON();
-    const images: SceneImage[] = [];
-    document.on("change", (change) => images.push(change.image));
+  test("redoes the edits of a node or component after redoing its creation", () => {
+    const creations: Edit[][] = [
+      [addLamp, (document) => document.rename("N", "Dee"), intensity("n1", 4)],
+      [(document) => document.addComponent("B", { id: "n1", type: "Light" }), intensity("n1", 4)]
+    ];
 
-    assert.ok(document.rename("B", "Bee"));
-    assert.ok(document.transform("B", { position: { x: 1, y: 2, z: 3 } }));
-    document.revert(images);
-
-    assert.deepEqual(document.tree.toJSON(), before);
-  });
-
-  test("undo of a move off an anchor puts the actor back on it", () => {
-    const { document, history } = historyScene();
-    const anchor = { component: "mesh", key: "object:spawn" };
-    document.move("B", { parentId: "A", anchor }, { transform: SceneTransform.create() });
-
-    history.record(HISTORY_SCOPE, null, () => document.move("B", { parentId: "A" }, {
-      transform: SceneTransform.create()
-    }));
-    assert.ok(history.undo(HISTORY_SCOPE));
-
-    assert.deepEqual(document.tree.actor("B")?.anchor, anchor);
-  });
-
-  const creations: [string, ((document: SceneDocument) => unknown)[]][] = [
-    ["an added actor", [
-      (document) => document.addActor({
-        id: "D",
-        name: "D",
-        components: [component("d1", { intensity: 1 })]
-      }),
-      (document) => document.rename("D", "Dee"),
-      (document) => document.changeComponent("d1", new ComponentChange({
-        data: { intensity: 4 }
-      }))
-    ]],
-    ["an added component", [
-      (document) => document.addComponent("B", {
-        id: "c2",
-        type: "Light",
-        data: { intensity: 1 }
-      }),
-      (document) => document.changeComponent("c2", new ComponentChange({
-        data: { intensity: 4 }
-      }))
-    ]]
-  ];
-
-  for (const [name, steps] of creations) {
-    test(`redoes edits of ${name} after redoing its creation`, () => {
+    for (const steps of creations) {
       const { document, history } = historyScene();
       for (const step of steps) {
         history.record(HISTORY_SCOPE, null, () => assert.ok(step(document)));
       }
       const after = document.tree.toJSON();
 
-      for (const _ of steps) {
-        assert.ok(history.undo(HISTORY_SCOPE));
-      }
-      for (const _ of steps) {
-        assert.ok(history.redo(HISTORY_SCOPE));
-      }
+      assert.ok(steps.every(() => history.undo(HISTORY_SCOPE)));
+      assert.ok(steps.every(() => history.redo(HISTORY_SCOPE)));
 
       assert.deepEqual(document.tree.toJSON(), after);
-    });
-  }
+    }
+  });
+
+  test("rewinds pending edits to the scene they found", () => {
+    const { document } = historyScene();
+    const before = document.tree.toJSON();
+    const images: SceneImage[] = [];
+    document.on("change", ({ image }) => images.push(image));
+
+    document.rename("B", "Bee");
+    document.rename("B", "Bea");
+    document.move("C", { parentId: "A" }, { transform: at(1), beforeId: "B" });
+    document.remove("H");
+    document.addFolder({ name: "New" });
+    document.changeEnvironment(DUSK);
+    assert.equal(images.length, 6);
+    document.revert(images);
+
+    assert.deepEqual(document.tree.toJSON(), before);
+  });
+});
+
+test("TemplateReference tells templates of this scene from those of another", () => {
+  const own = new TemplateReference("a#b");
+  const shared = TemplateReference.from({ id: "rock", scene: LIBRARY });
+
+  assert.deepEqual([own.local, own.key, own.toJSON()], [true, "a%23b", { id: "a#b" }]);
+  assert.deepEqual([shared.local, shared.key], [false, "library#rock"]);
+  assert.deepEqual(shared.toJSON(), { id: "rock", scene: LIBRARY });
+  assert.deepEqual([shared.matches({ id: "rock" }), shared.matches(shared.toJSON())], [false, true]);
+  assert.equal(own.matches(undefined), false);
 });

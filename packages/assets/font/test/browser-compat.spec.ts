@@ -1,49 +1,22 @@
 // Import Node.js Dependencies
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import {
-  describe,
-  test
-} from "node:test";
 
 // Import Third-party Dependencies
-import { build } from "rolldown";
+import { browserBundleInputs } from "@jolly-pixel/asset.common/testing";
 
 // CONSTANTS
-const kEntryPoint = path.join(
-  import.meta.dirname,
-  "..",
-  "src",
-  "network",
-  "client.ts"
-);
+const kSourceDir = path.join(import.meta.dirname, "../src");
+const kServerInput = /asset-server|event-store|opentype/;
 
-describe("font client browser compatibility", () => {
-  test("bundles the client entry without server packages or the font parser", async() => {
-    const { output } = await build({
-      input: kEntryPoint,
-      platform: "browser",
-      write: false,
-      onLog(
-        _level,
-        log,
-        handler
-      ) {
-        if (log.code === "UNRESOLVED_IMPORT") {
-          handler("error", log);
-        }
-      }
-    });
-
-    assert.deepEqual(
-      output
-        .flatMap((file) => (file.type === "chunk" ? file.moduleIds : []))
-        .filter((moduleId) => (
-          moduleId.includes("asset-server") ||
-          moduleId.includes("event-store") ||
-          moduleId.includes("opentype")
-        )),
-      []
-    );
-  });
+test("the client entry bundles for browsers without server packages or the font parser", async() => {
+  assert.deepEqual(
+    await browserBundleInputs(path.join(kSourceDir, "network/client.ts"), kServerInput),
+    []
+  );
+  assert.notDeepEqual(
+    await browserBundleInputs(path.join(kSourceDir, "index.ts"), kServerInput),
+    []
+  );
 });

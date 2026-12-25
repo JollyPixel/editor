@@ -6,71 +6,52 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import { assertVerdicts } from "@jolly-pixel/asset.common/testing";
 import {
   MessageParser,
   SchemaParser
 } from "@jolly-pixel/network";
+import { NormalMapConfig } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
 import {
+  isPixelCommand,
+  isPixelCommandAction,
+  PIXEL_COMMAND_ACTIONS,
   pixelCommandProtocol,
-  pixelSnapshotSchema
-} from "#src/network/protocol/PixelCommand.schema.ts";
+  pixelEditCommandSchema,
+  pixelSnapshotSchema,
+  uvLayoutSchema
+} from "#src/network/server.ts";
 import {
-  command,
-  gray
+  gray,
+  RED
 } from "../../fixtures/commands.ts";
 
 // CONSTANTS
-const kStroke = command("stroke", {
-  color: gray(1),
-  positions: [{ x: 0, y: 0 }]
-});
-const kTile = { x: 0, y: 0, width: 16, height: 16 };
+const kParser = new MessageParser(pixelCommandProtocol);
 const kHeader = { clientId: "peer", seq: 0, timestamp: 1 };
+const kTile = { x: 0, y: 0, width: 16, height: 16 };
+const kStroke = { color: gray(1), positions: [{ x: 0, y: 0 }] };
+const kStacked = { id: "block-1", color: "#fff", state: "stacked", rect: kTile };
+const kCaps = { id: "caps", name: "Caps", rows: [[["top", "bottom"], ["front", "back"]]] };
+const kSettings = NormalMapConfig.create().toJSON().defaults;
+const kTriangle = { shape: "triangle", corner: "top-left", rect: kTile };
+const kHalf = { x: 0, y: 0, width: 0.5, height: 1 };
 
-function accepts(
-  payload: unknown
-): boolean {
-  return new MessageParser(pixelCommandProtocol).parse(payload).ok;
-}
-
-function regionCreated(
+function created(
   faces: unknown,
-  activeFaces?: unknown
-): unknown {
-  return {
-    ...kHeader,
-    action: "uv-region-created",
-    metadata: {
-      region: {
-        id: "block-1",
-        color: "#fff",
-        state: "free",
-        faces,
-        ...(activeFaces === undefined ? {} : { activeFaces })
-      }
-    }
-  };
-}
-
-function regionMoved(
-  face: string | null
-): unknown {
-  return {
-    ...kHeader,
-    action: "uv-region-moved",
-    metadata: {
-      id: "block-1",
-      face,
-      rect: kTile
-    }
-  };
+  extra: object = {}
+): [string, unknown] {
+  return [
+    "uv-region-created",
+    { region: { id: "block-1", color: "#fff", state: "free", faces, ...extra } }
+  ];
 }
 
 function compound(
-  parts: unknown[]
-): unknown {
+  ...parts: unknown[]
+): object {
   return {
     shape: "compound",
     rect: kTile,
@@ -78,218 +59,161 @@ function compound(
   };
 }
 
+function commands(
+  entries: readonly [action: string, metadata: unknown][]
+): object[] {
+  return entries.map(([action, metadata]) => {
+    return { action, metadata };
+  });
+}
+
 describe("pixelCommandProtocol", () => {
-  test("rejects an invalid header", () => {
-    assert.strictEqual(accepts({ ...kStroke, timestamp: Number.NaN }), false);
-    assert.strictEqual(accepts({ ...kStroke, seq: -1 }), false);
-    assert.strictEqual(accepts({ ...kStroke, clientId: 42 }), false);
-    assert.strictEqual(accepts({ unexpected: true }), false);
+  const accepted: [action: string, metadata: unknown][] = [
+    ["stroke", kStroke],
+    ["stroke", { color: gray(1), xy: [0, 0] }],
+    ["select-edit", { positions: kStroke.positions, colors: [gray(1)] }],
+    ["select-edit", { xy: [0, 0], rgba: [1, 1, 1, 255] }],
+    ["global-fill", { fromColor: gray(1), toColor: gray(2) }],
+    ["resized", { size: { x: 1, y: 4 } }],
+    ["texture-replaced", { size: { x: 1, y: 1 }, pixels: new Uint8Array(4) }],
+    ["uv-region-created", { region: { ...kStacked, name: "Block" } }],
+    created({ right: kTile, "top.1": kTile }, { activeFaces: ["right", "top.1"] }),
+    created({ right: compound(kHalf, { ...kTriangle, rect: { ...kHalf, x: 0.5 } }) }),
+    ["uv-region-deleted", { id: "block-1" }],
+    ["uv-region-moved", { id: "block-1", face: "top.1", rect: kTile }],
+    ["uv-region-moved", { id: "block-1", face: null, rect: kTile }],
+    ["uv-region-state-changed", { region: kStacked }],
+    ["uv-region-rotated", { id: "block-1", face: "top", geometry: { ...kTile, rotation: 1 } }],
+    ["uv-region-rotated", { id: "block-1", face: "left", geometry: { ...kTriangle, rotation: 3 } }],
+    [
+      "uv-region-rotated",
+      { id: "block-1", face: null, region: { ...kStacked, rect: { ...kTile, rotation: 2 } } }
+    ],
+    ["uv-region-mirrored", { id: "block-1", face: "top", geometry: { ...kTile, mirrored: true } }],
+    ["uv-net-saved", { net: kCaps }],
+    ["uv-net-saved", { net: { ...kCaps, rows: [[null, ["top"]]] } }],
+    ["uv-net-deleted", { id: "caps" }],
+    ["uv-net-default-changed", { id: null }],
+    ["palette-color-changed", { index: 255, color: RED }],
+    ["palette-replaced", { colors: Array.from({ length: 256 }, () => RED) }],
+    ["normal-map-toggled", { config: { defaults: kSettings, zones: [] } }],
+    ["normal-map-toggled", { config: null }],
+    ["normal-map-defaults-patched", { patch: { strength: 4, levels: 3 } }],
+    ["normal-map-zone-set", { zone: { regionId: "a", settings: { invert: true } }, index: 0 }],
+    ["normal-map-zone-set", { zone: { regionId: "a", settings: "off" }, index: 0 }],
+    ["normal-map-zone-deleted", { regionId: "a" }]
+  ];
+  const rejected: [action: string, metadata: unknown][] = [
+    ["unknown", kStroke],
+    ["stroke", { ...kStroke, positions: [{ x: 0.5, y: 0 }] }],
+    ["stroke", { color: gray(1), xy: [0.5, 0] }],
+    ["resized", { size: { x: 0, y: 4 } }],
+    ["texture-replaced", { size: { x: 1, y: 1 }, pixels: "AAAA" }],
+    ["uv-region-created", { region: { state: "stacked", rect: kTile } }],
+    ["uv-region-created", { region: { ...kStacked, id: "" } }],
+    created({}),
+    created({ top: { ...kTile, width: 0 } }),
+    created({ top: { ...kTile, rotation: 0.5 } }),
+    created({ top: kTile }, { activeFaces: [] }),
+    created({ top: { ...kTriangle, corner: "top" } }),
+    created({ right: compound() }),
+    created({ right: compound({ ...kHalf, width: 1.5 }) }),
+    created({ right: compound({ ...kHalf, x: -0.5 }) }),
+    ["uv-region-moved", { id: "block-1", face: "", rect: kTile }],
+    ["uv-region-rotated", { id: "block-1", face: "top", geometry: { ...kTile, rotation: 4 } }],
+    ["uv-region-rotated", { id: "block-1", face: null, geometry: kTile }],
+    ["uv-net-saved", { net: { ...kCaps, id: "" } }],
+    ["uv-net-saved", { net: { ...kCaps, rows: [["top"]] } }],
+    ["uv-net-saved", { net: { ...kCaps, rows: [[[""]]] } }],
+    ["uv-net-deleted", { id: "" }],
+    ...[-1, 256, 0.5].flatMap((value): [string, unknown][] => [
+      ["palette-color-changed", { index: value, color: RED }],
+      ["palette-color-changed", { index: 0, color: { ...RED, a: value } }]
+    ]),
+    ["palette-color-changed", { index: 0, color: { ...RED, extra: 1 } }],
+    ["palette-replaced", { colors: [] }],
+    ["palette-replaced", { colors: Array.from({ length: 257 }, () => RED) }],
+    ["normal-map-defaults-patched", { patch: { levels: 4 } }],
+    ["normal-map-defaults-patched", { patch: { levels: 1 } }],
+    ["normal-map-defaults-patched", { patch: { strength: -1 } }],
+    ["normal-map-defaults-patched", { patch: { bevel: { ...kSettings.bevel, width: 0 } } }],
+    ["normal-map-zone-set", { zone: { regionId: "", settings: "off" }, index: 0 }],
+    ["normal-map-zone-set", { zone: { regionId: "a", settings: "off" } }],
+    ["normal-map-zone-set", { zone: { regionId: "a", settings: "off" }, index: -1 }],
+    ["normal-map-zone-deleted", { regionId: "" }]
+  ];
+
+  test("accepts every action, in each of its forms", () => {
+    assertVerdicts(kParser, commands(accepted), [], kHeader);
+    assert.deepEqual(new Set(accepted.map(([action]) => action)), new Set(PIXEL_COMMAND_ACTIONS));
   });
 
-  test("exposes command actions for rights lookup", () => {
-    const parser = new MessageParser(pixelCommandProtocol);
-    const parsed = parser.parse(kStroke);
-
-    assert.ok(pixelCommandProtocol.events.includes("stroke"));
-    assert.strictEqual(parsed.ok, true);
-    assert.strictEqual(parsed.val.event, "stroke");
+  test("rejects invalid metadata", () => {
+    assertVerdicts(kParser, [], commands(rejected), kHeader);
   });
 
-  test("rejects a stroke with a fractional position", () => {
-    assert.strictEqual(accepts(command("stroke", {
-      color: gray(1),
-      positions: [{ x: 0.5, y: 0 }]
-    })), false);
+  test("rejects an invalid header and names the event of a valid command", () => {
+    const stroke = { ...kHeader, action: "stroke", metadata: kStroke };
+    assertVerdicts(kParser, [], [{ timestamp: Number.NaN }, { seq: -1 }, { clientId: 42 }], stroke);
+    const parsed = kParser.parse(stroke);
+    assert.ok(parsed.ok);
+    assert.equal(parsed.val.event, "stroke");
   });
 
-  test("rejects an empty size", () => {
-    assert.strictEqual(accepts(command("resized", {
-      size: { x: 0, y: 4 }
-    })), false);
-  });
-});
-
-describe("pixelCommandProtocol: uv regions", () => {
-  test("accepts a region carrying a shape's own slots", () => {
-    const payload = regionCreated(
-      { right: kTile, top: kTile, "top.1": kTile },
-      ["right", "top", "top.1"]
-    );
-
-    assert.strictEqual(accepts(payload), true);
+  test("PIXEL_COMMAND_ACTIONS names exactly the actions of the protocol", () => {
+    assert.deepEqual([...PIXEL_COMMAND_ACTIONS].toSorted(), pixelCommandProtocol.events.toSorted());
+    const names = { stroke: true, "block-defined": false, toString: false };
+    for (const [action, known] of Object.entries(names)) {
+      assert.equal(isPixelCommandAction(action), known, action);
+      assert.equal(isPixelCommand({ action }), known, action);
+    }
   });
 
-  test("accepts a stacked region without faces", () => {
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "uv-region-created",
-      metadata: {
-        region: {
-          id: "block-1",
-          color: "#fff",
-          state: "stacked",
-          rect: kTile
-        }
-      }
-    }), true);
-  });
-
-  test("accepts a compound geometry", () => {
-    const payload = regionCreated({
-      right: compound([
-        { x: 0, y: 0, width: 0.5, height: 1 },
-        {
-          shape: "triangle",
-          corner: "top-left",
-          rect: { x: 0.5, y: 0, width: 0.5, height: 1 }
-        }
-      ])
-    });
-
-    assert.strictEqual(accepts(payload), true);
-  });
-
-  test("rejects a compound with no parts", () => {
-    assert.strictEqual(accepts(regionCreated({ right: compound([]) })), false);
-  });
-
-  test("rejects a region with no slot at all", () => {
-    assert.strictEqual(accepts(regionCreated({})), false);
-  });
-
-  test("rejects a slot whose geometry is not a rect", () => {
-    const payload = regionCreated({
-      top: { x: 0, y: 0, width: 0, height: 16 }
-    });
-
-    assert.strictEqual(accepts(payload), false);
-  });
-
-  test("rejects an empty active face list", () => {
-    assert.strictEqual(accepts(regionCreated({ top: kTile }, [])), false);
-  });
-
-  test("accepts a move naming a derived slot or no slot", () => {
-    assert.strictEqual(accepts(regionMoved("top.1")), true);
-    assert.strictEqual(accepts(regionMoved(null)), true);
-  });
-
-  test("rejects a move naming an empty face", () => {
-    assert.strictEqual(accepts(regionMoved("")), false);
-  });
-});
-
-describe("pixelSnapshotSchema", () => {
-  test("accepts raw or PNG pixel bytes, not base64", () => {
-    const parser = new SchemaParser(pixelSnapshotSchema);
-    const snapshot = {
-      size: { x: 4, y: 4 },
-      uvRegions: []
-    };
-    const bytes = new Uint8Array(4);
-
-    assert.strictEqual(parser.parse({ ...snapshot, pixels: bytes }).ok, true);
-    assert.strictEqual(parser.parse({
-      ...snapshot,
-      pixels: { format: "png", data: bytes }
-    }).ok, true);
-    assert.strictEqual(parser.parse({ ...snapshot, pixels: "AAAA" }).ok, false);
-    assert.strictEqual(parser.parse({
-      ...snapshot,
-      pixels: { format: "png", data: "AAAA" }
-    }).ok, false);
-    assert.strictEqual(parser.parse({
-      ...snapshot,
-      pixels: { format: "webp", data: bytes }
-    }).ok, false);
-  });
-
-  test("validates the snapshot's uv regions", () => {
-    const parser = new SchemaParser(pixelSnapshotSchema);
-    const snapshot = {
-      size: { x: 4, y: 4 },
-      pixels: new Uint8Array()
-    };
-
-    assert.strictEqual(parser.parse(snapshot).ok, true);
-    assert.strictEqual(parser.parse({
-      ...snapshot,
-      uvRegions: [{ id: "", color: "#fff", state: "free" }]
-    }).ok, false);
+  test("pixelEditCommandSchema takes document commands only: no packed stroke, no binary", () => {
+    const wireOnly = accepted.filter(([action, metadata]) => action === "texture-replaced" ||
+      Object.hasOwn(metadata as object, "xy"));
+    assert.equal(wireOnly.length, 3);
+    for (const entry of accepted) {
+      const [action, metadata] = entry;
+      assert.equal(
+        pixelEditCommandSchema.safeParse({ action, metadata }).success,
+        !wireOnly.includes(entry),
+        `${action} ${JSON.stringify(metadata)}`
+      );
+    }
   });
 });
 
-describe("pixelCommandProtocol — uv rotation", () => {
-  function regionRotated(
-    metadata: unknown
-  ): unknown {
-    return {
-      ...kHeader,
-      action: "uv-region-rotated",
-      metadata
-    };
-  }
+test("uvLayoutSchema accepts each region state without identity, and requires its geometry", () => {
+  assertVerdicts(new SchemaParser(uvLayoutSchema), [
+    { state: "stacked", rect: kTile },
+    { state: "unfolded", faces: { front: kTile }, activeFaces: ["front"] },
+    { state: "free", faces: { top: kTile } }
+  ], [
+    { state: "folded", rect: kTile },
+    { state: "unfolded" },
+    { state: "stacked" }
+  ]);
+});
 
-  test("accepts a slot rotation carrying the rotated geometry", () => {
-    assert.ok(accepts(regionRotated({
-      id: "block-1",
-      face: "top",
-      geometry: { ...kTile, rotation: 1 }
-    })));
-    assert.ok(accepts(regionRotated({
-      id: "block-1",
-      face: "left",
-      geometry: {
-        shape: "triangle",
-        corner: "bottom-left",
-        rect: kTile,
-        rotation: 3
-      }
-    })));
-  });
-
-  test("accepts a region rotation carrying a stacked rect rotation", () => {
-    assert.ok(accepts(regionRotated({
-      id: "block-1",
-      face: null,
-      region: {
-        id: "block-1",
-        color: "#fff",
-        state: "stacked",
-        rect: { ...kTile, rotation: 2 }
-      }
-    })));
-  });
-
-  test("rejects rotations other than quarter turns", () => {
-    assert.strictEqual(accepts(regionRotated({
-      id: "block-1",
-      face: "top",
-      geometry: { ...kTile, rotation: 4 }
-    })), false);
-    assert.strictEqual(
-      accepts(regionCreated({ top: { ...kTile, rotation: 0.5 } })),
-      false
-    );
-  });
-
-  test("rejects a region rotation without its region", () => {
-    assert.strictEqual(accepts(regionRotated({
-      id: "block-1",
-      face: null,
-      geometry: kTile
-    })), false);
-  });
-
-  test("accepts a mirror carrying the mirrored slot geometry", () => {
-    assert.ok(accepts({
-      ...kHeader,
-      action: "uv-region-mirrored",
-      metadata: {
-        id: "block-1",
-        face: "top",
-        geometry: { ...kTile, rotation: 2, mirrored: true }
-      }
-    }));
-  });
+test("pixelSnapshotSchema takes raw or PNG bytes, not base64, and valid optional fields", () => {
+  const data = new Uint8Array(4);
+  const snapshot = { size: { x: 1, y: 1 }, pixels: data };
+  assertVerdicts(new SchemaParser(pixelSnapshotSchema), [
+    {},
+    { pixels: { format: "png", data } },
+    { uvRegions: [kStacked] },
+    { palette: [RED] },
+    { uvNets: { nets: [kCaps] } },
+    { normalMap: { defaults: kSettings, zones: [] } }
+  ], [
+    { pixels: "AAAA" },
+    { pixels: { format: "png", data: "AAAA" } },
+    { pixels: { format: "webp", data } },
+    { size: { x: 0, y: 1 } },
+    { uvRegions: [{ id: "", color: "#fff", state: "free" }] },
+    { palette: [] },
+    { uvNets: { nets: [{ id: "caps" }] } },
+    { normalMap: { defaults: {}, zones: [] } }
+  ], snapshot);
 });

@@ -1,9 +1,13 @@
 // Import Node.js Dependencies
 import { Buffer } from "node:buffer";
-import { deflateSync } from "node:zlib";
 
 // CONSTANTS
-const kPngSignature = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+export const TRANSPARENT_PNG_64X32 = new Uint8Array(Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAYAAACinX6EAAAAHklEQVR4nO3BAQ0AAADCoPdPbQ8HFAAAAAAAAADwbiAgAAFXlYP5" +
+  "AAAAAElFTkSuQmCC",
+  "base64"
+));
+const kFaceCount = 6;
 
 type Vector3 = [number, number, number];
 
@@ -26,91 +30,52 @@ export interface CsModelSpec {
   texture?: Uint8Array;
 }
 
-export function transparentPng(
-  width: number,
-  height: number
+function toBytes(
+  values: ArrayBufferView
 ): Uint8Array {
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width, 0);
-  header.writeUInt32BE(height, 4);
-  header[8] = 8;
-  header[9] = 6;
-
-  return new Uint8Array(Buffer.concat([
-    kPngSignature,
-    pngChunk("IHDR", header),
-    pngChunk("IDAT", deflateSync(Buffer.alloc(((width * 4) + 1) * height))),
-    pngChunk("IEND", Buffer.alloc(0))
-  ]));
+  return new Uint8Array(values.buffer, values.byteOffset, values.byteLength);
 }
 
 export function csModelBytes(
   spec: CsModelSpec
 ): Uint8Array {
-  const { version = 5, nodes, texture = transparentPng(64, 32) } = spec;
-  const head = Buffer.alloc(7);
-  head.writeUInt8(0, 0);
-  head.writeUInt16LE(version, 1);
-  head.writeUInt16LE(nodes.length + 1, 3);
-  head.writeUInt16LE(nodes.length, 5);
-  const length = Buffer.alloc(4);
-  length.writeInt32LE(texture.byteLength);
+  const { version = 5, nodes, texture = TRANSPARENT_PNG_64X32 } = spec;
 
   return new Uint8Array(Buffer.concat([
-    head,
+    Uint8Array.of(0),
+    toBytes(Uint16Array.of(version, nodes.length + 1, nodes.length)),
     ...nodes.map(nodeBytes),
-    length,
+    toBytes(Int32Array.of(texture.byteLength)),
     texture,
-    Buffer.alloc(2)
+    Uint8Array.of(0, 0)
   ]));
 }
 
 function nodeBytes(
   node: CsNodeSpec
-): Buffer {
-  const name = Buffer.from(node.name ?? `node ${node.id}`, "utf8");
-  const ids = Buffer.alloc(4);
-  ids.writeUInt16LE(node.id, 0);
-  ids.writeInt16LE(node.parentId ?? -1, 2);
-  const floats = Buffer.alloc(13 * 4);
-  [
-    ...node.position ?? [0, 0, 0],
-    ...node.offset ?? [0, 0, 0],
-    ...node.stretch ?? [1, 1, 1],
-    ...node.orientation ?? [1, 0, 0, 0]
-  ].forEach((value, index) => floats.writeFloatLE(value, index * 4));
-  const size = Buffer.alloc(7);
-  (node.size ?? [16, 16, 16]).forEach((value, index) => size.writeUInt16LE(value, index * 2));
-  const faces = Buffer.alloc(6 * 8);
-  (node.faces ?? []).forEach(([x, y], index) => {
-    faces.writeInt32LE(x, index * 8);
-    faces.writeInt32LE(y, (index * 8) + 4);
-  });
-  const flags = Buffer.alloc(6);
-  (node.flags ?? []).forEach((value, index) => flags.writeUInt8(value, index));
+): Uint8Array {
+  const {
+    id,
+    parentId = -1,
+    name = `node ${id}`,
+    position = [0, 0, 0],
+    offset = [0, 0, 0],
+    stretch = [1, 1, 1],
+    orientation = [1, 0, 0, 0],
+    size = [16, 16, 16],
+    faces = Array.from({ length: kFaceCount }, () => [0, 0]),
+    flags = Array.from({ length: kFaceCount }, () => 0)
+  } = node;
+  const encodedName = new TextEncoder().encode(name);
 
   return Buffer.concat([
-    ids,
-    Buffer.from([name.byteLength]),
-    name,
-    floats,
-    size,
-    faces,
-    flags
-  ]);
-}
-
-function pngChunk(
-  type: string,
-  data: Buffer
-): Buffer {
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(data.length);
-
-  return Buffer.concat([
-    length,
-    Buffer.from(type, "ascii"),
-    data,
-    Buffer.alloc(4)
+    toBytes(Int16Array.of(id, parentId)),
+    Uint8Array.of(encodedName.byteLength),
+    encodedName,
+    toBytes(Float32Array.of(...position, ...offset, ...stretch, ...orientation)),
+    toBytes(Uint16Array.from(size)),
+    Uint8Array.of(0),
+    toBytes(Int32Array.from(faces.flat())),
+    Uint8Array.from(flags)
   ]);
 }

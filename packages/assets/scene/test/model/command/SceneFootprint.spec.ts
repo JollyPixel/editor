@@ -6,30 +6,51 @@ import {
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
+import {
+  SceneDocument,
+  sceneCommandTarget
+} from "#src/index.ts";
 import { SceneFootprint } from "#src/model/command/SceneFootprint.ts";
-import { SceneTransform } from "#src/model/SceneTransform.ts";
+import { sceneWriteKeys } from "#src/model/command/sceneCommands.ts";
 import type { SceneCommand } from "#src/model/types.ts";
 import {
   actor,
+  added,
+  at,
+  bind,
   component,
+  CONNECTION,
+  DUSK,
   loadedTree,
-  sampleActors
+  moved,
+  sceneFile
 } from "../../helpers/scene.ts";
+
+// CONSTANTS
+const kStructural = new Set([
+  "node-added",
+  "node-removed",
+  "node-moved",
+  "component-added",
+  "component-removed",
+  "component-moved"
+]);
+const kLightKeys = [
+  "component:light:intensity",
+  "component:light:color",
+  "component-asset:light:cookie"
+];
 
 function conflictKeys(
   footprint: SceneFootprint
 ): string[] {
-  return footprint.conflictRefs().map((ref) => ref.key);
+  return footprint.conflictRefs().map(({ key }) => key);
 }
 
 function transformKeys(
   id: string
 ): string[] {
-  return [
-    `transform:${id}:position`,
-    `transform:${id}:rotation`,
-    `transform:${id}:scale`
-  ];
+  return ["position", "rotation", "scale"].map((field) => `transform:${id}:${field}`);
 }
 
 function actorKeys(
@@ -46,66 +67,119 @@ function actorKeys(
   ];
 }
 
-describe("SceneFootprint.conflictRefs", () => {
-  const cases: [SceneCommand, string[]][] = [
-    [{ action: "node-added", nodes: [actor("D")] }, []],
-    [{ action: "node-renamed", id: "A", name: "X" }, ["name:A"]],
-    [{ action: "node-visibility", id: "A", visible: false }, ["visible:A"]],
-    [{ action: "actor-layers-changed", id: "A", layers: 0b10 }, ["layers:A"]],
-    [{ action: "node-lock-changed", id: "A", locked: true }, ["lock:A"]],
-    [
-      { action: "actor-transformed", id: "A", transform: { scale: { x: 2, y: 2, z: 2 } } },
-      ["transform:A:scale"]
-    ],
-    [
-      { action: "node-moved", id: "A", parentId: "C", transform: SceneTransform.create() },
-      ["parent:A", ...transformKeys("A")]
-    ],
-    [{ action: "component-added", actorId: "A", component: component("c") }, ["components:A"]],
-    [{ action: "component-moved", actorId: "A", id: "c" }, ["components:A"]],
-    [
-      { action: "component-changed", id: "c", data: { color: "#000000" }, unset: ["range"] },
-      ["component:c:color", "component:c:range"]
-    ],
-    [
-      { action: "component-assets-changed", id: "c", assets: { map: null } },
-      ["component-asset:c:map"]
-    ],
-    [
-      { action: "environment-changed", environment: { id: "dusk", kind: "environment" } },
-      ["environment"]
-    ],
-    [{ action: "node-removed", id: "A" }, actorKeys("A")]
-  ];
+describe("SceneFootprint", () => {
+  test("keys each command by the values it writes, and names the node or component it targets", () => {
+    const tree = loadedTree();
+    const cases: [SceneCommand, keys: string[], target: [string | null, string | null] | null][] = [
+      [added(actor("N")), [], ["N", null]],
+      [{ action: "node-removed", id: "A" }, actorKeys("A"), ["A", null]],
+      [moved("A", "C"), ["parent:A", ...transformKeys("A")], ["A", null]],
+      [
+        { action: "node-moved", id: "F", parentId: "A", transforms: [{ id: "D", transform: at(1) }] },
+        ["parent:F", ...transformKeys("D")],
+        ["F", null]
+      ],
+      [{ action: "node-renamed", id: "A", name: "X" }, ["name:A"], ["A", null]],
+      [{ action: "node-visibility", id: "A", visible: false }, ["visible:A"], ["A", null]],
+      [{ action: "actor-layers-changed", id: "A", layers: 0b10 }, ["layers:A"], ["A", null]],
+      [{ action: "node-lock-changed", id: "A", locked: true }, ["lock:A"], ["A", null]],
+      [{ action: "node-render-changed", id: "A", render: {} }, ["render:A"], ["A", null]],
+      [{ action: "template-exported", id: "T", exported: true }, ["exported:T"], ["T", null]],
+      [
+        { action: "actor-transformed", id: "A", transform: { scale: { x: 2, y: 2, z: 2 } } },
+        ["transform:A:scale"],
+        ["A", null]
+      ],
+      [{ action: "component-added", actorId: "A", component: component("c") }, ["components:A"], ["A", "c"]],
+      [{ action: "component-removed", actorId: "A", id: "light" }, ["components:A"], ["A", "light"]],
+      [{ action: "component-moved", actorId: "A", id: "light" }, ["components:A"], ["A", "light"]],
+      [
+        { action: "component-changed", id: "light", data: { color: "#000000" }, unset: ["range"] },
+        ["component:light:color", "component:light:range"],
+        ["A", "light"]
+      ],
+      [
+        { action: "component-assets-changed", id: "missing", assets: { map: null } },
+        ["component-asset:missing:map"],
+        [null, "missing"]
+      ],
+      [
+        { action: "component-bindings-changed", id: "light", bindings: { banks: bind("mesh") } },
+        ["component-binding:light:banks"],
+        ["A", "light"]
+      ],
+      [
+        { action: "connection-added", componentId: "light", connection: { ...CONNECTION, id: "c1" } },
+        ["connection:light:c1"],
+        ["A", "light"]
+      ],
+      [
+        { action: "connection-removed", componentId: "switch", id: "inner" },
+        ["connection:switch:inner"],
+        ["E", "switch"]
+      ],
+      [
+        { action: "actor-overridden", id: "P", path: "door", set: { name: "Door" }, unset: ["scale"] },
+        ["override:P:actors:door:name", "override:P:actors:door:scale"],
+        ["P/door", null]
+      ],
+      [
+        { action: "component-overridden", id: "P", path: "pool", set: { data: { depth: 1 } } },
+        ["override:P:components:pool:data.depth"],
+        ["P", "P/pool"]
+      ],
+      [{ action: "environment-changed", environment: DUSK }, ["environment"], null]
+    ];
 
-  for (const [command, expected] of cases) {
-    test(`keys ${command.action} by ${expected.join(", ") || "nothing"}`, () => {
-      assert.deepEqual(conflictKeys(SceneFootprint.unknown(command)), expected);
-    });
-  }
+    for (const [command, keys, target] of cases) {
+      const { nodeId, componentId } = sceneCommandTarget(tree, command) ?? {};
 
-  test("keys an actor removal by every value of the subtree it erases", () => {
-    const command: SceneCommand = { action: "node-removed", id: "A" };
-    const keys = conflictKeys(SceneFootprint.capture(loadedTree(sampleActors()), command));
+      assert.deepEqual(conflictKeys(SceneFootprint.unknown(command)), keys, command.action);
+      assert.deepEqual(sceneWriteKeys(command), kStructural.has(command.action) ? null : keys);
+      assert.deepEqual([nodeId, componentId], target ?? [undefined, undefined], command.action);
+    }
+  });
 
-    assert.deepEqual(keys, [
+  test("keys a removal by every value it erases", () => {
+    const tree = loadedTree();
+    function removalKeys(command: SceneCommand): string[] {
+      return conflictKeys(SceneFootprint.capture(tree, command));
+    }
+
+    assert.deepEqual(removalKeys({ action: "component-removed", actorId: "A", id: "light" }), [
+      "components:A",
+      ...kLightKeys
+    ]);
+    assert.deepEqual(removalKeys({ action: "node-removed", id: "A" }), [
       ...actorKeys("A"),
-      "component:light:intensity",
-      "component:light:color",
-      "component-asset:light:cookie",
-      ...actorKeys("B")
+      ...kLightKeys,
+      ...actorKeys("B"),
+      "name:H",
+      "visible:H",
+      "parent:H",
+      "lock:H",
+      ...actorKeys("E"),
+      ...["banks", "foam", "shore", "none"].map((name) => `component-binding:switch:${name}`),
+      "connection:switch:inner",
+      "connection:switch:outer",
+      ...actorKeys("P"),
+      "override:P:actors:door:name",
+      "override:P:components:pool:data.depth",
+      "override:P:components:pool:bindings.banks"
     ]);
   });
 
-  test("keys a component removal by its list and the values it erases", () => {
-    const command: SceneCommand = { action: "component-removed", actorId: "A", id: "light" };
-    const keys = conflictKeys(SceneFootprint.capture(loadedTree(sampleActors()), command));
+  test("names the templates a change edits, adds to or removes", () => {
+    const document = new SceneDocument();
+    document.load(sceneFile());
+    const templateIds: string[][] = [];
+    document.on("change", ({ image }) => templateIds.push([...image.footprint.templateIds(document.tree)]));
 
-    assert.deepEqual(keys, [
-      "components:A",
-      "component:light:intensity",
-      "component:light:color",
-      "component-asset:light:cookie"
-    ]);
+    document.rename("cone", "Tip");
+    document.addActor({ name: "Leaf", parentId: "trunk" });
+    document.remove("U");
+    document.rename("A", "B");
+
+    assert.deepEqual(templateIds, [["T"], ["T"], ["U"], []]);
   });
 });

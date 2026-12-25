@@ -68,30 +68,43 @@ backend.attach(server);
 for the tests of packages that ship asset kinds.
 
 ```ts
-import {
-  LiveAssetRoom,
-  mockAssetRoom
-} from "@jolly-pixel/asset-server/testing";
+import { LiveAssetSession } from "@jolly-pixel/asset-server/testing";
 
-const server = new LiveAssetRoom(myAssetKind());
-const room = mockAssetRoom<MyNetworkCommand, MySnapshot>("B");
+const session = new LiveAssetSession(myAssetKind(), myDocumentKind(), {
+  converged: (document, state) => assert.deepEqual(document.toJSON(), state.toJSON())
+});
+const { document } = await session.join("B");
 
-await server.connect("B");
-for (const message of server.take<MySnapshot>("B")) {
-  room.receive(message);
-}
+document.rename("Mine");
+await session.send("A", { action: "renamed", name: "Theirs" });
+await session.settle();
 ```
 
+- `LiveAssetSession` connects synced documents to a kind's live room. `join()`
+  resolves once the client's document is ready. `send()` plays another client.
+  `settle()` exchanges messages and answers resync requests until nothing moves,
+  then calls `converged` for every peer. To test what happens in between, call
+  `upload(peer)` and `deliver(peer)` yourself.
+- `FoldedAsset` applies stored events to an asset state: `load()`,
+  `command()`, `delete()` and `fold()`. `reloaded()` returns a copy loaded
+  from its serialized content, without the kind's parts.
+- `openAssetProject({ handlers, files })` opens a backend over in-memory files
+  and events, without watching them. `join(clientId, assetId)` connects a client
+  to an asset's room and `events(assetId, eventType)` lists what was stored.
+  Dispose of it with `await using`.
 - `LiveAssetRoom` serves the kind's live room for asset `"asset-1"`. Drive it
-  with `connect()`, `receive()` and `resync()`, awaiting each, then read what it
-  sent a client with `take()`. Its snapshots carry the room version, as a
-  real room's do. Pass `{ path, files }` to set the path the room reports and
-  the project files it can read, such as `{ ".editorconfig": "root = true" }`.
+  with `connect()`, `send()`, `receive()` and `resync()`, awaiting each, then
+  read what it sent a client with `take()`. `send()` adds the network header to
+  a command, and `receive()` takes the message as it is. Its snapshots carry the
+  room version, as a real room's do. Pass `{ path, files }` to set the path the
+  room reports and the project files it can read, such as
+  `{ ".editorconfig": "root = true" }`.
 - `mockAssetRoom()` returns network's `FakeRoom`. It records what the client
   sends in `sent`, and `receive()` feeds it server messages.
 - `roomBinding({ kind, state })` builds the `AssetRoomBinding` a test passes to
   `commands.live()` directly. It takes the same `path` and `files` as
-  `LiveAssetRoom`, plus `assetId` (default `"asset-1"`) and `version`.
+  `LiveAssetRoom`, plus `assetId` (default `"asset-1"`), `version` and
+  `contentRef`.
 
 ## 📈 Benchmarks
 

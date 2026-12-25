@@ -1,20 +1,11 @@
-// Import Third-party Dependencies
-import type { NetworkCommandHeader } from "@jolly-pixel/network";
-
 // Import Internal Dependencies
-import {
-  VOXEL_ANIMATION_FILE_VERSION,
-  type VoxelAnimationFile
-} from "#src/asset/voxelAnimation.ts";
 import type {
+  AnimationChannel,
   AnimationClipJSON,
   AnimationCommand,
   AnimationInterpolation,
-  AnimationKeyJSON,
-  AnimationNetworkCommand
+  AnimationKeyJSON
 } from "#src/network/types.ts";
-
-let seq = 0;
 
 export function clip(
   id: string,
@@ -31,15 +22,11 @@ export function clip(
   };
 }
 
-export function animationFile(
-  clips: AnimationClipJSON[] = [],
-  rig = ""
-): VoxelAnimationFile {
-  return {
-    version: VOXEL_ANIMATION_FILE_VERSION,
-    rig,
-    clips
-  };
+export function clipAdded(
+  id: string,
+  overrides: Partial<AnimationClipJSON> = {}
+): AnimationCommand {
+  return { action: "clip-added", clip: clip(id, overrides) };
 }
 
 export function key(
@@ -54,17 +41,11 @@ export function key(
   };
 }
 
-export function networkCommand<T extends AnimationCommand>(
-  command: T,
-  overrides: Partial<NetworkCommandHeader> = {}
-): T & AnimationNetworkCommand {
-  seq++;
-
-  return {
-    ...command,
-    clientId: "client-A",
-    seq,
-    timestamp: 1000 + seq,
-    ...overrides
-  } as T & AnimationNetworkCommand;
+export function keySet(
+  path: string,
+  channel: AnimationChannel,
+  written: AnimationKeyJSON,
+  clipId = "walk"
+): AnimationCommand {
+  return { action: "key-set", clipId, path, channel, key: written };
 }

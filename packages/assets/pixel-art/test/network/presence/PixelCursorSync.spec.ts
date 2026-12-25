@@ -15,10 +15,11 @@ import {
   type PixelCursorSyncOptions
 } from "#src/network/presence/PixelCursorSync.ts";
 import { asCanvas } from "../../helpers/canvas.ts";
-import { readCalls } from "../../helpers/mock.ts";
+import {
+  mockGhostLayer,
+  readCalls
+} from "../../helpers/mock.ts";
 import { MockRoom } from "../../helpers/room.ts";
-
-type CursorListener = (pos: Vec2 | null) => void;
 
 interface PeerCursorState {
   pos: Vec2 | null;
@@ -26,188 +27,87 @@ interface PeerCursorState {
   label?: string;
 }
 
-function peerColor(
-  clientId: string
-): string {
-  return `#${clientId}`;
-}
-
-function createHost() {
-  return {
-    onCursorMove: undefined as CursorListener | undefined,
-    peerPresence: {
-      cursors: {
-        set: mock.fn<(clientId: string, state: PeerCursorState) => void>(),
-        remove: mock.fn<(clientId: string) => void>()
-      }
-    }
-  };
-}
-
 function setup(
-  options: Partial<Omit<PixelCursorSyncOptions, "room" | "canvas">> = {},
-  room = new MockRoom()
+  options: Partial<PixelCursorSyncOptions> = {}
 ) {
-  const host = createHost();
+  const cursors = mockGhostLayer<PeerCursorState>();
+  const previous = mock.fn<(pos: Vec2 | null) => void>();
+  const host = {
+    onCursorMove: previous as (pos: Vec2 | null) => void,
+    peerPresence: { cursors }
+  };
+  const room = new MockRoom();
+  room.seedPeer("peer-B", {
+    profile: { username: "Bob", tint: "#123456" },
+    presence: { cursor: { x: 3, y: 4 } }
+  });
   const sync = new PixelCursorSync({
     room,
     canvas: asCanvas(host),
-    color: peerColor,
+    color: (clientId, profile) => `${clientId} ${String(profile.tint)}`,
     ...options
   });
 
   return {
     room,
     host,
-    cursors: host.peerPresence.cursors,
+    previous,
+    cursors,
     sync
   };
 }
 
-describe("PixelCursorSync — construction", () => {
-  test("renders cursors of peers already in the room", () => {
-    const room = new MockRoom();
-    room.seedPeer("peer-B", {
-      profile: { username: "Bob" },
-      presence: { cursor: { x: 3, y: 4 } }
-    });
+describe("PixelCursorSync", () => {
+  test("publishes local moves once per position, after the listener it found", () => {
+    const { room, host, previous, sync } = setup();
+    const moves = [{ x: 5, y: 6 }, { x: 5, y: 6 }, null];
+    for (const pos of moves) {
+      host.onCursorMove(pos);
+    }
 
-    const { cursors } = setup({}, room);
-
-    assert.strictEqual(readCalls(cursors.set).length, 1);
-    const [clientId, state] = readCalls(cursors.set)[0];
-    assert.strictEqual(clientId, "peer-B");
-    assert.deepStrictEqual(state.pos, { x: 3, y: 4 });
-    assert.strictEqual(state.label, "Bob");
-  });
-
-  test("chains the existing cursor listener and restores it on destroy", () => {
-    const room = new MockRoom();
-    const host = createHost();
-    const previous = mock.fn<CursorListener>();
-    host.onCursorMove = previous;
-    const sync = new PixelCursorSync({
-      room,
-      canvas: asCanvas(host),
-      color: peerColor
-    });
-
-    host.onCursorMove?.({ x: 2, y: 3 });
+    assert.deepEqual(room.presencePatches, [{ cursor: { x: 5, y: 6 } }, { cursor: null }]);
+    assert.deepEqual(readCalls(previous), moves.map((pos) => [pos]));
     sync.destroy();
-
-    assert.deepStrictEqual(readCalls(previous), [[{ x: 2, y: 3 }]]);
-    assert.strictEqual(host.onCursorMove, previous);
+    assert.equal(host.onCursorMove, previous);
   });
 
-  test("destroy removes rendered cursors and stops reporting", () => {
-    const room = new MockRoom();
-    room.seedPeer("peer-B", { presence: { cursor: { x: 1, y: 1 } } });
-    const { host, cursors, sync } = setup({}, room);
-
-    sync.destroy();
-    host.onCursorMove?.({ x: 1, y: 1 });
-
-    assert.deepStrictEqual(readCalls(cursors.remove), [["peer-B"]]);
-    assert.deepStrictEqual(room.presencePatches, []);
-  });
-});
-
-describe("PixelCursorSync — local cursor", () => {
-  test("reports cursor moves as presence, skipping repeated positions", () => {
-    const { room, host } = setup();
-
-    host.onCursorMove?.({ x: 5, y: 6 });
-    host.onCursorMove?.({ x: 5, y: 6 });
-    host.onCursorMove?.(null);
-
-    assert.deepStrictEqual(room.presencePatches, [
-      { cursor: { x: 5, y: 6 } },
-      { cursor: null }
-    ]);
-  });
-});
-
-describe("PixelCursorSync — remote peers", () => {
-  test("renders a peer cursor from a presence patch", () => {
+  test("draws the cursor of a peer already there, moving or joining, and removes it on leave", () => {
     const { room, cursors } = setup();
-    room.seedPeer("peer-B", { profile: { username: "Bob" } });
-
-    room.emit("peer-presence", { clientId: "peer-B", patch: { cursor: { x: 1, y: 2 } } });
-
-    const [[clientId, state]] = readCalls(cursors.set);
-    assert.strictEqual(clientId, "peer-B");
-    assert.deepStrictEqual(state.pos, { x: 1, y: 2 });
-    assert.strictEqual(state.label, "Bob");
-    assert.strictEqual(state.color, "#peer-B");
-  });
-
-  test("ignores presence patches without a cursor", () => {
-    const { room, cursors } = setup();
-    room.seedPeer("peer-B");
-
-    room.emit("peer-presence", { clientId: "peer-B", patch: { somethingElse: true } });
-
-    assert.strictEqual(cursors.set.mock.callCount(), 0);
-  });
-
-  test("renders a joining peer's current cursor", () => {
-    const { room, cursors } = setup();
-    room.seedPeer("peer-C", {
-      profile: { username: "Cara" },
+    const bob = { color: "peer-B #123456", label: "Bob" };
+    room.presents("peer-B", { cursor: { x: 1, y: 2 } });
+    room.presents("peer-B", { cursor: null });
+    room.presents("peer-B", { somethingElse: true });
+    room.addPeer("peer-C", {
+      profile: { username: "Cara", tint: "red" },
       presence: { cursor: { x: 7, y: 8 } }
     });
 
-    room.emit("peer-joined", { clientId: "peer-C" });
-
-    assert.strictEqual(readCalls(cursors.set)[0][1].label, "Cara");
-  });
-
-  test("removes a leaving peer's cursor", () => {
-    const { room, cursors } = setup();
-    room.seedPeer("peer-B", { presence: { cursor: { x: 1, y: 1 } } });
-    room.emit("peer-joined", { clientId: "peer-B" });
-
-    room.emit("peer-left", { clientId: "peer-B" });
-
-    assert.deepStrictEqual(readCalls(cursors.remove), [["peer-B"]]);
+    assert.deepEqual(readCalls(cursors.set), [
+      ["peer-B", { ...bob, pos: { x: 3, y: 4 } }],
+      ["peer-B", { ...bob, pos: { x: 1, y: 2 } }],
+      ["peer-B", { ...bob, pos: null }],
+      ["peer-C", { color: "peer-C red", label: "Cara", pos: { x: 7, y: 8 } }]
+    ]);
+    room.removePeer("peer-B");
+    room.presents("peer-C", { cursor: "invalid" });
+    assert.deepEqual(readCalls(cursors.remove), [["peer-B"], ["peer-C"]]);
   });
 
   test("names a peer with the label option", () => {
-    const { room, cursors } = setup({
-      label: (_clientId, profile) => String(profile.displayName)
-    });
-    room.seedPeer("peer-B", { profile: { displayName: "Bobby" } });
+    const { cursors } = setup({ label: (clientId, profile) => `${clientId}/${String(profile.username)}` });
 
-    room.emit("peer-presence", { clientId: "peer-B", patch: { cursor: { x: 0, y: 0 } } });
-
-    assert.strictEqual(readCalls(cursors.set)[0][1].label, "Bobby");
+    assert.equal(readCalls(cursors.set)[0][1].label, "peer-B/Bob");
   });
 
-  test("uses the color option with the client id and profile", () => {
-    const color = mock.fn((_clientId: string, profile: Record<string, unknown>) => String(profile.tint));
-    const { room, cursors } = setup({ color });
-    room.seedPeer("peer-B", { profile: { tint: "#123456" } });
-
-    room.emit("peer-presence", { clientId: "peer-B", patch: { cursor: { x: 0, y: 0 } } });
-
-    assert.deepStrictEqual(readCalls(color), [["peer-B", { tint: "#123456" }]]);
-    assert.strictEqual(readCalls(cursors.set)[0][1].color, "#123456");
-  });
-});
-
-describe("PixelCursorSync — destroy", () => {
-  test("removes only its own room listeners and restores the canvas", () => {
-    const room = new MockRoom();
+  test("destroy removes the cursors and only its own room listeners", () => {
+    const { room, cursors, sync } = setup();
     const joined = mock.fn();
     room.on("peer-joined", joined);
-    const { host, cursors, sync } = setup({}, room);
-
     sync.destroy();
-    room.seedPeer("peer-B");
-    room.emit("peer-joined", { clientId: "peer-B" });
+    room.addPeer("peer-C", { presence: { cursor: { x: 0, y: 0 } } });
 
-    assert.strictEqual(host.onCursorMove, undefined);
-    assert.strictEqual(joined.mock.callCount(), 1);
-    assert.strictEqual(cursors.set.mock.callCount(), 0);
+    assert.deepEqual(readCalls(cursors.remove), [["peer-B"]]);
+    assert.equal(cursors.set.mock.callCount(), 1);
+    assert.equal(joined.mock.callCount(), 1);
   });
 });

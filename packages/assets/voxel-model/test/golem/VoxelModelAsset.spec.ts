@@ -15,42 +15,31 @@ import {
   LockedByPeerError,
   UnknownEntryError
 } from "@jolly-pixel/golem.kit";
-import {
-  TestStudio,
-  type TestRoom
-} from "@jolly-pixel/golem.kit/testing";
+import { TestStudio } from "@jolly-pixel/golem.kit/testing";
 import { PEER_FIELD_LOCK_KEY } from "@jolly-pixel/network/client";
-import { UVRegion } from "@jolly-pixel/pixel-draw.renderer";
+import { RectArea } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
+import { GOLEM_KINDS } from "#src/golem/index.ts";
 import {
   BlockNet,
-  ShapeMesh,
-  voxelModelAssetKind
+  voxelModelAssetKind,
+  type VoxelModelCommand
 } from "#src/index.ts";
 import {
   materialFieldLockPath,
   VOXEL_MODEL_PRESENCE_KEYS
 } from "#src/network/presenceKeys.ts";
 import {
-  GOLEM_KINDS,
-  type VoxelModelAsset
-} from "#src/golem/index.ts";
+  folderAdded,
+  materialFolderAdded,
+  TRANSFORM
+} from "../helpers/commands.ts";
 
 // CONSTANTS
-const kRegionIdentity = {
-  id: "block",
-  color: "#000"
-};
+const kWide = { x: 2, y: 1, z: 1 };
 
-interface Workshop {
-  studio: TestStudio;
-  model: VoxelModelAsset;
-  textureId: string;
-  room: TestRoom;
-}
-
-async function openWorkshop(): Promise<Workshop> {
+async function openWorkshop() {
   const studio = new TestStudio({
     kinds: [...GOLEM_KINDS, ...PIXEL_ART_GOLEM_KINDS]
   });
@@ -59,12 +48,7 @@ async function openWorkshop(): Promise<Workshop> {
     pixelArtAssetKind({ defaultSize: { x: 32, y: 32 } })
   );
   const { id, room } = studio.host("models/robot.voxelmodel.json", voxelModelAssetKind());
-  studio.dependencies.set(id, [
-    {
-      id: texture.id,
-      kind: PIXEL_ART_KIND
-    }
-  ]);
+  studio.dependencies.set(id, [{ id: texture.id, kind: PIXEL_ART_KIND }]);
 
   return {
     studio,
@@ -77,179 +61,143 @@ async function openWorkshop(): Promise<Workshop> {
 describe("VoxelModelAsset", () => {
   test("adds materials and blocks that use them, with the golem's block mark", async() => {
     const { model, room } = await openWorkshop();
+    const shape = { type: "cylinder", sides: 8 } as const;
+    const size = { x: 1, y: 4, z: 1 };
 
+    await model.apply([folderAdded("Limbs")]);
     const [steel] = await model.addMaterials({
-      materials: [
-        {
-          name: "Steel",
-          surface: {
-            metalness: 1
-          }
-        }
-      ]
+      materials: [{ name: "Steel", surface: { metalness: 1 } }]
     });
+    await model.apply([materialFolderAdded("Metals")]);
     const [arm] = await model.addBlocks({
-      blocks: [
-        {
-          name: "Arm",
-          material: "Steel",
-          shape: {
-            type: "cylinder",
-            sides: 8
-          },
-          transform: {
-            size: {
-              x: 1,
-              y: 4,
-              z: 1
-            }
-          }
-        }
-      ]
+      parent: "Limbs",
+      blocks: [{ name: "Arm", material: "Steel", shape, transform: { size } }]
     });
     await model.settled();
 
-    const block = model.tree.nodes.block(arm.id);
-    assert.equal(block?.materialId, steel.id);
-    assert.deepEqual(block?.shape, { type: "cylinder", sides: 8 });
-    assert.deepEqual(block?.transform.size, { x: 1, y: 4, z: 1 });
-    assert.equal(model.tree.materials.material(steel.id)?.surface.metalness, 1);
+    const { nodes, materials } = model.read();
+    assert.partialDeepStrictEqual(nodes.at(-1), {
+      id: arm.id,
+      parentId: "Limbs",
+      name: "Arm",
+      materialId: steel.id,
+      shape,
+      transform: { size }
+    });
+    assert.partialDeepStrictEqual(materials, [{ id: steel.id, name: "Steel", surface: { metalness: 1 } }]);
     assert.equal(room.presence[VOXEL_MODEL_PRESENCE_KEYS.block], arm.id);
+    for (const input of [
+      { blocks: [{ name: "Leg", material: "Gold" }] },
+      { blocks: [{ name: "Leg", material: "Metals" }] },
+      { parent: "Missing", blocks: [{ name: "Leg" }] }
+    ]) {
+      await assert.rejects(model.addBlocks(input), UnknownEntryError);
+    }
+  });
+
+  test("pivots a block without a pivot on its shape's centre of mass, and resizes around it", async() => {
+    const { model } = await openWorkshop();
+    const shape = { type: "cone", sides: 8 } as const;
+    const pinnedPivot = { x: 0.5, y: 0, z: 0 };
+    const [spire, pinned, crate] = await model.addBlocks({
+      blocks: [
+        { name: "Spire", shape, transform: { size: { x: 1, y: 4, z: 1 } } },
+        { name: "Pinned", shape, transform: { pivotOffset: pinnedPivot } },
+        { name: "Crate" }
+      ]
+    });
+    await model.settled();
+    const { nodes } = model.tree;
+    assert.deepEqual(nodes.block(spire.id)?.transform.pivotOffset, { x: 0, y: -1, z: 0 });
+    assert.deepEqual(nodes.block(pinned.id)?.transform.pivotOffset, pinnedPivot);
+
+    const resized = await model.resizeBlocks({
+      blocks: [
+        { block: "Spire", size: kWide },
+        { block: pinned.id, size: kWide },
+        { block: "Crate", size: { x: 1, y: 2, z: 1 } },
+        { block: "Crate", size: kWide }
+      ]
+    });
+    await model.settled();
+
+    assert.deepEqual(
+      [spire, pinned, crate].map(({ id }) => nodes.block(id)?.transform),
+      [{ x: 0, y: -0.25, z: 0 }, pinnedPivot, { x: 0, y: 0, z: 0 }].map((pivotOffset) => {
+        return { ...TRANSFORM, size: kWide, pivotOffset };
+      })
+    );
+    const uv = nodes.block(crate.id)?.uv;
+    assert.ok(uv);
+    assert.partialDeepStrictEqual(uv.faces?.front, { width: 32, height: 16 });
+    assert.deepEqual(resized[3], { id: crate.id, name: "Crate", uv: BlockNet.bounds(uv) });
     await assert.rejects(
-      model.addBlocks({ blocks: [{ name: "Leg", material: "Gold" }] }),
+      model.resizeBlocks({ blocks: [{ block: "Missing", size: kWide }] }),
       UnknownEntryError
     );
   });
 
-  test("pivots a block without a pivot on its shape's centre of mass", async() => {
+  test("resizes several blocks at once without overlapping their faces", async() => {
     const { model } = await openWorkshop();
-
-    const [spire, pinned] = await model.addBlocks({
-      blocks: [
-        {
-          name: "Spire",
-          shape: { type: "cone", sides: 8 },
-          transform: { size: { x: 1, y: 4, z: 1 } }
-        },
-        {
-          name: "Pinned",
-          shape: { type: "cone", sides: 8 },
-          transform: { pivotOffset: { x: 0, y: 0, z: 0 } }
-        }
-      ]
+    await model.addBlocks({
+      blocks: ["Floor", "Roof"].map((name) => {
+        return { name, shape: { type: "plane" } };
+      })
     });
-    await model.settled();
 
-    assert.deepEqual(model.tree.nodes.block(spire.id)?.transform.pivotOffset, { x: 0, y: -1, z: 0 });
-    assert.deepEqual(model.tree.nodes.block(pinned.id)?.transform.pivotOffset, { x: 0, y: 0, z: 0 });
-  });
-
-  test("resizes blocks around their centre, their UV faces keeping their pixels per voxel", async() => {
-    const { model } = await openWorkshop();
-    const [crate, pinned] = await model.addBlocks({
-      blocks: [
-        { name: "Crate" },
-        { name: "Pinned", transform: { pivotOffset: { x: 0.5, y: 0, z: 0 } } }
-      ]
+    const [floor, roof] = await model.resizeBlocks({
+      blocks: ["Floor", "Roof"].map((block) => {
+        return { block, size: kWide };
+      })
     });
-    await model.settled();
-    const before = model.tree.nodes.block(crate.id);
-    assert.ok(before);
-    const wide = { x: 2, y: 1, z: 1 };
 
-    const [resized] = await model.resizeBlocks({
-      blocks: [
-        { block: "Crate", size: wide },
-        { block: pinned.id, size: wide }
-      ]
-    });
-    await model.settled();
-
-    const after = model.tree.nodes.block(crate.id);
-    assert.ok(after);
-    const front = after.uv.faces?.front;
-    assert.ok(front !== undefined && !("shape" in front));
-    assert.deepEqual(after.transform, {
-      ...before.transform,
-      size: wide,
-      pivotOffset: ShapeMesh.unit(before.shape).centroid(wide)
-    });
-    assert.deepEqual([front.width, front.height], [32, 16]);
-    assert.deepEqual(resized, { id: crate.id, name: "Crate", uv: BlockNet.bounds(after.uv) });
-    assert.deepEqual(model.tree.nodes.block(pinned.id)?.transform.pivotOffset, { x: 0.5, y: 0, z: 0 });
-    await assert.rejects(
-      model.resizeBlocks({ blocks: [{ block: "Missing", size: wide }] }),
-      UnknownEntryError
-    );
+    assert.deepEqual([floor.uv.width, roof.uv.width], [32, 32]);
+    assert.equal(RectArea.from(floor.uv).intersects(roof.uv), false);
   });
 
   test("refuses to edit a block or a material field a person holds", async() => {
     const { model, room } = await openWorkshop();
-    const [steel] = await model.addMaterials({ materials: [{ name: "Steel" }] });
+    const [steel, iron] = await model.addMaterials({ materials: [{ name: "Steel" }, { name: "Iron" }] });
     const [arm] = await model.addBlocks({ blocks: [{ name: "Arm" }] });
     await model.settled();
-
-    room.addPeer({
-      clientId: "person",
-      role: "member",
-      profile: {
-        username: "Watcher"
-      },
-      presence: {
+    for (const [username, presence] of Object.entries({
+      Watcher: {
         [VOXEL_MODEL_PRESENCE_KEYS.transformLock]: arm.id,
         [PEER_FIELD_LOCK_KEY]: materialFieldLockPath(steel.id, "color")
-      }
-    });
+      },
+      Namer: { [PEER_FIELD_LOCK_KEY]: materialFieldLockPath(iron.id, "name") }
+    })) {
+      room.addPeer({ clientId: username, role: "member", profile: { username }, presence });
+    }
 
-    const block = model.tree.nodes.block(arm.id);
-    assert.ok(block);
-    await assert.rejects(
-      model.apply([
-        {
-          action: "node-transformed",
-          id: arm.id,
-          transform: block.transform
-        }
-      ]),
-      (error: unknown) => error instanceof LockedByPeerError && error.peer === "Watcher"
-    );
-    await assert.rejects(
-      model.apply([
-        {
-          action: "material-changed",
-          id: steel.id,
-          surface: {
-            color: "#ff0000"
-          }
-        }
-      ]),
-      LockedByPeerError
-    );
+    const refused: [command: VoxelModelCommand, peer: string, label: string][] = [
+      [{ action: "node-transformed", id: arm.id, transform: TRANSFORM }, "Watcher", "the transform of block"],
+      [
+        { action: "material-changed", id: steel.id, surface: { color: "#ff0000" } },
+        "Watcher",
+        "the color of material"
+      ],
+      [{ action: "material-removed", id: steel.id }, "Watcher", "the color of material"],
+      [{ action: "material-renamed", id: iron.id, name: "Rust" }, "Namer", "the name of material"]
+    ];
+    for (const [command, peer, label] of refused) {
+      await assert.rejects(model.apply([command]), (error) => {
+        assert.ok(error instanceof LockedByPeerError);
+        assert.equal(error.peer, peer);
+        assert.ok(error.message.includes(label), error.message);
+
+        return true;
+      });
+    }
     await model.apply([
-      {
-        action: "material-changed",
-        id: steel.id,
-        surface: {
-          roughness: 0.5
-        }
-      }
+      { action: "material-changed", id: steel.id, surface: { roughness: 0.5 } },
+      { action: "reference-image-changed", image: null }
     ]);
-    await model.settled();
-    await assert.rejects(
-      model.apply([
-        {
-          action: "material-removed",
-          id: steel.id
-        }
-      ]),
-      LockedByPeerError
-    );
   });
 
   test("lays new blocks' faces out apart on the texture, growing it when full", async() => {
     const { studio, model, textureId } = await openWorkshop();
     const pixels = await studio.open(textureId, "pixelart");
-    const before = pixels.read().size;
 
     const added = await model.addBlocks({
       blocks: Array.from({ length: 6 }, (_, index) => {
@@ -258,26 +206,13 @@ describe("VoxelModelAsset", () => {
     });
     await model.settled();
 
-    const size = pixels.read().size;
-    assert.ok(size.x * size.y > before.x * before.y);
-    const rects = Array.from(
-      model.tree.nodes.blocks(),
-      (block) => UVRegion.fromLayout(block.uv, kRegionIdentity).bounds
-    );
-    assert.deepEqual(
-      added.map(({ uv }) => uv),
-      rects.slice(-added.length)
-    );
-    assert.ok(added.every(({ shared }) => !shared));
+    const { size } = pixels.read();
+    const rects = Array.from(model.tree.nodes.blocks(), ({ uv }) => BlockNet.bounds(uv)).slice(-6);
+    assert.ok(size.x * size.y > 32 * 32);
+    assert.deepEqual(added.map(({ uv, shared }) => [uv, shared]), rects.map((rect) => [rect, false]));
     for (const [index, rect] of rects.entries()) {
       assert.ok(rect.x + rect.width <= size.x && rect.y + rect.height <= size.y);
-      for (const other of rects.slice(index + 1)) {
-        assert.ok(
-          rect.x + rect.width <= other.x || other.x + other.width <= rect.x ||
-          rect.y + rect.height <= other.y || other.y + other.height <= rect.y,
-          `${JSON.stringify(rect)} overlaps ${JSON.stringify(other)}`
-        );
-      }
+      assert.ok(rects.slice(index + 1).every((other) => !RectArea.from(rect).intersects(other)));
     }
   });
 });

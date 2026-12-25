@@ -21,6 +21,10 @@ export interface RoomBindingOptions<TState> {
    * Project files the room can read, by path.
    */
   readonly files?: Readonly<Record<string, string | Uint8Array>>;
+  /**
+   * Holds content for HTTP fetches. Absent, the room serves no content refs.
+   */
+  readonly contentRef?: AssetRoomBinding["contentRef"];
 }
 
 // CONSTANTS
@@ -35,7 +39,8 @@ export function roomBinding<TState>(
     assetId = "asset-1",
     version,
     path = assetId,
-    files = {}
+    files = {},
+    contentRef
   } = options;
 
   return {
@@ -44,6 +49,7 @@ export function roomBinding<TState>(
     roomId: new AssetRoom(kind, assetId).toString(),
     state,
     version,
+    contentRef,
     path: () => path,
     readFile: (filePath) => Promise.resolve(
       Object.hasOwn(files, filePath) ? fileBytes(files[filePath]) : null

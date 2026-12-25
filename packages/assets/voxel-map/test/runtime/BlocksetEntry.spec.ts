@@ -3,116 +3,56 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
+import { blocksetAsset } from "#src/asset/blockset.ts";
 import { BlocksetEntry } from "#src/runtime/BlocksetEntry.ts";
 
 // CONSTANTS
-const kRecords = [
-  {
-    id: "map-1",
-    kind: "voxelmap",
-    path: "maps/overworld.voxelmap.json"
-  },
-  {
-    id: "asset-block",
-    kind: "blockset",
-    path: "blocksets/block.blockset.json"
-  },
-  {
-    id: "asset-stone",
-    kind: "blockset",
-    path: "blocksets/stone.blockset.json"
-  }
-];
+const kStone = { id: "stone", slot: 1, asset: blocksetAsset("asset-stone"), tileSize: 16 };
 
-describe("BlocksetEntry equality", () => {
-  const kDefinition = {
-    id: "stone",
-    asset: {
-      id: "asset-stone",
-      kind: "blockset"
-    },
-    tileSize: 16
-  };
+describe("BlocksetEntry", () => {
+  it("compares entries by asset, label and every definition field, whatever the key order", () => {
+    const entry = new BlocksetEntry(kStone, "asset-stone", "stone");
+    const reordered = Object.fromEntries(Object.entries(kStone).reverse()) as typeof kStone;
 
-  it("compares definitions field by field regardless of key order", () => {
-    assert.equal(BlocksetEntry.sameDefinition(kDefinition, {
-      tileSize: 16,
-      asset: {
-        id: "asset-stone",
-        kind: "blockset"
-      },
-      id: "stone"
-    }), true);
-    assert.equal(BlocksetEntry.sameDefinition(kDefinition, { ...kDefinition, tileSize: 32 }), false);
-    assert.equal(BlocksetEntry.sameDefinition(kDefinition, { ...kDefinition, cols: 4 }), false);
-    assert.equal(BlocksetEntry.sameDefinition(kDefinition, {
-      ...kDefinition,
-      asset: {
-        id: "asset-granite",
-        kind: "blockset"
-      }
-    }), false);
+    assert.equal(entry.equals(new BlocksetEntry(reordered, "asset-stone", "stone")), true);
+    assert.equal(entry.equals(new BlocksetEntry(kStone, "asset-stone", "granite")), false);
+    assert.equal(entry.equals(new BlocksetEntry(kStone, null, "stone")), false);
+    for (const change of [
+      { id: "granite" },
+      { slot: 2 },
+      { src: "stone.png" },
+      { asset: blocksetAsset("asset-granite") },
+      { asset: { id: "asset-stone", kind: "texture" } },
+      { tileSize: 32 },
+      { cols: 4 },
+      { rows: 4 }
+    ]) {
+      const other = new BlocksetEntry({ ...kStone, ...change }, "asset-stone", "stone");
+      assert.equal(entry.equals(other), false, JSON.stringify(change));
+    }
   });
 
-  it("compares entries by asset, label and definition", () => {
-    const entry = new BlocksetEntry(kDefinition, "asset-stone", "stone");
-
-    assert.equal(entry.equals(new BlocksetEntry(kDefinition, "asset-stone", "stone")), true);
-    assert.equal(entry.equals(new BlocksetEntry(kDefinition, "asset-stone", "granite")), false);
-    assert.equal(entry.equals(new BlocksetEntry(kDefinition, null, "stone")), false);
-    assert.equal(entry.id, "stone");
-    assert.equal(entry.linked, true);
-  });
-});
-
-describe("BlocksetEntry.resolveAll", () => {
   it("labels a linked blockset with its asset name and an unlinked one with its id", () => {
     const entries = BlocksetEntry.resolveAll([
-      {
-        id: "default",
-        asset: {
-          id: "asset-block",
-          kind: "blockset"
-        },
-        tileSize: 32
-      },
-      {
-        id: "external",
-        src: "textures/blockset.png",
-        tileSize: 16
-      },
-      {
-        id: "unknown",
-        asset: {
-          id: "asset-missing",
-          kind: "blockset"
-        },
-        tileSize: 16
-      }
-    ], kRecords);
+      kStone,
+      { id: "external", src: "textures/blockset.png", tileSize: 16 },
+      { id: "unknown", asset: blocksetAsset("asset-missing") },
+      { id: "map", asset: blocksetAsset("map-1") }
+    ], [
+      { id: "map-1", kind: "voxelmap", path: "maps/overworld.voxelmap.json" },
+      { id: "asset-stone", kind: "blockset", path: "blocksets/granite.blockset.json" }
+    ]);
 
     assert.deepEqual(
-      entries.map(({ assetId, label }) => [assetId, label]),
+      entries.map(({ id, assetId, label, linked }) => [id, assetId, label, linked]),
       [
-        ["asset-block", "block"],
-        [null, "external"],
-        [null, "unknown"]
+        ["stone", "asset-stone", "granite", true],
+        ["external", null, "external", false],
+        ["unknown", null, "unknown", false],
+        ["map", null, "map", false]
       ]
     );
-  });
-
-  it("ignores records of another kind that share an asset id", () => {
-    const [entry] = BlocksetEntry.resolveAll([
-      {
-        id: "map",
-        asset: {
-          id: "map-1",
-          kind: "blockset"
-        },
-        tileSize: 16
-      }
-    ], kRecords);
-
-    assert.equal(entry.assetId, null);
+    assert.equal(entries[0].ownsBlockId(0x10001), true);
+    assert.equal(entries[0].ownsBlockId(1), false);
   });
 });

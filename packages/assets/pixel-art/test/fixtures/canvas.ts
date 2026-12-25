@@ -1,36 +1,10 @@
 // Import Third-party Dependencies
 import { Color } from "@jolly-pixel/color";
 
-function parseCSSColor(
-  color: string
-): [number, number, number, number] {
-  const parsed = Color.parse(color);
-  if (parsed === null) {
-    return [0, 0, 0, 255];
-  }
-
-  const {
-    r,
-    g,
-    b,
-    a
-  } = parsed.toBytes();
-
-  return [r, g, b, a];
-}
-
-function isCanvasSource(
-  source: unknown
-): source is HTMLCanvasElement {
-  return typeof (
-    source as { getContext?: unknown; }
-  ).getContext === "function";
-}
-
 class MockImageData {
-  data: Uint8ClampedArray;
-  width: number;
-  height: number;
+  readonly data: Uint8ClampedArray;
+  readonly width: number;
+  readonly height: number;
 
   constructor(
     width: number,
@@ -38,9 +12,16 @@ class MockImageData {
   ) {
     this.width = width;
     this.height = height;
-    this.data = new Uint8ClampedArray(
-      width * height * 4
-    );
+    this.data = new Uint8ClampedArray(width * height * 4);
+  }
+
+  pixel(
+    x: number,
+    y: number
+  ): Uint8ClampedArray {
+    const offset = ((y * this.width) + x) * 4;
+
+    return this.data.subarray(offset, offset + 4);
   }
 }
 
@@ -48,54 +29,48 @@ export class MockCanvas2DContext {
   fillStyle: string | MockImageData = "#000000";
   globalCompositeOperation: GlobalCompositeOperation = "source-over";
   imageSmoothingEnabled = false;
-  putImageDataCallCount = 0;
-  drawImageCallCount = 0;
   readonly canvas: HTMLCanvasElement;
 
-  #pixels: Uint8ClampedArray;
-  #width: number;
-  #height: number;
+  #surface = new MockImageData(0, 0);
   #compositeStack: GlobalCompositeOperation[] = [];
 
   constructor(
     canvas: HTMLCanvasElement
   ) {
     this.canvas = canvas;
-    this.#width = canvas.width;
-    this.#height = canvas.height;
-    this.#pixels = new Uint8ClampedArray(
-      this.#width * this.#height * 4
-    );
+  }
+
+  get surface(): MockImageData {
+    const { width, height } = this.canvas;
+    if (width !== this.#surface.width || height !== this.#surface.height) {
+      this.#surface = new MockImageData(width, height);
+    }
+
+    return this.#surface;
   }
 
   get pixels(): Uint8ClampedArray {
-    this.#syncSize();
-
-    return this.#pixels;
+    return this.surface.data;
   }
 
   asRenderingContext(): CanvasRenderingContext2D {
     return this as unknown as CanvasRenderingContext2D;
   }
 
-  #syncSize(): void {
-    if (
-      this.canvas.width === this.#width &&
-      this.canvas.height === this.#height
-    ) {
-      return;
-    }
-    this.#width = this.canvas.width;
-    this.#height = this.canvas.height;
-    this.#pixels = new Uint8ClampedArray(
-      this.#width * this.#height * 4
-    );
-  }
-
-  setTransform(..._args: unknown[]): void {
+  setTransform(): void {
+    return void 0;
   }
 
   beginPath(): void {
+    return void 0;
+  }
+
+  rect(): void {
+    return void 0;
+  }
+
+  clip(): void {
+    return void 0;
   }
 
   save(): void {
@@ -103,122 +78,20 @@ export class MockCanvas2DContext {
   }
 
   restore(): void {
-    const compositeOperation = this.#compositeStack.pop();
-    if (compositeOperation !== undefined) {
-      this.globalCompositeOperation = compositeOperation;
-    }
-  }
-
-  clip(): void {
-  }
-
-  rect(..._args: unknown[]): void {
+    this.globalCompositeOperation = this.#compositeStack.pop() ?? this.globalCompositeOperation;
   }
 
   drawImage(
-    image: unknown,
+    image: HTMLCanvasElement,
     ...args: number[]
   ): void {
-    this.drawImageCallCount++;
-    if (!isCanvasSource(image)) {
-      return;
-    }
-
-    const srcPixels = mockContext(image).pixels;
-    const srcWidth = image.width;
-
-    let sx = 0;
-    let sy = 0;
-    let sw = image.width;
-    let sh = image.height;
-    let dx: number;
-    let dy: number;
-    let dw: number;
-    let dh: number;
-
-    if (args.length === 2) {
-      [dx, dy] = args;
-      dw = sw;
-      dh = sh;
-    }
-    else if (args.length === 4) {
-      [dx, dy, dw, dh] = args;
-    }
-    else if (args.length === 8) {
-      [sx, sy, sw, sh, dx, dy, dw, dh] = args;
-    }
-    else {
-      return;
-    }
-
-    this.#syncSize();
-    const destPixels = this.#pixels;
-    const destWidth = this.#width;
-    const destHeight = this.#height;
-
-    for (let py = 0; py < dh; py++) {
-      const destY = Math.floor(dy) + py;
-      if (destY < 0 || destY >= destHeight) {
-        continue;
-      }
-      const srcY = sy + Math.floor((py / dh) * sh);
-
-      for (let px = 0; px < dw; px++) {
-        const destX = Math.floor(dx) + px;
-        if (destX < 0 || destX >= destWidth) {
-          continue;
-        }
-        const srcX = sx + Math.floor((px / dw) * sw);
-
-        const srcIdx = (srcY * srcWidth + srcX) * 4;
-        const destIdx = (destY * destWidth + destX) * 4;
-        this.#compositePixel(destPixels, destIdx, srcPixels, srcIdx);
-      }
-    }
-  }
-
-  #compositePixel(
-    destPixels: Uint8ClampedArray,
-    destIdx: number,
-    srcPixels: Uint8ClampedArray,
-    srcIdx: number
-  ): void {
-    const srcAlpha = srcPixels[srcIdx + 3] / 255;
-    const destAlpha = destPixels[destIdx + 3] / 255;
-
-    if (this.globalCompositeOperation === "destination-out") {
-      const outAlpha = destAlpha * (1 - srcAlpha);
-      destPixels[destIdx + 3] = Math.round(outAlpha * 255);
-      if (outAlpha === 0) {
-        destPixels[destIdx] = 0;
-        destPixels[destIdx + 1] = 0;
-        destPixels[destIdx + 2] = 0;
-      }
-
-      return;
-    }
-
-    const outAlpha = srcAlpha + destAlpha * (1 - srcAlpha);
-    if (outAlpha === 0) {
-      destPixels[destIdx] = 0;
-      destPixels[destIdx + 1] = 0;
-      destPixels[destIdx + 2] = 0;
-      destPixels[destIdx + 3] = 0;
-
-      return;
-    }
-
-    for (let channel = 0; channel < 3; channel++) {
-      const src = srcPixels[srcIdx + channel];
-      const dest = destPixels[destIdx + channel];
-      destPixels[destIdx + channel] = Math.round(
-        (
-          src * srcAlpha +
-          dest * destAlpha * (1 - srcAlpha)
-        ) / outAlpha
-      );
-    }
-    destPixels[destIdx + 3] = Math.round(outAlpha * 255);
+    const { surface } = mockContext(image);
+    const [sx, sy, sw, sh] = args.length === 8 ? args : [0, 0, image.width, image.height];
+    const [dx, dy, dw = sw, dh = sh] = args.length === 8 ? args.slice(4) : args;
+    this.#eachPixel(Math.floor(dx), Math.floor(dy), dw, dh, (target, x, y) => this.#composite(
+      target,
+      surface.pixel(sx + Math.floor((x / dw) * sw), sy + Math.floor((y / dh) * sh))
+    ));
   }
 
   clearRect(
@@ -227,18 +100,7 @@ export class MockCanvas2DContext {
     width: number,
     height: number
   ): void {
-    this.#syncSize();
-    const minX = Math.max(0, x);
-    const minY = Math.max(0, y);
-    const maxX = Math.min(x + width, this.#width);
-    const maxY = Math.min(y + height, this.#height);
-
-    for (let py = minY; py < maxY; py++) {
-      for (let px = minX; px < maxX; px++) {
-        const index = (py * this.#width + px) * 4;
-        this.#pixels.fill(0, index, index + 4);
-      }
-    }
+    this.#eachPixel(x, y, width, height, (target) => target.fill(0));
   }
 
   fillRect(
@@ -247,42 +109,22 @@ export class MockCanvas2DContext {
     width: number,
     height: number
   ): void {
-    this.#syncSize();
     const fill = this.fillStyle;
-    const color = typeof fill === "string" ?
-      parseCSSColor(fill) :
-      [];
-    const pixels = this.#pixels;
-    const cw = this.#width;
-    const ch = this.#height;
-
-    for (let py = Math.max(0, y); py < Math.min(y + height, ch); py++) {
-      for (let px = Math.max(0, x); px < Math.min(x + width, cw); px++) {
-        const idx = (py * cw + px) * 4;
-
-        pixels.set(
-          typeof fill === "string" ?
-            color :
-            readPixel(
-              fill.data,
-              { x: px % fill.width, y: py % fill.height },
-              fill.width
-            ),
-          idx
-        );
-      }
+    if (typeof fill === "string") {
+      const { r, g, b, a } = Color.from(fill).toBytes();
+      this.#eachPixel(x, y, width, height, (target) => target.set([r, g, b, a]));
+    }
+    else {
+      this.#eachPixel(x, y, width, height, (target, dx, dy) => target.set(
+        fill.pixel((x + dx) % fill.width, (y + dy) % fill.height)
+      ));
     }
   }
 
   createPattern(
     image: HTMLCanvasElement
   ): MockImageData {
-    return mockContext(image).getImageData(
-      0,
-      0,
-      image.width,
-      image.height
-    );
+    return mockContext(image).getImageData(0, 0, image.width, image.height);
   }
 
   createImageData(
@@ -298,57 +140,48 @@ export class MockCanvas2DContext {
     width: number,
     height: number
   ): MockImageData {
-    this.#syncSize();
-    const result = new MockImageData(width, height);
-    const pixels = this.#pixels;
-    const cw = this.#width;
+    const copy = new MockImageData(width, height);
+    this.#eachPixel(x, y, width, height, (source, dx, dy) => copy.pixel(dx, dy).set(source));
 
-    for (let py = 0; py < height; py++) {
-      for (let px = 0; px < width; px++) {
-        const srcIdx = ((y + py) * cw + (x + px)) * 4;
-        const dstIdx = (py * width + px) * 4;
-
-        result.data[dstIdx] = pixels[srcIdx] ?? 0;
-        result.data[dstIdx + 1] = pixels[srcIdx + 1] ?? 0;
-        result.data[dstIdx + 2] = pixels[srcIdx + 2] ?? 0;
-        result.data[dstIdx + 3] = pixels[srcIdx + 3] ?? 0;
-      }
-    }
-
-    return result;
+    return copy;
   }
 
   putImageData(
-    imageData: MockImageData,
+    image: MockImageData,
     x: number,
     y: number
   ): void {
-    this.putImageDataCallCount++;
-    this.#syncSize();
-    const pixels = this.#pixels;
-    const cw = this.#width;
-    const ch = this.#height;
+    this.#eachPixel(x, y, image.width, image.height, (target, dx, dy) => target.set(image.pixel(dx, dy)));
+  }
 
-    for (let py = 0; py < imageData.height; py++) {
-      for (let px = 0; px < imageData.width; px++) {
-        const dstX = x + px;
-        const dstY = y + py;
-
-        if (
-          dstX < 0 || dstX >= cw ||
-          dstY < 0 || dstY >= ch
-        ) {
-          continue;
-        }
-
-        const srcIdx = (py * imageData.width + px) * 4;
-        const dstIdx = (dstY * cw + dstX) * 4;
-        pixels[dstIdx] = imageData.data[srcIdx];
-        pixels[dstIdx + 1] = imageData.data[srcIdx + 1];
-        pixels[dstIdx + 2] = imageData.data[srcIdx + 2];
-        pixels[dstIdx + 3] = imageData.data[srcIdx + 3];
+  #eachPixel(
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    visit: (pixel: Uint8ClampedArray, dx: number, dy: number) => void
+  ): void {
+    const { surface } = this;
+    for (let dy = Math.max(0, -y); dy < Math.min(height, surface.height - y); dy++) {
+      for (let dx = Math.max(0, -x); dx < Math.min(width, surface.width - x); dx++) {
+        visit(surface.pixel(x + dx, y + dy), dx, dy);
       }
     }
+  }
+
+  #composite(
+    target: Uint8ClampedArray,
+    source: Uint8ClampedArray
+  ): void {
+    const targetAlpha = (target[3] / 255) * (1 - (source[3] / 255));
+    const sourceAlpha = this.globalCompositeOperation === "destination-out" ? 0 : source[3] / 255;
+    const alpha = sourceAlpha + targetAlpha;
+    for (let channel = 0; channel < 3; channel++) {
+      target[channel] = alpha === 0 ?
+        0 :
+        Math.round(((source[channel] * sourceAlpha) + (target[channel] * targetAlpha)) / alpha);
+    }
+    target[3] = Math.round(alpha * 255);
   }
 }
 
@@ -361,18 +194,11 @@ export function installCanvasMock(
       tagName: string,
       options?: ElementCreationOptions
     ) {
-      const element = createElement(
-        tagName,
-        options
-      );
+      const element = createElement(tagName, options);
       if (tagName.toLowerCase() === "canvas") {
-        const context = new MockCanvas2DContext(
-          element as HTMLCanvasElement
-        );
+        const context = new MockCanvas2DContext(element as HTMLCanvasElement);
         Object.assign(element, {
-          getContext: (type: string) => (
-            type === "2d" ? context : null
-          )
+          getContext: (type: string) => (type === "2d" ? context : null)
         });
       }
 
@@ -384,29 +210,15 @@ export function installCanvasMock(
 export function mockContext(
   canvas: HTMLCanvasElement
 ): MockCanvas2DContext {
-  const context = canvas.getContext(
-    "2d"
-  ) as unknown as MockCanvas2DContext | null;
-  if (context === null) {
-    throw new Error(
-      "canvas was not created through installCanvasMock"
-    );
-  }
-
-  return context;
+  return canvas.getContext("2d") as unknown as MockCanvas2DContext;
 }
 
 export function readPixel(
   pixels: Uint8ClampedArray,
   pos: { x: number; y: number; },
   width: number
-): [number, number, number, number] {
-  const i = (pos.y * width + pos.x) * 4;
+): number[] {
+  const offset = ((pos.y * width) + pos.x) * 4;
 
-  return [
-    pixels[i],
-    pixels[i + 1],
-    pixels[i + 2],
-    pixels[i + 3]
-  ];
+  return [...pixels.subarray(offset, offset + 4)];
 }

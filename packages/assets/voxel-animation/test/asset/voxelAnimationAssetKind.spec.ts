@@ -3,12 +3,8 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import * as EventStore from "@jolly-pixel/event-store";
-import { MemoryAssetSource } from "@jolly-pixel/asset-source";
-import {
-  createAssetBackend,
-  InvalidAssetFileError
-} from "@jolly-pixel/asset-server";
+import { InvalidAssetFileError } from "@jolly-pixel/asset-server";
+import { openAssetProject } from "@jolly-pixel/asset-server/testing";
 
 // Import Internal Dependencies
 import {
@@ -17,93 +13,72 @@ import {
   voxelAnimationAssetKind
 } from "#src/index.ts";
 import {
-  animationFile,
   clip,
   key
 } from "../helpers/clips.ts";
 
 // CONSTANTS
-const kActor: EventStore.Actor = {
-  type: "user",
-  id: "alice"
-};
+const kEmptySet = { version: 1, rig: "", clips: [] };
 
 describe("voxel animation file", () => {
-  test("round-trips through its codec", () => {
-    const file = animationFile(
-      [clip("walk", { tracks: [{ path: "body", rotation: [key(0, 15)] }] })],
-      "Humanoid"
-    );
-
-    assert.deepEqual(
-      VOXEL_ANIMATION_FILE.decode(VOXEL_ANIMATION_FILE.encode(file)),
-      file
-    );
-  });
-
-  test("stores linear keys without their interpolation", () => {
-    const file = animationFile(
-      [clip("walk", { tracks: [{ path: "body", rotation: [key(0, 15), key(12, 30, "smooth")] }] })]
-    );
-
-    const stored = JSON.parse(new TextDecoder().decode(VOXEL_ANIMATION_FILE.encode(file)));
-
-    assert.deepEqual(stored.clips[0].tracks[0].rotation, [
-      { tick: 0, value: { x: 15, y: 0, z: 0 } },
-      { tick: 12, value: { x: 30, y: 0, z: 0 }, interpolation: "smooth" }
-    ]);
-  });
-
-  test("rejects bytes that are not JSON or not a set", () => {
-    const encoder = new TextEncoder();
-
-    assert.throws(
-      () => VOXEL_ANIMATION_FILE.decode(encoder.encode("{")),
-      InvalidAssetFileError
-    );
-    assert.throws(
-      () => VOXEL_ANIMATION_FILE.decode(encoder.encode(JSON.stringify({ version: 1, rig: "" }))),
-      InvalidAssetFileError
-    );
-  });
-
-  test("reports a set with a repeated clip as an invalid file", () => {
+  test("loads and serializes a set, storing linear keys without their interpolation", async() => {
     const handler = voxelAnimationAssetKind();
-    const content = VOXEL_ANIMATION_FILE.encode(
-      animationFile([clip("walk"), clip("walk")])
-    );
+    const state = handler.create("set");
+    const rotation = [key(0, 15), key(12, 30, "smooth")];
+    const clips = [clip("walk", { tracks: [{ path: "body", rotation }] })];
 
-    assert.throws(
-      () => handler.load(handler.create("set"), content),
-      InvalidAssetFileError
-    );
+    handler.load(state, VOXEL_ANIMATION_FILE.encode({ version: 1, rig: "Humanoid", clips }));
+    assert.deepEqual(state.toJSON(), { rig: "Humanoid", clips });
+
+    const stored = JSON.parse(new TextDecoder().decode(await handler.serialize(state)));
+    assert.deepEqual(stored, {
+      version: 1,
+      rig: "Humanoid",
+      clips: [clip("walk", {
+        tracks: [{
+          path: "body",
+          rotation: [{ tick: 0, value: { x: 15, y: 0, z: 0 } }, rotation[1]] as typeof rotation
+        }]
+      })]
+    });
+
+    handler.clear(state);
+    assert.deepEqual(state.toJSON(), { rig: "", clips: [] });
+  });
+
+  test("rejects bytes that are not JSON, not a set, or an inconsistent set", () => {
+    const handler = voxelAnimationAssetKind();
+    const cases = [
+      "{",
+      JSON.stringify({ version: 1, rig: "" }),
+      JSON.stringify({ ...kEmptySet, version: 2 }),
+      JSON.stringify({ ...kEmptySet, clips: [clip("walk"), clip("walk")] })
+    ];
+
+    for (const content of cases) {
+      assert.throws(
+        () => handler.load(handler.create("set"), new TextEncoder().encode(content)),
+        InvalidAssetFileError,
+        content
+      );
+    }
   });
 
   test("an asset created without content is an empty set", async() => {
-    await using eventStore = EventStore.persistence.memory();
-    const source = new MemoryAssetSource();
-    await using backend = await createAssetBackend({
-      source,
-      eventStore,
-      handlers: [voxelAnimationAssetKind()],
-      reconcile: {
-        watch: false
-      }
-    });
+    await using project = await openAssetProject({ handlers: [voxelAnimationAssetKind()] });
+    const { backend, source } = project;
+    const path = "animations/humanoid.voxelanim.json";
 
     const created = (await backend.writer.create({
-      path: "animations/humanoid.voxelanim.json",
+      path,
       kind: VOXEL_ANIMATION_KIND,
-      actor: kActor
+      actor: { type: "user", id: "alice" }
     })).unwrap();
     await backend.flush();
 
     const record = backend.catalog.snapshot().assets
       .find(({ id }) => id === created.assetId);
     assert.equal(record?.kind, VOXEL_ANIMATION_KIND);
-    assert.deepEqual(
-      VOXEL_ANIMATION_FILE.decode(await source.read("animations/humanoid.voxelanim.json")),
-      animationFile()
-    );
+    assert.deepEqual(VOXEL_ANIMATION_FILE.decode(await source.read(path)), kEmptySet);
   });
 });

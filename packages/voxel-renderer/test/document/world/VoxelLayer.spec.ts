@@ -112,6 +112,17 @@ describe("VoxelLayer chunk keys", () => {
 });
 
 describe("VoxelLayer coordinates and bounds", () => {
+  it("can hold the positions its chunks reach, from its own origin", () => {
+    const layer = makeLayer({ chunkSize: 8, position: kOffset });
+    for (const [axis, reach] of [["x", 8192], ["y", 4096], ["z", 8192]] as const) {
+      const origin = kOffset[axis];
+      const verdicts = [-reach - 1, -reach, reach - 1, reach].map(
+        (distance) => layer.canHold({ ...kOffset, [axis]: origin + distance })
+      );
+      assert.deepEqual(verdicts, [false, true, true, false], axis);
+    }
+  });
+
   it("convert between local and world space", () => {
     const layer = makeLayer({ position: kOffset });
     assert.deepEqual(layer.localToWorld({ x: 4, y: -1, z: 8 }).toArray(), [14, 1, 5]);

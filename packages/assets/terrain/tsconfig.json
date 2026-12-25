@@ -17,9 +17,6 @@
       "path": "../../ecs"
     },
     {
-      "path": "../../event-store"
-    },
-    {
       "path": "../../history"
     },
     {

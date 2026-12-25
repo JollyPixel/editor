@@ -1,10 +1,10 @@
 // Import Node.js Dependencies
-import { setImmediate } from "node:timers/promises";
+import type { TestContext } from "node:test";
+import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import {
-  LiveAssetRoom,
-  mockAssetRoom,
+  LiveAssetSession,
   type MockAssetRoom
 } from "@jolly-pixel/asset-server/testing";
 import {
@@ -12,7 +12,9 @@ import {
   ChunkCoord,
   TILES_PER_CHUNK,
   TileCoord,
-  type TerrainManifest
+  terrainSnapshot,
+  type TerrainManifest,
+  type TerrainModel
 } from "@jolly-pixel/terrain.renderer";
 
 // Import Internal Dependencies
@@ -31,7 +33,6 @@ import {
 } from "#src/network/client.ts";
 import {
   heights,
-  networkCommand,
   tileHeights
 } from "./terrain.ts";
 
@@ -66,86 +67,94 @@ export interface JoinOptions {
   streamCentre?: ChunkCoord;
 }
 
-export function terrainPeers() {
-  const server = new LiveAssetRoom(terrainAssetKind());
-  const peers = new Map<string, TerrainPeer>();
+export interface GridOptions {
+  width: number;
+  /**
+   * @default 1
+   */
+  rows?: number;
+  chunkHeights(x: number, z: number): Uint8Array;
+}
 
-  async function route(): Promise<void> {
-    let delivered = true;
-    while (delivered) {
-      delivered = false;
-      for (const [clientId, { room }] of peers) {
-        for (const sent of room.sent.splice(0)) {
-          await server.receive(clientId, sent);
-        }
-      }
-      for (const [clientId, { room }] of peers) {
-        for (const message of server.take<TerrainManifest>(clientId)) {
-          room.receive(message);
-          delivered = true;
-        }
-      }
-      await setImmediate();
-    }
-  }
+function syncDocument(
+  room: TerrainPeer["room"]
+) {
+  const synced = kDocumentKind.syncDocument(room);
+  const { document } = synced;
+  const preview = new TerrainPreview(document);
+  const sender = new TerrainLiveSender({ room, preview });
+  const receiver = new TerrainLiveReceiver({ room, preview });
 
-  async function join(
-    clientId: string,
-    options: JoinOptions = {}
-  ): Promise<TerrainPeer> {
-    const {
-      interestChunkX,
-      interestChunkZ = 0,
-      streamCentre = new ChunkCoord(0, 0)
-    } = options;
-    const room = mockAssetRoom<TerrainNetworkCommand, TerrainManifest>(clientId);
-    const { document } = kDocumentKind.syncDocument(room);
-    const preview = new TerrainPreview(document);
-    const sender = new TerrainLiveSender({ room, preview });
-    const receiver = new TerrainLiveReceiver({ room, preview });
-    const peer: TerrainPeer = {
-      room,
-      document,
-      preview,
-      sender,
-      receiver
-    };
-    peers.set(clientId, peer);
-    document.stream.follow(streamCentre);
-    await server.connect(clientId);
-    if (interestChunkX !== undefined) {
-      sender.publishInterest(
-        TerrainInterest.around(interestChunkX * CHUNK_SAMPLES, interestChunkZ * CHUNK_SAMPLES, 1)
-      );
-    }
-    await route();
-
-    return peer;
-  }
-
-  function dispose(): void {
-    for (const { receiver, sender, preview } of peers.values()) {
+  return {
+    room,
+    document,
+    preview,
+    sender,
+    receiver,
+    ready: synced.ready,
+    dispose() {
       receiver.dispose();
       sender.dispose();
       preview.dispose();
+      synced.dispose();
     }
-    peers.clear();
-  }
-
-  return {
-    server,
-    join,
-    route,
-    dispose
   };
 }
 
-export async function edgePeerSetup() {
+export function terrainPeers(
+  converged?: (document: TerrainDocument, state: TerrainModel) => void
+) {
+  const session = new LiveAssetSession(terrainAssetKind(), { syncDocument }, { converged });
+
+  return {
+    server: session.server,
+    send: session.send.bind(session),
+    settle: () => session.settle(),
+    dispose: () => session.dispose(),
+    async join(
+      clientId: string,
+      options: JoinOptions = {}
+    ): Promise<TerrainPeer> {
+      const {
+        interestChunkX,
+        interestChunkZ = 0,
+        streamCentre = new ChunkCoord(0, 0)
+      } = options;
+      const { synced } = await session.join(clientId);
+      synced.document.stream.follow(streamCentre);
+      if (interestChunkX !== undefined) {
+        synced.sender.publishInterest(
+          TerrainInterest.around(interestChunkX * CHUNK_SAMPLES, interestChunkZ * CHUNK_SAMPLES, 1)
+        );
+      }
+      await session.settle();
+
+      return synced;
+    }
+  };
+}
+
+export async function gridPeers(
+  t: TestContext,
+  options: GridOptions
+) {
+  const { width, rows = 1, chunkHeights } = options;
   const peers = terrainPeers();
-  await peers.server.receive("A", networkCommand(
-    { action: "chunk-added", x: 1, z: 0, heights: heights(8) },
-    { clientId: "A" }
-  ));
+  t.after(peers.dispose);
+  for (let z = 0; z < rows; z++) {
+    for (let x = z === 0 ? 1 : 0; x < width; x++) {
+      await peers.send("X", { action: "chunk-added", x, z, heights: chunkHeights(x, z) });
+    }
+  }
+
+  return peers;
+}
+
+export async function edgePeerSetup() {
+  const peers = terrainPeers(
+    (document, state) => assert.deepEqual(terrainSnapshot(document), terrainSnapshot(state))
+  );
+  await peers.send("A", { action: "chunk-added", x: 1, z: 0, heights: heights(8) });
   const peer = await peers.join("B");
 
   function sculpt(
@@ -170,10 +179,7 @@ export async function addWideChunkBlock(
   const tiles: TileCoord[] = [];
   for (let index = 0; index < kWideBlockChunks; index++) {
     const chunk = new ChunkCoord(index % kWideBlockColumns, 1 + Math.floor(index / kWideBlockColumns));
-    await server.receive("X", networkCommand(
-      { action: "chunk-added", x: chunk.x, z: chunk.z, heights: heights(0) },
-      { clientId: "X" }
-    ));
+    await server.send("X", { action: "chunk-added", x: chunk.x, z: chunk.z, heights: heights(0) });
     for (let index = 0; index < kChunkTiles; index++) {
       tiles.push(TileCoord.fromIndex(chunk, index));
     }

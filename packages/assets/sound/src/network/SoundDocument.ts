@@ -1,17 +1,10 @@
 // Import Third-party Dependencies
 import type { AssetRoomNotice } from "@jolly-pixel/asset-server";
 import { resolveBinarySnapshot } from "@jolly-pixel/asset-server/client";
-import {
-  CommandDocument,
-  KeyedGuard,
-  type HistoryRegistration
-} from "@jolly-pixel/history";
+import { CommandDocument } from "@jolly-pixel/history";
 import {
   commandDocumentKind,
-  type CommandDocumentKind,
-  type EditableDocumentKind,
-  type SyncedCommandDocument,
-  type SyncedDocumentRoom
+  type CommandDocumentKind
 } from "@jolly-pixel/network/client";
 
 // Import Internal Dependencies
@@ -20,29 +13,14 @@ import {
   changedSettings,
   SoundState
 } from "../model/SoundState.ts";
-import {
-  soundCommandProtocol,
-  soundCommandSchema
-} from "./SoundCommand.schema.ts";
 import type {
   SoundCommand,
   SoundSettings,
   SoundSettingsChange
 } from "./types.ts";
 
-// CONSTANTS
-const kDefaultHistoryId = "sound";
-
 export interface SoundImage {
   readonly before: SoundSettingsChange;
-}
-
-export interface SoundHistoryOptions<TScope extends string> {
-  /**
-   * @default "sound"
-   */
-  id?: string;
-  scope: TScope;
 }
 
 export class SoundDocument extends CommandDocument<
@@ -97,48 +75,12 @@ export class SoundDocument extends CommandDocument<
       set: change
     });
   }
-
-  history<TScope extends string>(
-    options: SoundHistoryOptions<TScope>
-  ): HistoryRegistration<TScope, SoundCommand, SoundImage> {
-    const { id = kDefaultHistoryId, scope } = options;
-
-    return {
-      id,
-      document: this,
-      keys: {
-        written: ({ command }) => changedSettings(command.set),
-        guard: (commands) => new KeyedGuard(commands.flatMap(
-          (command) => changedSettings(command.set).map((key) => {
-            return {
-              key,
-              read: () => this.#state.settings[key]
-            };
-          })
-        ))
-      },
-      resolveScope: () => scope,
-      label: () => "Edit sound settings"
-    };
-  }
 }
-
-export type SyncedSoundDocument = SyncedCommandDocument<
-  SoundDocument,
-  AssetRoomNotice
->;
 
 export type SoundDocumentKind = CommandDocumentKind<
   typeof SOUND_KIND,
   SoundDocument,
   AssetRoomNotice
->;
-
-export type SoundEditableKind = EditableDocumentKind<
-  typeof SOUND_KIND,
-  SyncedDocumentRoom<SoundDocument, AssetRoomNotice>,
-  SyncedSoundDocument,
-  SoundCommand
 >;
 
 export function soundDocumentKind(): SoundDocumentKind {
@@ -148,13 +90,4 @@ export function soundDocumentKind(): SoundDocumentKind {
     keys: (command) => changedSettings(command.set),
     resolveSnapshot: resolveBinarySnapshot
   });
-}
-
-export function soundEditableKind(): SoundEditableKind {
-  return {
-    ...soundDocumentKind(),
-    commandSchema: soundCommandSchema,
-    commandProtocol: soundCommandProtocol,
-    localEdits: (synced) => synced.document
-  };
 }

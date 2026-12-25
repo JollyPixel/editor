@@ -32,7 +32,6 @@ import {
   cutHoles,
   heights,
   material,
-  networkCommand,
   paint,
   tileHeights
 } from "../helpers/terrain.ts";
@@ -68,12 +67,12 @@ describe("terrain asset kind", () => {
   test("serialize and load round-trip chunks, materials and parts in any part order", async() => {
     const handler = terrainAssetKind();
     const room = new LiveAssetRoom(handler);
-    await room.receive("A", networkCommand({ action: "chunk-added", x: 1, z: 0, heights: heights(12.5) }));
+    await room.send("A", { action: "chunk-added", x: 1, z: 0, heights: heights(12.5) });
     const rock = material("rock", 3, { albedo: kRockMap });
-    await room.receive("A", networkCommand({ action: "material-added", material: rock }));
-    await room.receive("A", networkCommand({ action: "texture-size-changed", size: 2048 }));
-    await room.receive("A", networkCommand(paint(1, 0, { 0: 3, 5: 3 })));
-    await room.receive("A", networkCommand(cutHoles(1, 0, { 6: true })));
+    await room.send("A", { action: "material-added", material: rock });
+    await room.send("A", { action: "texture-size-changed", size: 2048 });
+    await room.send("A", paint(1, 0, { 0: 3, 5: 3 }));
+    await room.send("A", cutHoles(1, 0, { 6: true }));
 
     const manifest = await handler.serialize(room.state);
     assert.ok(handler.parts);
@@ -94,8 +93,8 @@ describe("terrain asset kind", () => {
   test("a chunk's hole part is listed only while the chunk has holes", async() => {
     const handler = terrainAssetKind();
     const room = new LiveAssetRoom(handler);
-    await room.receive("A", networkCommand(cutHoles(0, 0, { 3: true })));
-    await room.receive("A", networkCommand(cutHoles(0, 0, { 3: false })));
+    await room.send("A", cutHoles(0, 0, { 3: true }));
+    await room.send("A", cutHoles(0, 0, { 3: false }));
 
     assert.ok(handler.parts);
     const partIds = [...handler.parts.list(await handler.serialize(room.state))];
@@ -106,8 +105,8 @@ describe("terrain asset kind", () => {
   test("the document lists each chunk with its overview samples and their dominant materials", async() => {
     const handler = terrainAssetKind();
     const room = new LiveAssetRoom(handler);
-    await room.receive("A", networkCommand({ action: "chunk-added", x: 1, z: 0, heights: heights(12.5) }));
-    await room.receive("A", networkCommand(paint(1, 0, { 2: 7, 5: 9 })));
+    await room.send("A", { action: "chunk-added", x: 1, z: 0, heights: heights(12.5) });
+    await room.send("A", paint(1, 0, { 2: 7, 5: 9 }));
 
     const { chunks } = TERRAIN_FILE.decode(await handler.serialize(room.state));
     const zeros = Array<number>(OVERVIEW_SAMPLE_COUNT).fill(0);
@@ -201,23 +200,23 @@ describe("terrain asset kind", () => {
 
   test("a chunk is admitted only next to an existing one", async() => {
     const room = liveRoom();
-    await room.receive("A", networkCommand({ action: "chunk-added", x: 2, z: 0, heights: heights(0) }));
-    await room.receive("A", networkCommand({ action: "chunk-added", x: 1, z: 1, heights: heights(0) }));
-    await room.receive("A", networkCommand({ action: "chunk-added", x: 0, z: -1, heights: heights(0) }));
+    await room.send("A", { action: "chunk-added", x: 2, z: 0, heights: heights(0) });
+    await room.send("A", { action: "chunk-added", x: 1, z: 1, heights: heights(0) });
+    await room.send("A", { action: "chunk-added", x: 0, z: -1, heights: heights(0) });
 
     assert.deepEqual(chunkKeys(room), ["0,-1", "0,0"]);
   });
 
   test("a chunk with heights outside the range is refused", async() => {
     const room = liveRoom();
-    await room.receive("A", networkCommand({ action: "chunk-added", x: 1, z: 0, heights: heights(5000) }));
+    await room.send("A", { action: "chunk-added", x: 1, z: 0, heights: heights(5000) });
 
     assert.deepEqual(chunkKeys(room), ["0,0"]);
   });
 
   test("the last chunk cannot be removed", async() => {
     const room = liveRoom();
-    await room.receive("A", networkCommand({ action: "chunk-removed", x: 0, z: 0 }));
+    await room.send("A", { action: "chunk-removed", x: 0, z: 0 });
 
     assert.deepEqual(chunkKeys(room), ["0,0"]);
   });
@@ -229,7 +228,7 @@ describe("terrain asset kind", () => {
       const coord = new ChunkCoord(index % side, Math.floor(index / side));
       room.state.terrain.addChunk(coord, { heights: flatChunk() });
     }
-    await room.receive("A", networkCommand({ action: "chunk-added", x: side, z: 0, heights: heights(0) }));
+    await room.send("A", { action: "chunk-added", x: side, z: 0, heights: heights(0) });
 
     assert.equal(room.state.terrain.has(new ChunkCoord(side, 0)), false);
     assert.equal(room.state.terrain.size, MAX_TERRAIN_CHUNKS);
@@ -240,7 +239,7 @@ describe("terrain asset kind", () => {
     const { max } = CHUNK_COORDINATE_RANGE;
     room.state.terrain.addChunk(new ChunkCoord(max, 0), { heights: flatChunk() });
     async function add(x: number): Promise<void> {
-      await room.receive("A", networkCommand({ action: "chunk-added", x, z: 0, heights: heights(0) }));
+      await room.send("A", { action: "chunk-added", x, z: 0, heights: heights(0) });
     }
     await assert.rejects(() => add(max + 1), /does not parse/);
     await add(max - 1);
@@ -263,10 +262,10 @@ describe("terrain asset kind", () => {
         { ...flat(1), heights: heights(4) }
       ];
       for (const [index, tile] of invalid.entries()) {
-        await room.receive("A", networkCommand({
+        await room.send("A", {
           action: "heights-patched",
           tiles: [flat(index + 2), tile]
-        }));
+        });
       }
 
       const chunk = room.state.terrain.chunk(new ChunkCoord(0, 0));
@@ -286,7 +285,7 @@ describe("terrain asset kind", () => {
   test("a height patch naming a tile twice is refused whole", async() => {
     const room = liveRoom();
     const tile = { x: 0, z: 0, tile: 0, heights: encodeHeightBytes(tileHeights(4)) };
-    await room.receive("A", networkCommand({ action: "heights-patched", tiles: [tile, tile] }));
+    await room.send("A", { action: "heights-patched", tiles: [tile, tile] });
 
     const chunk = room.state.terrain.chunk(new ChunkCoord(0, 0));
     assert.ok(chunk);

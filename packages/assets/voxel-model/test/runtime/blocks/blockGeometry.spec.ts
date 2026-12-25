@@ -1,5 +1,8 @@
 // Import Node.js Dependencies
-import { describe, test } from "node:test";
+import {
+  describe,
+  test
+} from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
@@ -33,31 +36,12 @@ const kMirrors: MirrorAxes[] = [false, true].flatMap((x) => [false, true].flatMa
   })
 ));
 
-function label(
-  axes: MirrorAxes
-): string {
-  const mirrored = (["x", "y", "z"] as const)
-    .filter((axis) => axes[axis])
-    .join("");
-
-  return mirrored === "" ? "no mirror" : `${mirrored} mirror`;
-}
-
 function vertex(
   geometry: THREE.BufferGeometry,
   name: string,
   index: number
 ): THREE.Vector3 {
   return new THREE.Vector3().fromBufferAttribute(geometry.getAttribute(name), index);
-}
-
-function uvAt(
-  geometry: THREE.BufferGeometry,
-  index: number
-): number[] {
-  const uv = geometry.getAttribute("uv");
-
-  return [uv.getX(index), uv.getY(index)];
 }
 
 function facesPointOutward(
@@ -120,7 +104,7 @@ describe("blockGeometry", () => {
       for (const axes of kMirrors) {
         const { geometry } = blockGeometry(shape, kUnit, axes);
         const measureCenter = shape.type === "torus" ? tubeCenter : undefined;
-        assert.ok(facesPointOutward(geometry, measureCenter), `${shape.type} ${label(axes)}`);
+        assert.ok(facesPointOutward(geometry, measureCenter), JSON.stringify({ shape, axes }));
       }
     }
   });
@@ -187,7 +171,7 @@ describe("blockGeometry", () => {
     assert.ok(faces["side-0"]);
     const normal = vertex(geometry, "normal", faces["side-0"][0].start);
 
-    assert.deepEqual(normal.toArray().map((value) => Number(value.toFixed(6))), [0, 0, 1]);
+    assert.ok(normal.distanceTo(new THREE.Vector3(0, 0, 1)) < 1e-6);
   });
 
   test("reflects every mirrored shape, so each face keeps its texture as a mirror image", () => {
@@ -197,13 +181,16 @@ describe("blockGeometry", () => {
         const mirrored = blockGeometry(shape, kUnit, axes);
         const sign = new THREE.Vector3(axes.x ? -1 : 1, axes.y ? -1 : 1, axes.z ? -1 : 1);
 
-        assert.deepEqual(mirrored.faces, plain.faces, `${shape.type} ${label(axes)}`);
+        assert.deepEqual(mirrored.faces, plain.faces, JSON.stringify({ shape, axes }));
         for (let index = 0; index < plain.geometry.getAttribute("position").count; index++) {
           const expected = vertex(plain.geometry, "position", index).multiply(sign);
 
           assert.ok(vertex(mirrored.geometry, "position", index).distanceTo(expected) < 1e-9);
-          assert.deepEqual(uvAt(mirrored.geometry, index), uvAt(plain.geometry, index));
         }
+        assert.deepEqual(
+          mirrored.geometry.getAttribute("uv").array,
+          plain.geometry.getAttribute("uv").array
+        );
       }
     }
   });
@@ -222,11 +209,9 @@ describe("blockGeometry", () => {
         const { geometry } = blockGeometry(shape, size, axes);
         const expected = new THREE.Vector3().copy(ShapeMesh.unit(shape).centroid(size, axes));
 
-        const actual = volumeCentroid(geometry);
-
         assert.ok(
-          actual.distanceTo(expected) < 1e-5,
-          `${JSON.stringify(shape)} ${label(axes)}: ${actual.toArray()} vs ${expected.toArray()}`
+          volumeCentroid(geometry).distanceTo(expected) < 1e-5,
+          JSON.stringify({ shape, axes })
         );
       }
     }

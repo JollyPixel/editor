@@ -8,42 +8,35 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import {
   isVoxelWorldCommand,
-  VoxelDocument
+  VoxelDocument,
+  type VoxelWorld
 } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
-import { VoxelEdits } from "../../../src/history/VoxelEdits.ts";
-import { VoxelReconciler } from "../../../src/network/voxelMap/VoxelReconciler.ts";
-import type { VoxelMapNetworkCommand } from "../../../src/network/voxelMap/types.ts";
+import { VoxelEdits } from "#src/history/VoxelEdits.ts";
+import { VoxelReconciler } from "#src/network/voxelMap/VoxelReconciler.ts";
+import type { VoxelMapNetworkCommand } from "#src/network/voxelMap/types.ts";
 import {
-  mapHistory,
-  MAP_SCOPE
-} from "../../helpers/history.ts";
-import { flatPatch } from "../../helpers/voxelPatch.ts";
-
-// CONSTANTS
-const kOrigin = {
-  x: 0,
-  y: 0,
-  z: 0
-};
+  EMPTY_WORLD,
+  mapCommand,
+  ORIGIN,
+  patchCommand
+} from "../../helpers/commands.ts";
+import { mapHistory, MAP_SCOPE } from "../../helpers/history.ts";
 
 function setup() {
   const document = new VoxelDocument({
     chunkSize: 16,
     layers: ["L3", "L2", "L1"]
   });
+  document.world.placeVoxel("L1", { position: ORIGIN, blockId: 5 });
+  document.world.placeVoxel("L1", { position: ORIGIN, blockId: 4, merge: true });
   const history = mapHistory(new VoxelEdits(document));
   const reconciler = new VoxelReconciler(document);
   const pending: VoxelMapNetworkCommand[] = [];
   document.on("command", (command, { origin }) => {
     if (origin === "local" && isVoxelWorldCommand(command)) {
-      const stamped = {
-        ...command,
-        clientId: "A",
-        seq: pending.length + 1,
-        timestamp: 0
-      };
+      const stamped = mapCommand(command, { seq: pending.length + 1 });
       pending.push(stamped);
       reconciler.capture(stamped);
     }
@@ -52,142 +45,114 @@ function setup() {
 
   return {
     document,
+    world: document.world,
     history,
     reconciler,
-    pending
+    pending,
+    blockId: () => document.world.voxelAt(ORIGIN)?.blockId
   };
 }
 
-function names(
-  document: VoxelDocument
-): string[] {
-  return document.world.layers().map((layer) => layer.name);
-}
-
 describe("VoxelReconciler", () => {
-  test("reverts a pending undo from the cells it changed", () => {
-    const { document, history, reconciler, pending } = setup();
+  const edits: Record<string, (world: VoxelWorld) => void> = {
+    "a voxel write": (world) => world.placeVoxel("L1", { position: ORIGIN, blockId: 2 }),
+    "a merge then a removal": (world) => {
+      world.placeVoxel("L1", { position: ORIGIN, blockId: 3, merge: true });
+      world.removeVoxel("L1", { position: ORIGIN });
+    },
+    "a cell written twice at once": (world) => world.transaction(() => {
+      world.placeVoxel("L1", { position: ORIGIN, blockId: 2 });
+      world.placeVoxel("L1", { position: ORIGIN, blockId: 3 });
+    }),
+    "re-chunks": (world) => {
+      world.rechunk(32);
+      world.rechunk(8);
+    },
+    "layer moves": (world) => {
+      world.moveLayerTo("L3", 0);
+      world.moveLayer("L2", "up");
+    },
+    "a new layer": (world) => world.addLayer("L4"),
+    "layer options": (world) => world.updateLayer("L1", {
+      name: "Floor",
+      visible: false,
+      anchor: true,
+      compositing: "replace",
+      properties: { biome: "snow" }
+    }),
+    "a layer position": (world) => world.placeLayer("L1", { x: 4, y: 0, z: 0 }),
+    "a clone": (world) => world.cloneLayer("L1")
+  };
+  for (const [name, edit] of Object.entries(edits)) {
+    test(`reverts ${name} to the world before, and replays it`, () => {
+      const { document, world, reconciler, pending } = setup();
+      const before = document.save();
+      edit(world);
+      const after = document.save();
+      assert.notDeepEqual(after, before);
 
-    document.world.placeVoxel("L1", { position: kOrigin, blockId: 2 });
+      for (let round = 0; round < 2; round++) {
+        assert.equal(reconciler.revert(pending), true);
+        assert.deepEqual(document.save(), before);
+        for (const command of pending) {
+          assert.equal(reconciler.replay(command), true);
+        }
+        assert.deepEqual(document.save(), after);
+      }
+    });
+  }
+
+  test("reverts a pending undo from the cells it changed", () => {
+    const { world, history, reconciler, pending, blockId } = setup();
+    const original = blockId();
+    world.placeVoxel("L1", { position: ORIGIN, blockId: 2 });
     history.undo(MAP_SCOPE);
 
-    assert.strictEqual(pending.length, 2);
-    assert.strictEqual(reconciler.revert([pending[1]]), true);
-    assert.strictEqual(document.world.voxelAt(kOrigin)?.blockId, 2);
-    assert.strictEqual(reconciler.revert([pending[0]]), true);
-    assert.strictEqual(document.world.voxelAt(kOrigin), undefined);
+    assert.equal(pending.length, 2);
+    assert.equal(reconciler.revert([pending[1]]), true);
+    assert.equal(blockId(), 2);
+    assert.equal(reconciler.revert([pending[0]]), true);
+    assert.equal(blockId(), original);
   });
 
-  test("reverts a pending re-chunk to the size before it", () => {
-    const { document, reconciler, pending } = setup();
+  test("reverts a pending layer transform from the cells it changed", () => {
+    const { document, world, reconciler, pending } = setup();
+    world.placeVoxel("L1", { position: { x: 2, y: 0, z: 0 }, blockId: 6 });
+    const before = document.save();
 
-    document.world.rechunk(32);
-    document.world.rechunk(8);
+    world.transformLayer("L1", { rotation: 1 });
 
-    assert.strictEqual(reconciler.revert([pending[1]]), true);
-    assert.strictEqual(document.chunkSize, 32);
-    assert.strictEqual(reconciler.replay(pending[1]), true);
-    assert.strictEqual(document.chunkSize, 8);
-    assert.strictEqual(reconciler.revert(pending), true);
-    assert.strictEqual(document.chunkSize, 16);
+    assert.notDeepEqual(document.save(), before);
+    assert.equal(reconciler.revert(pending.slice(1)), true);
+    assert.deepEqual(document.save(), before);
   });
 
-  test("reverts a pending removal of a merged cell to both of its shapes", () => {
-    const { document, reconciler, pending } = setup();
+  test("reverts nothing when one command has no inverse", () => {
+    const { world, reconciler, pending, blockId } = setup();
+    world.placeVoxel("L1", { position: ORIGIN, blockId: 2 });
+    world.removeLayer("L2");
 
-    document.world.placeVoxel("L1", { position: kOrigin, blockId: 2 });
-    document.world.placeVoxel("L1", { position: kOrigin, blockId: 3, merge: true });
-    document.world.removeVoxel("L1", { position: kOrigin });
-
-    assert.strictEqual(reconciler.revert([pending[2]]), true);
-    assert.strictEqual(document.world.voxelAt(kOrigin)?.partner?.blockId, 3);
+    assert.equal(reconciler.revert(pending), false);
+    assert.equal(blockId(), 2);
+    assert.equal(world.findLayer("L2"), undefined);
   });
 
-  test("reverts layer moves to the order before them", () => {
-    const { document, reconciler, pending } = setup();
-    const before = names(document);
-
-    document.world.moveLayerTo("L3", 0);
-    document.world.moveLayer("L2", "up");
-
-    assert.strictEqual(reconciler.revert(pending), true);
-    assert.deepStrictEqual(names(document), before);
-  });
-
-  test("reverts a new layer by removing it", () => {
-    const { document, reconciler, pending } = setup();
-
-    document.world.addLayer("L4");
-
-    assert.strictEqual(reconciler.revert(pending), true);
-    assert.strictEqual(document.world.findLayer("L4"), undefined);
-  });
-
-  test("reverts a rename, a visibility and an anchor change to the previous values", () => {
-    const { document, reconciler, pending } = setup();
-    const layer = document.world.findLayer("L1");
-    assert.ok(layer);
-
-    document.world.updateLayer("L1", { name: "Floor", visible: false, anchor: true });
-
-    assert.strictEqual(reconciler.revert(pending), true);
-    assert.strictEqual(layer.name, "L1");
-    assert.strictEqual(layer.visible, true);
-    assert.strictEqual(layer.anchor, false);
-  });
-
-  test("reverts a layer position and a clone", () => {
-    const { document, reconciler, pending } = setup();
-    const layer = document.world.findLayer("L1");
-    assert.ok(layer);
-
-    document.world.placeLayer("L1", { x: 4, y: 0, z: 0 });
-    document.world.cloneLayer("L1");
-
-    assert.strictEqual(reconciler.revert(pending), true);
-    assert.deepStrictEqual(layer.position, kOrigin);
-    assert.deepStrictEqual(names(document), ["L1", "L2", "L3"]);
-  });
-
-  test("refuses to revert a command it has no inverse for", () => {
-    const { document, reconciler, pending } = setup();
-
-    document.world.removeLayer("L1");
-
-    assert.strictEqual(reconciler.revert(pending), false);
-    assert.strictEqual(document.world.findLayer("L1"), undefined);
-  });
-
-  test("a replay captures the cells it overwrites", () => {
+  test("a replay is refused on a missing layer, and leaves a world replacement to the server", () => {
     const { document, reconciler } = setup();
-    document.world.placeVoxel("L1", { position: kOrigin, blockId: 5 });
-    const l1Layer = document.world.findLayer("L1");
-    assert.ok(l1Layer);
-    const replayed: VoxelMapNetworkCommand = {
-      action: "voxels-patched",
-      layerId: l1Layer.id,
-      metadata: flatPatch([0, 0, 0, 7, 0]),
-      clientId: "A",
-      seq: 9,
-      timestamp: 0
-    };
+    const before = document.save();
+    const missing = { layerId: "missing" };
+    const replaced = mapCommand({ action: "world-replace", data: EMPTY_WORLD });
 
-    assert.strictEqual(reconciler.replay(replayed), true);
-    assert.strictEqual(document.world.voxelAt(kOrigin)?.blockId, 7);
-    assert.strictEqual(reconciler.revert([replayed]), true);
-    assert.strictEqual(document.world.voxelAt(kOrigin)?.blockId, 5);
-  });
-
-  test("a replay on a missing layer is rejected", () => {
-    const { reconciler } = setup();
-
-    assert.strictEqual(reconciler.replay({
-      action: "voxels-patched",
-      layerId: "missing",
-      metadata: flatPatch([0, 0, 0, 0, 0]),
-      clientId: "A",
-      seq: 1,
-      timestamp: 0
-    }), false);
+    for (const command of [
+      patchCommand([0, 0, 0, 0, 0], {}, "missing"),
+      mapCommand({ ...missing, action: "updated", metadata: { options: { name: "Floor" } } }),
+      mapCommand({ ...missing, action: "layer-moved", metadata: { rank: "V" } })
+    ]) {
+      assert.equal(reconciler.replay(command), false);
+      assert.equal(reconciler.revert([command]), false);
+    }
+    assert.equal(reconciler.replay(replaced), true);
+    assert.equal(reconciler.revert([replaced]), true);
+    assert.deepEqual(document.save(), before);
   });
 });

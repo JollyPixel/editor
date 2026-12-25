@@ -6,291 +6,148 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import { assertVerdicts } from "@jolly-pixel/asset.common/testing";
 import { MessageParser } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
 import { voxelCommandProtocol } from "#src/network/voxelMap/VoxelCommand.schema.ts";
 import {
-  templateCommands,
-  voxelSetCmd,
-  worldReplaceCmd
-} from "../../helpers/networkCommands.ts";
+  EMPTY_WORLD,
+  HEADER,
+  ORIGIN,
+  patchCommand,
+  templateCommands
+} from "../../helpers/commands.ts";
 
 // CONSTANTS
-const kHeader = {
-  clientId: "client-A",
-  seq: 1,
-  timestamp: 1000
-};
+const kParser = new MessageParser(voxelCommandProtocol);
 
-function accepts(
-  payload: unknown
-): boolean {
-  return new MessageParser(voxelCommandProtocol).parse(payload).ok;
+function layer(
+  action: string,
+  metadata: object
+): object {
+  return { action, layerId: "Ground", metadata };
 }
 
-function layerCommand(
+function object(
   action: string,
-  metadata: unknown
-): unknown {
-  return {
-    ...kHeader,
-    action,
-    ...(action.startsWith("object-") ? { layerName: "Spawns" } : { layerId: "Ground" }),
-    metadata
-  };
+  metadata: object
+): object {
+  return { action, layerName: "Spawns", metadata };
+}
+
+function blocksetAdded(
+  fields: object
+): object {
+  return { action: "blockset-added", blockset: { id: "stone", ...fields } };
 }
 
 describe("voxelCommandProtocol", () => {
-  test("parses a command to its action", () => {
-    const parsed = new MessageParser(voxelCommandProtocol).parse(voxelSetCmd());
+  test("parses a command to its action, and refuses a malformed header", () => {
+    const command = patchCommand([0, 0, 0, 1, 0]);
+    const parsed = kParser.parse(command);
 
-    assert.strictEqual(parsed.ok, true);
-    assert.strictEqual(parsed.val.event, "voxels-patched");
+    assert.ok(parsed.ok);
+    assert.equal(parsed.val.event, "voxels-patched");
+    assertVerdicts(kParser, [], [
+      { ...command, clientId: 42 },
+      { not: "a command" }
+    ], HEADER);
   });
 
-  test("rejects a payload that is not a voxel command", () => {
-    assert.strictEqual(accepts({ not: "a command" }), false);
-    assert.strictEqual(accepts({ ...voxelSetCmd(), clientId: 42 }), false);
+  test("refuses blockset document commands and the actions it replaced", () => {
+    assertVerdicts(kParser, [], [
+      { action: "block-defined", block: { id: 1 } },
+      { action: "block-moved", blockId: 1, toIndex: 0 },
+      { action: "material-group-defined", group: { id: "gold" } },
+      { action: "blockset-resized", blocksetId: "stone", tileSize: 64 },
+      layer("voxel-set", { position: ORIGIN, blockId: 1 }),
+      layer("voxel-removed", { position: ORIGIN }),
+      layer("voxels-set", { entries: [{ position: ORIGIN, blockId: 1 }] }),
+      layer("voxels-removed", { entries: [{ position: ORIGIN }] }),
+      layer("reordered", { direction: "up" })
+    ], HEADER);
   });
 
-  test("accepts a world replacement", () => {
-    assert.strictEqual(accepts(worldReplaceCmd()), true);
+  test("takes a blockset from an asset, or from a URL with its tile size", () => {
+    const src = "asset-stone";
+    assertVerdicts(kParser, [
+      blocksetAdded({ src, tileSize: 32 }),
+      blocksetAdded({ src, tileSize: 32, slot: 3 }),
+      blocksetAdded({ asset: { id: "asset-stone", kind: "blockset" } }),
+      { action: "blockset-removed", blocksetId: "stone" }
+    ], [
+      blocksetAdded({ src }),
+      blocksetAdded({ tileSize: 32 }),
+      blocksetAdded({ asset: { id: "asset-stone" } }),
+      blocksetAdded({ src, tileSize: 0 }),
+      blocksetAdded({ src, tileSize: 8192 }),
+      blocksetAdded({ src, tileSize: 16, id: "" }),
+      blocksetAdded({ src, tileSize: 16, slot: 128 })
+    ], HEADER);
   });
 
-  test("rejects block and material group commands, which belong to blocksets", () => {
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "block-defined",
-      block: { id: 1 }
-    }), false);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "block-moved",
-      blockId: 1,
-      toIndex: 0
-    }), false);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "material-group-defined",
-      group: { id: "gold" }
-    }), false);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "blockset-resized",
-      blocksetId: "stone",
-      tileSize: 64
-    }), false);
+  test("takes patches made of integers only", () => {
+    const patch = { palette: [1, 0, 2, 16], cells: [0, 0, 0, 0, -4, 2, 8, 1] };
+    assertVerdicts(kParser, [
+      layer("voxels-patched", patch),
+      layer("voxels-patched", { ...patch, partners: [0, 1] })
+    ], [
+      layer("voxels-patched", { ...patch, cells: [0, 0, 0.5, 0] }),
+      layer("voxels-patched", { ...patch, partners: [0.5, 1] }),
+      layer("voxels-patched", { cells: [0, 0, 0, 1, 0] })
+    ], HEADER);
   });
 
-  test("accepts blockset links and removals", () => {
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "blockset-added",
-      blockset: { id: "stone", src: "asset-stone", tileSize: 32 }
-    }), true);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "blockset-added",
-      blockset: { id: "stone", slot: 3, src: "asset-stone", tileSize: 32 }
-    }), true);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "blockset-removed",
-      blocksetId: "stone"
-    }), true);
-  });
-
-  test("rejects an invalid tile size, slot or blockset id", () => {
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "blockset-added",
-      blockset: { id: "stone", src: "asset-stone", tileSize: 0 }
-    }), false);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "blockset-added",
-      blockset: { id: "stone", src: "asset-stone", tileSize: 8192 }
-    }), false);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "blockset-added",
-      blockset: { id: "", src: "asset-stone", tileSize: 16 }
-    }), false);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "blockset-added",
-      blockset: { id: "stone", slot: 128, src: "asset-stone", tileSize: 16 }
-    }), false);
-  });
-
-  test("an asset blockset needs no tile size, a URL blockset does", () => {
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "blockset-added",
-      blockset: {
-        id: "stone",
-        asset: { id: "asset-stone", kind: "blockset" }
-      }
-    }), true);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "blockset-added",
-      blockset: { id: "stone", src: "asset-stone" }
-    }), false);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "blockset-added",
-      blockset: { id: "stone", tileSize: 32 }
-    }), false);
-    assert.strictEqual(accepts({
-      ...kHeader,
-      action: "blockset-added",
-      blockset: {
-        id: "stone",
-        asset: { id: "asset-stone" }
-      }
-    }), false);
-  });
-
-  test("rejects the per-voxel actions that patches replaced", () => {
-    const position = { x: 0, y: 0, z: 0 };
-
-    assert.strictEqual(accepts(layerCommand("voxel-set", {
-      position,
-      blockId: 1,
-      rotation: 0,
-      flipX: false,
-      flipY: false,
-      flipZ: false
-    })), false);
-    assert.strictEqual(accepts(layerCommand("voxel-removed", { position })), false);
-    assert.strictEqual(accepts(layerCommand("voxels-set", {
-      entries: [{ position, blockId: 1 }]
-    })), false);
-    assert.strictEqual(accepts(layerCommand("voxels-removed", {
-      entries: [{ position }]
-    })), false);
-  });
-
-  test("accepts a patch made of integers only", () => {
-    assert.strictEqual(accepts(layerCommand("voxels-patched", {
-      palette: [1, 0, 0, 0],
-      cells: [0, 0, 0, 0, -4, 2, 8, 1]
-    })), true);
-    assert.strictEqual(accepts(layerCommand("voxels-patched", {
-      palette: [1, 0],
-      cells: [0, 0, 0.5, 0]
-    })), false);
-    assert.strictEqual(accepts(layerCommand("voxels-patched", {
-      cells: [0, 0, 0, 1, 0]
-    })), false);
-  });
-
-  test("accepts the partners of a patch", () => {
-    const patch = {
-      palette: [1, 0, 2, 16],
-      cells: [0, 0, 0, 0]
-    };
-
-    assert.strictEqual(accepts(layerCommand("voxels-patched", {
-      ...patch,
-      partners: [0, 1]
-    })), true);
-    assert.strictEqual(accepts(layerCommand("voxels-patched", {
-      ...patch,
-      partners: [0.5, 1]
-    })), false);
-  });
-
-  test("accepts a layer transform carrying every transform field", () => {
+  test("takes layer commands with every field they need", () => {
     const transform = { rotation: 1, flipX: false, flipZ: false, flipY: true };
-
-    assert.strictEqual(accepts(layerCommand("layer-transformed", transform)), true);
-    assert.strictEqual(accepts(layerCommand("layer-transformed", { rotation: 1 })), false);
+    const options = { name: "Copy" };
+    assertVerdicts(kParser, [
+      layer("added", { name: "Ground", rank: "V", options: {} }),
+      layer("cloned", { cloneId: "copy", rank: "k", options }),
+      layer("layer-moved", { rank: "0V" }),
+      layer("layer-transformed", transform),
+      layer("position-updated", { position: ORIGIN })
+    ], [
+      layer("added", { options: {} }),
+      layer("cloned", { options }),
+      layer("layer-moved", { rank: "V0" }),
+      layer("layer-moved", { toIndex: 0 }),
+      layer("layer-transformed", { rotation: 1 }),
+      layer("position-updated", { delta: ORIGIN }),
+      layer("position-updated", {}),
+      { ...layer("layer-moved", { rank: "0V" }), layerId: "" }
+    ], HEADER);
   });
 
-  test("accepts a position update carrying a position only", () => {
-    const position = { x: 1, y: 0, z: 0 };
-
-    assert.strictEqual(accepts(layerCommand("position-updated", { position })), true);
-    assert.strictEqual(accepts(layerCommand("position-updated", { delta: position })), false);
-    assert.strictEqual(accepts(layerCommand("position-updated", {})), false);
-  });
-
-  test("rejects an object missing required fields", () => {
-    assert.strictEqual(accepts(layerCommand("object-added", {
-      object: { id: "o1", name: "spawn", x: 0, y: 0, z: 0, visible: true }
-    })), true);
-    assert.strictEqual(accepts(layerCommand("object-added", {
-      object: { id: "o1" }
-    })), false);
-  });
-
-  test("accepts the template commands a world emits", () => {
-    const commands = templateCommands();
-
-    assert.deepEqual(
-      commands.map(({ action }) => action),
-      ["template-defined", "template-updated", "template-removed"]
-    );
-    for (const command of commands) {
-      assert.strictEqual(accepts({ ...kHeader, ...command }), true, command.action);
-    }
-  });
-
-  test("rejects a template without a pivot", () => {
-    const [defined] = templateCommands();
+  test("takes object and template commands with every field they need", () => {
+    const [defined, ...others] = templateCommands();
     assert.ok(defined.action === "template-defined");
-    const { pivot, ...template } = defined.template;
-
-    assert.strictEqual(accepts({ ...kHeader, ...defined, template }), false);
+    assert.deepEqual(others.map(({ action }) => action), ["template-updated", "template-removed"]);
+    const { pivot: _pivot, ...template } = defined.template;
+    assertVerdicts(kParser, [
+      object("object-added", { object: { id: "o1", name: "spawn", ...ORIGIN, visible: true } }),
+      defined,
+      ...others
+    ], [
+      object("object-added", { object: { id: "o1" } }),
+      { ...defined, template }
+    ], HEADER);
   });
 
-  test("accepts a re-chunk to a power of two up to 1024", () => {
-    const rechunked = {
-      ...kHeader,
-      action: "world-rechunked"
-    };
-
-    assert.ok(accepts({ ...rechunked, chunkSize: 1 }));
-    assert.ok(accepts({ ...rechunked, chunkSize: 1024 }));
-    for (const chunkSize of [0, 20, 2048, "16", undefined]) {
-      assert.ok(!accepts({ ...rechunked, chunkSize }), String(chunkSize));
-    }
-  });
-
-  test("accepts a layer move to a rank and rejects anything else", () => {
-    assert.strictEqual(accepts(layerCommand("layer-moved", { rank: "0V" })), true);
-    assert.strictEqual(accepts(layerCommand("layer-moved", { rank: "V0" })), false);
-    assert.strictEqual(accepts(layerCommand("layer-moved", { toIndex: 0 })), false);
-    assert.strictEqual(accepts(layerCommand("reordered", { direction: "up" })), false);
-  });
-
-  test("requires the new layer's id, name and rank on added and cloned", () => {
-    assert.strictEqual(accepts(layerCommand("added", {
-      name: "Ground",
-      rank: "V",
-      options: {}
-    })), true);
-    assert.strictEqual(accepts(layerCommand("added", { options: {} })), false);
-    assert.strictEqual(accepts(layerCommand("cloned", {
-      cloneId: "copy",
-      rank: "k",
-      options: { name: "Copy" }
-    })), true);
-    assert.strictEqual(accepts(layerCommand("cloned", { options: { name: "Copy" } })), false);
-  });
-
-  test("rejects a world-replace with the wrong version or chunk size", () => {
-    const command = worldReplaceCmd();
-
-    for (const wrong of [{ version: 1 }, { chunkSize: 20 }]) {
-      const data = {
-        ...(command as { data: object; }).data,
-        ...wrong
-      };
-      assert.strictEqual(accepts({ ...command, data }), false);
-    }
+  test("takes a chunk size that is a power of two up to 1024, and the current world version", () => {
+    const rechunked = { action: "world-rechunked", chunkSize: 1 };
+    const replaced = { action: "world-replace", data: EMPTY_WORLD };
+    assertVerdicts(kParser, [
+      rechunked,
+      { ...rechunked, chunkSize: 1024 },
+      replaced
+    ], [
+      ...[0, 20, 2048, "16", undefined].map((chunkSize) => {
+        return { ...rechunked, chunkSize };
+      }),
+      { ...replaced, data: { ...EMPTY_WORLD, version: 1 } },
+      { ...replaced, data: { ...EMPTY_WORLD, chunkSize: 20 } }
+    ], HEADER);
   });
 });

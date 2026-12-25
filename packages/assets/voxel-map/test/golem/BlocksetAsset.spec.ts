@@ -1,82 +1,49 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
+// Import Third-party Dependencies
+import { TestStudio } from "@jolly-pixel/golem.kit/testing";
+
 // Import Internal Dependencies
-import { blocksetAssetKind } from "#src/index.ts";
-import { golemStudio } from "../helpers/golem.ts";
+import { GOLEM_KINDS } from "#src/golem/index.ts";
+import { defineBlock } from "../helpers/golem.ts";
 
-describe("BlocksetAsset", () => {
-  test("defines a block and paints its tile in one batch", async() => {
-    const studio = golemStudio();
-    const { id } = studio.host("blocksets/rocks.blockset.json", blocksetAssetKind());
-    const blockset = await studio.open(id, "blockset");
-    const { tileSize } = blockset.read();
+test("BlocksetAsset lists its blocks with their tiles, and paints them", async() => {
+  const blockset = await defineBlock(
+    new TestStudio({ kinds: GOLEM_KINDS }),
+    "blocksets/rocks.blockset.json",
+    "stone",
+    { top: { col: 1, row: 0 } }
+  );
+  const { tileSize } = blockset.read();
+  const tile = { x: 0, y: 0, width: tileSize, height: tileSize };
 
-    await blockset.apply([
-      {
-        action: "block-defined",
-        block: {
-          id: 1,
-          name: "stone",
-          shapeId: "cube",
-          faceTextures: {
-            top: [1, 0]
-          },
-          defaultTexture: [0, 0],
-          collidable: true,
-          properties: {}
-        }
-      },
-      {
-        action: "stroke",
-        metadata: {
-          color: {
-            r: 255,
-            g: 0,
-            b: 0,
-            a: 255
-          },
-          positions: [{ x: tileSize, y: 0 }]
-        }
+  await blockset.apply([
+    {
+      action: "stroke",
+      metadata: {
+        color: { r: 255, g: 0, b: 0, a: 255 },
+        positions: [{ x: tileSize, y: 0 }]
       }
-    ]);
-    await blockset.pixels.fillRect({
-      x: 0,
-      y: 0,
-      width: tileSize,
-      height: tileSize,
-      color: "#808080"
-    });
-    await blockset.settled();
+    }
+  ]);
+  await blockset.pixels.fillRect({ ...tile, color: "#808080" });
+  await blockset.settled();
 
-    assert.deepEqual(
-      blockset.pixels.readPixels({ x: tileSize - 1, y: 0, width: 2, height: 1 }).rows,
-      [["#808080ff", "#ff0000ff"]]
-    );
-    assert.deepEqual(blockset.blocks(), [
-      {
-        id: 1,
-        name: "stone",
-        shapeId: "cube",
-        tiles: {
-          default: {
-            x: 0,
-            y: 0,
-            width: tileSize,
-            height: tileSize
-          },
-          top: {
-            x: tileSize,
-            y: 0,
-            width: tileSize,
-            height: tileSize
-          }
-        }
+  assert.deepEqual(
+    blockset.pixels.readPixels({ x: tileSize - 1, y: 0, width: 2, height: 1 }).rows,
+    [["#808080ff", "#ff0000ff"]]
+  );
+  assert.deepEqual(blockset.blocks(), [
+    {
+      id: 1,
+      name: "stone",
+      shapeId: "cube",
+      tiles: {
+        default: tile,
+        top: { ...tile, x: tileSize }
       }
-    ]);
-  });
+    }
+  ]);
 });

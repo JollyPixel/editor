@@ -6,42 +6,102 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import { LiveAssetSession } from "@jolly-pixel/asset-server/testing";
 import { Systems } from "@jolly-pixel/ecs";
+import { CommandHistory } from "@jolly-pixel/history";
 
 // Import Internal Dependencies
-import { EnvironmentDocument } from "#src/model/EnvironmentDocument.ts";
+import { environmentAssetKind } from "#src/index.ts";
+import {
+  EnvironmentDocument,
+  environmentDocumentKind
+} from "#src/network/client.ts";
+
+// CONSTANTS
+const kNight = { kind: "night" } as const;
+const kFog = { kind: "exp2", color: "#102030", density: 0.05 } as const;
+
+function openSession() {
+  const session = new LiveAssetSession(environmentAssetKind(), environmentDocumentKind());
+
+  return {
+    session,
+    send: (clientId: string, set: object) => session.send(
+      clientId,
+      { action: "environment-changed", set },
+      { basis: 0 }
+    )
+  };
+}
 
 describe("EnvironmentDocument", () => {
-  test("undoes a change by restoring only the sections it set", () => {
+  test("undoes a change of a section, unless a peer changed that section since", () => {
     const document = new EnvironmentDocument();
-    const inverses: unknown[] = [];
-    document.on("change", (change) => {
-      inverses.push(...change.inverse);
-    });
+    const history = new CommandHistory<"environment">();
+    history.register(document.history({ scope: "environment" }));
 
-    document.change({ fog: { kind: "exp2", color: "#ffffff", density: 0.1 } });
-    document.change({ sky: { kind: "day" } });
-    document.applyStep(inverses[0] as never);
+    document.change({ fog: kFog });
+    assert.equal(history.state("environment").undoLabel, "Edit environment");
+    document.applyRemote({ action: "environment-changed", set: { sky: kNight } });
+    assert.equal(history.undo("environment"), true);
+    assert.deepEqual(document.file, { ...Systems.ENVIRONMENT_PRESETS.default, sky: kNight });
 
-    assert.deepEqual(document.file.fog, { kind: "none" });
-    assert.deepEqual(document.file.sky, { kind: "day" });
+    document.change({ fog: kFog });
+    document.applyRemote({ action: "environment-changed", set: { fog: { ...kFog, density: 1 } } });
+    assert.equal(history.undo("environment"), false);
+    assert.equal(history.state("environment").refused[0].refused.reason, "peer");
   });
 
-  test("restores the sections of reverted changes and keeps the others", () => {
+  test("reverts several changes of a section to its first value, and keeps the others", () => {
     const document = new EnvironmentDocument();
-    const images: unknown[] = [];
-    document.on("change", (change) => {
-      images.push(change.image);
-    });
+    const images: Parameters<typeof document.revert>[0][number][] = [];
+    document.on("change", ({ image }) => images.push(image));
 
-    document.change({ toneMapping: { kind: "aces", exposure: 0.9 } });
-    document.applyRemote({ action: "environment-changed", set: { sky: { kind: "night" } } });
-    document.revert(images.slice(0, 1) as never);
+    document.change({ fog: kFog });
+    document.change({ fog: { ...kFog, density: 1 } });
+    document.change({ sky: kNight });
+    document.revert(images.slice(0, 2));
 
-    assert.deepEqual(
-      document.file.toneMapping,
-      Systems.ENVIRONMENT_PRESETS.default.toneMapping
-    );
-    assert.deepEqual(document.file.sky, { kind: "night" });
+    assert.deepEqual(document.file, { ...Systems.ENVIRONMENT_PRESETS.default, sky: kNight });
+  });
+
+  test("joins a room that merges edits of different sections, and keeps its own newer one", async() => {
+    const { session, send } = openSession();
+    await send("A", { sky: kNight });
+    await send("B", { fog: kFog });
+    await send("B", { sky: { kind: "day" } });
+
+    const peer = await session.join("C");
+    const { document } = peer;
+    assert.deepEqual(document.file, { ...Systems.ENVIRONMENT_PRESETS.default, sky: kNight, fog: kFog });
+
+    const toneMapping = { kind: "aces", exposure: 1 } as const;
+    document.change({ toneMapping });
+    await send("A", { toneMapping: { kind: "agx", exposure: 1.1 } });
+    await send("A", { voxel: { blockLightFalloff: "focused", shadowFill: 1 } });
+    session.deliver(peer);
+    assert.deepEqual(document.file.toneMapping, toneMapping);
+    assert.equal(document.file.voxel.shadowFill, 1);
+  });
+
+  test("is protected by a room that refuses sections out of bounds", async() => {
+    const { session, send } = openSession();
+    const sun = { color: "#ffffff", intensity: 1, azimuth: 0, elevation: 0 };
+    for (const set of [
+      {},
+      { version: 1 },
+      { sky: { kind: "color", color: "red" } },
+      { sun: { ...sun, elevation: 120 } },
+      { sun: { ...sun, elevation: -91 } },
+      { sun: { ...sun, intensity: -1 } },
+      { fog: { ...kFog, density: -1 } },
+      { fog: { kind: "linear", color: "#ffffff", near: -1, far: 1 } },
+      { fog: { kind: "linear", color: "#ffffff", near: 0, far: -1 } },
+      { glow: { strength: 1, radius: 2 } },
+      { glow: { strength: 1, radius: -1 } }
+    ]) {
+      await assert.rejects(send("A", set), TypeError, JSON.stringify(set));
+    }
+    assert.deepEqual(session.state.snapshot(), Systems.ENVIRONMENT_PRESETS.default);
   });
 });

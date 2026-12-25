@@ -10,17 +10,22 @@ import { SceneGameExport } from "#src/index.ts";
 import {
   actor,
   component,
+  folder,
+  ids,
   loadedTree,
-  template as templateNode
+  template
 } from "../../helpers/scene.ts";
-import { templatedActors } from "../../helpers/templates.ts";
 
 describe("SceneGameExport", () => {
-  test("keeps template content out of the actors and lists it as templates", () => {
-    const game = new SceneGameExport(loadedTree(templatedActors()));
+  test("lists templates apart from the actors, without folders or editor fields", () => {
+    const game = new SceneGameExport(loadedTree());
 
-    assert.deepEqual(game.actors().map(({ id }) => id), ["A", "I", "R"]);
-    assert.equal(game.actor("trunk"), undefined);
+    assert.deepEqual(ids(game.actors()), ["A", "B", "E", "P", "C", "D", "I", "R"]);
+    assert.deepEqual([game.actor("trunk"), game.actor("missing"), game.template("A")], [
+      undefined,
+      undefined,
+      undefined
+    ]);
     assert.deepEqual(game.template("T"), {
       id: "T",
       name: "T",
@@ -30,21 +35,27 @@ describe("SceneGameExport", () => {
         actor("cone", { parentId: "trunk" })
       ]
     });
-  });
-
-  test("builds the template as a plain actor at the origin when editing it", () => {
-    const game = new SceneGameExport(loadedTree([
-      templateNode("T", {
-        exported: true,
-        components: [component("T-light")]
-      }),
-      actor("trunk", { parentId: "T" })
-    ]));
-
-    assert.deepEqual(game.templateActor("T"), actor("T", {
-      components: [component("T-light")]
-    }));
+    assert.deepEqual(game.templateActor("T"), actor("T", { components: [component("T-light")] }));
     assert.equal(game.templateActor("trunk")?.parentId, "T");
     assert.equal(game.templateActor("A"), undefined);
+  });
+
+  test("gives each actor the hints of its folders, the nearest one first, and no lock", () => {
+    const game = new SceneGameExport(loadedTree([
+      folder("level", { render: { static: true, batch: false } }),
+      folder("props", { parentId: "level", render: { batch: true } }),
+      actor("crate", { parentId: "props", locked: true }),
+      actor("lid", { parentId: "crate" }),
+      actor("door", { parentId: "level", render: { static: false } }),
+      template("T", { render: { batch: true } })
+    ]));
+
+    assert.deepEqual(game.actors(), [
+      actor("crate", { render: { static: true, batch: true } }),
+      actor("lid", { parentId: "crate" }),
+      actor("door", { render: { static: false, batch: false } })
+    ]);
+    assert.deepEqual(game.template("T")?.render, { batch: true });
+    assert.equal(game.templateActor("T")?.render, undefined);
   });
 });

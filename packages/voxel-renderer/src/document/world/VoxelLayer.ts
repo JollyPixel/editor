@@ -208,6 +208,18 @@ export class VoxelLayer {
     return new Vector3(local.x, local.y, local.z);
   }
 
+  canHold(
+    position: Vector3Like
+  ): boolean {
+    const { x, y, z } = this.#toLocal(position);
+
+    return inChunkRange(
+      this.#worldToChunk(x),
+      this.#worldToChunk(y),
+      this.#worldToChunk(z)
+    );
+  }
+
   ensureChunk(
     cx: number,
     cy: number,

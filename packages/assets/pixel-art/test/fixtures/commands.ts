@@ -1,10 +1,14 @@
 // Import Third-party Dependencies
 import type { NetworkCommandHeader } from "@jolly-pixel/network";
 import {
+  PixelBuffer,
+  PixelDocumentState,
   UVRegion,
+  type PixelDocument,
   type RGBA8,
   type SelectionRect,
-  type UVRegionData
+  type UVRegionData,
+  type Vec2
 } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
@@ -21,6 +25,18 @@ export type PixelCommandOf<TAction extends PixelCommandAction> = Extract<
 >;
 
 // CONSTANTS
+export const RED: RGBA8 = {
+  r: 255,
+  g: 0,
+  b: 0,
+  a: 255
+};
+export const BLUE: RGBA8 = {
+  r: 0,
+  g: 0,
+  b: 255,
+  a: 255
+};
 const kDefaultHeader: NetworkCommandHeader = {
   clientId: "client-A",
   seq: 1,
@@ -90,4 +106,28 @@ export function freeRegion(
   id: string
 ): UVRegionData {
   return new UVRegion(stackedRegion(id)).free().toJSON();
+}
+
+export function pixelState(
+  size: Vec2 = { x: 8, y: 8 }
+): PixelDocumentState {
+  return new PixelDocumentState({
+    buffer: new PixelBuffer({
+      size,
+      maxSize: 8
+    })
+  });
+}
+
+export function documentContent(
+  document: PixelDocument | PixelDocumentState
+): object {
+  return {
+    size: document.buffer.size(),
+    pixels: document.buffer.pixels().slice(),
+    uvRegions: Array.from(document.uv, (region) => region.toJSON()),
+    normalMap: document.normalMap?.toJSON(),
+    palette: document.palette.toJSON(),
+    uvNets: document.uvNets.toJSON()
+  };
 }

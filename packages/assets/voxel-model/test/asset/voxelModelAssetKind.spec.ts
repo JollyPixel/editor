@@ -1,208 +1,157 @@
 // Import Node.js Dependencies
-import { describe, test } from "node:test";
+import {
+  describe,
+  test
+} from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { AssetKindRegistry, InvalidAssetFileError } from "@jolly-pixel/asset-server";
+import {
+  AssetKindRegistry,
+  InvalidAssetFileError
+} from "@jolly-pixel/asset-server";
+import { SchemaParser } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
+import { linkedTextureId } from "#src/asset/linkedTexture.ts";
 import {
   createVoxelModelFile,
   VOXEL_MODEL_EXTENSION,
   VOXEL_MODEL_KIND
 } from "#src/asset/voxelModel.ts";
-import { VOXEL_MODEL_FILE } from "#src/asset/voxelModelFile.ts";
 import {
-  voxelModelAssetKind,
-  VoxelModelState
+  ASSET_KINDS,
+  voxelModelAssetKind
 } from "#src/asset/voxelModelAssetKind.ts";
-import { BlockNet } from "#src/model/uv/BlockNet.ts";
-import { voxelModelCommandSchema } from "#src/network/VoxelModelCommand.schema.ts";
+import { VOXEL_MODEL_FILE } from "#src/asset/voxelModelFile.ts";
+import type { VoxelModelCommand } from "#src/model/types.ts";
 import {
-  blockAdded,
-  folderAdded,
+  EMPTY_MODEL,
   folderNode,
-  blockNode
+  REFERENCE_IMAGE,
+  TEXTURE,
+  WALK
 } from "../helpers/commands.ts";
 
 // CONSTANTS
-const kTexture = {
-  id: "texture-1",
-  kind: "pixelart"
-};
+const kSkin = { ...REFERENCE_IMAGE, kind: "pixelart" };
 
-describe("VoxelModelState", () => {
-  test("applies block and folder commands into one snapshot", () => {
-    const state = new VoxelModelState();
+function loadedKind(
+  ...commands: VoxelModelCommand[]
+) {
+  const handler = voxelModelAssetKind();
+  const state = handler.create("model");
+  const file = createVoxelModelFile({ texture: TEXTURE });
+  state.load(file);
+  for (const command of commands) {
+    state.applyCommand(command);
+  }
 
-    state.applyCommand(folderAdded("f"));
-    state.applyCommand(blockAdded("a", "f"));
-    state.applyCommand({ action: "node-renamed", id: "a", name: "Skull" });
+  return { handler, state, file };
+}
 
-    assert.deepEqual(state.snapshot(), {
-      nodes: [
-        folderNode("f"),
-        { ...blockNode("a", "f"), name: "Skull" }
-      ],
-      materials: [],
-      animationSets: [],
-      referenceImage: null
-    });
+describe("ASSET_KINDS", () => {
+  test("describes the one kind it handles, which takes no options", () => {
+    const parser = new SchemaParser(ASSET_KINDS.optionsSchema);
+
+    for (const kinds of [ASSET_KINDS.handlers(), ASSET_KINDS.descriptors]) {
+      assert.deepEqual(kinds.map(({ kind }) => kind), [VOXEL_MODEL_KIND]);
+    }
+    assert.ok(parser.parse({}).ok);
+    for (const options of [{ snapshot: { delay: 10 } }, { chunkSize: 8 }]) {
+      assert.ok(parser.parse(options).err, JSON.stringify(options));
+    }
   });
 
-  test("accepts what its tree accepts", () => {
-    const state = new VoxelModelState();
+  test("claims .voxelmodel.json paths but leaves plain JSON to the fallback", () => {
+    const registry = new AssetKindRegistry(ASSET_KINDS.handlers());
 
-    assert.equal(state.accepts(blockAdded("a")), true);
-    assert.equal(state.accepts(blockAdded("a", "missing")), false);
-    assert.equal(state.accepts({ action: "node-removed", id: "a" }), false);
-
-    state.applyCommand(blockAdded("a"));
-
-    assert.equal(state.accepts({ action: "node-removed", id: "a" }), true);
-  });
-
-  test("its texture is its only dependency", () => {
-    const state = new VoxelModelState();
-    assert.deepEqual(state.dependencies(), []);
-
-    state.load(createVoxelModelFile({ texture: kTexture }));
-
-    assert.deepEqual(state.dependencies(), [kTexture]);
-    assert.deepEqual(state.texture, kTexture);
-    state.clear();
-    assert.equal(state.texture, null);
-  });
-
-  test("refuses to serialize before a document is loaded", () => {
-    const state = new VoxelModelState();
-
-    assert.throws(
-      () => state.toJSON(),
-      InvalidAssetFileError
-    );
-  });
-
-  test("round-trips through the file codec", () => {
-    const state = new VoxelModelState();
-    state.load(createVoxelModelFile({ texture: kTexture }));
-    state.applyCommand(blockAdded("a"));
-    state.applyCommand(blockAdded("floor"));
-    state.applyCommand({
-      action: "node-shape-changed",
-      id: "floor",
-      shape: { type: "plane" },
-      uv: BlockNet.create(undefined, { type: "plane" })
-    });
-
-    const reloaded = new VoxelModelState();
-    reloaded.load(VOXEL_MODEL_FILE.decode(VOXEL_MODEL_FILE.encode(state.toJSON())));
-
-    assert.deepEqual(reloaded.toJSON(), state.toJSON());
-  });
-});
-
-describe("voxelModelAssetKind.load", () => {
-  test("reports a file whose tree is broken as an invalid file", () => {
-    const handler = voxelModelAssetKind();
-    const content = VOXEL_MODEL_FILE.encode({
-      ...createVoxelModelFile({ texture: kTexture }),
-      nodes: [folderNode("a", "ghost")]
-    });
-
-    assert.throws(
-      () => handler.load(handler.create("model"), content),
-      InvalidAssetFileError
-    );
+    assert.equal(registry.resolve("models/hero.voxelmodel.json").kind, VOXEL_MODEL_KIND);
+    assert.equal(registry.resolve("models/hero.json").kind, "binary");
+    assert.deepEqual(Object.keys(registry.contentTypes()), [VOXEL_MODEL_EXTENSION]);
   });
 });
 
 describe("voxelModelAssetKind", () => {
-  test("rebinds the texture reference on a copied model", () => {
-    const handler = voxelModelAssetKind();
-    const state = handler.create("model");
-    state.load(createVoxelModelFile({
-      texture: { id: "original", kind: "pixelart" }
-    }));
+  test("depends on its texture, animation sets and reference image, which follow a copy", () => {
+    const { handler, state } = loadedKind(
+      { action: "animation-set-linked", link: WALK },
+      { action: "reference-image-changed", image: kSkin }
+    );
+    const dependencies = [
+      TEXTURE,
+      { id: "walk", kind: "voxelanimation" },
+      { id: "concept", kind: "pixelart" }
+    ];
+    assert.deepEqual(handler.dependencies?.(state), dependencies);
+    assert.equal(
+      linkedTextureId({ listDependencies: () => [dependencies[1], TEXTURE] }, "model"),
+      TEXTURE.id
+    );
 
-    handler.rebind?.(state, new Map([["original", "copied"]]));
-
-    assert.deepEqual(handler.dependencies?.(state), [
-      { id: "copied", kind: "pixelart" }
-    ]);
+    handler.rebind?.(state, new Map([TEXTURE.id, "walk"].map((id) => [id, `${id}-copy`])));
+    assert.deepEqual(
+      state.dependencies().map(({ id }) => id),
+      ["texture-1-copy", "walk-copy", "concept"]
+    );
+    handler.rebind?.(state, new Map([["concept", "concept-copy"]]));
+    assert.deepEqual(state.toJSON().referenceImage, { ...kSkin, id: "concept-copy" });
+    assert.deepEqual(state.snapshot().animationSets, [{ ...WALK, id: "walk-copy" }]);
   });
 
-  test("lists linked animation sets as dependencies and rebinds them on a copy", () => {
-    const handler = voxelModelAssetKind();
-    const state = handler.create("model");
-    state.load(createVoxelModelFile({ texture: kTexture }));
-    state.applyCommand({
-      action: "animation-set-linked",
-      link: { id: "walk", kind: "voxelanimation", bindings: [] }
+  test("lists a reference image that is the model's texture too only once", () => {
+    const { state } = loadedKind({
+      action: "reference-image-changed",
+      image: { ...REFERENCE_IMAGE, ...TEXTURE }
     });
 
-    assert.deepEqual(handler.dependencies?.(state), [
-      kTexture,
-      { id: "walk", kind: "voxelanimation" }
-    ]);
-
-    handler.rebind?.(state, new Map([["walk", "walk-copy"]]));
-    assert.deepEqual(state.snapshot().animationSets, [
-      { id: "walk-copy", kind: "voxelanimation", bindings: [] }
-    ]);
+    assert.deepEqual(state.dependencies(), [TEXTURE]);
   });
 
-  test("upcasts a stored block added before shape and flip were required", () => {
-    const { commands } = voxelModelAssetKind();
-    const { flipAxes: _flipAxes, shape: _shape, ...legacy } = blockNode("old");
-    const plane = {
-      ...blockNode("plane"),
-      shape: { type: "plane" as const }
-    };
-    const state = new VoxelModelState();
+  test("holds nothing before a load and after a clear, and refuses to serialize then", () => {
+    const { handler, state } = loadedKind({ action: "reference-image-changed", image: kSkin });
+    assert.deepEqual(state.texture, TEXTURE);
 
-    for (const node of [legacy, plane]) {
-      const upcast = commands?.upcast?.({ action: "node-added", node });
-      state.applyCommand(voxelModelCommandSchema.parse(upcast));
+    handler.clear(state);
+
+    for (const empty of [state, handler.create("model")]) {
+      assert.equal(empty.texture, null);
+      assert.deepEqual(empty.dependencies(), []);
+      assert.deepEqual(empty.snapshot(), EMPTY_MODEL);
+      assert.throws(() => empty.toJSON(), InvalidAssetFileError);
     }
-
-    assert.deepEqual(state.snapshot().nodes, [blockNode("old"), plane]);
-  });
-
-  test("declares its kind and claims .voxelmodel.json paths", () => {
-    const handler = voxelModelAssetKind();
-
-    assert.strictEqual(handler.kind, VOXEL_MODEL_KIND);
-    assert.deepEqual(Object.keys(handler.extensions), [VOXEL_MODEL_EXTENSION]);
-    assert.strictEqual(handler.match, undefined);
-  });
-
-  test("resolves its documents but leaves plain JSON to the fallback", () => {
-    const registry = new AssetKindRegistry([voxelModelAssetKind()]);
-
-    assert.strictEqual(
-      registry.resolve("models/hero.voxelmodel.json").kind,
-      VOXEL_MODEL_KIND
+    assert.throws(
+      () => linkedTextureId({ listDependencies: () => state.dependencies() }, "hero"),
+      /"hero" has no pixel-art texture/
     );
-    assert.strictEqual(registry.resolve("models/hero.json").kind, "binary");
-    assert.deepEqual(Object.keys(registry.contentTypes()), [
-      VOXEL_MODEL_EXTENSION
-    ]);
   });
-});
 
-describe("voxel model kind build", () => {
-  test("writes the model with the transform and UV fields its stored form omits", async() => {
-    const file = createVoxelModelFile({ texture: kTexture });
-    const stored = VOXEL_MODEL_FILE.encode(file);
-    const handler = voxelModelAssetKind();
-    const state = handler.create("model-1");
-    handler.load(state, stored);
+  test("reports a file whose tree is broken as an invalid file", () => {
+    const { handler, state, file } = loadedKind();
 
-    assert.ok(handler.build);
-    const built = await handler.build.build(state, stored);
+    assert.throws(
+      () => handler.load(state, VOXEL_MODEL_FILE.encode({ ...file, nodes: [folderNode("a", "ghost")] })),
+      InvalidAssetFileError
+    );
+  });
 
-    assert.notDeepEqual(JSON.parse(new TextDecoder().decode(stored)), file);
-    assert.deepEqual(JSON.parse(new TextDecoder().decode(built)), file);
+  test("builds the model with every field its stored form omits, but no reference image", async() => {
+    const { handler, state, file } = loadedKind(
+      { action: "animation-set-linked", link: WALK },
+      { action: "reference-image-changed", image: REFERENCE_IMAGE }
+    );
+    const stored = await handler.serialize(state);
+    const reloaded = handler.create("model");
+    handler.load(reloaded, stored);
+    assert.deepEqual(reloaded.toJSON(), state.toJSON());
+
+    assert.ok(handler.build?.dependencies);
+    const built = JSON.parse(new TextDecoder().decode(await handler.build.build(state, stored)));
+
+    assert.deepEqual(built, { ...file, animationSets: [WALK] });
+    assert.deepEqual(
+      handler.build.dependencies(state),
+      [TEXTURE, { id: "walk", kind: "voxelanimation" }]
+    );
   });
 });

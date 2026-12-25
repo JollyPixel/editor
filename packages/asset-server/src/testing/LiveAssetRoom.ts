@@ -3,6 +3,7 @@ import * as EventStore from "@jolly-pixel/event-store";
 import {
   describeErrors,
   MessageParser,
+  type NetworkCommandHeader,
   type RoomContext
 } from "@jolly-pixel/network";
 
@@ -23,6 +24,8 @@ export type LiveAssetRoomOptions = Pick<
   "path" | "files"
 >;
 
+export type SentCommandHeader = Partial<Omit<NetworkCommandHeader, "clientId">>;
+
 // CONSTANTS
 const kAssetId = "asset-1";
 
@@ -37,6 +40,7 @@ export class LiveAssetRoom<
   #inbound: MessageParser<TCommand | TRelay>;
   #outbound: MessageParser<AssetServerMessage<TCommand, unknown>>;
   #inboxes = new Map<string, unknown[]>();
+  #seq = 0;
   #context: RoomContext = {
     room: {
       broadcast: (payload) => {
@@ -126,6 +130,22 @@ export class LiveAssetRoom<
     }
 
     await this.extension.onMessage(clientId, parsed.val.message, this.#context);
+  }
+
+  send(
+    clientId: string,
+    command: object,
+    header: SentCommandHeader = {}
+  ): Promise<void> {
+    this.#seq++;
+
+    return this.receive(clientId, {
+      ...command,
+      clientId,
+      seq: this.#seq,
+      timestamp: this.#seq,
+      ...header
+    });
   }
 
   resync(
