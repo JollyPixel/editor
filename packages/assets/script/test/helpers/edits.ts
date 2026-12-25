@@ -41,15 +41,10 @@ export function editFromSteps(
   const changes: TextChange[] = [];
   for (const step of steps) {
     const at = step.at % (current.length + 1);
-    if (step.insert || at === current.length) {
-      changes.push({ at, insert: step.text });
-      current = current.slice(0, at) + step.text + current.slice(at);
-    }
-    else {
-      const removed = current.slice(at, at + step.size);
-      changes.push({ at, delete: removed });
-      current = current.slice(0, at) + current.slice(at + removed.length);
-    }
+    const inserted = step.insert || at === current.length ? step.text : "";
+    const removed = inserted === "" ? current.slice(at, at + step.size) : "";
+    changes.push(inserted === "" ? { at, delete: removed } : { at, insert: inserted });
+    current = current.slice(0, at) + inserted + current.slice(at + removed.length);
   }
 
   return new TextEdit(changes);

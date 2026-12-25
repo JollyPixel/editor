@@ -1,3 +1,6 @@
+// Import Node.js Dependencies
+import assert from "node:assert/strict";
+
 // Import Third-party Dependencies
 import {
   LiveAssetRoom,
@@ -11,24 +14,20 @@ import {
   scriptAssetKind,
   type ScriptAssetKindOptions
 } from "#src/asset/scriptAssetKind.ts";
-import { SCRIPT_KIND } from "#src/asset/script.ts";
+import type { ScriptDocument } from "#src/model/ScriptDocument.ts";
 import type { ScriptText } from "#src/model/ScriptText.ts";
 import type { ScriptRelayRequest } from "#src/network/ScriptCommand.schema.ts";
-import {
-  textDocumentKind,
-  type SyncedScript
-} from "#src/network/textDocumentKind.ts";
+import { SyncedScript } from "#src/network/textDocumentKind.ts";
 import type {
   ScriptNetworkCommand,
   ScriptSnapshot
 } from "#src/network/types.ts";
 
-export interface ScriptSessionOptions extends ScriptAssetKindOptions, LiveAssetRoomOptions {}
-
 export interface ScriptPeer {
   readonly clientId: string;
   readonly room: MockAssetRoom<ScriptNetworkCommand, ScriptSnapshot>;
   readonly script: SyncedScript;
+  readonly document: ScriptDocument;
 }
 
 export class ScriptSession {
@@ -37,7 +36,7 @@ export class ScriptSession {
 
   constructor(
     text: string,
-    options: ScriptSessionOptions = {}
+    options: ScriptAssetKindOptions & LiveAssetRoomOptions = {}
   ) {
     this.server = new LiveAssetRoom(scriptAssetKind(options), options);
     this.server.state.replace(text);
@@ -47,10 +46,12 @@ export class ScriptSession {
     clientId: string
   ): Promise<ScriptPeer> {
     const room = mockAssetRoom<ScriptNetworkCommand, ScriptSnapshot>(clientId);
+    const script = new SyncedScript(room);
     const peer: ScriptPeer = {
       clientId,
       room,
-      script: textDocumentKind(SCRIPT_KIND).syncDocument(room)
+      script,
+      document: script.document
     };
     this.peers.push(peer);
     await this.server.connect(clientId);
@@ -63,9 +64,7 @@ export class ScriptSession {
     peer: ScriptPeer
   ): number {
     const messages = this.server.take<ScriptSnapshot>(peer.clientId);
-    for (const message of messages) {
-      peer.room.receive(message);
-    }
+    messages.forEach((message) => peer.room.receive(message));
 
     return messages.length;
   }
@@ -89,7 +88,9 @@ export class ScriptSession {
     return sent.length;
   }
 
-  async settle(): Promise<void> {
+  async settle(
+    expected?: string
+  ): Promise<void> {
     let moved = true;
     while (moved) {
       moved = false;
@@ -98,6 +99,12 @@ export class ScriptSession {
           moved = true;
         }
       }
+    }
+
+    const { text } = this.server.state;
+    assert.equal(text, expected ?? text);
+    for (const { clientId, document } of this.peers) {
+      assert.equal(document.text, text, clientId);
     }
   }
 }
