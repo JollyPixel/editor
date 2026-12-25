@@ -82,7 +82,6 @@
   "devDependencies": {
     "@jolly-pixel/asset-source": "workspace:*",
     "@jolly-pixel/bench": "workspace:*",
-    "@jolly-pixel/color": "workspace:*",
-    "@jolly-pixel/event-store": "workspace:*"
+    "@jolly-pixel/color": "workspace:*"
   }
 }

@@ -33,7 +33,6 @@ import {
 } from "../helpers/peers.ts";
 import {
   heights,
-  networkCommand,
   tileHeights
 } from "../helpers/terrain.ts";
 
@@ -54,7 +53,7 @@ interface LivePeer extends TerrainPeer {
 function livePeers(
   t: TestContext
 ) {
-  const { server, join, route, dispose } = terrainPeers();
+  const { server, send, join, settle, dispose } = terrainPeers();
   t.after(dispose);
 
   async function joinLive(
@@ -78,8 +77,9 @@ function livePeers(
 
   return {
     server,
+    send,
     join: joinLive,
-    route
+    settle
   };
 }
 
@@ -101,7 +101,7 @@ describe("terrain live patches", () => {
     "reach a peer whose interest overlaps the tiles, not a far peer, and stay out of documents",
     async(t) => {
       t.mock.timers.enable({ apis: ["setTimeout"] });
-      const { server, join, route } = livePeers(t);
+      const { server, join, settle } = livePeers(t);
       const author = await join("A", 0);
       const near = await join("B", 1);
       const far = await join("C", 5);
@@ -109,7 +109,7 @@ describe("terrain live patches", () => {
 
       author.sculpt(12);
       t.mock.timers.tick(LIVE_PATCH_INTERVAL);
-      await route();
+      await settle();
 
       assert.equal(near.height(), 12);
       assert.equal(near.confirmedHeight(), 0);
@@ -121,7 +121,7 @@ describe("terrain live patches", () => {
 
   test("wider than one message's tile limit reach peers near either end of the stroke", async(t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
-    const { server, join, route } = livePeers(t);
+    const { server, join, settle } = livePeers(t);
     const tiles = await addWideChunkBlock(server);
     const first = tiles[0];
     const last = tiles[tiles.length - 1];
@@ -136,7 +136,7 @@ describe("terrain live patches", () => {
     t.mock.timers.tick(LIVE_PATCH_INTERVAL);
     assert.ok(author.room.sent.every((sent) => !("tiles" in sent) ||
       sent.tiles.length <= MAX_PATCH_TILES));
-    await route();
+    await settle();
 
     assert.equal(heightIn(nearFirst.preview.terrain, first), 9);
     assert.equal(heightIn(nearLast.preview.terrain, last), 9);
@@ -144,19 +144,19 @@ describe("terrain live patches", () => {
 
   test("give way to the stroke commit, which outlives the live timeout", async(t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
-    const { server, join, route } = livePeers(t);
+    const { server, join, settle } = livePeers(t);
     const author = await join("A", 0);
     const near = await join("B", 0);
 
     author.sculpt(12);
     t.mock.timers.tick(LIVE_PATCH_INTERVAL);
-    await route();
+    await settle();
     author.sculpt(20);
     author.stroke.commit();
     t.mock.timers.tick(LIVE_PATCH_INTERVAL);
 
     assert.deepEqual(author.room.sent.map((sent) => sent.action), ["heights-patched"]);
-    await route();
+    await settle();
     t.mock.timers.tick(LIVE_PATCH_TIMEOUT);
 
     assert.equal(near.height(), 20);
@@ -165,7 +165,7 @@ describe("terrain live patches", () => {
 
   test("fall back to the confirmed heights when no commit arrives in time", async(t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
-    const { join, route } = livePeers(t);
+    const { join, settle } = livePeers(t);
     const author = await join("A", 0);
     const near = await join("B", 0);
     const changed: unknown[] = [];
@@ -173,7 +173,7 @@ describe("terrain live patches", () => {
 
     author.sculpt(12);
     t.mock.timers.tick(LIVE_PATCH_INTERVAL);
-    await route();
+    await settle();
     t.mock.timers.tick(LIVE_PATCH_TIMEOUT);
 
     assert.equal(near.height(), 0);
@@ -182,13 +182,13 @@ describe("terrain live patches", () => {
 
   test("fall back to the confirmed heights when the author leaves mid-stroke", async(t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
-    const { join, route } = livePeers(t);
+    const { join, settle } = livePeers(t);
     const author = await join("A", 0);
     const near = await join("B", 0);
 
     author.sculpt(12);
     t.mock.timers.tick(LIVE_PATCH_INTERVAL);
-    await route();
+    await settle();
     near.room.emit("peer-left", { clientId: "A" });
 
     assert.equal(near.height(), 0);
@@ -196,11 +196,8 @@ describe("terrain live patches", () => {
 
   test("survive a rebase rewind without becoming confirmed heights, beside the local stroke", async(t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
-    const { server, join, route } = livePeers(t);
-    await server.receive("X", networkCommand(
-      { action: "chunk-added", x: 1, z: 0, heights: heights(0) },
-      { clientId: "X" }
-    ));
+    const { send, join, settle } = livePeers(t);
+    await send("X", { action: "chunk-added", x: 1, z: 0, heights: heights(0) });
     const author = await join("A", 0);
     const near = await join("B", 0);
     const atRewind: Array<Array<number | undefined>> = [];
@@ -215,20 +212,17 @@ describe("terrain live patches", () => {
     });
     author.sculpt(12);
     t.mock.timers.tick(LIVE_PATCH_INTERVAL);
-    await route();
+    await settle();
     near.stroke.write([{ tile: kOtherTile, heights: tileHeights(7) }]);
 
     near.document.patch("heights", [{ tile: kRemovedTile, heights: tileHeights(1) }]);
     near.document.patch("heights", [{ tile: kPendingTile, heights: tileHeights(2) }]);
-    await server.receive("X", networkCommand({ action: "chunk-removed", x: 1, z: 0 }, { clientId: "X" }));
-    await server.receive("X", networkCommand(
-      {
-        action: "heights-patched",
-        tiles: [TILE_COMMANDS.heights.encode({ tile: kRemoteTile, heights: tileHeights(3) })]
-      },
-      { clientId: "X" }
-    ));
-    await route();
+    await send("X", { action: "chunk-removed", x: 1, z: 0 });
+    await send("X", {
+      action: "heights-patched",
+      tiles: [TILE_COMMANDS.heights.encode({ tile: kRemoteTile, heights: tileHeights(3) })]
+    });
+    await settle();
 
     assert.deepEqual(atRewind, [[0, 12, 7]]);
     assert.equal(near.height(), 12);

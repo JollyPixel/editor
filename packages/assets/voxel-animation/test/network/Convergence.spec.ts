@@ -3,64 +3,34 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import { assertVerdicts } from "@jolly-pixel/asset.common/testing";
 import {
-  LiveAssetRoom,
-  mockAssetRoom,
-  roomBinding
+  FoldedAsset,
+  LiveAssetSession
 } from "@jolly-pixel/asset-server/testing";
-import {
-  MessageParser,
-  type NetworkCommandHeader
-} from "@jolly-pixel/network";
+import { MessageParser } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
 import { voxelAnimationAssetKind } from "#src/index.ts";
 import { animationCommandProtocol } from "#src/network/AnimationCommand.schema.ts";
 import { voxelAnimationDocumentKind } from "#src/network/client.ts";
-import type {
-  AnimationCommand,
-  AnimationNetworkCommand,
-  AnimationSetSnapshot
-} from "#src/network/types.ts";
+import type { AnimationCommand } from "#src/network/types.ts";
 import {
   clipAdded,
   key,
   keySet
 } from "../helpers/clips.ts";
 
-let seq = 0;
-
-function networkCommand(
-  command: AnimationCommand,
-  overrides: Partial<NetworkCommandHeader> = {}
-): AnimationNetworkCommand {
-  seq++;
-
-  return {
-    ...command,
-    clientId: "A",
-    seq,
-    timestamp: 1000 + seq,
-    ...overrides
-  };
-}
+// CONSTANTS
+const kHeader = { clientId: "A", seq: 1, timestamp: 1 };
 
 async function setup() {
-  const server = new LiveAssetRoom(voxelAnimationAssetKind());
-  await server.receive("A", networkCommand(clipAdded("walk")));
-  await server.receive("A", networkCommand(clipAdded("run")));
-
-  const room = mockAssetRoom<AnimationNetworkCommand, AnimationSetSnapshot>("B");
-  const { document } = voxelAnimationDocumentKind().syncDocument(room);
-
-  function deliver(): void {
-    for (const message of server.take<AnimationSetSnapshot>("B")) {
-      room.receive(message);
-    }
-  }
-
-  await server.connect("B");
-  deliver();
+  const session = new LiveAssetSession(voxelAnimationAssetKind(), voxelAnimationDocumentKind(), {
+    converged: ({ set }, state) => assert.deepEqual(set.toJSON(), state.toJSON())
+  });
+  await session.send("A", clipAdded("walk"));
+  await session.send("A", clipAdded("run"));
+  const { document } = await session.join("B");
   assert.deepEqual([...document.set.clipIds()], ["walk", "run"]);
 
   return {
@@ -68,12 +38,8 @@ async function setup() {
     async settle(
       peer: AnimationCommand
     ): Promise<void> {
-      await server.receive("A", networkCommand(peer));
-      for (const sent of room.sent.splice(0)) {
-        await server.receive("B", sent);
-      }
-      deliver();
-      assert.deepEqual(document.set.toJSON(), server.state.toJSON());
+      await session.send("A", peer);
+      await session.settle();
     }
   };
 }
@@ -110,36 +76,36 @@ describe("voxel-animation convergence", () => {
 });
 
 test("arbitration refuses an undo removing a clip that a peer edited after its basis", () => {
-  const { kind, create, commands } = voxelAnimationAssetKind();
-  const state = create("asset");
-  state.apply(clipAdded("walk"));
-  const live = commands?.live?.(roomBinding({ kind, state }));
-  assert.ok(live);
-  assert.equal(live.arbitrate(networkCommand({ action: "clip-removed", id: "run" })), null);
-  live.arbitrate(networkCommand({ action: "clip-changed", id: "walk", patch: { fps: 30 } }))?.commit?.(5);
+  const live = new FoldedAsset(voxelAnimationAssetKind())
+    .command({ ...kHeader, ...clipAdded("walk") })
+    .live();
+  assert.equal(live.arbitrate({ ...kHeader, action: "clip-removed", id: "run" }), null);
+  live.arbitrate({ ...kHeader, action: "clip-changed", id: "walk", patch: { fps: 30 } })?.commit?.(5);
 
   for (const [basis, accepted] of [[3, false], [5, true], [undefined, true]] as const) {
-    const removal = networkCommand({ action: "clip-removed", id: "walk" }, { clientId: "B", basis });
-    assert.equal(live.arbitrate(removal) !== null, accepted, `basis ${basis}`);
+    const removal = live.arbitrate({
+      ...kHeader,
+      action: "clip-removed",
+      id: "walk",
+      clientId: "B",
+      basis
+    });
+    assert.equal(removal !== null, accepted, `basis ${basis}`);
   }
 });
 
 test("the protocol bounds ticks, lengths and paths, and refuses unknown patch fields", () => {
   const parser = new MessageParser(animationCommandProtocol);
   const patched = { action: "clip-changed", id: "walk" };
-  const cases: [command: object, valid: boolean][] = [
-    [keySet("arm", "scale", key(0, 1)), true],
-    [keySet("arm", "scale", key(-1, 1)), false],
-    [keySet("arm", "scale", key(0.5, 1)), false],
-    [keySet("", "scale", key(0, 1)), false],
-    [{ ...patched, patch: { length: 1 } }, true],
-    [{ ...patched, patch: { length: 0 } }, false],
-    [{ ...patched, patch: { tracks: [] } }, false],
-    [{ action: "track-renamed", clipId: "walk", path: "arm", to: "" }, false]
-  ];
-
-  for (const [command, valid] of cases) {
-    const message = { ...command, clientId: "A", seq: 1, timestamp: 1 };
-    assert.equal(parser.parse(message).ok, valid, JSON.stringify(command));
-  }
+  assertVerdicts(parser, [
+    keySet("arm", "scale", key(0, 1)),
+    { ...patched, patch: { length: 1 } }
+  ], [
+    keySet("arm", "scale", key(-1, 1)),
+    keySet("arm", "scale", key(0.5, 1)),
+    keySet("", "scale", key(0, 1)),
+    { ...patched, patch: { length: 0 } },
+    { ...patched, patch: { tracks: [] } },
+    { action: "track-renamed", clipId: "walk", path: "arm", to: "" }
+  ], kHeader);
 });

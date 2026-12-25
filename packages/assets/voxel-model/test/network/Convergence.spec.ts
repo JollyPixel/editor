@@ -6,27 +6,18 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import {
-  LiveAssetRoom,
-  mockAssetRoom
-} from "@jolly-pixel/asset-server/testing";
-import type { NetworkCommandHeader } from "@jolly-pixel/network";
+import { LiveAssetSession } from "@jolly-pixel/asset-server/testing";
 
 // Import Internal Dependencies
 import { voxelModelAssetKind } from "#src/index.ts";
 import { BlockTransform } from "#src/model/nodes/BlockTransform.ts";
-import type {
-  VoxelModelCommand,
-  VoxelModelSnapshot
-} from "#src/model/types.ts";
-import type { VoxelModelNetworkCommand } from "#src/network/types.ts";
+import type { VoxelModelCommand } from "#src/model/types.ts";
 import { voxelModelDocumentKind } from "#src/network/voxelModelDocumentKind.ts";
 import {
   blockAdded,
   folderAdded,
   ids,
   materialAdded,
-  networkCommand,
   REFERENCE_IMAGE
 } from "../helpers/commands.ts";
 
@@ -37,46 +28,21 @@ const kStrayed = BlockTransform.create({ position: { x: 9, y: 9, z: 9 } });
 async function setup(
   ...commands: VoxelModelCommand[]
 ) {
-  const server = new LiveAssetRoom(voxelModelAssetKind());
-
-  function peer(
-    command: VoxelModelCommand,
-    header: Partial<NetworkCommandHeader> = {}
-  ): Promise<void> {
-    return server.receive("A", networkCommand(command, { clientId: "A", ...header }));
-  }
-
+  const session = new LiveAssetSession(voxelModelAssetKind(), voxelModelDocumentKind(), {
+    converged: ({ tree }, state) => assert.deepEqual(tree.toJSON(), state.snapshot())
+  });
   for (const command of [folderAdded("N"), blockAdded("M"), blockAdded("K"), ...commands]) {
-    await peer(command);
+    await session.send("A", command);
   }
-
-  const room = mockAssetRoom<VoxelModelNetworkCommand, VoxelModelSnapshot>("B");
-  const synced = voxelModelDocumentKind().syncDocument(room);
-  const { document } = synced;
-
-  function deliver(): void {
-    for (const message of server.take<VoxelModelSnapshot>("B")) {
-      room.receive(message);
-    }
-  }
-
-  await server.connect("B");
-  deliver();
-  await synced.ready;
+  const author = await session.join("B");
+  const { document } = author;
 
   return {
     document,
     tree: document.tree,
-    peer,
-    deliver,
-    async settle(): Promise<void> {
-      for (const sent of room.sent.splice(0)) {
-        await server.receive("B", sent);
-      }
-      deliver();
-      assert.deepEqual(document.tree.toJSON(), server.state.snapshot());
-      assert.equal(room.sent.length, 0);
-    }
+    peer: (command: VoxelModelCommand, header?: { basis: number; }) => session.send("A", command, header),
+    deliver: () => session.deliver(author),
+    settle: () => session.settle()
   };
 }
 

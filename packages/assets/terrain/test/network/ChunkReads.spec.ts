@@ -13,10 +13,9 @@ import {
 // Import Internal Dependencies
 import type { TerrainCommand } from "#src/index.ts";
 import type { TerrainDocument } from "#src/network/client.ts";
-import { terrainPeers } from "../helpers/peers.ts";
+import { gridPeers } from "../helpers/peers.ts";
 import {
   heights,
-  networkCommand,
   tileHeights
 } from "../helpers/terrain.ts";
 
@@ -40,20 +39,13 @@ async function readChunks(
 
 describe("chunk reads", () => {
   test("reading returns loaded and unloaded chunks, and leaves an unloaded one unsubscribed", async(t) => {
-    const { server, join, route, dispose } = terrainPeers();
-    t.after(dispose);
-    for (let x = 1; x <= kFar.x; x++) {
-      await server.receive("X", networkCommand(
-        { action: "chunk-added", x, z: 0, heights: heights(x) },
-        { clientId: "X" }
-      ));
-    }
+    const { join, settle } = await gridPeers(t, { width: kFar.x + 1, chunkHeights: heights });
     const near = await join("A");
     const far = await join("B", { streamCentre: kFar });
 
     const reading = readChunks(near.document, [kNear, kFar, kAbsent]);
     await setImmediate();
-    await route();
+    await settle();
     const [nearChunk, farChunk, ...others] = await reading;
 
     assert.equal(nearChunk.coord.key, kNear.key);
@@ -69,7 +61,7 @@ describe("chunk reads", () => {
       tile: TileCoord.fromIndex(kFar, kInnerTile),
       heights: tileHeights(30)
     }]);
-    await route();
+    await settle();
     assert.deepEqual(
       received.map((command) => [command.action, "tiles" in command ? command.tiles.length : null]),
       [["heights-patched", 0]]

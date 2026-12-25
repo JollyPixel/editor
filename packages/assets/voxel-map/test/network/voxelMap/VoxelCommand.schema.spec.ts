@@ -6,17 +6,21 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import { assertVerdicts } from "@jolly-pixel/asset.common/testing";
 import { MessageParser } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
 import { voxelCommandProtocol } from "#src/network/voxelMap/VoxelCommand.schema.ts";
 import {
-  assertVerdicts,
   EMPTY_WORLD,
+  HEADER,
   ORIGIN,
   patchCommand,
   templateCommands
 } from "../../helpers/commands.ts";
+
+// CONSTANTS
+const kParser = new MessageParser(voxelCommandProtocol);
 
 function layer(
   action: string,
@@ -41,18 +45,18 @@ function blocksetAdded(
 describe("voxelCommandProtocol", () => {
   test("parses a command to its action, and refuses a malformed header", () => {
     const command = patchCommand([0, 0, 0, 1, 0]);
-    const parsed = new MessageParser(voxelCommandProtocol).parse(command);
+    const parsed = kParser.parse(command);
 
     assert.ok(parsed.ok);
     assert.equal(parsed.val.event, "voxels-patched");
-    assertVerdicts(voxelCommandProtocol, [], [
+    assertVerdicts(kParser, [], [
       { ...command, clientId: 42 },
       { not: "a command" }
-    ]);
+    ], HEADER);
   });
 
   test("refuses blockset document commands and the actions it replaced", () => {
-    assertVerdicts(voxelCommandProtocol, [], [
+    assertVerdicts(kParser, [], [
       { action: "block-defined", block: { id: 1 } },
       { action: "block-moved", blockId: 1, toIndex: 0 },
       { action: "material-group-defined", group: { id: "gold" } },
@@ -62,12 +66,12 @@ describe("voxelCommandProtocol", () => {
       layer("voxels-set", { entries: [{ position: ORIGIN, blockId: 1 }] }),
       layer("voxels-removed", { entries: [{ position: ORIGIN }] }),
       layer("reordered", { direction: "up" })
-    ]);
+    ], HEADER);
   });
 
   test("takes a blockset from an asset, or from a URL with its tile size", () => {
     const src = "asset-stone";
-    assertVerdicts(voxelCommandProtocol, [
+    assertVerdicts(kParser, [
       blocksetAdded({ src, tileSize: 32 }),
       blocksetAdded({ src, tileSize: 32, slot: 3 }),
       blocksetAdded({ asset: { id: "asset-stone", kind: "blockset" } }),
@@ -80,25 +84,25 @@ describe("voxelCommandProtocol", () => {
       blocksetAdded({ src, tileSize: 8192 }),
       blocksetAdded({ src, tileSize: 16, id: "" }),
       blocksetAdded({ src, tileSize: 16, slot: 128 })
-    ]);
+    ], HEADER);
   });
 
   test("takes patches made of integers only", () => {
     const patch = { palette: [1, 0, 2, 16], cells: [0, 0, 0, 0, -4, 2, 8, 1] };
-    assertVerdicts(voxelCommandProtocol, [
+    assertVerdicts(kParser, [
       layer("voxels-patched", patch),
       layer("voxels-patched", { ...patch, partners: [0, 1] })
     ], [
       layer("voxels-patched", { ...patch, cells: [0, 0, 0.5, 0] }),
       layer("voxels-patched", { ...patch, partners: [0.5, 1] }),
       layer("voxels-patched", { cells: [0, 0, 0, 1, 0] })
-    ]);
+    ], HEADER);
   });
 
   test("takes layer commands with every field they need", () => {
     const transform = { rotation: 1, flipX: false, flipZ: false, flipY: true };
     const options = { name: "Copy" };
-    assertVerdicts(voxelCommandProtocol, [
+    assertVerdicts(kParser, [
       layer("added", { name: "Ground", rank: "V", options: {} }),
       layer("cloned", { cloneId: "copy", rank: "k", options }),
       layer("layer-moved", { rank: "0V" }),
@@ -113,7 +117,7 @@ describe("voxelCommandProtocol", () => {
       layer("position-updated", { delta: ORIGIN }),
       layer("position-updated", {}),
       { ...layer("layer-moved", { rank: "0V" }), layerId: "" }
-    ]);
+    ], HEADER);
   });
 
   test("takes object and template commands with every field they need", () => {
@@ -121,20 +125,20 @@ describe("voxelCommandProtocol", () => {
     assert.ok(defined.action === "template-defined");
     assert.deepEqual(others.map(({ action }) => action), ["template-updated", "template-removed"]);
     const { pivot: _pivot, ...template } = defined.template;
-    assertVerdicts(voxelCommandProtocol, [
+    assertVerdicts(kParser, [
       object("object-added", { object: { id: "o1", name: "spawn", ...ORIGIN, visible: true } }),
       defined,
       ...others
     ], [
       object("object-added", { object: { id: "o1" } }),
       { ...defined, template }
-    ]);
+    ], HEADER);
   });
 
   test("takes a chunk size that is a power of two up to 1024, and the current world version", () => {
     const rechunked = { action: "world-rechunked", chunkSize: 1 };
     const replaced = { action: "world-replace", data: EMPTY_WORLD };
-    assertVerdicts(voxelCommandProtocol, [
+    assertVerdicts(kParser, [
       rechunked,
       { ...rechunked, chunkSize: 1024 },
       replaced
@@ -144,6 +148,6 @@ describe("voxelCommandProtocol", () => {
       }),
       { ...replaced, data: { ...EMPTY_WORLD, version: 1 } },
       { ...replaced, data: { ...EMPTY_WORLD, chunkSize: 20 } }
-    ]);
+    ], HEADER);
   });
 });

@@ -78,7 +78,11 @@ describe("soundAssetKind", () => {
     const state = kHandler.create("sound-1");
     const binding = roomBinding({ kind: SOUND_KIND, state });
     const ref = { type: "ref", hash: "0".repeat(64), size: 1, ticket: "t" } as const;
-    const withRefs = { ...binding, contentRef: () => Promise.resolve(ref) };
+    const withRefs = roomBinding({
+      kind: SOUND_KIND,
+      state,
+      contentRef: () => Promise.resolve(ref)
+    });
 
     for (const [size, room, expected] of [
       [kRefLimit, withRefs, null],

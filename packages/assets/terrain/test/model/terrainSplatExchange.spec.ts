@@ -29,14 +29,14 @@ function mask(
 
 describe("terrain splat import", () => {
   test("keeps the four strongest materials, and undoes and redoes on an unloaded chunk", async(t) => {
-    const { server, route, document, history, read } = await stripPeers(t);
+    const { server, settle, document, history, read } = await stripPeers(t);
     const rect = new ChunkRect({ x: kFar.x, z: 0, columns: 1, rows: 1 });
     const masks = [mask(1, 10), mask(2, 100), mask(3, 60), mask(4, 40), mask(5, 20)];
 
     const before = await read(rect);
     const raster = SplatRaster.fromMasks(masks, rect);
     history.record("terrain", "Import splat", () => document.importSplat(raster, before));
-    await route();
+    await settle();
 
     const chunk = server.state.terrain.chunk(kFar);
     assert.ok(chunk);
@@ -48,25 +48,25 @@ describe("terrain splat import", () => {
     assert.equal(materials[0], 2);
 
     assert.equal(history.undo("terrain"), true);
-    await route();
+    await settle();
     const terrainChunk = server.state.terrain.chunk(kFar);
     assert.ok(terrainChunk);
     assert.equal(terrainChunk.splat.dominantSlot(0, 0), 0);
 
     assert.equal(history.redo("terrain"), true);
-    await route();
+    await settle();
     assert.equal(server.state.terrain.chunk(kFar)?.splat.dominantSlot(0, 0), 2);
   });
 
   test("leaves a texel with no mask as it was", async(t) => {
-    const { server, route, document, history, read } = await stripPeers(t);
+    const { server, settle, document, history, read } = await stripPeers(t);
     const rect = new ChunkRect({ x: kFar.x, z: 0, columns: 1, rows: 1 });
     const masks = [mask(2, 0)];
     masks[0].image.samples[1] = 200;
 
     const before = await read(rect);
     history.record("terrain", null, () => document.importSplat(SplatRaster.fromMasks(masks, rect), before));
-    await route();
+    await settle();
 
     const chunk = server.state.terrain.chunk(kFar);
     assert.ok(chunk);

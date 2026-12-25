@@ -1,8 +1,4 @@
-// Import Node.js Dependencies
-import assert from "node:assert/strict";
-
 // Import Third-party Dependencies
-import { MessageParser, type MessageProtocol } from "@jolly-pixel/network";
 import {
   isVoxelTemplateCommand,
   VOXEL_WORLD_VERSION,
@@ -75,17 +71,4 @@ export function templateCommands(): VoxelTemplateCommand[] {
   world.templates.remove("pair");
 
   return commands;
-}
-
-export function assertVerdicts(
-  protocol: MessageProtocol,
-  accepted: readonly object[],
-  rejected: readonly object[]
-): void {
-  const parser = new MessageParser(protocol);
-  for (const [payloads, verdict] of [[accepted, true], [rejected, false]] as const) {
-    for (const payload of payloads) {
-      assert.equal(parser.parse({ ...HEADER, ...payload }).ok, verdict, JSON.stringify(payload));
-    }
-  }
 }

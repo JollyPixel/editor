@@ -6,6 +6,7 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import { FoldedAsset } from "@jolly-pixel/asset-server/testing";
 import { PIXEL_COMMAND_ACTIONS } from "@jolly-pixel/asset.pixel-art/client";
 import { SchemaParser } from "@jolly-pixel/network";
 import { decodePngPixels, NormalMapConfig } from "@jolly-pixel/pixel-draw.renderer";
@@ -27,7 +28,6 @@ import {
 } from "#src/network/server.ts";
 import { makeBlockDef, makeResolvedBlockDef } from "../helpers/blocks.ts";
 import { HEADER } from "../helpers/commands.ts";
-import { FoldedAsset } from "../helpers/FoldedAsset.ts";
 
 // CONSTANTS
 const kNormalMap = NormalMapConfig.create();

@@ -6,14 +6,11 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import type * as EventStore from "@jolly-pixel/event-store";
+import { InvalidAssetFileError } from "@jolly-pixel/asset-server";
 import {
-  ASSET_CREATED,
-  ASSET_DELETED,
-  foldAssetEvent,
-  InvalidAssetFileError
-} from "@jolly-pixel/asset-server";
-import { LiveAssetRoom } from "@jolly-pixel/asset-server/testing";
+  FoldedAsset,
+  LiveAssetRoom
+} from "@jolly-pixel/asset-server/testing";
 import { SchemaParser } from "@jolly-pixel/network";
 import {
   createPixelArtFile,
@@ -25,7 +22,6 @@ import {
 // Import Internal Dependencies
 import {
   ASSET_KINDS,
-  PIXEL_ART_COMMAND,
   PIXEL_ART_EXTENSION,
   PIXEL_ART_KIND,
   pixelArtAssetKind,
@@ -45,34 +41,6 @@ const kSize = { x: 4, y: 3 };
 const kPixel = { x: 1, y: 1 };
 const kRedBytes = [255, 0, 0, 255];
 const kStroke = command("stroke", { color: RED, positions: [kPixel] });
-
-function event(
-  eventType: string,
-  eventData: unknown
-): EventStore.Event {
-  return {
-    eventId: 1,
-    assetType: PIXEL_ART_KIND,
-    assetId: "asset-1",
-    eventType,
-    eventData,
-    eventVersion: 1,
-    actor: { type: "user", id: "u1" },
-    createdAt: new Date(0).toISOString()
-  } as EventStore.Event;
-}
-
-function created(
-  data: Uint8Array
-): EventStore.Event {
-  return event(ASSET_CREATED, {
-    path: "a.pixelart",
-    kind: PIXEL_ART_KIND,
-    hash: "h1",
-    size: data.byteLength,
-    content: { type: "inline", data }
-  });
-}
 
 function editedState(): PixelArtState {
   const state = new PixelArtState(kSize);
@@ -104,14 +72,13 @@ describe("pixelArtAssetKind", () => {
   });
 
   test("a created event loads the whole document; a deleted one clears all but its size", async() => {
-    const handler = pixelArtAssetKind();
     const source = editedState();
-    const state = handler.create("a");
-    foldAssetEvent(handler, state, created(await handler.serialize(source)));
+    const asset = new FoldedAsset(pixelArtAssetKind());
+    const { state } = asset.load(await asset.handler.serialize(source));
     assert.deepEqual(state.toJSON(), source.toJSON());
     assert.equal(state.toJSON().version, 1);
 
-    foldAssetEvent(handler, state, event(ASSET_DELETED, { path: "a.pixelart", kind: PIXEL_ART_KIND }));
+    asset.delete();
     const { buffer } = state.document;
     assert.deepEqual(buffer.size(), kSize);
     assert.deepEqual(buffer.pixels(), new Uint8ClampedArray(4 * 3 * 4));
@@ -120,40 +87,32 @@ describe("pixelArtAssetKind", () => {
   });
 
   test("a malformed file throws before touching the document", () => {
-    const handler = pixelArtAssetKind();
-    const state = editedState();
-    const before = state.toJSON();
+    const asset = new FoldedAsset(pixelArtAssetKind()).command(kStroke);
+    const before = asset.state.toJSON();
 
-    assert.throws(
-      () => foldAssetEvent(handler, state, created(new TextEncoder().encode("{{"))),
-      InvalidAssetFileError
-    );
-    assert.deepEqual(state.toJSON(), before);
+    assert.throws(() => asset.load(new TextEncoder().encode("{{")), InvalidAssetFileError);
+    assert.deepEqual(asset.state.toJSON(), before);
   });
 
-  test("folds commands, packed or stored with base64 pixels, and ignores any other event", () => {
+  test("folds commands, packed or stored with base64 pixels, and ignores a malformed one", () => {
     const handler = pixelArtAssetKind({ defaultSize: kSize });
-    const state = handler.create("a");
+    const asset = new FoldedAsset(handler);
+    const { state } = asset;
     const before = state.toJSON();
-    for (const ignored of [
-      event(PIXEL_ART_COMMAND, { ...kStroke, seq: -1 }),
-      event(PIXEL_ART_COMMAND, null),
-      event("something.else", kStroke)
-    ]) {
-      foldAssetEvent(handler, state, ignored);
+    for (const malformed of [{ ...kStroke, seq: -1 }, null]) {
+      asset.command(malformed);
       assert.deepEqual(state.toJSON(), before);
     }
 
     for (const stored of [kStroke, packed(kStroke)]) {
-      const folded = handler.create("a");
-      foldAssetEvent(handler, folded, event(PIXEL_ART_COMMAND, stored));
-      assert.deepEqual(folded.document.buffer.samplePixel(1, 1), kRedBytes);
+      const folded = new FoldedAsset(handler).command(stored);
+      assert.deepEqual(folded.state.document.buffer.samplePixel(1, 1), kRedBytes);
     }
     const replaced = command("texture-replaced", { size: { x: 1, y: 1 }, pixels: new Uint8Array() });
-    foldAssetEvent(handler, state, event(PIXEL_ART_COMMAND, {
+    asset.command({
       ...replaced,
       metadata: { ...replaced.metadata, pixels: "ChQe/w==" }
-    }));
+    });
     assert.deepEqual(state.document.buffer.size(), { x: 1, y: 1 });
     assert.deepEqual(state.document.buffer.samplePixel(0, 0), [10, 20, 30, 255]);
   });

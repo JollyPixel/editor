@@ -20,8 +20,7 @@ import {
   TERRAIN_FILE_VERSION
 } from "#src/index.ts";
 import {
-  material,
-  networkCommand
+  material
 } from "../helpers/terrain.ts";
 
 // CONSTANTS
@@ -86,7 +85,7 @@ describe("terrain materials", () => {
   test("a material is admitted only with a new ID, on a free slot, under the material cap", async() => {
     const room = liveRoom();
     async function add(id: string, slot: number): Promise<void> {
-      await room.receive("A", networkCommand({ action: "material-added", material: material(id, slot) }));
+      await room.send("A", { action: "material-added", material: material(id, slot) });
     }
     await add("ground", 4);
     await add("rock", 0);
@@ -101,16 +100,16 @@ describe("terrain materials", () => {
     const room = liveRoom();
     await room.connect("A");
     room.take("A");
-    await room.receive("A", networkCommand({ action: "material-removed", id: GROUND_MATERIAL.id }));
-    await room.receive("A", networkCommand({
+    await room.send("A", { action: "material-removed", id: GROUND_MATERIAL.id });
+    await room.send("A", {
       action: "material-updated",
       id: GROUND_MATERIAL.id,
       changes: { tiling: 8 }
-    }));
-    await room.receive("A", networkCommand({
+    });
+    await room.send("A", {
       action: "texture-size-changed",
       size: DEFAULT_MATERIAL_TEXTURE_SIZE
-    }));
+    });
 
     assert.deepEqual(materialSlots(room), []);
     assert.deepEqual(
@@ -123,11 +122,11 @@ describe("terrain materials", () => {
     const handler = terrainAssetKind();
     const room = new LiveAssetRoom(handler);
     const cliff = { material: "rock", angle: 35 };
-    await room.receive("A", networkCommand({ action: "cliff-changed", cliff }));
-    await assert.rejects(room.receive("A", networkCommand({
+    await room.send("A", { action: "cliff-changed", cliff });
+    await assert.rejects(room.send("A", {
       action: "cliff-changed",
       cliff: { material: "rock", angle: CLIFF_ANGLE_RANGE.max + 1 }
-    })), /does not parse/);
+    }), /does not parse/);
 
     const loaded = handler.create("copy");
     handler.load(loaded, await handler.serialize(room.state));

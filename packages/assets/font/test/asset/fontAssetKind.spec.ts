@@ -10,10 +10,7 @@ import {
   InvalidAssetFileError,
   JSON_CONTENT_TYPE
 } from "@jolly-pixel/asset-server";
-import {
-  LiveAssetRoom,
-  mockAssetRoom
-} from "@jolly-pixel/asset-server/testing";
+import { LiveAssetSession } from "@jolly-pixel/asset-server/testing";
 import opentype from "opentype.js";
 
 // Import Internal Dependencies
@@ -143,16 +140,10 @@ describe("fontAssetKind", () => {
       [encodeTypeface(kTypeface), kTypeface],
       [new Uint8Array(), null]
     ] as const) {
-      const server = new LiveAssetRoom(kHandler);
-      kHandler.load(server.state, content);
-      const room = mockAssetRoom<never, Typeface | null>("A");
-      const { document } = fontDocumentKind().syncDocument(room);
-      assert.equal(document.typeface, null);
+      const session = new LiveAssetSession(kHandler, fontDocumentKind());
+      kHandler.load(session.state, content);
+      const { document } = await session.join("A");
 
-      await server.connect("A");
-      const messages = server.take<Typeface | null>("A");
-      assert.ok(messages.length > 0);
-      messages.forEach((message) => room.receive(message));
       assert.deepEqual(document.typeface, expected);
     }
   });

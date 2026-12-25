@@ -24,7 +24,7 @@ export async function historySetup() {
       peers.sculpt(height);
     }
     step.commit();
-    await peers.route();
+    await peers.settle();
   }
 
   return { ...peers, history, skipped, stroke };

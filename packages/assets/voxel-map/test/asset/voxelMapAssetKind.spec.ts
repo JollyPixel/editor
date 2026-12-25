@@ -6,6 +6,7 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import { FoldedAsset } from "@jolly-pixel/asset-server/testing";
 import {
   encodeVoxelWorld,
   VOXEL_WORLD_COMMAND_ACTIONS
@@ -30,7 +31,6 @@ import {
   templateCommands
 } from "../helpers/commands.ts";
 import { layerNames } from "../helpers/convergence.ts";
-import { FoldedAsset } from "../helpers/FoldedAsset.ts";
 
 // CONSTANTS
 const kStone = { id: "stone", asset: blocksetAsset("asset-stone") };

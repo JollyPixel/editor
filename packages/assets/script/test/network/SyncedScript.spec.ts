@@ -22,15 +22,15 @@ async function openPair(
   const alice = await session.join("A");
   const bob = await session.join("B");
   const answers: Array<[string, ScriptStep | null]> = [];
-  alice.script.receipts.subscribe("confirmed", (step) => answers.push(["confirmed", step]));
-  alice.script.receipts.subscribe("refused", (step) => answers.push(["refused", step]));
+  alice.synced.receipts.subscribe("confirmed", (step) => answers.push(["confirmed", step]));
+  alice.synced.receipts.subscribe("refused", (step) => answers.push(["refused", step]));
 
   return {
     session,
     alice,
     bob,
     answers,
-    step: (at: number, insert: string) => alice.script.applyStep({
+    step: (at: number, insert: string) => alice.synced.applyStep({
       action: "edited",
       changes: [{ at, insert }]
     })
@@ -44,7 +44,7 @@ describe("SyncedScript", () => {
     const steps = [step(0, "h"), step(1, "i"), step(2, "!")];
     bob.document.edit(TextEdit.insertion(0, "y"));
     assert.equal(alice.room.sent.length, 1);
-    await session.settle("yhi!x");
+    await session.settleOn("yhi!x");
 
     assert.deepEqual(answers, steps.map((taken) => ["confirmed", taken]));
   });
@@ -55,9 +55,9 @@ describe("SyncedScript", () => {
     alice.document.edit(TextEdit.insertion(5, "mine"));
     await session.settle();
     bob.document.edit(TextEdit.insertion(0, "// peer\n"));
-    await session.settle("// peer\nline\nmine");
+    await session.settleOn("// peer\nline\nmine");
     alice.document.undo();
-    await session.settle("// peer\nline\n");
+    await session.settleOn("// peer\nline\n");
   });
 
   test("a snapshot refuses the steps not sent yet and shows the sent one rebased", async() => {
@@ -67,7 +67,7 @@ describe("SyncedScript", () => {
     await session.upload(bob);
     const [sent, held] = [step(2, "1"), step(3, "2")];
     await session.resnapshot(alice);
-    await session.settle("Xab1");
+    await session.settleOn("Xab1");
 
     assert.deepEqual(answers, [["refused", held], ["confirmed", sent]]);
   });
@@ -82,7 +82,7 @@ describe("SyncedScript", () => {
     await session.upload(alice);
     await session.resnapshot(bob);
     bob.document.edit(TextEdit.deletion(0, "x"));
-    await session.settle("");
+    await session.settleOn("");
   });
 
   test("drops a step that does not fit the text, and asks for a snapshot when a peer's does not", async() => {
@@ -92,7 +92,7 @@ describe("SyncedScript", () => {
       changes: [{ at: 1, delete: "zz" }]
     };
 
-    assert.equal(alice.script.applyStep(misfit), null);
+    assert.equal(alice.synced.applyStep(misfit), null);
     assert.deepEqual(alice.room.sent, []);
 
     step(2, "1");
@@ -113,7 +113,7 @@ describe("SyncedScript", () => {
   test("sends nothing once disposed", async() => {
     const { alice } = await openPair("ab");
 
-    alice.script.dispose();
+    alice.synced.dispose();
     alice.document.edit(TextEdit.insertion(0, "x"));
 
     assert.deepEqual(alice.room.sent, []);

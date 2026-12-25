@@ -8,14 +8,12 @@ import assert from "node:assert/strict";
 import path from "node:path";
 
 // Import Third-party Dependencies
+import { AssetReference } from "@jolly-pixel/asset";
 import {
-  AssetCatalog,
-  AssetCoordinator,
-  AssetLoaderRegistry,
-  AssetRecord,
-  AssetReference
-} from "@jolly-pixel/asset";
-import { assertDeclaresSceneComponents } from "@jolly-pixel/asset.common/testing";
+  assertDeclaresSceneComponents,
+  openRuntimeAssets,
+  type RuntimeAssetFile
+} from "@jolly-pixel/asset.common/testing";
 import { NormalMapConfig } from "@jolly-pixel/pixel-draw.renderer";
 import {
   composeBlockId,
@@ -23,7 +21,6 @@ import {
   VoxelView
 } from "@jolly-pixel/voxel.renderer";
 import { VOXEL_MAP_ASSET } from "@jolly-pixel/voxel.renderer/engine";
-import * as THREE from "three";
 
 // Import Internal Dependencies
 import { blocksetAsset, createBlocksetFile } from "#src/asset/blockset.ts";
@@ -39,19 +36,29 @@ import { makeBlockDef } from "../helpers/blocks.ts";
 // CONSTANTS
 const kSlot = 2;
 const kPackageDir = path.join(import.meta.dirname, "../..");
-const kFiles: Record<string, unknown> = {
-  "maps/overworld.voxelmap.json": new VoxelDocument({
-    blocksets: [
-      { id: "terrain", slot: kSlot, asset: blocksetAsset("terrain") },
-      { id: "external", src: "textures/wood.png", tileSize: 16 }
-    ]
-  }).save(),
-  "maps/terrain.blockset.json": createBlocksetFile({
-    tileSize: 8,
-    size: { x: 16, y: 8 },
-    blocks: [makeBlockDef(1, "cube", { name: "Grass" })]
-  })
-};
+const kFiles: RuntimeAssetFile[] = [
+  {
+    id: "map",
+    kind: "voxelmap",
+    path: "maps/overworld.voxelmap.json",
+    content: new VoxelDocument({
+      blocksets: [
+        { id: "terrain", slot: kSlot, asset: blocksetAsset("terrain") },
+        { id: "external", src: "textures/wood.png", tileSize: 16 }
+      ]
+    }).save()
+  },
+  {
+    id: "terrain",
+    kind: "blockset",
+    path: "maps/terrain.blockset.json",
+    content: createBlocksetFile({
+      tileSize: 8,
+      size: { x: 16, y: 8 },
+      blocks: [makeBlockDef(1, "cube", { name: "Grass" })]
+    })
+  }
+];
 
 function paint(
   { pixels }: GameBlockset,
@@ -90,7 +97,6 @@ async function loadMap(
     putImageData: () => undefined
   };
   stubGlobals(t, {
-    ProgressEvent: Event,
     requestAnimationFrame: (callback: () => void) => frames.push(callback),
     cancelAnimationFrame: () => undefined,
     document: {
@@ -103,20 +109,7 @@ async function loadMap(
     }
   });
 
-  const manager = new THREE.LoadingManager().setURLModifier(
-    (url) => `data:application/json,${encodeURIComponent(JSON.stringify(kFiles[url]))}`
-  );
-  const loaders = new AssetLoaderRegistry();
-  for (const { type, create } of RUNTIME_COMPONENTS.loaders ?? []) {
-    loaders.register(type, create(manager));
-  }
-  const assets = new AssetCoordinator({
-    catalog: new AssetCatalog([
-      new AssetRecord({ id: "map", kind: "voxelmap", path: "maps/overworld.voxelmap.json" }),
-      new AssetRecord({ id: "terrain", kind: "blockset", path: "maps/terrain.blockset.json" })
-    ]),
-    loaders
-  });
+  const { assets } = openRuntimeAssets(t, RUNTIME_COMPONENTS.loaders ?? [], kFiles);
 
   return {
     map: await assets.load(new AssetReference("map", VOXEL_MAP_ASSET)),

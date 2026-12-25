@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import { assertVerdicts } from "@jolly-pixel/asset.common/testing";
 import { MAX_KIND_CONTENT_BYTES } from "@jolly-pixel/asset-server";
 import { roomBinding } from "@jolly-pixel/asset-server/testing";
 import { SchemaParser } from "@jolly-pixel/network";
@@ -32,32 +33,32 @@ test("ASSET_KINDS takes maxFileMb in whole megabytes up to MAX_KIND_CONTENT_BYTE
   const parser = new SchemaParser(ASSET_KINDS.optionsSchema);
   const ceilingMb = MAX_KIND_CONTENT_BYTES / kBytesPerMb;
 
-  for (const [options, accepted] of [
-    [{}, true],
-    [{ maxFileMb: 1 }, true],
-    [{ maxFileMb: ceilingMb }, true],
-    [{ maxFileMb: 0 }, false],
-    [{ maxFileMb: ceilingMb + 1 }, false],
-    [{ maxFileMb: 1.5 }, false],
-    [{ maxFileMb: "64" }, false],
-    [{ maxFile: 64 }, false]
-  ] as const) {
-    assert.equal(parser.parse(options).ok, accepted, JSON.stringify(options));
-  }
+  assertVerdicts(parser, [
+    {},
+    { maxFileMb: 1 },
+    { maxFileMb: ceilingMb }
+  ], [
+    { maxFileMb: 0 },
+    { maxFileMb: ceilingMb + 1 },
+    { maxFileMb: 1.5 },
+    { maxFileMb: "64" },
+    { maxFile: 64 }
+  ]);
 });
 
 test("modelAssetKind compresses its content, sent as a reference above 256 KiB", async() => {
   const handler = modelAssetKind();
   const state = handler.create("model-1");
   const ref = { type: "ref", hash: "0".repeat(64), size: 1, ticket: "t" } as const;
-  const live = handler.commands?.live?.({
-    ...roomBinding({ kind: MODEL_KIND, state }),
+  const live = handler.commands?.live?.(roomBinding({
+    kind: MODEL_KIND,
+    state,
     contentRef: async(_bytes, options) => {
       assert.equal(options?.compress, true);
 
       return ref;
     }
-  });
+  }));
 
   assert.equal(live?.compressSnapshot, true);
   for (const [size, expected] of [[kRefLimit, null], [kRefLimit + 1, ref]] as const) {

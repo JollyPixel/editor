@@ -7,14 +7,12 @@ import assert from "node:assert/strict";
 import path from "node:path";
 
 // Import Third-party Dependencies
+import { AssetReference } from "@jolly-pixel/asset";
 import {
-  AssetCatalog,
-  AssetCoordinator,
-  AssetLoaderRegistry,
-  AssetRecord,
-  AssetReference
-} from "@jolly-pixel/asset";
-import { assertDeclaresSceneComponents } from "@jolly-pixel/asset.common/testing";
+  assertDeclaresSceneComponents,
+  openRuntimeAssets,
+  type RuntimeAssetFile
+} from "@jolly-pixel/asset.common/testing";
 import {
   PIXEL_ART_DOCUMENT,
   RUNTIME_COMPONENTS as PIXEL_ART_RUNTIME
@@ -44,13 +42,23 @@ import { ModelCopy } from "#src/runtime/ModelCopy.ts";
 
 // CONSTANTS
 const kPackageDir = path.join(import.meta.dirname, "../..");
-const kFiles: Record<string, unknown> = {
-  "models/truck.voxelmodel.json": createVoxelModelFile({
-    texture: { id: "truck-texture", kind: "pixelart" },
-    blocks: ["Chassis", "Wheel"]
-  }),
-  "models/truck.pixelart": createPixelArtFile({ x: 32, y: 16 })
-};
+const kFiles: RuntimeAssetFile[] = [
+  {
+    id: "truck",
+    kind: "voxelmodel",
+    path: "models/truck.voxelmodel.json",
+    content: createVoxelModelFile({
+      texture: { id: "truck-texture", kind: "pixelart" },
+      blocks: ["Chassis", "Wheel"]
+    })
+  },
+  {
+    id: "truck-texture",
+    kind: "pixelart",
+    path: "models/truck.pixelart",
+    content: createPixelArtFile({ x: 32, y: 16 })
+  }
+];
 
 function createModel(
   options: { data?: Systems.JSONObject; render?: RenderHints; picked?: boolean; } = {}
@@ -89,28 +97,10 @@ describe("RUNTIME_COMPONENTS", () => {
   });
 
   it("loads a voxel model with the pixel-art texture it references", async(t) => {
-    const previous = globalThis.ProgressEvent;
-    t.after(() => {
-      globalThis.ProgressEvent = previous;
-    });
-    Object.assign(globalThis, { ProgressEvent: Event });
-    const manager = new THREE.LoadingManager().setURLModifier(
-      (url) => `data:application/json,${encodeURIComponent(JSON.stringify(kFiles[url]))}`
-    );
-    const loaders = new AssetLoaderRegistry();
-    for (const { type, create } of [
+    const { assets } = openRuntimeAssets(t, [
       ...RUNTIME_COMPONENTS.loaders ?? [],
       ...PIXEL_ART_RUNTIME.loaders ?? []
-    ]) {
-      loaders.register(type, create(manager));
-    }
-    const assets = new AssetCoordinator({
-      catalog: new AssetCatalog([
-        new AssetRecord({ id: "truck", kind: "voxelmodel", path: "models/truck.voxelmodel.json" }),
-        new AssetRecord({ id: "truck-texture", kind: "pixelart", path: "models/truck.pixelart" })
-      ]),
-      loaders
-    });
+    ], kFiles);
 
     const model = await assets.load(new AssetReference("truck", VOXEL_MODEL_SOURCE));
 

@@ -7,24 +7,22 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { LiveAssetRoom } from "@jolly-pixel/asset-server/testing";
+import { LiveAssetSession } from "@jolly-pixel/asset-server/testing";
 import type { RGBA8 } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
 import { StandalonePixelHistory } from "#src/history/PixelCanvasHistory.ts";
 import { pixelArtAssetKind } from "#src/index.ts";
 import { PixelSyncClient } from "#src/network/sync/PixelSyncClient.ts";
-import type { PixelWireSnapshot } from "#src/network/protocol/types.ts";
+import type { PixelArtRoom } from "#src/network/protocol/types.ts";
 import {
   BLUE,
-  command,
   RED
 } from "../fixtures/commands.ts";
 import {
   createPixelArtCanvas,
   drag
 } from "../helpers/canvas.ts";
-import { MockRoom } from "../helpers/room.ts";
 
 // CONSTANTS
 const kPixel = { x: 1, y: 1 };
@@ -36,51 +34,43 @@ async function setup(
   t: TestContext
 ) {
   t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
-  const server = new LiveAssetRoom(
-    pixelArtAssetKind({ defaultSize: { x: 8, y: 8 } })
-  );
-  const room = new MockRoom({ clientId: "author" });
   const { manager, canvas } = createPixelArtCanvas({
     zoom: { default: 4 },
     history: new StandalonePixelHistory()
   });
   const { document } = manager;
-  const sync = new PixelSyncClient({ room, document });
+  const session = new LiveAssetSession(pixelArtAssetKind({ defaultSize: { x: 8, y: 8 } }), {
+    syncDocument(room: PixelArtRoom) {
+      const sync = new PixelSyncClient({ room, document });
+
+      return {
+        document,
+        ready: sync.whenReady(),
+        dispose: () => sync.destroy()
+      };
+    }
+  });
   t.after(() => {
-    sync.destroy();
+    session.dispose();
     manager.destroy();
   });
-  function deliver(): string[] {
-    const messages = server.take<PixelWireSnapshot>("author");
-    for (const message of messages) {
-      room.emit("message", message);
-    }
-
-    return messages.map(({ type }) => type);
-  }
-  await server.connect("author");
-  deliver();
-  await sync.whenReady();
+  const author = await session.join("author");
 
   return {
-    server,
-    room,
+    session,
+    room: author.room,
     manager,
     canvas,
-    deliver,
     paint: (color: RGBA8 = RED) => document.paintPixels([kPixel], color),
-    async flush(): Promise<void> {
-      for (const sent of room.sent.splice(0)) {
-        await server.receive("author", sent);
-      }
-    },
-    peerPaints: (timestamp: number) => server.receive("peer", command("stroke", {
-      color: BLUE,
-      positions: [kPixel]
-    }, { clientId: "peer", timestamp })),
+    flush: () => session.upload(author),
+    deliver: () => session.deliver(author).map(({ type }) => type),
+    peerPaints: (timestamp: number) => session.send("peer", {
+      action: "stroke",
+      metadata: { color: BLUE, positions: [kPixel] }
+    }, { timestamp }),
     pixels: ({ x, y } = kPixel) => [
       document.buffer.samplePixel(x, y),
-      server.state.document.buffer.samplePixel(x, y)
+      session.state.document.buffer.samplePixel(x, y)
     ]
   };
 }
@@ -131,18 +121,18 @@ describe("pixel-art convergence", () => {
   });
 
   test("a palette undo after a peer's newer color is refused before it reaches the server", async(t) => {
-    const { server, manager, room, flush, deliver } = await setup(t);
+    const { session, manager, room, flush, deliver } = await setup(t);
     manager.document.changePaletteColor(3, RED);
     await flush();
-    await server.receive("peer", command("palette-color-changed", { index: 3, color: BLUE }, {
-      clientId: "peer",
-      timestamp: 1_000_000
-    }));
+    await session.send("peer", {
+      action: "palette-color-changed",
+      metadata: { index: 3, color: BLUE }
+    }, { timestamp: 1_000_000 });
     deliver();
 
     assert.equal(manager.undo(), false);
     assert.deepEqual(room.sent, []);
-    for (const { palette } of [manager.document, server.state.document]) {
+    for (const { palette } of [manager.document, session.state.document]) {
       assert.deepEqual(palette.colorAt(3), BLUE);
     }
   });

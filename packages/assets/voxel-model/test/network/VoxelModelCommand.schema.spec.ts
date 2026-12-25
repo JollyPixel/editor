@@ -6,6 +6,7 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import { assertVerdicts } from "@jolly-pixel/asset.common/testing";
 import { MessageParser } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
@@ -57,17 +58,6 @@ function pictured(
   return { action: "reference-image-changed", image: { ...REFERENCE_IMAGE, ...fields } };
 }
 
-function assertVerdicts(
-  accepted: readonly object[],
-  rejected: readonly object[]
-): void {
-  for (const [commands, verdict] of [[accepted, true], [rejected, false]] as const) {
-    for (const command of commands) {
-      assert.equal(kParser.parse({ ...kHeader, ...command }).ok, verdict, JSON.stringify(command));
-    }
-  }
-}
-
 describe("voxelModelCommandProtocol", () => {
   test("parses every command to its action, and only with a network header", () => {
     const commands = [
@@ -108,7 +98,7 @@ describe("voxelModelCommandProtocol", () => {
 
   test("takes well-formed nodes, told apart by kind", () => {
     const { uv: _uv, ...unmapped } = blockNode("b");
-    assertVerdicts([
+    assertVerdicts(kParser, [
       folderAdded("f"),
       { action: "node-added", node: { ...folderNode("f"), locked: true } }
     ], [
@@ -124,22 +114,25 @@ describe("voxelModelCommandProtocol", () => {
       { action: "node-material-changed", ...kNode },
       { action: "node-uv-changed", ...kNode },
       { action: "node-uv-changed", ...kNode, uv: { state: "unfolded" } }
-    ]);
-    assertVerdicts([kMove, { action: "node-material-changed", ...kNode, materialId: null }], []);
+    ], kHeader);
+    assertVerdicts(kParser, [
+      kMove,
+      { action: "node-material-changed", ...kNode, materialId: null }
+    ], [], kHeader);
   });
 
   test("takes a transform with an optional flip and UV layout", () => {
-    assertVerdicts([
+    assertVerdicts(kParser, [
       { ...kTransform, uv: UV },
       { ...kTransform, flipAxes: { x: true, y: false, z: true } }
     ], [
       { ...kTransform, uv: { state: "stacked" } },
       { ...kTransform, flipAxes: { x: true, y: false } }
-    ]);
+    ], kHeader);
   });
 
   test("takes only the parameters a shape has, within their ranges", () => {
-    assertVerdicts([
+    assertVerdicts(kParser, [
       shaped({ type: "cone", sides: 3 }),
       shaped({ type: "cylinder", sides: 32 }),
       shaped(kTorus),
@@ -160,12 +153,12 @@ describe("voxelModelCommandProtocol", () => {
       shaped({ ...kTorus, ringSides: 33 }),
       shaped({ ...kTorus, thickness: 0.96 }),
       shaped({ ...kTorus, thickness: 0.04 })
-    ]);
+    ], kHeader);
   });
 
   test("takes surfaces of one valid field or more, and removals that keep a folder's contents", () => {
     const removal = { action: "material-removed", ...kMaterial };
-    assertVerdicts([
+    assertVerdicts(kParser, [
       resurfaced({ roughness: 0.2 }),
       { ...removal, keepContents: true }
     ], [
@@ -174,21 +167,21 @@ describe("voxelModelCommandProtocol", () => {
       resurfaced({ opacity: 1.5 }),
       resurfaced({ color: "red" }),
       { ...removal, keepContents: "yes" }
-    ]);
+    ], kHeader);
   });
 
   test("takes track bindings with a path, to a named target or none", () => {
-    assertVerdicts([kBinding], [
+    assertVerdicts(kParser, [kBinding], [
       { ...kBinding, path: "" },
       { ...kBinding, target: "" },
       { ...kBinding, target: undefined },
       { action: "animation-binding-cleared", id: "walk", path: "" },
       { action: "animation-set-linked", link: { ...WALK, bindings: [{ path: "", target: null }] } }
-    ]);
+    ], kHeader);
   });
 
   test("takes a reference image within its limits, or null to remove it", () => {
-    assertVerdicts([
+    assertVerdicts(kParser, [
       { action: "reference-image-changed", image: null },
       pictured({ height: 1, x: -200, opacity: 0.05 }),
       pictured({ height: 400, y: 200, opacity: 1 })
@@ -200,6 +193,6 @@ describe("voxelModelCommandProtocol", () => {
       pictured({ opacity: 1.1 }),
       pictured({ x: 1000 }),
       pictured({ y: -201 })
-    ]);
+    ], kHeader);
   });
 });

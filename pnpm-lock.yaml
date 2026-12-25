@@ -366,7 +366,14 @@ importers:
         specifier: 6.2.8
         version: 6.2.8
 
-  packages/assets/common: {}
+  packages/assets/common:
+    devDependencies:
+      '@jolly-pixel/asset':
+        specifier: workspace:*
+        version: link:../../asset
+      three:
+        specifier: 0.187.0
+        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
 
   packages/assets/environment:
     dependencies:
@@ -417,6 +424,9 @@ importers:
       '@jolly-pixel/asset':
         specifier: workspace:*
         version: link:../../asset
+      '@jolly-pixel/asset.common':
+        specifier: workspace:*
+        version: link:../common
       '@jolly-pixel/event-store':
         specifier: workspace:*
         version: link:../../event-store
@@ -491,9 +501,6 @@ importers:
       '@jolly-pixel/bench':
         specifier: workspace:*
         version: link:../../bench
-      '@jolly-pixel/event-store':
-        specifier: workspace:*
-        version: link:../../event-store
 
   packages/assets/scene:
     dependencies:
@@ -658,10 +665,6 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
-    devDependencies:
-      '@jolly-pixel/event-store':
-        specifier: workspace:*
-        version: link:../../event-store
 
   packages/assets/voxel-animation:
     dependencies:
@@ -686,13 +689,6 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
-    devDependencies:
-      '@jolly-pixel/asset-source':
-        specifier: workspace:*
-        version: link:../../asset-source
-      '@jolly-pixel/event-store':
-        specifier: workspace:*
-        version: link:../../event-store
 
   packages/assets/voxel-map:
     dependencies:
@@ -736,18 +732,12 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@jolly-pixel/asset-source':
-        specifier: workspace:*
-        version: link:../../asset-source
       '@jolly-pixel/asset.common':
         specifier: workspace:*
         version: link:../common
       '@jolly-pixel/ecs':
         specifier: workspace:*
         version: link:../../ecs
-      '@jolly-pixel/event-store':
-        specifier: workspace:*
-        version: link:../../event-store
 
   packages/assets/voxel-model:
     dependencies:
@@ -793,13 +783,6 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
-    devDependencies:
-      '@jolly-pixel/asset-source':
-        specifier: workspace:*
-        version: link:../../asset-source
-      '@jolly-pixel/event-store':
-        specifier: workspace:*
-        version: link:../../event-store
 
   packages/backend.three:
     dependencies:

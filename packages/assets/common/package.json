@@ -38,5 +38,9 @@
     "test": "test"
   },
   "author": "GENTILHOMME Thomas <gentilhomme.thomas@gmail.com>",
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "@jolly-pixel/asset": "workspace:*",
+    "three": "0.187.0"
+  }
 }

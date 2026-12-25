@@ -6,6 +6,7 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import { assertVerdicts } from "@jolly-pixel/asset.common/testing";
 import {
   MessageParser,
   SchemaParser
@@ -58,15 +59,12 @@ function compound(
   };
 }
 
-function accepts(
-  action: string,
-  metadata: unknown
-): boolean {
-  return kParser.parse({
-    ...kHeader,
-    action,
-    metadata
-  }).ok;
+function commands(
+  entries: readonly [action: string, metadata: unknown][]
+): object[] {
+  return entries.map(([action, metadata]) => {
+    return { action, metadata };
+  });
 }
 
 describe("pixelCommandProtocol", () => {
@@ -146,23 +144,17 @@ describe("pixelCommandProtocol", () => {
   ];
 
   test("accepts every action, in each of its forms", () => {
-    for (const [action, metadata] of accepted) {
-      assert.equal(accepts(action, metadata), true, `${action} ${JSON.stringify(metadata)}`);
-    }
+    assertVerdicts(kParser, commands(accepted), [], kHeader);
     assert.deepEqual(new Set(accepted.map(([action]) => action)), new Set(PIXEL_COMMAND_ACTIONS));
   });
 
   test("rejects invalid metadata", () => {
-    for (const [action, metadata] of rejected) {
-      assert.equal(accepts(action, metadata), false, `${action} ${JSON.stringify(metadata)}`);
-    }
+    assertVerdicts(kParser, [], commands(rejected), kHeader);
   });
 
   test("rejects an invalid header and names the event of a valid command", () => {
     const stroke = { ...kHeader, action: "stroke", metadata: kStroke };
-    for (const header of [{ timestamp: Number.NaN }, { seq: -1 }, { clientId: 42 }]) {
-      assert.equal(kParser.parse({ ...stroke, ...header }).ok, false, JSON.stringify(header));
-    }
+    assertVerdicts(kParser, [], [{ timestamp: Number.NaN }, { seq: -1 }, { clientId: 42 }], stroke);
     const parsed = kParser.parse(stroke);
     assert.ok(parsed.ok);
     assert.equal(parsed.val.event, "stroke");
@@ -193,39 +185,35 @@ describe("pixelCommandProtocol", () => {
 });
 
 test("uvLayoutSchema accepts each region state without identity, and requires its geometry", () => {
-  const cases: [layout: unknown, valid: boolean][] = [
-    [{ state: "stacked", rect: kTile }, true],
-    [{ state: "unfolded", faces: { front: kTile }, activeFaces: ["front"] }, true],
-    [{ state: "free", faces: { top: kTile } }, true],
-    [{ state: "folded", rect: kTile }, false],
-    [{ state: "unfolded" }, false],
-    [{ state: "stacked" }, false]
-  ];
-  for (const [layout, valid] of cases) {
-    assert.equal(new SchemaParser(uvLayoutSchema).parse(layout).ok, valid, JSON.stringify(layout));
-  }
+  assertVerdicts(new SchemaParser(uvLayoutSchema), [
+    { state: "stacked", rect: kTile },
+    { state: "unfolded", faces: { front: kTile }, activeFaces: ["front"] },
+    { state: "free", faces: { top: kTile } }
+  ], [
+    { state: "folded", rect: kTile },
+    { state: "unfolded" },
+    { state: "stacked" }
+  ]);
 });
 
 test("pixelSnapshotSchema takes raw or PNG bytes, not base64, and valid optional fields", () => {
   const data = new Uint8Array(4);
-  const cases: [patch: object, valid: boolean][] = [
-    [{}, true],
-    [{ pixels: { format: "png", data } }, true],
-    [{ pixels: "AAAA" }, false],
-    [{ pixels: { format: "png", data: "AAAA" } }, false],
-    [{ pixels: { format: "webp", data } }, false],
-    [{ size: { x: 0, y: 1 } }, false],
-    [{ uvRegions: [kStacked] }, true],
-    [{ uvRegions: [{ id: "", color: "#fff", state: "free" }] }, false],
-    [{ palette: [RED] }, true],
-    [{ palette: [] }, false],
-    [{ uvNets: { nets: [kCaps] } }, true],
-    [{ uvNets: { nets: [{ id: "caps" }] } }, false],
-    [{ normalMap: { defaults: kSettings, zones: [] } }, true],
-    [{ normalMap: { defaults: {}, zones: [] } }, false]
-  ];
-  for (const [patch, valid] of cases) {
-    const snapshot = { size: { x: 1, y: 1 }, pixels: data, ...patch };
-    assert.equal(new SchemaParser(pixelSnapshotSchema).parse(snapshot).ok, valid, JSON.stringify(patch));
-  }
+  const snapshot = { size: { x: 1, y: 1 }, pixels: data };
+  assertVerdicts(new SchemaParser(pixelSnapshotSchema), [
+    {},
+    { pixels: { format: "png", data } },
+    { uvRegions: [kStacked] },
+    { palette: [RED] },
+    { uvNets: { nets: [kCaps] } },
+    { normalMap: { defaults: kSettings, zones: [] } }
+  ], [
+    { pixels: "AAAA" },
+    { pixels: { format: "png", data: "AAAA" } },
+    { pixels: { format: "webp", data } },
+    { size: { x: 0, y: 1 } },
+    { uvRegions: [{ id: "", color: "#fff", state: "free" }] },
+    { palette: [] },
+    { uvNets: { nets: [{ id: "caps" }] } },
+    { normalMap: { defaults: {}, zones: [] } }
+  ], snapshot);
 });

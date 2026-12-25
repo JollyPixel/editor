@@ -6,10 +6,7 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import {
-  LiveAssetRoom,
-  mockAssetRoom
-} from "@jolly-pixel/asset-server/testing";
+import { LiveAssetSession } from "@jolly-pixel/asset-server/testing";
 import { Systems } from "@jolly-pixel/ecs";
 import { CommandHistory } from "@jolly-pixel/history";
 
@@ -17,31 +14,23 @@ import { CommandHistory } from "@jolly-pixel/history";
 import { environmentAssetKind } from "#src/index.ts";
 import {
   EnvironmentDocument,
-  environmentDocumentKind,
-  type EnvironmentFile,
-  type EnvironmentNetworkCommand
+  environmentDocumentKind
 } from "#src/network/client.ts";
 
 // CONSTANTS
 const kNight = { kind: "night" } as const;
 const kFog = { kind: "exp2", color: "#102030", density: 0.05 } as const;
 
-async function openRoom() {
-  const server = new LiveAssetRoom(environmentAssetKind());
-  await server.connect("A");
-  await server.connect("B");
-  let seq = 0;
+function openSession() {
+  const session = new LiveAssetSession(environmentAssetKind(), environmentDocumentKind());
 
   return {
-    server,
-    send: (clientId: string, set: object) => server.receive(clientId, {
-      action: "environment-changed",
-      set,
+    session,
+    send: (clientId: string, set: object) => session.send(
       clientId,
-      seq: ++seq,
-      timestamp: seq,
-      basis: 0
-    })
+      { action: "environment-changed", set },
+      { basis: 0 }
+    )
   };
 }
 
@@ -77,28 +66,26 @@ describe("EnvironmentDocument", () => {
   });
 
   test("joins a room that merges edits of different sections, and keeps its own newer one", async() => {
-    const { server, send } = await openRoom();
+    const { session, send } = openSession();
     await send("A", { sky: kNight });
     await send("B", { fog: kFog });
     await send("B", { sky: { kind: "day" } });
 
-    const room = mockAssetRoom<EnvironmentNetworkCommand, EnvironmentFile>("C");
-    const { document } = environmentDocumentKind().syncDocument(room);
-    await server.connect("C");
-    server.take<EnvironmentFile>("C").forEach((message) => room.receive(message));
+    const peer = await session.join("C");
+    const { document } = peer;
     assert.deepEqual(document.file, { ...Systems.ENVIRONMENT_PRESETS.default, sky: kNight, fog: kFog });
 
     const toneMapping = { kind: "aces", exposure: 1 } as const;
     document.change({ toneMapping });
     await send("A", { toneMapping: { kind: "agx", exposure: 1.1 } });
     await send("A", { voxel: { blockLightFalloff: "focused", shadowFill: 1 } });
-    server.take<EnvironmentFile>("C").forEach((message) => room.receive(message));
+    session.deliver(peer);
     assert.deepEqual(document.file.toneMapping, toneMapping);
     assert.equal(document.file.voxel.shadowFill, 1);
   });
 
   test("is protected by a room that refuses sections out of bounds", async() => {
-    const { server, send } = await openRoom();
+    const { session, send } = openSession();
     const sun = { color: "#ffffff", intensity: 1, azimuth: 0, elevation: 0 };
     for (const set of [
       {},
@@ -115,6 +102,6 @@ describe("EnvironmentDocument", () => {
     ]) {
       await assert.rejects(send("A", set), TypeError, JSON.stringify(set));
     }
-    assert.deepEqual(server.state.snapshot(), Systems.ENVIRONMENT_PRESETS.default);
+    assert.deepEqual(session.state.snapshot(), Systems.ENVIRONMENT_PRESETS.default);
   });
 });

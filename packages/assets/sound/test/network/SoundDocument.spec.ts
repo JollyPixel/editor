@@ -6,10 +6,7 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import {
-  LiveAssetRoom,
-  mockAssetRoom
-} from "@jolly-pixel/asset-server/testing";
+import { LiveAssetSession } from "@jolly-pixel/asset-server/testing";
 import { Systems } from "@jolly-pixel/ecs";
 import type { CommandChange } from "@jolly-pixel/history";
 
@@ -19,39 +16,25 @@ import {
   SoundDocument,
   soundDocumentKind,
   type SoundCommand,
-  type SoundImage,
-  type SoundNetworkCommand
+  type SoundImage
 } from "#src/network/client.ts";
 import { SINE_OGG } from "../helpers/sound.ts";
 
-async function openRoom(
+function openSession(
   content: Uint8Array
 ) {
-  const handler = soundAssetKind();
-  const server = new LiveAssetRoom(handler);
-  handler.load(server.state, content);
-  await server.connect("A");
+  const session = new LiveAssetSession(soundAssetKind(), soundDocumentKind(), {
+    converged: ({ bytes }, state) => assert.deepEqual(bytes, state.bytes)
+  });
+  session.state.load(content);
 
   return {
-    server,
-    peer: (set: object) => server.receive("A", {
-      action: "sound-settings-changed",
-      set,
-      clientId: "A",
-      seq: 1,
-      timestamp: 1,
-      basis: 0
-    }),
-    async join() {
-      const room = mockAssetRoom<SoundNetworkCommand, Uint8Array>("B");
-      const { document } = soundDocumentKind().syncDocument(room);
-      await server.connect("B");
-      for (const message of server.take<Uint8Array>("B")) {
-        room.receive(message);
-      }
-
-      return { room, document };
-    }
+    session,
+    peer: (set: object) => session.send(
+      "A",
+      { action: "sound-settings-changed", set },
+      { basis: 0 }
+    )
   };
 }
 
@@ -59,39 +42,39 @@ describe("SoundDocument", () => {
   test("gets the stored bytes, read-only without a readable Ogg header", async() => {
     const unreadable = new TextEncoder().encode("OggS but not a page");
     for (const [content, bytes] of [[unreadable, unreadable], [new Uint8Array(), null]] as const) {
-      const { server, peer, join } = await openRoom(content);
-      const { document } = await join();
+      const { session, peer } = openSession(content);
+      const { document } = await session.join("B");
       assert.deepEqual(document.bytes, bytes);
       assert.equal(document.change({ volume: 0.5 }), false);
 
       await peer({ volume: 0.5 });
-      assert.deepEqual(server.state.settings, Systems.SOUND_SETTINGS_DEFAULTS);
+      assert.deepEqual(session.state.settings, Systems.SOUND_SETTINGS_DEFAULTS);
     }
   });
 
   test("catches up with earlier changes, then writes the same bytes as the room", async() => {
-    const { server, peer, join } = await openRoom(SINE_OGG);
+    const { session, peer } = openSession(SINE_OGG);
+    const { state } = session;
     await peer({ category: "music", loop: true });
 
-    const { room, document } = await join();
+    const { room, document } = await session.join("B");
     assert.equal(document.settings.category, "music");
     assert.equal(document.settings.loop, true);
-    assert.deepEqual(document.bytes, server.state.bytes);
+    assert.deepEqual(document.bytes, state.bytes);
 
     assert.ok(document.change({ volume: 0.4 }));
     assert.equal(room.sent.length, 1);
-    await server.receive("B", room.sent[0]);
-    assert.equal(server.state.settings.volume, 0.4);
-    assert.deepEqual(document.bytes, server.state.bytes);
+    await session.settle();
+    assert.equal(state.settings.volume, 0.4);
 
     await peer({ volume: 0.9 });
-    assert.equal(server.state.settings.volume, 0.4, "a late change of the same setting is refused");
+    assert.equal(state.settings.volume, 0.4, "a late change of the same setting is refused");
     await peer({ pitch: 2 });
-    assert.equal(server.state.settings.pitch, 2, "a late change of another setting is kept");
+    assert.equal(state.settings.pitch, 2, "a late change of another setting is kept");
   });
 
   test("is protected by a room that refuses settings out of bounds", async() => {
-    const { server, peer } = await openRoom(SINE_OGG);
+    const { session, peer } = openSession(SINE_OGG);
     const spatial = { ...Systems.SOUND_SPATIAL_DEFAULTS };
     for (const set of [
       {},
@@ -113,7 +96,7 @@ describe("SoundDocument", () => {
     ]) {
       await assert.rejects(peer(set), TypeError, JSON.stringify(set));
     }
-    assert.deepEqual(server.state.bytes, SINE_OGG);
+    assert.deepEqual(session.state.bytes, SINE_OGG);
   });
 
   test("undoes one change, and rewinds them all", () => {

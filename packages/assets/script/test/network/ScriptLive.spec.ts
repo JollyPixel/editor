@@ -90,7 +90,7 @@ describe("script live format", () => {
     });
     const alice = await session.join("A");
     alice.document.edit(TextEdit.insertion(0, "x"));
-    await session.settle("xa\nb\n");
+    await session.settleOn("xa\nb\n");
     const { document } = await session.join("B");
 
     assert.deepEqual(document.format.toJSON(), {
@@ -99,7 +99,7 @@ describe("script live format", () => {
       tabWidth: 2
     });
     assert.equal(
-      new TextDecoder().decode(await scriptAssetKind().serialize(session.server.state)),
+      new TextDecoder().decode(await scriptAssetKind().serialize(session.state)),
       "xa\r\nb\r\n"
     );
   });

@@ -3,12 +3,8 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import * as EventStore from "@jolly-pixel/event-store";
-import { MemoryAssetSource } from "@jolly-pixel/asset-source";
-import {
-  createAssetBackend,
-  InvalidAssetFileError
-} from "@jolly-pixel/asset-server";
+import { InvalidAssetFileError } from "@jolly-pixel/asset-server";
+import { openAssetProject } from "@jolly-pixel/asset-server/testing";
 
 // Import Internal Dependencies
 import {
@@ -69,16 +65,8 @@ describe("voxel animation file", () => {
   });
 
   test("an asset created without content is an empty set", async() => {
-    await using eventStore = EventStore.persistence.memory();
-    const source = new MemoryAssetSource();
-    await using backend = await createAssetBackend({
-      source,
-      eventStore,
-      handlers: [voxelAnimationAssetKind()],
-      reconcile: {
-        watch: false
-      }
-    });
+    await using project = await openAssetProject({ handlers: [voxelAnimationAssetKind()] });
+    const { backend, source } = project;
     const path = "animations/humanoid.voxelanim.json";
 
     const created = (await backend.writer.create({

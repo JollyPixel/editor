@@ -85,13 +85,13 @@ describe("script outline", () => {
       await session.upload(peers[0]);
       await setImmediate();
 
-      return peers.map((peer) => session.deliver(peer));
+      return peers.map((peer) => session.deliver(peer).length);
     }
 
     assert.deepEqual([await request(), await request()], [[1, 1], [1, 1]]);
-    session.server.state.replace("");
+    session.state.replace("");
     assert.deepEqual(await request(), [0, 0]);
-    session.server.state.replace("B");
+    session.state.replace("B");
     await request();
 
     assert.deepEqual(read, ["A", "", "B"]);
@@ -100,7 +100,7 @@ describe("script outline", () => {
     assert.deepEqual(feeds[0].outline, describeOutline("B"));
 
     feeds[1].dispose();
-    session.server.state.replace("C");
+    session.state.replace("C");
     await request();
     assert.deepEqual(feeds.map(({ outline }) => outline), [describeOutline("C"), describeOutline("B")]);
   });

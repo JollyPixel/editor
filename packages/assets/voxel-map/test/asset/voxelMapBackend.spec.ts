@@ -6,11 +6,11 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { AssetRoom } from "@jolly-pixel/asset";
-import { createAssetBackend } from "@jolly-pixel/asset-server";
-import { MemoryAssetSource } from "@jolly-pixel/asset-source";
-import * as EventStore from "@jolly-pixel/event-store";
-import { Server } from "@jolly-pixel/network";
+import {
+  FoldedAsset,
+  openAssetProject,
+  type OpenedAssetProject
+} from "@jolly-pixel/asset-server/testing";
 import { decodeVoxelWorld, encodeVoxelWorld } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
@@ -25,79 +25,50 @@ import {
   VoxelMapState
 } from "#src/index.ts";
 import { patchCommand, type Header } from "../helpers/commands.ts";
-import { FoldedAsset } from "../helpers/FoldedAsset.ts";
 
 // CONSTANTS
 const kPath = "maps/overworld.voxelmap.json";
 const kPosition = { x: 2, y: 1, z: 3 };
 
-async function openBackend(
-  files: ConstructorParameters<typeof MemoryAssetSource>[0] = []
+function openProject(
+  files?: Record<string, Uint8Array>
 ) {
-  const eventStore = EventStore.persistence.memory();
-  const source = new MemoryAssetSource(files);
-  const backend = await createAssetBackend({
-    source,
-    eventStore,
+  return openAssetProject({
     handlers: [
       voxelMapAssetKind({ chunkSize: 16 }),
       blocksetAssetKind({ tileSize: 16, defaultGrid: { x: 4, y: 2 } })
     ],
-    snapshot: { delay: 1_000, maxDelay: 5_000 },
-    reconcile: { watch: false }
+    files,
+    snapshot: { delay: 1_000, maxDelay: 5_000 }
   });
+}
 
-  return {
-    eventStore,
-    backend,
-    async storedMap(path = kPath): Promise<VoxelMapState> {
-      const state = new VoxelMapState(16);
-      state.load(decodeVoxelWorld(await source.read(path)));
+async function storedMap(
+  { source }: Pick<OpenedAssetProject, "source">,
+  path = kPath
+): Promise<VoxelMapState> {
+  const state = new VoxelMapState(16);
+  state.load(decodeVoxelWorld(await source.read(path)));
 
-      return state;
-    },
-    source,
-    async [Symbol.asyncDispose]() {
-      await backend[Symbol.asyncDispose]();
-      await eventStore[Symbol.asyncDispose]();
-    }
-  };
+  return state;
 }
 
 async function openSeededMap() {
   const file = createVoxelMapFile({ chunkSize: 16 });
-  const project = await openBackend([[kPath, encodeVoxelWorld(file)]]);
-  const { backend, eventStore } = project;
-  const [record] = backend.catalog.snapshot().assets;
-  const server = new Server();
-  backend.attach(server);
-  const room = new AssetRoom(VOXEL_MAP_KIND, record.id).toString();
+  const project = await openProject({ [kPath]: encodeVoxelWorld(file) });
+  const [record] = project.backend.catalog.snapshot().assets;
 
   return {
     ...project,
     record,
     async join(clientId: string) {
-      const connection = server.connect({
-        id: clientId,
-        sendFrame: () => void 0,
-        close: () => void 0
-      }, { subject: clientId, role: "default" });
-      await connection.receive({ room, kind: "join" });
+      const client = await project.join(clientId, record.id);
 
-      return (blockId: number, header: Partial<Header> = {}) => connection.receive({
-        room,
-        kind: "message",
-        payload: patchCommand([2, 1, 3, blockId, 0], { clientId, ...header }, file.layers[0].id)
-      });
+      return (blockId: number, header: Partial<Header> = {}) => client.send(
+        patchCommand([2, 1, 3, blockId, 0], { clientId, ...header }, file.layers[0].id)
+      );
     },
-    async commandEvents() {
-      return (await eventStore.reader.list(record.id))
-        .filter(({ eventType }) => eventType === VOXEL_MAP_COMMAND);
-    },
-    async [Symbol.asyncDispose]() {
-      await server.close();
-      await project[Symbol.asyncDispose]();
-    }
+    commandEvents: () => project.events(record.id, VOXEL_MAP_COMMAND)
   };
 }
 
@@ -111,16 +82,16 @@ describe("voxel-map asset kind over a real back-end", () => {
 
     assert.equal(map.record.kind, VOXEL_MAP_KIND);
     assert.equal((await map.commandEvents()).length, 1);
-    assert.equal((await map.storedMap()).world.voxelAt(kPosition), undefined);
+    assert.equal((await storedMap(map)).world.voxelAt(kPosition), undefined);
 
     t.mock.timers.tick(1_000);
     await map.backend.flush(map.record.id);
 
     const replayed = new FoldedAsset(voxelMapAssetKind({ chunkSize: 16 }));
-    for (const event of await map.eventStore.reader.list(map.record.id)) {
+    for (const event of await map.events(map.record.id)) {
       replayed.fold(event);
     }
-    const stored = await map.storedMap();
+    const stored = await storedMap(map);
     assert.equal(stored.world.voxelAt(kPosition)?.blockId, 5);
     assert.deepEqual(replayed.state.toJSON(), stored.toJSON());
   });
@@ -137,7 +108,7 @@ describe("voxel-map asset kind over a real back-end", () => {
   });
 
   test("a map created without content links a new blockset of the same name", async() => {
-    await using project = await openBackend();
+    await using project = await openProject();
     const { catalog, writer } = project.backend;
 
     const map = (await writer.create({
@@ -153,7 +124,7 @@ describe("voxel-map asset kind over a real back-end", () => {
     const link = blocksetAsset(blockset.id);
     assert.deepEqual(catalog.dependencies.listDependencies(map.assetId), [link]);
     assert.deepEqual(catalog.dependencies.listDependents(blockset.id), [map.assetId]);
-    assert.deepEqual((await project.storedMap("maps/new.voxelmap.json")).dependencies(), [link]);
+    assert.deepEqual((await storedMap(project, "maps/new.voxelmap.json")).dependencies(), [link]);
     assert.deepEqual(
       BLOCKSET_FILE.decode(await project.source.read(blockset.path)).pixels.size,
       { x: 64, y: 32 }

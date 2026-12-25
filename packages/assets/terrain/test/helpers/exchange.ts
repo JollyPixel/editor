@@ -11,11 +11,8 @@ import type {
 
 // Import Internal Dependencies
 import { terrainHistoryRegistration } from "#src/network/client.ts";
-import { terrainPeers } from "./peers.ts";
-import {
-  heights,
-  networkCommand
-} from "./terrain.ts";
+import { gridPeers } from "./peers.ts";
+import { heights } from "./terrain.ts";
 
 // CONSTANTS
 const kStrip = 13;
@@ -23,14 +20,7 @@ const kStrip = 13;
 export async function stripPeers(
   t: TestContext
 ) {
-  const peers = terrainPeers();
-  t.after(peers.dispose);
-  for (let x = 1; x < kStrip; x++) {
-    await peers.server.receive("X", networkCommand(
-      { action: "chunk-added", x, z: 0, heights: heights(x) },
-      { clientId: "X" }
-    ));
-  }
+  const peers = await gridPeers(t, { width: kStrip, chunkHeights: heights });
   const peer = await peers.join("A");
   const history = new CommandHistory<"terrain">();
   history.register(terrainHistoryRegistration(peer.document, { scope: "terrain" }));
@@ -46,7 +36,7 @@ export async function stripPeers(
       }
     })();
     await setImmediate();
-    await peers.route();
+    await peers.settle();
     await reading;
 
     return collected;

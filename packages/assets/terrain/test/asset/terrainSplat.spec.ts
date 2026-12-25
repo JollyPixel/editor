@@ -9,7 +9,6 @@ import { ChunkCoord } from "@jolly-pixel/terrain.renderer";
 // Import Internal Dependencies
 import { terrainAssetKind } from "#src/index.ts";
 import {
-  networkCommand,
   paint,
   splatTile
 } from "../helpers/terrain.ts";
@@ -25,7 +24,7 @@ describe("terrain splat", () => {
     const invalid = { x: 0, z: 0, tile: 1, splat: unbalanced };
     assert.ok(valid.action === "splat-patched");
 
-    await room.receive("A", networkCommand({ action: "splat-patched", tiles: [...valid.tiles, invalid] }));
+    await room.send("A", { action: "splat-patched", tiles: [...valid.tiles, invalid] });
 
     const chunk = room.state.terrain.chunk(new ChunkCoord(0, 0));
     assert.ok(chunk);

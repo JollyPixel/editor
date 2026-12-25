@@ -23,11 +23,10 @@ import {
   terrainHistoryRegistration,
   type TerrainImage
 } from "#src/network/client.ts";
-import { terrainPeers } from "../helpers/peers.ts";
+import { gridPeers } from "../helpers/peers.ts";
 import {
   cutHoles,
   heights,
-  networkCommand,
   paint,
   tileHeights
 } from "../helpers/terrain.ts";
@@ -37,19 +36,10 @@ const kStripLength = 13;
 const kOverviewTile = 0;
 const kInnerTile = 5;
 
-async function stripPeers(
+function stripPeers(
   t: TestContext
 ) {
-  const peers = terrainPeers();
-  t.after(peers.dispose);
-  for (let x = 1; x < kStripLength; x++) {
-    await peers.server.receive("X", networkCommand(
-      { action: "chunk-added", x, z: 0, heights: heights(x) },
-      { clientId: "X" }
-    ));
-  }
-
-  return peers;
+  return gridPeers(t, { width: kStripLength, chunkHeights: heights });
 }
 
 function chunkAt(
@@ -89,7 +79,7 @@ describe("terrain streaming", () => {
   test(
     "following the camera loads the chunks within the radius and unloads those past one more",
     async(t) => {
-      const { join, route } = await stripPeers(t);
+      const { join, settle } = await stripPeers(t);
       const { document, room } = await join("A");
 
       assert.deepEqual(loaded(document.terrain), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
@@ -109,7 +99,7 @@ describe("terrain streaming", () => {
         room.sent.at(-2),
         { action: "unsubscribe-parts", parts: ["0_0", "0_0_splat", "0_0_holes"] }
       );
-      await route();
+      await settle();
 
       assert.deepEqual(loaded(document.terrain), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
       const chunk = document.terrain.chunk(chunkAt(12));
@@ -122,15 +112,15 @@ describe("terrain streaming", () => {
   test(
     "a far peer's overview follows edits on unloaded chunks, and loading one brings its heights",
     async(t) => {
-      const { server, join, route } = await stripPeers(t);
+      const { server, send, join, settle } = await stripPeers(t);
       const far = await join("B", { streamCentre: chunkAt(12) });
       const received: TerrainCommand[] = [];
       far.document.on("change", ({ command }) => received.push(command));
 
       const both = sculpt(1, { [kOverviewTile]: 5, [kInnerTile]: 6 });
-      await server.receive("X", networkCommand(both, { clientId: "X" }));
-      await server.receive("X", networkCommand(sculpt(1, { [kInnerTile]: 7 }), { clientId: "X" }));
-      await route();
+      await send("X", both);
+      await send("X", sculpt(1, { [kInnerTile]: 7 }));
+      await settle();
 
       assert.equal(far.document.terrain.has(chunkAt(1)), false);
       const samples = far.document.terrain.overview.samples(chunkAt(1));
@@ -141,7 +131,7 @@ describe("terrain streaming", () => {
       assert.deepEqual(tileCounts, [0, 0]);
 
       far.document.stream.follow(chunkAt(1));
-      await route();
+      await settle();
       assert.equal(heightAt(far.document.terrain, TileCoord.fromIndex(chunkAt(1), kInnerTile)), 7);
     }
   );
@@ -149,14 +139,14 @@ describe("terrain streaming", () => {
   test(
     "a far peer's horizon takes painted overview points, and loading the chunk brings the paint",
     async(t) => {
-      const { server, join, route } = await stripPeers(t);
+      const { server, send, join, settle } = await stripPeers(t);
       const far = await join("B", { streamCentre: chunkAt(12) });
       const received: TerrainCommand[] = [];
       far.document.on("change", ({ command }) => received.push(command));
 
       const painted = paint(1, 0, { [kOverviewTile]: 6, [kInnerTile]: 9 });
-      await server.receive("X", networkCommand(painted, { clientId: "X" }));
-      await route();
+      await send("X", painted);
+      await settle();
 
       const expected = server.state.terrain.overview.materials(chunkAt(1));
       assert.ok(expected);
@@ -166,7 +156,7 @@ describe("terrain streaming", () => {
       assert.deepEqual(far.preview.terrain.overview.materials(chunkAt(1)), expected);
 
       far.document.stream.follow(chunkAt(1));
-      await route();
+      await settle();
       const chunk = far.preview.terrain.chunk(chunkAt(1));
       assert.ok(chunk);
       const { splat } = chunk;
@@ -175,17 +165,17 @@ describe("terrain streaming", () => {
   );
 
   test("a far peer receives nothing of a hole cut, and loading the chunk brings its holes", async(t) => {
-    const { server, join, route } = await stripPeers(t);
+    const { send, join, settle } = await stripPeers(t);
     const far = await join("B", { streamCentre: chunkAt(12) });
     const received: TerrainCommand[] = [];
     far.document.on("change", ({ command }) => received.push(command));
 
-    await server.receive("X", networkCommand(cutHoles(1, 0, { [kOverviewTile]: true }), { clientId: "X" }));
-    await route();
+    await send("X", cutHoles(1, 0, { [kOverviewTile]: true }));
+    await settle();
     assert.deepEqual(received, []);
 
     far.document.stream.follow(chunkAt(1));
-    await route();
+    await settle();
     const chunk = far.preview.terrain.chunk(chunkAt(1));
     assert.ok(chunk);
     const { holes } = chunk;
@@ -195,7 +185,7 @@ describe("terrain streaming", () => {
   test(
     "the preview shows an unloaded chunk as its overview and reports each change to the view",
     async(t) => {
-      const { server, join, route } = await stripPeers(t);
+      const { send, join, settle } = await stripPeers(t);
       const { document, preview } = await join("A");
       const events: string[] = [];
       preview.on("chunkAdded", (coord) => events.push(`added ${coord.key}`));
@@ -205,18 +195,18 @@ describe("terrain streaming", () => {
       ));
 
       document.stream.follow(chunkAt(10));
-      await route();
+      await settle();
       assert.equal(preview.terrain.has(chunkAt(0)), false);
       assert.equal(preview.terrain.knows(chunkAt(0)), true);
 
-      await server.receive("X", networkCommand(sculpt(0, { [kOverviewTile]: 5 }), { clientId: "X" }));
-      await route();
+      await send("X", sculpt(0, { [kOverviewTile]: 5 }));
+      await settle();
       const samples = preview.terrain.overview.samples(chunkAt(0));
       assert.ok(samples);
       assert.equal(samples[0], 5);
 
       document.stream.follow(chunkAt(0));
-      await route();
+      await settle();
       assert.equal(heightAt(preview.terrain, TileCoord.fromIndex(chunkAt(0), kOverviewTile)), 5);
       const origin = events.filter((event) => event.endsWith(" 0,0"));
       assert.deepEqual(origin, ["removed 0,0", "overview 0,0", "added 0,0"]);
@@ -224,25 +214,25 @@ describe("terrain streaming", () => {
   );
 
   test("a chunk a peer adds loads where the stream reaches and stays an overview elsewhere", async(t) => {
-    const { server, join, route } = await stripPeers(t);
+    const { send, join, settle } = await stripPeers(t);
     const near = await join("A");
     const far = await join("B", { streamCentre: chunkAt(12) });
     const added = new ChunkCoord(0, 1);
 
     near.document.addChunk(added.x, added.z);
-    await route();
+    await settle();
     assert.equal(far.document.terrain.has(added), false);
     assert.equal(far.document.terrain.knows(added), true);
 
-    await server.receive("X", networkCommand(sculpt(0, { [kInnerTile]: 3 }, 1), { clientId: "X" }));
-    await route();
+    await send("X", sculpt(0, { [kInnerTile]: 3 }, 1));
+    await settle();
     assert.equal(heightAt(near.document.terrain, TileCoord.fromIndex(added, kInnerTile)), 3);
   });
 
   test(
     "undo skips a stroke on an unloaded chunk, and keeps one whose chunk loaded again unchanged",
     async(t) => {
-      const { server, join, route } = await stripPeers(t);
+      const { server, join, settle } = await stripPeers(t);
       const { document } = await join("A");
       const history = new CommandHistory<"terrain">();
       history.register(terrainHistoryRegistration(document, { scope: "terrain" }));
@@ -251,18 +241,18 @@ describe("terrain streaming", () => {
         const step = history.open("terrain", null);
         document.patch("heights", [{ tile, heights: tileHeights(height) }]);
         step.commit();
-        await route();
+        await settle();
       }
       async function followTo(x: number): Promise<void> {
         document.stream.follow(chunkAt(x));
-        await route();
+        await settle();
       }
 
       await stroke(9);
       await followTo(12);
       await followTo(0);
       assert.equal(history.undo("terrain"), true);
-      await route();
+      await settle();
       assert.equal(heightAt(server.state.terrain, tile), 2);
 
       await stroke(4);
@@ -273,20 +263,20 @@ describe("terrain streaming", () => {
   );
 
   test("a rewind keeps each chunk loaded or unloaded as it is now", async(t) => {
-    const { server, join, route } = await stripPeers(t);
+    const { send, join, settle } = await stripPeers(t);
     const { document } = await join("A");
     const images: TerrainImage[] = [];
     document.on("change", ({ image }) => images.push(image));
     const original = document.terrain.overview.samples(chunkAt(8));
 
-    await server.receive("X", networkCommand(sculpt(10, { [kOverviewTile]: 5 }), { clientId: "X" }));
-    await route();
+    await send("X", sculpt(10, { [kOverviewTile]: 5 }));
+    await settle();
     document.patch("heights", [{
       tile: TileCoord.fromIndex(chunkAt(8), kOverviewTile),
       heights: tileHeights(9)
     }]);
     document.stream.follow(chunkAt(18));
-    await route();
+    await settle();
     document.revert(images);
 
     assert.equal(heightAt(document.terrain, TileCoord.fromIndex(chunkAt(10), kOverviewTile)), 5);
