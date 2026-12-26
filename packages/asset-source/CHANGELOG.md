@@ -1,5 +1,11 @@
 # @jolly-pixel/asset-source
 
+## 5.0.1
+
+### Patch Changes
+
+- [#1491](https://github.com/JollyPixel/editor/pull/1491) [`2be6fe7`](https://github.com/JollyPixel/editor/commit/2be6fe7936c0095d73ca95c8f2d4fd5e1f9425fb) Thanks [@fraxken](https://github.com/fraxken)! - `FilesystemAssetSource` lists files and folders and deletes folders faster.
+
 ## 5.0.0
 
 ### Major Changes

@@ -1,5 +1,13 @@
 # @jolly-pixel/utils
 
+## 1.2.0
+
+### Minor Changes
+
+- [#1509](https://github.com/JollyPixel/editor/pull/1509) [`9515840`](https://github.com/JollyPixel/editor/commit/95158405de776f04204d67ef4b060b983d6e9a7c) Thanks [@fraxken](https://github.com/fraxken)! - Add `bindProperty` and `WritableKey`, optional command `args`, and `submit()` resolving to what it printed; tours close the studio console and `brush.size` rounds. List every value an enum variable can return in `enumValues`.
+
+- [#1426](https://github.com/JollyPixel/editor/pull/1426) [`7a6e878`](https://github.com/JollyPixel/editor/commit/7a6e8786a2c1613dc761fe3d3e3797bccf584d41) Thanks [@fraxken](https://github.com/fraxken)! - Add `@jolly-pixel/profiler` (a bottom profiler dock in 3D editors), `jolly-figure` and strip `actions` on `jolly-pane-group`. Import `StatsRecorder` from it, replace `mountPanel()` with `mountProfiler({ target })`, and match metrics by `id`: labels changed and `RendererMetrics` drops `group`.
+
 ## 1.1.1
 
 ### Patch Changes

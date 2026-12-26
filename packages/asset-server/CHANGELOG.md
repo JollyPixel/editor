@@ -1,5 +1,35 @@
 # @jolly-pixel/asset-server
 
+## 8.1.0
+
+### Minor Changes
+
+- [#1423](https://github.com/JollyPixel/editor/pull/1423) [`5a0d0c5`](https://github.com/JollyPixel/editor/commit/5a0d0c5b1acaa2c77c9aea10e9740ecd18fda01e) Thanks [@fraxken](https://github.com/fraxken)! - Export an asset as its own file, such as a README or a JSON file, from the asset browser's Export menu, next to the ZIP archive. `LoadedAssetKind` gains `parts`, the extensions of the part files a kind stores beside its content, empty when it keeps each asset in one file.
+
+- [#1489](https://github.com/JollyPixel/editor/pull/1489) [`3808436`](https://github.com/JollyPixel/editor/commit/38084366d6367b29d7ab09e7d0e46d58c637a6f1) Thanks [@fraxken](https://github.com/fraxken)! - `AssetWriter` now saves `assets.json` at most once a second instead of after every write; call `flush()` on the writer or the backend to save it at once. `AssetWriter.update()` accepts a precomputed `hash`.
+
+- [#1523](https://github.com/JollyPixel/editor/pull/1523) [`7d72f9d`](https://github.com/JollyPixel/editor/commit/7d72f9ddf1316aef9bbab72858184337439a8adf) Thanks [@fraxken](https://github.com/fraxken)! - Add `LiveAssetSession`, `FoldedAsset` and `openAssetProject` to `/testing`, to test an asset kind with live clients, stored events or an in-memory backend. `LiveAssetRoom` gains `send()`, and `roomBinding()` a `contentRef` option.
+
+- [#1494](https://github.com/JollyPixel/editor/pull/1494) [`f10e5f9`](https://github.com/JollyPixel/editor/commit/f10e5f9437db303c7ec4b547b88162638e560d44) Thanks [@fraxken](https://github.com/fraxken)! - Set a new blockset's default size in tiles with `blockset.defaultGrid`, which replaces `blockset.defaultSize` (pixels). A kind option the package no longer knows is ignored when a project opens, instead of failing it.
+
+- [#1487](https://github.com/JollyPixel/editor/pull/1487) [`1de3fd8`](https://github.com/JollyPixel/editor/commit/1de3fd874e77322b068e31f883a93237b992504e) Thanks [@fraxken](https://github.com/fraxken)! - `@jolly-pixel/network/testing` gains a standalone, typed `FakeRoom` that plays the server, and `FakeGrants`. A fake room's `clientId` can be `null`, and `mockAssetRoom()` returns a `FakeRoom`: call `receive()` instead of `deliver()`.
+
+- [#1494](https://github.com/JollyPixel/editor/pull/1494) [`f10e5f9`](https://github.com/JollyPixel/editor/commit/f10e5f9437db303c7ec4b547b88162638e560d44) Thanks [@fraxken](https://github.com/fraxken)! - Set Rendering regions and the Single draw face limit per project in Settings › Project › Assets › Voxel map. `VoxelRenderer` reads them from `world.context.runtimeOptions.voxelmap`, which replaces `world.context.voxelRegions`. Add `kindOptionMeta` to describe a kind package option.
+
+- [#1452](https://github.com/JollyPixel/editor/pull/1452) [`11555b5`](https://github.com/JollyPixel/editor/commit/11555b57c481e408a8662a1ecb27ad6267425899) Thanks [@fraxken](https://github.com/fraxken)! - Add a terrain to a scene with the Terrain component, in the scene editor and in games, with optional shadows and ground collision. A kind's `build` now receives an asset's stored parts when the asset is closed.
+
+- [#1480](https://github.com/JollyPixel/editor/pull/1480) [`e48a8ea`](https://github.com/JollyPixel/editor/commit/e48a8ea598dd44d8780ef86ed8c71ae6babf6e54) Thanks [@fraxken](https://github.com/fraxken)! - Show a concept image behind a voxel model, from the button next to Camera angle. It needs the new "Reference image" right and stays out of exported games. A kind's `build` can declare its own `dependencies`, and `asset-server/client` exports `TEXTURE_ASSET` and `TEXTURE_KIND`.
+
+- [#1490](https://github.com/JollyPixel/editor/pull/1490) [`bc9983b`](https://github.com/JollyPixel/editor/commit/bc9983bc37f70073ec64966882f4fe7d8a92e6b9) Thanks [@fraxken](https://github.com/fraxken)! - Voxel writes now emit a single compact `"voxels-patched"` command; `"voxel-set"`, `"voxel-removed"` and their bulk forms are gone. Pass a `VoxelPatch` built with `VoxelPatchBuilder` to `patchVoxels()`. An asset kind's `commands.upcast` also receives the state being replayed.
+
+### Patch Changes
+
+- [#1519](https://github.com/JollyPixel/editor/pull/1519) [`63c262b`](https://github.com/JollyPixel/editor/commit/63c262b96027794b54cddeaddac4be3dc268fcc4) Thanks [@fraxken](https://github.com/fraxken)! - Previews and builds of an open asset now follow its unsaved edits. Before, one drawn before an edit was served again until that edit was saved.
+- Updated dependencies [[`2be6fe7`](https://github.com/JollyPixel/editor/commit/2be6fe7936c0095d73ca95c8f2d4fd5e1f9425fb), [`9515840`](https://github.com/JollyPixel/editor/commit/95158405de776f04204d67ef4b060b983d6e9a7c), [`1de3fd8`](https://github.com/JollyPixel/editor/commit/1de3fd874e77322b068e31f883a93237b992504e), [`7a6e878`](https://github.com/JollyPixel/editor/commit/7a6e8786a2c1613dc761fe3d3e3797bccf584d41), [`dec18bb`](https://github.com/JollyPixel/editor/commit/dec18bbbb710f9e6689585aaa7ff2f1ba3866294), [`3f43d85`](https://github.com/JollyPixel/editor/commit/3f43d85d030cad0f712d9873873402e8b743ec1e)]:
+  - @jolly-pixel/asset-source@5.0.1
+  - @jolly-pixel/utils@1.2.0
+  - @jolly-pixel/network@8.1.0
+
 ## 8.0.0
 
 ### Major Changes
