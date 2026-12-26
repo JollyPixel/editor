@@ -1,94 +1,68 @@
 // Import Node.js Dependencies
 import {
-  after,
-  before,
   describe,
-  test
+  test,
+  type TestContext
 } from "node:test";
 import assert from "node:assert/strict";
-import {
-  mkdtempSync,
-  rmSync,
-  rmdirSync,
-  writeFileSync
-} from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 // Import Internal Dependencies
-import type { CallFrame } from "../../src/analysis/CallFrame.ts";
 import { SourceMapFile } from "../../src/analysis/SourceMapFile.ts";
-
-// CONSTANTS
-const kCode = "abcdefg\nhij";
-const kSourceMap = {
-  version: 3,
-  sources: ["a.ts", "b.ts"],
-  names: [],
-  mappings: "AAAA,GCAA,C;AAEA"
-};
+import { writeTempJson } from "../helpers/writeTempJson.ts";
 
 describe("SourceMapFile", () => {
-  let dir: string;
-  let bundle: string;
-
-  before(() => {
-    dir = mkdtempSync(path.join(tmpdir(), "cdp-source-map-"));
-    bundle = path.join(dir, "bundle.js");
-    writeFileSync(`${bundle}.map`, JSON.stringify(kSourceMap));
-  });
-
-  after(() => {
-    rmSync(`${bundle}.map`);
-    rmdirSync(dir);
-  });
-
   test("returns null when the file has no map next to it", () => {
-    assert.equal(SourceMapFile.load(path.join(dir, "missing.js")), null);
+    assert.equal(SourceMapFile.load("missing.js"), null);
   });
 
-  test("maps a call frame's 0-based line to its 1-based original line", () => {
-    const map = SourceMapFile.load(bundle);
+  test("maps a 0-based call frame to its 1-based original line, or null when unmapped", (t) => {
+    const { map, sourceA, sourceB } = loadMap(t);
 
-    assert.deepEqual(map?.originalPosition(frameAt(1)), {
-      source: source("b.ts"),
-      line: 3,
-      name: null
-    });
+    for (const [lineNumber, columnNumber, expected] of [
+      [0, 0, { source: sourceA, line: 1, name: null }],
+      [1, 0, { source: sourceB, line: 3, name: null }],
+      [0, 4, null],
+      [-1, 0, null]
+    ] as const) {
+      assert.deepEqual(
+        map?.originalPosition({
+          functionName: "",
+          url: "",
+          lineNumber,
+          columnNumber
+        }),
+        expected,
+        `${lineNumber}:${columnNumber}`
+      );
+    }
   });
 
-  test("returns null for a call frame without a line", () => {
-    const map = SourceMapFile.load(bundle);
+  test("splits generated code into byte spans per source", (t) => {
+    const { map, sourceA, sourceB } = loadMap(t);
 
-    assert.equal(map?.originalPosition(frameAt(-1)), null);
-  });
-
-  test("splits generated code into byte spans per source", () => {
-    const map = SourceMapFile.load(bundle);
-
-    assert.deepEqual(Array.from(map?.generatedSpans(kCode) ?? []), [
-      { source: source("a.ts"), bytes: 3 },
-      { source: source("b.ts"), bytes: 1 },
-      { source: null, bytes: 3 },
-      { source: source("b.ts"), bytes: 3 }
+    assert.deepEqual(Array.from(map?.generatedSpans("abcdéfg\nhij") ?? []), [
+      { source: sourceA, bytes: 3 },
+      { source: sourceB, bytes: 1 },
+      { source: null, bytes: 4 },
+      { source: sourceB, bytes: 3 }
     ]);
   });
-
-  function source(
-    name: string
-  ): string {
-    return new URL(name, pathToFileURL(`${bundle}.map`)).href;
-  }
-
-  function frameAt(
-    lineNumber: number
-  ): CallFrame {
-    return {
-      functionName: "",
-      url: pathToFileURL(bundle).href,
-      lineNumber,
-      columnNumber: 0
-    };
-  }
 });
+
+function loadMap(
+  t: TestContext
+) {
+  const file = writeTempJson(t, "bundle.js.map", {
+    version: 3,
+    sources: ["a.ts", "b.ts"],
+    names: [],
+    mappings: "AAAA,GCAA,C;AAEA"
+  });
+
+  return {
+    map: SourceMapFile.load(file.replace(/\.map$/, "")),
+    sourceA: new URL("a.ts", pathToFileURL(file)).href,
+    sourceB: new URL("b.ts", pathToFileURL(file)).href
+  };
+}
