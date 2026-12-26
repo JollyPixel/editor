@@ -2,51 +2,22 @@
 import { Window } from "happy-dom";
 
 // CONSTANTS
-const kEmulatedBrowserWindow = new Window({
+const kWindow = new Window({
   url: "http://localhost/"
 });
-const kDomGlobals = new Set([
-  "CSSStyleSheet",
-  "Document",
-  "DocumentFragment",
-  "DOMParser",
-  "Element",
-  "MutationObserver",
-  "Node",
-  "NodeFilter",
-  "ResizeObserver",
-  "ShadowRoot",
-  "Text",
-  "TreeWalker"
-]);
-const kDomConstructors = Object.fromEntries(
-  Object.keys(kEmulatedBrowserWindow)
-    .filter((key) => kDomGlobals.has(key) || /^HTML\w*Element$/.test(key))
-    .map((key) => [
-      key,
-      Reflect.get(kEmulatedBrowserWindow, key)
-    ])
-);
+const kNodes = /^(HTML\w*Element|Element|Node|NodeFilter|Text|Document|DocumentFragment|ShadowRoot)$/;
+const kServices = /^(\w*Event|EventTarget|CSSStyleSheet|MutationObserver|ResizeObserver|TreeWalker)$/;
 
 Object.assign(globalThis, {
-  ...kDomConstructors,
-  window: kEmulatedBrowserWindow,
-  document: kEmulatedBrowserWindow.document,
-  customElements: kEmulatedBrowserWindow.customElements,
-  Event: kEmulatedBrowserWindow.Event,
-  CustomEvent: kEmulatedBrowserWindow.CustomEvent,
-  EventTarget: kEmulatedBrowserWindow.EventTarget,
-  InputEvent: kEmulatedBrowserWindow.InputEvent,
-  KeyboardEvent: kEmulatedBrowserWindow.KeyboardEvent,
-  PointerEvent: kEmulatedBrowserWindow.PointerEvent,
-  MouseEvent: kEmulatedBrowserWindow.MouseEvent,
-  getComputedStyle: kEmulatedBrowserWindow.getComputedStyle.bind(
-    kEmulatedBrowserWindow
+  ...Object.fromEntries(
+    Object.getOwnPropertyNames(kWindow)
+      .filter((key) => kNodes.test(key) || kServices.test(key))
+      .map((key) => [key, Reflect.get(kWindow, key)])
   ),
-  requestAnimationFrame: kEmulatedBrowserWindow.requestAnimationFrame.bind(
-    kEmulatedBrowserWindow
-  ),
-  cancelAnimationFrame: kEmulatedBrowserWindow.cancelAnimationFrame.bind(
-    kEmulatedBrowserWindow
-  )
+  window: kWindow,
+  document: kWindow.document,
+  customElements: kWindow.customElements,
+  getComputedStyle: kWindow.getComputedStyle.bind(kWindow),
+  requestAnimationFrame: kWindow.requestAnimationFrame.bind(kWindow),
+  cancelAnimationFrame: kWindow.cancelAnimationFrame.bind(kWindow)
 });

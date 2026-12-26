@@ -1,87 +1,95 @@
 // Import Node.js Dependencies
-import {
-  afterEach,
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import { EnvironmentDocument } from "@jolly-pixel/asset.environment/client";
-
 // Import Internal Dependencies
-import "../../src/panes/EnvironmentPanel.ts";
-import { EnvironmentEdits } from "../../src/editing/EnvironmentEdits.ts";
-import { TestEnvironmentAccess } from "../helpers/environmentAccess.ts";
+import "#src/panes/EnvironmentPanel.ts";
+import { openEdits } from "../helpers/openEdits.ts";
 
-async function mountPanel(
-  sections?: string
-) {
+async function mountPanel() {
+  const { document: environment, access, edits } = openEdits();
   const panel = document.createElement("jolly-environment-panel");
-  if (sections !== undefined) {
-    panel.setAttribute("sections", sections);
-  }
-  panel.edits = new EnvironmentEdits(new EnvironmentDocument(), new TestEnvironmentAccess());
-  document.body.append(panel);
+  panel.edits = edits;
+  document.body.replaceChildren(panel);
   await panel.updateComplete;
 
-  return panel;
-}
-
-function folderKeys(
-  panel: HTMLElement
-): (string | null)[] {
-  const shadow = panel.shadowRoot;
-  assert.ok(shadow);
-
-  return [...shadow.querySelectorAll("jolly-folder")].map(
-    (folder) => folder.getAttribute("key")
-  );
+  return { panel, environment, access, edits };
 }
 
 describe("EnvironmentPanel", () => {
-  afterEach(() => {
-    document.body.replaceChildren();
+  test("renders the chosen sections in file order, and keeps the folders that stay", async() => {
+    const { panel } = await mountPanel();
+    const all = ["sky", "sun", "ambient", "reflections", "fog", "tone-mapping", "glow", "voxel"];
+    const fog = panel.renderRoot.querySelector("[key='fog']");
+
+    for (const [choose, expected] of [
+      [() => undefined, all],
+      [() => panel.setAttribute("sections", "glow  fog toneMapping clouds"), ["fog", "tone-mapping", "glow"]],
+      [() => Object.assign(panel, { sections: ["voxel", "fog"] }), ["fog", "voxel"]],
+      [() => panel.removeAttribute("sections"), all]
+    ] as const) {
+      choose();
+      await panel.updateComplete;
+      const folders = [...panel.renderRoot.querySelectorAll("jolly-folder")];
+      assert.deepEqual(folders.map((folder) => folder.getAttribute("key")), expected);
+      assert.ok(folders.some((folder) => folder === fog));
+    }
+
+    panel.setAttribute("sections", "glow fog clouds");
+    assert.deepEqual(panel.sections, ["fog", "glow"]);
   });
 
-  test("renders every section by default", async() => {
-    const panel = await mountPanel();
+  test("stores the chosen kind, and previews its fields until they are stored", async() => {
+    const { panel, environment, edits } = await mountPanel();
 
-    assert.deepEqual(folderKeys(panel), [
-      "sky",
-      "sun",
-      "ambient",
-      "reflections",
-      "fog",
-      "tone-mapping",
-      "glow",
-      "voxel"
-    ]);
+    for (const [section, kind, keys] of [
+      ["sky", "color", ["color"]],
+      ["sun", true, ["color", "intensity", "azimuth", "elevation"]],
+      ["sun", false, []],
+      ["ambient", null, ["skyColor", "groundColor", "intensity"]],
+      ["reflections", "none", ["intensity"]],
+      ["fog", "linear", ["color", "near", "far"]],
+      ["fog", "exp2", ["color", "density"]],
+      ["toneMapping", "agx", ["exposure"]],
+      ["glow", true, ["strength", "radius"]],
+      ["glow", false, []],
+      ["voxel", "focused", ["shadowFill"]]
+    ] as const) {
+      const folder = `[key="${section.replace("M", "-m")}"]`;
+      const choice = panel.renderRoot.querySelector(`${folder} :is(jolly-select, jolly-checkbox)`);
+      choice?.dispatchEvent(new CustomEvent("jolly-change", { detail: { value: kind } }));
+      await panel.updateComplete;
+      assert.equal(choice && Reflect.get(choice, "value"), kind, section);
+
+      const fields = panel.renderRoot.querySelectorAll(`${folder} :is(jolly-color, jolly-number)`);
+      assert.equal(fields.length, keys.length, section);
+      for (const [index, key] of keys.entries()) {
+        const before = Object(environment.file[section]);
+        const value = typeof before[key] === "string" ? "#abcdef" : 0.75;
+        const after = { ...before, [key]: value };
+        const message = `${section}.${key}`;
+        assert.ok(key in before, message);
+        assert.equal(Reflect.get(fields[index], "value"), before[key], message);
+
+        fields[index].dispatchEvent(new CustomEvent("jolly-input", { detail: { value } }));
+        assert.deepEqual(edits.file[section], after, message);
+        assert.deepEqual(environment.file[section], before, message);
+        fields[index].dispatchEvent(new CustomEvent("jolly-change", { detail: { value } }));
+        assert.deepEqual(environment.file[section], after, message);
+        await panel.updateComplete;
+        assert.equal(Reflect.get(fields[index], "value"), value, message);
+      }
+    }
   });
 
-  test("renders only the listed sections, in file order, ignoring unknown names", async() => {
-    const panel = await mountPanel("glow  fog toneMapping clouds");
-
-    assert.deepEqual(panel.sections, ["fog", "toneMapping", "glow"]);
-    assert.deepEqual(folderKeys(panel), ["fog", "tone-mapping", "glow"]);
-  });
-
-  test("re-renders when the sections property changes", async() => {
-    const panel = await mountPanel();
-
-    panel.sections = ["voxel", "sky"];
+  test("makes every field read-only while the member lacks \"settings\"", async() => {
+    const { panel, edits, access } = await mountPanel();
+    edits.commit({ sky: { kind: "color", color: "#abcdef" } });
     await panel.updateComplete;
+    assert.equal(panel.renderRoot.querySelector("[readonly]"), null);
 
-    assert.deepEqual(folderKeys(panel), ["sky", "voxel"]);
-  });
-
-  test("keeps each section's folder when other sections are hidden", async() => {
-    const panel = await mountPanel();
-    const voxel = panel.renderRoot.querySelector("jolly-folder[key='voxel']");
-
-    panel.sections = ["voxel"];
+    access.viewOnly();
     await panel.updateComplete;
-
-    assert.equal(panel.renderRoot.querySelector("jolly-folder"), voxel);
+    assert.equal(panel.renderRoot.querySelector("jolly-folder > :not([readonly])"), null);
   });
 });
