@@ -11,8 +11,7 @@ test("captures the WebGL output quad once per presented frame", async({ page }) 
       renderer: {
         webgpu: { forceWebGL: true }
       }
-    },
-    load: { skipLoadingScreen: true }
+    }
   });
 
   const result = await page.evaluate(async() => {
@@ -48,8 +47,7 @@ test("records GPU pass times when the backend supports queries", async({ page })
       renderer: {
         webgpu: { trackTimestamp: true }
       }
-    },
-    load: { skipLoadingScreen: true }
+    }
   });
 
   const result = await page.evaluate(async() => {

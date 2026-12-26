@@ -253,6 +253,10 @@ export class ThreeRenderer extends Emitter<ThreeRendererEvents>
       this.#source.domElement.style,
       this.#size.layout.styles
     );
+    if (this.#resizeObserver) {
+      this.unobserveResize();
+      this.observeResize();
+    }
     this.resize();
 
     return this;

@@ -14,7 +14,8 @@ test.describe("Runtime lifecycle", () => {
   test("load hands the canvas over from the loading screen", async({ page }) => {
     await bootRuntime(page, {
       load: {
-        loadingDelay: 0
+        loadingDelay: 0,
+        skipLoadingScreen: false
       }
     });
 
@@ -24,11 +25,7 @@ test.describe("Runtime lifecycle", () => {
   });
 
   test("frames advance only between start and stop", async({ page }) => {
-    await bootRuntime(page, {
-      load: {
-        skipLoadingScreen: true
-      }
-    });
+    await bootRuntime(page);
     await page.evaluate(() => window.runtimeE2E.runtime.frames(3));
 
     await page.evaluate(() => window.runtimeE2E.runtime.stop());
@@ -44,9 +41,6 @@ test.describe("Runtime lifecycle", () => {
     await bootRuntime(page, {
       runtime: {
         includePerformanceStats: true
-      },
-      load: {
-        skipLoadingScreen: true
       }
     });
     const overlay = page.locator("[data-runtime-overlay]");

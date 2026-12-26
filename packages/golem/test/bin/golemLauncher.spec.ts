@@ -1,48 +1,22 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test
-} from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { golemLauncher } from "#src/bin/golemLauncher.ts";
 
-// CONSTANTS
-const kEntry = "/app/jolly-golem.js";
+test("golemLauncher starts the entry again with the folders and Node.js switch it was given", () => {
+  const folders = { projectRoot: "/game", scriptsDir: "/game/scripts" };
+  const runAsNode = { ELECTRON_RUN_AS_NODE: "1" };
 
-describe("golemLauncher", () => {
-  test("starts the entry again with the same folders and the app's Node.js switch", () => {
-    const launcher = golemLauncher(
-      kEntry,
-      {
-        projectRoot: "/game",
-        scriptsDir: "/game/scripts"
-      },
-      {
-        ELECTRON_RUN_AS_NODE: "1",
-        PATH: "/usr/bin"
-      }
-    );
-
-    assert.deepEqual(launcher, {
-      command: process.execPath,
-      args: [kEntry, "--project", "/game", "--scripts", "/game/scripts"],
-      env: {
-        ELECTRON_RUN_AS_NODE: "1"
-      }
-    });
+  assert.deepEqual(golemLauncher("/app/golem.js", folders, { ...runAsNode, PATH: "/bin" }), {
+    command: process.execPath,
+    args: ["/app/golem.js", "--project", "/game", "--scripts", "/game/scripts"],
+    env: runAsNode
   });
-
-  test("leaves out the folders and the switch it was not given", () => {
-    const launcher = golemLauncher(kEntry, {}, {
-      PATH: "/usr/bin"
-    });
-
-    assert.deepEqual(launcher, {
-      command: process.execPath,
-      args: [kEntry],
-      env: {}
-    });
+  assert.deepEqual(golemLauncher("/app/golem.js", {}, { PATH: "/bin" }), {
+    command: process.execPath,
+    args: ["/app/golem.js"],
+    env: {}
   });
 });

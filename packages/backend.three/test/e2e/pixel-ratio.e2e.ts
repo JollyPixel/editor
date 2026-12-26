@@ -12,11 +12,7 @@ test.describe("Runtime pixel ratio", () => {
   test.use({ deviceScaleFactor: 3 });
 
   test("load caps the device pixel ratio at 2 on desktop", async({ page }) => {
-    await bootRuntime(page, {
-      load: {
-        skipLoadingScreen: true
-      }
-    });
+    await bootRuntime(page);
 
     expect(await readPixelRatio(page)).toBe(2);
   });
@@ -29,9 +25,6 @@ test.describe("Runtime pixel ratio", () => {
             pixelRatio: 1
           }
         }
-      },
-      load: {
-        skipLoadingScreen: true
       }
     });
 

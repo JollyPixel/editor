@@ -10,27 +10,17 @@ import {
   type Vector3Like
 } from "@jolly-pixel/ecs";
 
-function assertQuaternionClose(
-  actual: Readonly<QuaternionLike>,
-  expected: Readonly<QuaternionLike>
+function assertOrientation(
+  transform: Transform,
+  expected: Readonly<QuaternionLike>,
+  message?: string
 ): void {
-  const actualQuaternion = new THREE.Quaternion().copy(actual);
-  const expectedQuaternion = new THREE.Quaternion().copy(expected);
+  const actual = new THREE.Quaternion().copy(transform.global.orientation);
+  const reference = new THREE.Quaternion().copy(expected);
   assert.ok(
-    Math.abs(actualQuaternion.length() - 1) < 1e-6 &&
-    Math.abs(actualQuaternion.dot(expectedQuaternion)) > 1 - 1e-6,
-    `expected ${actualQuaternion.toArray()} to match ${expectedQuaternion.toArray()}`
-  );
-}
-
-function assertVectorClose(
-  actual: Readonly<Vector3Like>,
-  expected: Readonly<Vector3Like>
-): void {
-  const actualVector = new THREE.Vector3().copy(actual);
-  assert.ok(
-    actualVector.distanceTo(expected) < 1e-6,
-    `expected ${actualVector.toArray()} to match ${[expected.x, expected.y, expected.z]}`
+    Math.abs(actual.length() - 1) < 1e-6 &&
+    Math.abs(actual.dot(reference)) > 1 - 1e-6,
+    `${message ?? "orientation"}: ${actual.toArray()} instead of ${reference.toArray()}`
   );
 }
 
@@ -43,121 +33,80 @@ function transformAt(
   return transform;
 }
 
-function createChild() {
+function createChild(
+  scaleX = 1
+): Transform {
   const parent = transformAt({ x: 2, y: -1, z: 4 });
   parent.local.eulerAngles = new THREE.Euler(0.3, 1.1, 0);
-  const transform = transformAt({ x: 1, y: 2, z: 3 }).attach(parent);
+  parent.local.scale = { x: scaleX, y: 1, z: 1 };
 
-  return {
-    parent,
-    transform
-  };
+  return transformAt({ x: 1, y: 2, z: 3 }).attach(parent);
 }
 
 describe("Transform three.js parity", () => {
   test("should apply euler angles like the matching quaternion", () => {
     const transform = new Transform();
     const euler = new THREE.Euler(0.1, 0.2, 0.3);
-
     transform.local.rotateEulerAngles(euler);
+    assertOrientation(transform, new THREE.Quaternion().setFromEuler(euler));
 
-    assertQuaternionClose(
-      transform.local.orientation,
-      new THREE.Quaternion().setFromEuler(euler)
-    );
+    const child = createChild();
+    const before = new THREE.Quaternion().copy(child.global.orientation);
+    child.global.rotateEulerAngles(euler);
+    assertOrientation(child, before.premultiply(new THREE.Quaternion().setFromEuler(euler)));
   });
 
-  test("should rotate globally before the current global orientation", () => {
-    const { transform } = createChild();
-    const before = new THREE.Quaternion().copy(transform.global.orientation);
-    const rotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.7, 0));
+  test("should keep a global matrix it was given, whatever its parent", () => {
+    for (const [name, transform, scale] of [
+      ["moved parent", createChild(), new THREE.Vector3(1, 1, 1)],
+      ["mirrored parent", createChild(-1), new THREE.Vector3(1, 1, 1)],
+      ["non-uniform scale", new Transform(), new THREE.Vector3(2, 1, 0.5)]
+    ] as const) {
+      const orientation = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.2, -0.6, 0.4));
+      const { elements } = new THREE.Matrix4().compose(
+        new THREE.Vector3(-3, 4, 8),
+        orientation,
+        scale
+      );
+      transform.global.matrix = elements;
+      const actual = transform.global.matrix;
 
-    transform.global.rotateEulerAngles(new THREE.Euler(0, 0.7, 0));
-
-    assertQuaternionClose(
-      transform.global.orientation,
-      rotation.multiply(before)
-    );
-  });
-
-  test("should place a global matrix under a moved parent", () => {
-    const { transform } = createChild();
-    const matrix = new THREE.Matrix4().compose(
-      new THREE.Vector3(-3, 4, 8),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(0.2, 0, 0)),
-      new THREE.Vector3(1, 1, 1)
-    );
-
-    transform.global.matrix = matrix.elements;
-
-    assertVectorClose(transform.global.position, new THREE.Vector3(-3, 4, 8));
-  });
-
-  test("should keep a global matrix it was given under a mirrored parent", () => {
-    const { parent, transform } = createChild();
-    parent.local.scale = { x: -1, y: 1, z: 1 };
-    const matrix = new THREE.Matrix4().compose(
-      new THREE.Vector3(-3, 4, 8),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(0.2, -0.6, 0.4)),
-      new THREE.Vector3(1, 1, 1)
-    );
-
-    transform.global.matrix = matrix.elements;
-
-    const actual = transform.global.matrix;
-    assert.ok(
-      matrix.elements.every((value, index) => Math.abs(value - actual[index]) < 1e-6),
-      `expected ${actual} to match ${matrix.elements}`
-    );
-  });
-
-  test("should read a non-uniformly scaled global matrix like three.js", () => {
-    const transform = new Transform();
-    const matrix = new THREE.Matrix4().compose(
-      new THREE.Vector3(1, -2, 3),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(0.2, 0.8, -0.5)),
-      new THREE.Vector3(2, 1, 0.5)
-    );
-
-    transform.global.matrix = matrix.elements;
-
-    const position = new THREE.Vector3();
-    const orientation = new THREE.Quaternion();
-    const scale = new THREE.Vector3();
-    matrix.decompose(position, orientation, scale);
-    assertQuaternionClose(transform.global.orientation, orientation);
-    assertVectorClose(transform.local.scale, scale);
+      assert.ok(
+        elements.every((value, index) => Math.abs(value - actual[index]) < 1e-6),
+        `${name}: expected ${actual} to match ${elements}`
+      );
+      assertOrientation(transform, orientation, name);
+    }
   });
 
   test("should read a mirrored global orientation like three.js", () => {
-    const { parent, transform } = createChild();
-    parent.local.scale = { x: -1, y: 1, z: 1 };
-
+    const transform = createChild(-1);
     const orientation = new THREE.Quaternion();
     new THREE.Matrix4()
       .fromArray(transform.global.matrix)
       .decompose(new THREE.Vector3(), orientation, new THREE.Vector3());
-    assertQuaternionClose(transform.global.orientation, orientation);
+
+    assertOrientation(transform, orientation);
   });
 
-  for (const [name, target, up] of [
-    ["its own position", { x: 1, y: 2, z: 3 }, { x: 0, y: 0, z: 1 }],
-    ["a point along its up axis", { x: 1, y: 7, z: 3 }, { x: 0, y: 1, z: 0 }],
-    ["a point along a +Z up axis", { x: 1, y: 2, z: 9 }, { x: 0, y: 0, z: 1 }]
-  ] as const) {
-    test(`should look at ${name} like three.js`, () => {
-      const transform = transformAt({ x: 1, y: 2, z: 3 });
+  test("should look at degenerate targets like three.js", () => {
+    const position = new THREE.Vector3(1, 2, 3);
+    for (const [name, target, up] of [
+      ["its own position", [1, 2, 3], [0, 0, 1]],
+      ["a point along its up axis", [1, 7, 3], [0, 1, 0]],
+      ["a point along a +Z up axis", [1, 2, 9], [0, 0, 1]]
+    ] as const) {
+      const transform = transformAt(position);
+      const [targetVector, upVector] = [target, up].map((values) => new THREE.Vector3(...values));
+      transform.lookAt(targetVector, upVector);
 
-      transform.lookAt(target, up);
-
-      const expected = new THREE.Quaternion().setFromRotationMatrix(
-        new THREE.Matrix4().lookAt(
-          new THREE.Vector3(1, 2, 3),
-          new THREE.Vector3().copy(target),
-          new THREE.Vector3().copy(up)
-        )
+      assertOrientation(
+        transform,
+        new THREE.Quaternion().setFromRotationMatrix(
+          new THREE.Matrix4().lookAt(position, targetVector, upVector)
+        ),
+        name
       );
-      assertQuaternionClose(transform.global.orientation, expected);
-    });
-  }
+    }
+  });
 });

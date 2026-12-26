@@ -13,11 +13,7 @@ import {
 
 test.describe("Runtime overlay", () => {
   test("the overlay layer follows the canvas box", async({ page }) => {
-    await bootRuntime(page, {
-      load: {
-        skipLoadingScreen: true
-      }
-    });
+    await bootRuntime(page);
     const canvas = gameCanvas(page);
     const overlay = page.locator("[data-runtime-overlay]");
     await expect.poll(() => measureBox(overlay)).toEqual(await measureBox(canvas));
@@ -37,9 +33,6 @@ test.describe("Runtime overlay", () => {
     await bootRuntime(page, {
       runtime: {
         includePerformanceStats: true
-      },
-      load: {
-        skipLoadingScreen: true
       }
     });
     const canvasBox = await measureBox(gameCanvas(page));

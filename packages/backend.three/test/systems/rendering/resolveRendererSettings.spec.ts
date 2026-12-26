@@ -9,138 +9,53 @@ import * as THREE from "three/webgpu";
 import { resolveRendererSettings } from "../../../src/rendering/ThreeRenderer.ts";
 
 describe("Systems.Rendering.resolveRendererSettings", () => {
-  describe("webgpu parameters", () => {
-    test("should default to antialiasing, alpha and the discrete GPU", () => {
-      const { webgpu } = resolveRendererSettings({}, 1);
+  const webgpu = { antialias: true, alpha: true, powerPreference: "high-performance" } as const;
 
-      assert.deepStrictEqual(webgpu, {
-        antialias: true,
-        alpha: true,
-        powerPreference: "high-performance"
-      });
-    });
-
-    test("should let the caller disable antialiasing", () => {
-      const { webgpu } = resolveRendererSettings(
-        { webgpu: { antialias: false } },
-        1
-      );
-
-      assert.strictEqual(webgpu.antialias, false);
-      assert.strictEqual(webgpu.alpha, true);
-    });
-
-    test("should forward unknown context parameters untouched", () => {
-      const { webgpu } = resolveRendererSettings(
-        { webgpu: { logarithmicDepthBuffer: true, stencil: false } },
-        1
-      );
-
-      assert.strictEqual(webgpu.logarithmicDepthBuffer, true);
-      assert.strictEqual(webgpu.stencil, false);
+  test("should resolve the default settings", () => {
+    assert.deepStrictEqual(resolveRendererSettings({}, 1), {
+      webgpu,
+      pixelRatio: 1,
+      adaptivePixelRatio: true,
+      shadows: { enabled: false, type: THREE.PCFShadowMap },
+      outputColorSpace: THREE.SRGBColorSpace,
+      toneMapping: THREE.NeutralToneMapping,
+      toneMappingExposure: 1.25
     });
   });
 
-  describe("pixelRatio", () => {
-    test("should cap the device pixel ratio at 2 by default", () => {
-      assert.strictEqual(resolveRendererSettings({}, 3).pixelRatio, 2);
-    });
-
-    test("should keep a device pixel ratio below the cap", () => {
-      assert.strictEqual(resolveRendererSettings({}, 1.5).pixelRatio, 1.5);
-    });
-
-    test("should honour a custom maxPixelRatio", () => {
-      const settings = resolveRendererSettings(
-        { output: { maxPixelRatio: 1 } },
-        3
+  test("should cap the device pixel ratio unless the options set it", () => {
+    for (const [output, device, pixelRatio, adaptivePixelRatio] of [
+      [{}, 3, 2, true],
+      [{}, 1.5, 1.5, true],
+      [{ maxPixelRatio: 1 }, 3, 1, false],
+      [{ pixelRatio: 4 }, 1, 4, false]
+    ] as const) {
+      assert.partialDeepStrictEqual(
+        resolveRendererSettings({ output }, device),
+        { pixelRatio, adaptivePixelRatio }
       );
-
-      assert.strictEqual(settings.pixelRatio, 1);
-    });
-
-    test("should let an explicit pixelRatio bypass the cap", () => {
-      const settings = resolveRendererSettings(
-        { output: { pixelRatio: 4 } },
-        1
-      );
-
-      assert.strictEqual(settings.pixelRatio, 4);
-    });
-
-    test("should adapt the pixel ratio only when the options leave it unset", () => {
-      assert.strictEqual(resolveRendererSettings({}, 1).adaptivePixelRatio, true);
-      assert.strictEqual(
-        resolveRendererSettings({ output: { pixelRatio: 2 } }, 1).adaptivePixelRatio,
-        false
-      );
-      assert.strictEqual(
-        resolveRendererSettings({ output: { maxPixelRatio: 1 } }, 1).adaptivePixelRatio,
-        false
-      );
-    });
+    }
   });
 
-  describe("shadows", () => {
-    test("should be disabled by default", () => {
-      const { shadows } = resolveRendererSettings({}, 1);
+  test("should keep every option the caller sets", () => {
+    const context = { antialias: false, logarithmicDepthBuffer: true, stencil: false };
+    const output = {
+      toneMapping: THREE.ACESFilmicToneMapping,
+      toneMappingExposure: 1,
+      outputColorSpace: THREE.LinearSRGBColorSpace
+    };
+    const settings = resolveRendererSettings({ webgpu: context, output }, 1);
 
-      assert.strictEqual(shadows.enabled, false);
-      assert.strictEqual(shadows.type, THREE.PCFShadowMap);
-    });
-
-    test("should default to PCFShadowMap once enabled", () => {
-      const { shadows } = resolveRendererSettings(
-        { output: { shadows: {} } },
-        1
+    assert.deepStrictEqual(settings.webgpu, { ...webgpu, ...context });
+    assert.partialDeepStrictEqual(settings, output);
+    for (const [shadows, type] of [
+      [{}, THREE.PCFShadowMap],
+      [{ type: THREE.BasicShadowMap }, THREE.BasicShadowMap]
+    ] as const) {
+      assert.deepStrictEqual(
+        resolveRendererSettings({ output: { shadows } }, 1).shadows,
+        { enabled: true, type }
       );
-
-      assert.strictEqual(shadows.enabled, true);
-      assert.strictEqual(shadows.type, THREE.PCFShadowMap);
-    });
-
-    test("should accept an explicit shadow map type", () => {
-      const { shadows } = resolveRendererSettings(
-        { output: { shadows: { type: THREE.BasicShadowMap } } },
-        1
-      );
-
-      assert.strictEqual(shadows.enabled, true);
-      assert.strictEqual(shadows.type, THREE.BasicShadowMap);
-    });
-  });
-
-  describe("output state", () => {
-    test("should default to sRGB, neutral tone mapping and 1.25 exposure", () => {
-      const settings = resolveRendererSettings({}, 1);
-
-      assert.strictEqual(settings.outputColorSpace, THREE.SRGBColorSpace);
-      assert.strictEqual(settings.toneMapping, THREE.NeutralToneMapping);
-      assert.strictEqual(settings.toneMappingExposure, 1.25);
-    });
-
-    test("should accept a custom tone mapping curve and exposure", () => {
-      const settings = resolveRendererSettings(
-        {
-          output: {
-            toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1
-          }
-        },
-        1
-      );
-
-      assert.strictEqual(settings.toneMapping, THREE.ACESFilmicToneMapping);
-      assert.strictEqual(settings.toneMappingExposure, 1);
-    });
-
-    test("should accept a linear output color space", () => {
-      const settings = resolveRendererSettings(
-        { output: { outputColorSpace: THREE.LinearSRGBColorSpace } },
-        1
-      );
-
-      assert.strictEqual(settings.outputColorSpace, THREE.LinearSRGBColorSpace);
-    });
+    }
   });
 });

@@ -1,187 +1,171 @@
 // Import Third-party Dependencies
 import * as THREE from "three/webgpu";
-import {
-  Systems,
-  type Transform
-} from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
 import {
   OrbitFlyCamera,
   type OrbitFlyCameraOptions
 } from "../../../src/components/camera/orbit-fly/OrbitFlyCamera.ts";
-import { ThreeSceneGraph } from "../../../src/scene/ThreeSceneGraph.ts";
+import { createTestWorld } from "../scene/testWorld.ts";
 
-// CONSTANTS
-const kFrame = 1 / 60;
-
-export function pivotArray(
-  pivot: THREE.Vector3Like | null
-): [number, number, number] | null {
-  return pivot === null ? null : [pivot.x, pivot.y, pivot.z];
+interface CameraWorldFields {
+  time: { unscaledDelta: number; };
+  input: {
+    keyboard: object;
+    mouse: { scrollSource: "wheel" | "touchpad" | null; };
+  };
 }
 
-export function unusedPostProcessing(): never {
-  throw new Error("not rendered in this test");
-}
-
-export interface CameraHarness {
-  camera: OrbitFlyCamera;
-  graph: ThreeSceneGraph;
-  transform: Transform;
-  readonly offset: THREE.Vector3;
-  object: THREE.Object3D;
-  position: THREE.Vector3;
-  orientation: THREE.Quaternion;
-  readonly sceneChildren: THREE.Object3D[];
-  keepAlives: Array<() => boolean>;
-  invalidations: () => number;
-  hold(...codes: string[]): void;
-  advance(frames?: number, deltaTime?: number): void;
-  lookDrag(
-    deltaX: number,
-    deltaY: number,
-    button?: "middle" | "left"
-  ): void;
-  stopLookDrag(): void;
-  scroll(amount: number): void;
-  swipe(x: number, y: number): void;
-  pressOnce(...codes: string[]): void;
-}
-
-export function createHarness(
-  options: OrbitFlyCameraOptions = {}
-): CameraHarness {
-  const held = new Set<string>();
-  const graph = new ThreeSceneGraph();
-  const keepAlives: Array<() => boolean> = [];
-
-  let invalidations = 0;
-  let middleDown = false;
-  let leftDown = false;
-  let mouseMoving = false;
-  let mouseDelta = { x: 0, y: 0 };
-  let scrollX = 0;
-  let scrollY = 0;
-  let scrollSource: "wheel" | "touchpad" = "wheel";
-  let justPressed = new Set<string>();
-
-  const input = {
-    keyboard: {
-      isDown: (code: string) => held.has(code),
-      wasDownLastUpdate: (code: string) => held.has(code),
-      wasJustPressed: (code: string) => justPressed.has(code),
-      wasJustReleased: () => false
-    },
-    mouse: {
-      isDown: (button: string) => {
-        if (button === "middle") {
-          return middleDown;
-        }
-
-        return button === "left" && leftDown;
+export class CameraHarness {
+  readonly #held = new Set<string>();
+  readonly #pressed = new Set<string>();
+  readonly #buttons = new Set<string>();
+  readonly #delta = new THREE.Vector2();
+  readonly #scroll = new THREE.Vector2();
+  readonly #start: THREE.Vector3;
+  readonly world: ReturnType<typeof createTestWorld<CameraWorldFields>> = createTestWorld({
+    time: { unscaledDelta: 1 / 60 },
+    input: {
+      keyboard: {
+        isDown: (code: string) => this.#held.has(code),
+        wasDownLastUpdate: (code: string) => this.#held.has(code),
+        wasJustPressed: (code: string) => this.#pressed.has(code),
+        wasJustReleased: () => false
       },
-      isMoving: () => mouseMoving,
-      viewportDelta: () => {
-        return { x: mouseDelta.x, y: mouseDelta.y };
-      },
-      scrollTo: <T extends { x: number; y: number; }>(out: T) => {
-        out.x = scrollX;
-        out.y = scrollY;
-
-        return out;
-      },
-      get scrollSource() {
-        return scrollX === 0 && scrollY === 0 ? null : scrollSource;
+      mouse: {
+        isDown: (button: string) => this.#buttons.has(button),
+        isMoving: () => this.#delta.lengthSq() > 0,
+        viewportDelta: () => this.#delta.clone(),
+        scrollTo: (out: THREE.Vector2Like) => Object.assign(out, { x: this.#scroll.x, y: this.#scroll.y }),
+        scrollSource: null
       }
-    }
-  };
-  const time = {
-    delta: kFrame,
-    unscaledDelta: kFrame
-  };
-  const world = Object.assign(new Systems.HeadlessWorld({
-    graph,
-    input: input as unknown as Systems.WorldOptions["input"]
-  }), {
-    time,
-    invalidate: () => {
-      invalidations++;
-    },
-    keepAlive: (predicate: () => boolean) => {
-      keepAlives.push(predicate);
-
-      return () => {
-        keepAlives.splice(keepAlives.indexOf(predicate), 1);
-      };
     }
   });
-  const actor = world.createActor("camera");
-  const { transform } = actor;
-  const body = actor.node.object3D;
-  const camera = new OrbitFlyCamera(actor, options);
-  const start = body.position.clone();
+  readonly actor = this.world.createActor("camera");
+  readonly camera: OrbitFlyCamera;
 
-  return {
-    camera,
-    graph,
-    transform,
-    get offset() {
-      return body.position.clone().sub(start);
-    },
-    object: body,
-    position: body.position,
-    orientation: body.quaternion,
-    get sceneChildren() {
-      return graph.scene.children.filter((child) => child !== body);
-    },
-    keepAlives,
-    invalidations: () => invalidations,
-    hold(...codes: string[]): void {
-      held.clear();
-      for (const code of codes) {
-        held.add(code);
-      }
-    },
-    advance(frames = 1, deltaTime = kFrame): void {
-      time.unscaledDelta = deltaTime;
-      for (let index = 0; index < frames; index++) {
-        camera.update();
-        justPressed.clear();
-      }
-    },
-    lookDrag(
-      deltaX: number,
-      deltaY: number,
-      button: "middle" | "left" = "middle"
-    ): void {
-      if (button === "middle") {
-        middleDown = true;
-      }
-      else {
-        leftDown = true;
-      }
-      mouseMoving = true;
-      mouseDelta = { x: deltaX, y: deltaY };
-    },
-    stopLookDrag(): void {
-      middleDown = false;
-      leftDown = false;
-      mouseMoving = false;
-      mouseDelta = { x: 0, y: 0 };
-    },
-    scroll(amount: number): void {
-      scrollX = 0;
-      scrollY = amount;
-      scrollSource = "wheel";
-    },
-    swipe(x: number, y: number): void {
-      scrollX = x;
-      scrollY = y;
-      scrollSource = "touchpad";
-    },
-    pressOnce(...codes: string[]): void {
-      justPressed = new Set(codes);
+  constructor(
+    options: OrbitFlyCameraOptions = {}
+  ) {
+    this.camera = new OrbitFlyCamera(this.actor, {
+      position: { x: 0, y: 0, z: 0 },
+      ...options
+    });
+    this.#start = this.position.clone();
+  }
+
+  static locked(
+    options: OrbitFlyCameraOptions = {},
+    pivot: THREE.Vector3Like = { x: 0, y: 0, z: -10 }
+  ): CameraHarness {
+    const harness = new CameraHarness({ focusMode: "lock", ...options });
+    harness.camera.enterOrbitFocus(pivot);
+
+    return harness;
+  }
+
+  get position(): THREE.Vector3 {
+    return this.actor.node.object3D.position;
+  }
+
+  get orientation(): THREE.Quaternion {
+    return this.actor.node.object3D.quaternion;
+  }
+
+  get offset(): THREE.Vector3 {
+    return this.position.clone().sub(this.#start);
+  }
+
+  get pivot(): THREE.Vector3 {
+    return new THREE.Vector3().copy(this.camera.orbitPivot ?? { x: NaN, y: NaN, z: NaN });
+  }
+
+  get pivotDistance(): number {
+    return this.position.distanceTo(this.pivot);
+  }
+
+  get markers(): THREE.Object3D[] {
+    return this.world.sceneManager.graph.scene.children
+      .filter((child) => child !== this.actor.node.object3D);
+  }
+
+  get keepsAlive(): boolean {
+    return [...this.world.keepAlives].some((predicate) => predicate());
+  }
+
+  angleTo(
+    point: THREE.Vector3Like
+  ): number {
+    return new THREE.Vector3(0, 0, -1)
+      .applyQuaternion(this.orientation)
+      .angleTo(new THREE.Vector3().copy(point).sub(this.position));
+  }
+
+  advance(
+    frames = 1,
+    deltaTime = 1 / 60
+  ): void {
+    this.world.time.unscaledDelta = deltaTime;
+    for (let index = 0; index < frames; index++) {
+      this.camera.update();
+      this.#pressed.clear();
     }
-  };
+  }
+
+  hold(
+    codes: string[],
+    frames = 10
+  ): void {
+    this.#held.clear();
+    codes.forEach((code) => this.#held.add(code));
+    this.advance(frames);
+  }
+
+  press(
+    code: string,
+    frames = 60
+  ): void {
+    this.#pressed.add(code);
+    this.advance(frames);
+  }
+
+  drag(
+    button: "middle" | "left"
+  ): void {
+    this.#buttons.add(button);
+    this.#delta.set(80, 0);
+    this.advance(5);
+    this.#buttons.clear();
+    this.#delta.set(0, 0);
+  }
+
+  scroll(
+    amount: number,
+    settle = 0
+  ): void {
+    this.#scrollBy("wheel", 0, amount);
+    this.advance(settle);
+  }
+
+  swipe(
+    x: number,
+    y: number,
+    frames = 1
+  ): void {
+    this.#scrollBy("touchpad", x, y, frames);
+  }
+
+  #scrollBy(
+    source: "wheel" | "touchpad",
+    x: number,
+    y: number,
+    frames = 1
+  ): void {
+    const { mouse } = this.world.input;
+    this.#scroll.set(x, y);
+    mouse.scrollSource = source;
+    this.advance(frames);
+    this.#scroll.set(0, 0);
+    mouse.scrollSource = null;
+  }
 }

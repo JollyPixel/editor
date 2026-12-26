@@ -26,45 +26,19 @@ describe("Systems.Rendering.CameraRegion", () => {
     );
   }
 
-  function apply(
-    region: CameraRegion
-  ) {
-    const renderer = createRendererSpy();
-    region.applyTo(renderer as any);
+  test("should place a viewport from the bottom of the canvas, scissored to it", () => {
+    for (const [region, viewport, scissor] of [
+      [null, [0, 0, 800, 600], undefined],
+      [{ x: 0, y: 0.75, width: 1, height: 0.25 }, [0, 0, 800, 150], [0, 0, 800, 150]],
+      [{ x: 0.5, y: 0.5, width: 1, height: 1 }, [400, -300, 800, 600], [400, 0, 400, 300]]
+    ] as const) {
+      const renderer = createRendererSpy();
+      createRegion(region).applyTo(renderer as any);
 
-    return {
-      viewport: renderer.setViewport.mock.calls[0].arguments,
-      scissor: renderer.setScissor.mock.calls[0]?.arguments,
-      scissorTest: renderer.setScissorTest.mock.calls[0].arguments[0]
-    };
-  }
-
-  test("should cover the whole canvas, unscissored, without a viewport", () => {
-    assert.deepStrictEqual(apply(createRegion(null)), {
-      viewport: [0, 0, 800, 600],
-      scissor: undefined,
-      scissorTest: false
-    });
-  });
-
-  test("should place a viewport from the bottom of the canvas", () => {
-    const viewport = { x: 0, y: 0.75, width: 1, height: 0.25 };
-
-    assert.deepStrictEqual(apply(createRegion(viewport)), {
-      viewport: [0, 0, 800, 150],
-      scissor: [0, 0, 800, 150],
-      scissorTest: true
-    });
-  });
-
-  test("should scissor a viewport that overflows the canvas, without squashing it", () => {
-    const viewport = { x: 0.5, y: 0.5, width: 1, height: 1 };
-
-    assert.deepStrictEqual(apply(createRegion(viewport)), {
-      viewport: [400, -300, 800, 600],
-      scissor: [400, 0, 400, 300],
-      scissorTest: true
-    });
+      assert.deepStrictEqual(renderer.setViewport.mock.calls[0].arguments, viewport);
+      assert.deepStrictEqual(renderer.setScissor.mock.calls[0]?.arguments, scissor);
+      assert.deepStrictEqual(renderer.setScissorTest.mock.calls[0].arguments, [region !== null]);
+    }
   });
 
   test("should contain every viewport in the full canvas, whatever its size", () => {
@@ -83,10 +57,13 @@ describe("Systems.Rendering.CameraRegion", () => {
 
   test("should not contain a region that reaches outside", () => {
     const right = createRegion(RIGHT_HALF);
-
-    assert.ok(right.contains(createRegion({ x: 0.6, y: 0.2, width: 0.2, height: 0.2 })));
-    assert.ok(!right.contains(createRegion({ x: 0.4, y: 0.2, width: 0.2, height: 0.2 })));
-    assert.ok(!right.contains(createRegion(LEFT_HALF)));
-    assert.ok(!right.contains(createRegion(null)));
+    for (const [viewport, contained] of [
+      [{ x: 0.6, y: 0.2, width: 0.2, height: 0.2 }, true],
+      [{ x: 0.4, y: 0.2, width: 0.2, height: 0.2 }, false],
+      [LEFT_HALF, false],
+      [null, false]
+    ] as const) {
+      assert.equal(right.contains(createRegion(viewport)), contained);
+    }
   });
 });

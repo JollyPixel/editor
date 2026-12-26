@@ -1,49 +1,38 @@
 // Import Third-party Dependencies
 import * as THREE from "three/webgpu";
 
-export interface ScheduledRamp {
-  value: number;
-  endTime: number;
-}
-
 export class FakeAudioParam {
   value: number;
-  ramps: ScheduledRamp[] = [];
+  ramps: { value: number; endTime: number; }[] = [];
 
   constructor(
-    value: number
+    value = 0
   ) {
     this.value = value;
   }
 
   setValueAtTime(
     value: number
-  ): this {
+  ): void {
     this.value = value;
-
-    return this;
   }
 
   setTargetAtTime(
     value: number
-  ): this {
+  ): void {
     this.value = value;
-
-    return this;
   }
 
   linearRampToValueAtTime(
     value: number,
     endTime: number
-  ): this {
+  ): void {
     this.value = value;
     this.ramps.push({ value, endTime });
-
-    return this;
   }
 
-  cancelScheduledValues(): this {
-    return this;
+  cancelScheduledValues(): void {
+    return undefined;
   }
 }
 
@@ -83,34 +72,24 @@ export class FakeGainNode extends FakeAudioNode {
 }
 
 export class FakePannerNode extends FakeAudioNode {
-  readonly positionX = new FakeAudioParam(0);
-  readonly positionY = new FakeAudioParam(0);
-  readonly positionZ = new FakeAudioParam(0);
-  readonly orientationX = new FakeAudioParam(0);
-  readonly orientationY = new FakeAudioParam(0);
-  readonly orientationZ = new FakeAudioParam(1);
-  panningModel = "equalpower";
-  distanceModel = "inverse";
-  refDistance = 1;
-  maxDistance = 10000;
-  rolloffFactor = 1;
+  readonly positionX = new FakeAudioParam();
+  readonly positionY = new FakeAudioParam();
+  readonly positionZ = new FakeAudioParam();
+  readonly orientationX = new FakeAudioParam();
+  readonly orientationY = new FakeAudioParam();
+  readonly orientationZ = new FakeAudioParam();
 }
 
 export class FakeBufferSource extends FakeAudioNode {
-  readonly detune = new FakeAudioParam(0);
+  readonly detune = new FakeAudioParam();
   readonly playbackRate = new FakeAudioParam(1);
-  buffer: AudioBuffer | null = null;
   loop = false;
   loopStart = 0;
-  loopEnd = 0;
   onended: (() => void) | null = null;
-  startedAt: number | null = null;
   stoppedAt: number | null = null;
 
-  start(
-    when = 0
-  ): void {
-    this.startedAt = when;
+  start(): void {
+    this.stoppedAt = null;
   }
 
   stop(
@@ -125,24 +104,15 @@ export class FakeBufferSource extends FakeAudioNode {
   }
 }
 
-export class FakeAudioListener {
-  readonly positionX = new FakeAudioParam(0);
-  readonly positionY = new FakeAudioParam(0);
-  readonly positionZ = new FakeAudioParam(0);
-  readonly forwardX = new FakeAudioParam(0);
-  readonly forwardY = new FakeAudioParam(0);
-  readonly forwardZ = new FakeAudioParam(-1);
-  readonly upX = new FakeAudioParam(0);
-  readonly upY = new FakeAudioParam(1);
-  readonly upZ = new FakeAudioParam(0);
-}
-
 export class FakeAudioContext {
   currentTime = 0;
-  readonly listener = new FakeAudioListener();
   state: AudioContextState = "running";
   readonly destination = new FakeAudioNode(this);
-  readonly sources: FakeBufferSource[] = [];
+  readonly listener = Object.fromEntries(
+    ["position", "forward", "up"].flatMap((name) => ["X", "Y", "Z"].map(
+      (axis) => [name + axis, new FakeAudioParam()]
+    ))
+  );
 
   createGain(): FakeGainNode {
     return new FakeGainNode(this);
@@ -153,18 +123,11 @@ export class FakeAudioContext {
   }
 
   createBufferSource(): FakeBufferSource {
-    const source = new FakeBufferSource(this);
-    this.sources.push(source);
-
-    return source;
+    return new FakeBufferSource(this);
   }
 
   async resume(): Promise<void> {
     this.state = "running";
-  }
-
-  async suspend(): Promise<void> {
-    this.state = "suspended";
   }
 }
 
@@ -175,10 +138,8 @@ export function installFakeAudioContext(): FakeAudioContext {
   return context;
 }
 
-export function fakeAudioBuffer(
-  duration = 1
-): AudioBuffer {
-  return { duration } as AudioBuffer;
+export function fakeAudioBuffer(): AudioBuffer {
+  return { duration: 1 } as AudioBuffer;
 }
 
 export function audibleGain(
@@ -190,12 +151,7 @@ export function audibleGain(
   if (node === node.context.destination) {
     return 1;
   }
-
   const own = node instanceof FakeGainNode ? node.gain.value : 1;
-  let loudest = 0;
-  for (const next of node.connections) {
-    loudest = Math.max(loudest, audibleGain(next));
-  }
 
-  return own * loudest;
+  return own * Math.max(0, ...[...node.connections].map(audibleGain));
 }

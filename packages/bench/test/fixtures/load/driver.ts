@@ -21,6 +21,9 @@ await runLoadDriver(init, {
   connect: (index) => index,
   act: () => {
     meter.sent++;
+    meter.received += 2;
+    meter.bytes += 1024 * 1024;
+    meter.record("peer", 0, 3);
     if (init.workload.roundTripMs === 0) {
       return;
     }

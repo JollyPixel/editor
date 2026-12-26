@@ -16,11 +16,7 @@ const kOutsideCanvas = {
 
 test.describe("Runtime focus", () => {
   test("a click anywhere on the page focuses the canvas", async({ page }) => {
-    await bootRuntime(page, {
-      load: {
-        skipLoadingScreen: true
-      }
-    });
+    await bootRuntime(page);
     const canvas = gameCanvas(page);
     await expect(canvas).toBeFocused();
 
@@ -36,9 +32,6 @@ test.describe("Runtime focus", () => {
       runtime: {
         focusCanvas: false,
         focusHint: true
-      },
-      load: {
-        skipLoadingScreen: true
       }
     });
     const canvas = gameCanvas(page);
@@ -58,9 +51,6 @@ test.describe("Runtime focus", () => {
     await bootRuntime(page, {
       runtime: {
         focusCanvas: "viewport"
-      },
-      load: {
-        skipLoadingScreen: true
       }
     });
     await page.evaluate(() => {

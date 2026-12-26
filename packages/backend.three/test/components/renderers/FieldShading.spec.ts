@@ -9,13 +9,13 @@ import * as THREE from "three/webgpu";
 // Import Internal Dependencies
 import {
   shaderFields,
-  type Shader,
   type ShaderUniformValues
 } from "../../../src/assets/Shader.ts";
 import { MeshDefinition } from "../../../src/components/renderers/mesh/MeshDefinition.ts";
 import { MeshRenderer } from "../../../src/components/renderers/mesh/MeshRenderer.ts";
-import { createComponentFile } from "../../helpers/scene/sceneFile.ts";
-import { createThreeSceneSetup } from "../../helpers/scene/threeSceneSetup.ts";
+import { countDisposals } from "../../helpers/countDisposals.ts";
+import { recordingShader } from "../../helpers/recordingShader.ts";
+import { createTestWorld } from "../../helpers/scene/testWorld.ts";
 
 class Terrain extends ActorComponent {
   readonly fieldOutputs = {
@@ -42,143 +42,93 @@ function createField(): Systems.ScalarField {
   };
 }
 
-function createShader() {
-  const assigned: ShaderUniformValues[] = [];
-  const shader: Shader = {
-    uniforms: {
-      banks: new THREE.Texture(),
-      banksU: new THREE.Vector4(),
-      banksV: new THREE.Vector4(),
-      tint: new THREE.Color()
-    },
-    createMaterial: () => {
-      return {
-        animated: false,
-        material: new THREE.MeshBasicMaterial(),
-        assign: (values) => assigned.push(values)
-      };
-    }
-  };
+function createSurface() {
+  const { shader, assigned } = recordingShader({
+    banks: new THREE.Texture(),
+    banksU: new THREE.Vector4(),
+    banksV: new THREE.Vector4(),
+    tint: new THREE.Color()
+  });
 
   return {
     shader,
-    read(): ShaderUniformValues {
-      return Object.assign({}, shader.uniforms, ...assigned);
-    },
-    get writes(): number {
-      return assigned.length;
-    }
+    assigned,
+    read: (): ShaderUniformValues => Object.assign({}, shader.uniforms, ...assigned)
   };
+}
+
+function render(
+  mesh: MeshRenderer
+): void {
+  Reflect.apply(mesh.threeMesh.onBeforeRender, mesh.threeMesh, []);
 }
 
 function createWater() {
-  const { world } = createThreeSceneSetup();
+  const world = createTestWorld();
   const island = world.createActor("island");
-  const terrain = new Terrain({
-    actor: island,
-    typeName: "Terrain"
-  });
-  const connection = {
-    connected: true
-  };
-  const fields: Systems.ScalarFieldReader = {
-    field: (name) => (connection.connected && name === "banks" ? {
-      source: terrain,
-      output: "height"
-    } : null)
-  };
+  const terrain = new Terrain({ actor: island, typeName: "Terrain" });
+  const connection = { connected: true };
   island.node.object3D.matrixWorld.makeTranslation(4, 1, -3);
 
-  function addMesh(
-    name: string
-  ) {
-    const surface = createShader();
-    const mesh = new MeshRenderer(world.createActor(name), {
+  function addMesh() {
+    const surface = createSurface();
+    const mesh = new MeshRenderer(world.createActor("water"), {
       shader: surface.shader,
-      fields
+      fields: {
+        field: (name) => (connection.connected && name === "banks" ?
+          { source: terrain, output: "height" } :
+          null)
+      }
     });
     mesh.threeMesh.matrixWorld.makeTranslation(0, 3, 0);
+    render(mesh);
 
-    return {
-      mesh,
-      surface,
-      render: () => {
-        Reflect.apply(mesh.threeMesh.onBeforeRender, mesh.threeMesh, []);
-      }
-    };
+    return { ...surface, mesh };
   }
 
-  return {
-    addMesh,
-    connection,
-    island,
-    terrain
-  };
+  return { addMesh, connection, island, terrain };
 }
-
-function countDisposals(
-  texture: unknown
-) {
-  assert.ok(texture instanceof THREE.DataTexture);
-  const disposals = { count: 0 };
-  texture.addEventListener("dispose", () => {
-    disposals.count++;
-  });
-
-  return disposals;
-}
-
-describe("shaderFields", () => {
-  test("lists a texture with two Vector4 uniforms that share its name", () => {
-    const { shader } = createShader();
-
-    assert.deepEqual(shaderFields(shader), [{
-      texture: "banks",
-      u: "banksU",
-      v: "banksV"
-    }]);
-    assert.deepEqual(shaderFields({
-      uniforms: {
-        map: new THREE.Texture(),
-        mapU: new THREE.Vector4(),
-        mapV: new THREE.Vector2()
-      }
-    }), []);
-  });
-});
 
 describe("MeshRenderer fields", () => {
+  test("lists a texture with two Vector4 uniforms that share its name", () => {
+    assert.deepEqual(shaderFields(createSurface().shader), [
+      { texture: "banks", u: "banksU", v: "banksV" }
+    ]);
+    assert.deepEqual(shaderFields(recordingShader({
+      map: new THREE.Texture(),
+      mapU: new THREE.Vector4(),
+      mapV: new THREE.Vector2()
+    }).shader), []);
+  });
+
   test("maps world positions to the field of the source and writes only on a change", () => {
     const { addMesh, island, terrain } = createWater();
-    const { surface, render } = addMesh("water");
-    render();
-    render();
+    const { mesh, assigned, read } = addMesh();
+    render(mesh);
+    const { banks, banksU, banksV } = read();
 
-    const { banks, banksU, banksV } = surface.read();
     assert.ok(banks instanceof THREE.DataTexture);
     assert.strictEqual(banks.image.data, terrain.field.data);
-    assert.ok(new THREE.Vector4(0.5, 0, 0, -1.5).equals(banksU as THREE.Vector4));
+    assert.deepEqual(banksU, new THREE.Vector4(0.5, 0, 0, -1.5));
     assert.ok(new THREE.Vector4(0, 0, 1, 3).equals(banksV as THREE.Vector4));
-    assert.strictEqual(surface.writes, 1);
+    assert.strictEqual(assigned.length, 1);
 
     island.node.object3D.matrixWorld.makeTranslation(6, 1, -3);
-    render();
-
-    assert.strictEqual(surface.read().banks, banks);
-    assert.ok(new THREE.Vector4(0.5, 0, 0, -2.5).equals(surface.read().banksU as THREE.Vector4));
+    render(mesh);
+    assert.strictEqual(read().banks, banks);
+    assert.deepEqual(read().banksU, new THREE.Vector4(0.5, 0, 0, -2.5));
   });
 
   test("samples the component bound in the scene file", () => {
-    const { world } = createThreeSceneSetup();
-    const terrain = new Terrain({
-      actor: world.createActor("island"),
-      typeName: "Terrain"
-    });
-    const { shader, read } = createShader();
+    const world = createTestWorld();
+    const terrain = new Terrain({ actor: world.createActor("island"), typeName: "Terrain" });
+    const { shader, read } = createSurface();
     const mesh = new Systems.ComponentDefinitions().register(new MeshDefinition()).create(
       world.createActor("water"),
       {
-        ...createComponentFile("surface", "Mesh"),
+        id: "surface",
+        type: "Mesh",
+        data: {},
         assets: { shader: { id: "water", kind: "shader" } },
         bindings: { banks: { component: "terrain", output: "height" } }
       },
@@ -191,73 +141,54 @@ describe("MeshRenderer fields", () => {
     );
     assert.ok(mesh instanceof MeshRenderer);
     mesh.threeMesh.matrixWorld.makeTranslation(0, 2, 0);
-
-    Reflect.apply(mesh.threeMesh.onBeforeRender, mesh.threeMesh, []);
+    render(mesh);
 
     const { banks } = read();
     assert.ok(banks instanceof THREE.DataTexture);
     assert.strictEqual(banks.image.data, terrain.field.data);
   });
 
-  test("keeps the field and its texture while other uniforms change", () => {
-    const { addMesh } = createWater();
-    const { mesh, surface, render } = addMesh("water");
-    render();
-    const { banks, banksU } = surface.read();
-    const disposals = countDisposals(banks);
-
-    mesh.assignUniforms({
-      tint: new THREE.Color("#ff0000"),
-      banksU: new THREE.Vector4(9, 9, 9, 9)
-    });
-    render();
-
-    assert.deepEqual(surface.read().tint, new THREE.Color("#ff0000"));
-    assert.strictEqual(surface.read().banks, banks);
-    assert.deepEqual(surface.read().banksU, banksU);
-    assert.strictEqual(disposals.count, 0);
-  });
-
-  test("goes back to the latest authored uniforms when the field is gone", () => {
+  test("keeps the field while other uniforms change, and restores the authored ones without it", () => {
     const { addMesh, connection, island } = createWater();
-    const { mesh, surface, render } = addMesh("water");
-    render();
-    const disposals = countDisposals(surface.read().banks);
-    const authored = new THREE.Vector4(1, 0, 0, 0);
-    mesh.assignUniforms({ banksU: authored });
+    const { mesh, shader, read } = addMesh();
+    const { banks, banksU } = read();
+    const disposals = countDisposals(banks);
+    const authored = new THREE.Vector4(9, 9, 9, 9);
+    mesh.assignUniforms({ tint: new THREE.Color("#ff0000"), banksU: authored });
+    render(mesh);
+
+    assert.deepEqual(read().tint, new THREE.Color("#ff0000"));
+    assert.strictEqual(read().banks, banks);
+    assert.deepEqual(read().banksU, banksU);
+    assert.strictEqual(disposals(), 0);
 
     connection.connected = false;
-    render();
-
-    assert.strictEqual(surface.read().banks, surface.shader.uniforms.banks);
-    assert.deepEqual(surface.read().banksU, authored);
-    assert.strictEqual(disposals.count, 1);
+    render(mesh);
+    assert.strictEqual(read().banks, shader.uniforms.banks);
+    assert.deepEqual(read().banksU, authored);
+    assert.strictEqual(disposals(), 1);
 
     connection.connected = true;
-    render();
-    assert.ok(surface.read().banks instanceof THREE.DataTexture);
-
+    render(mesh);
+    assert.ok(read().banks instanceof THREE.DataTexture);
     island.node.object3D.matrixWorld.makeScale(1, 0, 1);
-    render();
-    assert.strictEqual(surface.read().banks, surface.shader.uniforms.banks);
+    render(mesh);
+    assert.strictEqual(read().banks, shader.uniforms.banks);
   });
 
   test("shares one texture per snapshot until the last mesh lets it go", () => {
     const { addMesh, terrain } = createWater();
-    const left = addMesh("left");
-    const right = addMesh("right");
-    left.render();
-    right.render();
-    const { banks } = left.surface.read();
+    const left = addMesh();
+    const right = addMesh();
+    const { banks } = left.read();
     const disposals = countDisposals(banks);
-    assert.strictEqual(right.surface.read().banks, banks);
+    assert.strictEqual(right.read().banks, banks);
 
     terrain.field = createField();
-    left.render();
-    assert.notStrictEqual(left.surface.read().banks, banks);
-    assert.strictEqual(disposals.count, 0);
-
+    render(left.mesh);
+    assert.notStrictEqual(left.read().banks, banks);
+    assert.strictEqual(disposals(), 0);
     right.mesh.destroy();
-    assert.strictEqual(disposals.count, 1);
+    assert.strictEqual(disposals(), 1);
   });
 });

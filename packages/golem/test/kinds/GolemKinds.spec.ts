@@ -1,66 +1,59 @@
 // Import Node.js Dependencies
+import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
-import {
-  describe,
-  test
-} from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-
-// Import Third-party Dependencies
-import type { KindPackageDescriptor } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import { GolemKinds } from "#src/kinds/GolemKinds.ts";
 import { UnsupportedKindError } from "#src/kinds/errors/UnsupportedKindError.ts";
 
 // CONSTANTS
-const kProjectRoot = path.join(import.meta.dirname, "..", "fixtures", "kinds");
-const kLocalKind: KindPackageDescriptor = {
-  name: "./localKind",
-  kinds: ["local"],
-  configurable: false,
-  sceneComponents: []
-};
-const kBrokenKind: KindPackageDescriptor = {
-  name: "./brokenKind",
-  kinds: ["broken"],
-  configurable: false,
-  sceneComponents: []
+const kEntries = {
+  local: "export const GOLEM_KINDS = [{ kind: \"local\", schema: {}, intents: {}, open() {} }];",
+  broken: "throw new Error(\"broken kind package\");",
+  bare: "export const GOLEM_KINDS = [{ kind: \"bare\" }];",
+  plain: null
 };
 
-describe("GolemKinds.load", () => {
-  test("imports the golem entry of a kind package local to the project", async() => {
-    const kinds = await GolemKinds.load([kLocalKind], kProjectRoot);
+test("GolemKinds.load imports the project's kind packages, keeping why one is unsupported", async(t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "golem-kinds-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  for (const [name, entry] of Object.entries(kEntries)) {
+    await fs.mkdir(path.join(root, name));
+    await fs.writeFile(path.join(root, name, "golem.js"), entry ?? "");
+    await fs.writeFile(path.join(root, name, "package.json"), JSON.stringify({
+      name,
+      type: "module",
+      exports: { "./golem": "./golem.js" },
+      jollypixel: entry === null ? {} : { golem: "./golem" }
+    }));
+  }
+  const names = [...Object.keys(kEntries).map((name) => `./${name}`), path.join(root, "local")];
 
-    assert.deepEqual(kinds.names(), ["local"]);
-  });
-
-  test("a package that fails to import leaves its kinds unsupported, with the failure as cause", async() => {
-    const kinds = await GolemKinds.load([kBrokenKind, kLocalKind], kProjectRoot);
-
-    assert.throws(() => kinds.contribution("broken"), (error: unknown) => {
-      assert.ok(error instanceof UnsupportedKindError);
-      assert.match(String(error.cause), /broken kind package/);
-
-      return true;
-    });
-    assert.ok(kinds.has("local"));
-  });
-
-  test("refuses a kind package the studio names by absolute path", async() => {
-    const absolute: KindPackageDescriptor = {
-      ...kLocalKind,
-      name: path.join(kProjectRoot, "localKind")
+  const kinds = await GolemKinds.load(names.map((name) => {
+    return {
+      name,
+      kinds: [path.isAbsolute(name) ? "absolute" : name.slice(2)],
+      configurable: false,
+      sceneComponents: []
     };
+  }), root);
 
-    const kinds = await GolemKinds.load([absolute], kProjectRoot);
-
-    assert.deepEqual(kinds.names(), []);
-    assert.throws(() => kinds.contribution("local"), (error: unknown) => {
+  assert.deepEqual(kinds.names(), ["local"]);
+  assert.deepEqual([kinds.has("local"), kinds.has("broken")], [true, false]);
+  for (const [kind, cause] of [
+    ["broken", /broken kind package/],
+    ["bare", /does not export "GOLEM_KINDS"/],
+    ["absolute", /neither a package name nor a path relative/],
+    ["plain", /^undefined$/]
+  ] as const) {
+    assert.throws(() => kinds.contribution(kind), (error) => {
       assert.ok(error instanceof UnsupportedKindError);
-      assert.match(String(error.cause), /neither a package name nor a path relative/);
+      assert.match(String(error.cause), cause, kind);
 
       return true;
     });
-  });
+  }
 });

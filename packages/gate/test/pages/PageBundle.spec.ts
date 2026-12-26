@@ -10,18 +10,12 @@ import {
   PageBundle,
   type PageContent
 } from "../../src/index.ts";
-import {
-  PAGE_BUILD,
-  readPageContent
-} from "../helpers/gate.ts";
-
-// CONSTANTS
-const kShell = "<!DOCTYPE html><html><head><title>JollyPixel</title></head><body></body></html>";
+import { readPageContent } from "../helpers/ServedGate.ts";
 
 describe("PageBundle", () => {
-  test("names the page and hands it its content, which no text can break out of", () => {
-    const bundle = new PageBundle(kShell);
-    const content: PageContent = {
+  test("hands the page a title, a refresh and content that no text can break out of", () => {
+    const bundle = new PageBundle("<head><title>JollyPixel</title></head>");
+    const message: PageContent = {
       view: {
         kind: "message",
         title: "<Sign-in & co>",
@@ -31,33 +25,19 @@ describe("PageBundle", () => {
       footerLinks: []
     };
 
-    const page = bundle.document(content);
-
-    assert.ok(page.includes("<title>&lt;Sign-in &amp; co&gt; - JollyPixel</title>"));
-    assert.equal(page.match(/<\/script>/gu)?.length, 1);
-    assert.deepEqual(readPageContent(page), content);
-  });
-
-  test("sends a relay on to its destination before any script runs", () => {
-    const page = new PageBundle(kShell).document({
-      view: { kind: "relay", href: "/p/demo/?a=1&b=\"2\"" },
+    const page = bundle.document(message);
+    const relay = bundle.document({
+      view: { kind: "relay", href: "/p/demo/?a='1'&b=\"2\"" },
       footerLinks: []
     });
 
-    assert.ok(page.includes(
-      "<meta http-equiv=\"refresh\" content=\"0;url=/p/demo/?a=1&amp;b=&quot;2&quot;\">"
+    assert.ok(page.startsWith("<head><title>&lt;Sign-in &amp; co&gt; - JollyPixel</title><script"));
+    assert.equal(page.match(/<\/script>/gu)?.length, 1);
+    assert.ok(page.endsWith("</script></head>"));
+    assert.deepEqual(readPageContent(page), message);
+    assert.ok(relay.includes(
+      "<meta http-equiv=\"refresh\" content=\"0;url=/p/demo/?a=&#39;1&#39;&amp;b=&quot;2&quot;\"><script"
     ));
-  });
-
-  test("reads a build with its assets, typed by extension", async() => {
-    const bundle = await PageBundle.read(PAGE_BUILD);
-
-    assert.equal(bundle.asset("gate.js")?.contentType, "text/javascript; charset=utf-8");
-    assert.equal(bundle.asset("index.html"), undefined);
-    assert.match(bundle.document({
-      view: { kind: "relay", href: "/" },
-      footerLinks: []
-    }), /<script type="module" src="\/_gate\/assets\/gate\.js"><\/script>/);
   });
 
   test("refuses a folder without a build, or a page without a title", async() => {

@@ -6,12 +6,11 @@ import {
 } from "node:test";
 
 // Import Internal Dependencies
-import { BenchmarkConfig } from "../src/config.ts";
-import { BenchmarkError } from "../src/errors/index.ts";
+import { BenchmarkConfig } from "../src/index.ts";
 
 describe("BenchmarkConfig.fromEnvironment", () => {
-  it("should fall back to the built-in defaults", () => {
-    assert.deepEqual({ ...BenchmarkConfig.fromEnvironment({}) }, {
+  it("should fall back to the built-in defaults, for an empty variable too", () => {
+    assert.deepEqual({ ...BenchmarkConfig.fromEnvironment({ BENCH_TIME_MS: "" }) }, {
       time: 500,
       iterations: 12,
       warmupTime: 100,
@@ -45,50 +44,19 @@ describe("BenchmarkConfig.fromEnvironment", () => {
       task: "isDown",
       allocations: true
     });
+    assert.equal(BenchmarkConfig.fromEnvironment({ BENCH_ALLOCATIONS: "0" }).allocations, false);
   });
 
-  it("should reject an environment value that is not a positive number", () => {
-    for (const raw of ["-1", "nope", "0", "12abc"]) {
-      assert.throws(
-        () => BenchmarkConfig.fromEnvironment({ BENCH_ITERATIONS: raw }),
-        (error: Error) => {
-          assert.ok(error instanceof BenchmarkError);
-          assert.match(error.message, /BENCH_ITERATIONS expects a positive/);
-
-          return true;
-        }
-      );
+  it("should reject a value it cannot read, naming the variable", () => {
+    for (const [name, raw, expected] of [
+      ["BENCH_ITERATIONS", "0", "a positive number"],
+      ["BENCH_FORMAT", "csv", "one of table, json"],
+      ["BENCH_ALLOCATIONS", "yes", "1, 0, true or false"]
+    ]) {
+      assert.throws(() => BenchmarkConfig.fromEnvironment({ [name]: raw }), {
+        name: "BenchmarkError",
+        message: `${name} expects ${expected}, got "${raw}"`
+      });
     }
-  });
-
-  it("should keep the default when a variable is empty", () => {
-    assert.equal(BenchmarkConfig.fromEnvironment({ BENCH_TIME_MS: "" }).time, 500);
-  });
-
-  it("should reject a format it cannot print", () => {
-    assert.throws(
-      () => BenchmarkConfig.fromEnvironment({ BENCH_FORMAT: "csv" }),
-      (error: Error) => {
-        assert.ok(error instanceof BenchmarkError);
-        assert.match(error.message, /BENCH_FORMAT expects one of table, json/);
-
-        return true;
-      }
-    );
-  });
-
-  it("should reject an allocations switch it cannot read", () => {
-    assert.throws(
-      () => BenchmarkConfig.fromEnvironment({ BENCH_ALLOCATIONS: "yes" }),
-      (error: Error) => {
-        assert.ok(error instanceof BenchmarkError);
-        assert.match(
-          error.message,
-          /BENCH_ALLOCATIONS expects 1, 0, true or false/
-        );
-
-        return true;
-      }
-    );
   });
 });

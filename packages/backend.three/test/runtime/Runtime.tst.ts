@@ -3,11 +3,6 @@ import {
   expect,
   test
 } from "tstyche";
-import type {
-  FocusHintPosition,
-  OverlayPosition,
-  PerformanceStatsPosition
-} from "@jolly-pixel/runtime";
 
 // Import Internal Dependencies
 import * as RuntimePackage from "../../src/index.ts";
@@ -15,6 +10,8 @@ import * as RuntimePackage from "../../src/index.ts";
 interface TestContext {
   difficulty: "normal" | "hard";
 }
+
+type Options = RuntimePackage.RuntimeOptions<TestContext>;
 
 declare const runtime: RuntimePackage.Runtime<TestContext>;
 declare const options: RuntimePackage.RuntimeLoadOptions<TestContext>;
@@ -24,113 +21,57 @@ test("Runtime.load keeps the runtime context", () => {
 });
 
 test("internal runtime helpers are absent from the package API", () => {
-  expect<"loadRuntime">().type.not.toBeAssignableTo<
-    keyof typeof RuntimePackage
-  >();
-  expect<"resolveElement">().type.not.toBeAssignableTo<
-    keyof typeof RuntimePackage
-  >();
-  expect<"resolveOverlayAnchor">().type.not.toBeAssignableTo<
-    keyof typeof RuntimePackage
-  >();
-  expect<"mountFocusHint">().type.not.toBeAssignableTo<
-    keyof typeof RuntimePackage
-  >();
+  expect<
+    Extract<
+      keyof typeof RuntimePackage,
+      | "loadRuntime"
+      | "resolveElement"
+      | "resolveOverlayAnchor"
+      | "mountFocusHint"
+      | "mountViewHelper"
+      | "Profiler"
+    >
+  >().type.toBe<never>();
 });
 
 test("Runtime.create accepts a canvas or a selector", () => {
-  expect<HTMLCanvasElement>().type.toBeAssignableTo<
-    RuntimePackage.RuntimeCanvasTarget
-  >();
-  expect<string>().type.toBeAssignableTo<
-    RuntimePackage.RuntimeCanvasTarget
-  >();
-  expect<HTMLDivElement>().type.not.toBeAssignableTo<
-    RuntimePackage.RuntimeCanvasTarget
-  >();
+  expect<HTMLCanvasElement | string>().type.toBeAssignableTo<RuntimePackage.RuntimeCanvasTarget>();
+  expect<HTMLDivElement>().type.not.toBeAssignableTo<RuntimePackage.RuntimeCanvasTarget>();
 });
 
-test("Runtime options accept both focus hint forms", () => {
-  expect<boolean>().type.toBeAssignableTo<
-    RuntimePackage.RuntimeOptions<TestContext>["focusHint"]
-  >();
+test("Runtime options accept every form of the overlay features", () => {
   expect<{
-    position: FocusHintPosition;
-    inset: number;
-    text: string;
-  }>().type.toBeAssignableTo<
-    RuntimePackage.RuntimeOptions<TestContext>["focusHint"]
-  >();
-  expect<"top-center">().type.toBeAssignableTo<
-    FocusHintPosition
-  >();
-  expect<"top">().type.not.toBeAssignableTo<
-    FocusHintPosition
-  >();
-});
-
-test("Runtime options accept an overlay container", () => {
+    focusHint: true;
+    overlay: { container: HTMLElement; };
+    viewHelper: true;
+    includePerformanceStats: { profiler: true; };
+  }>().type.toBeAssignableTo<Options>();
   expect<{
-    container: HTMLElement;
-  }>().type.toBeAssignableTo<
-    RuntimePackage.RuntimeOptions<TestContext>["overlay"]
-  >();
-  expect<{
-    container: string;
-  }>().type.toBeAssignableTo<
-    RuntimePackage.RuntimeOptions<TestContext>["overlay"]
-  >();
-  expect<{
-    container: number;
-  }>().type.not.toBeAssignableTo<
-    RuntimePackage.RuntimeOptions<TestContext>["overlay"]
-  >();
-});
-
-test("performance stats accept every overlay position and an inset", () => {
-  expect<{
-    position: "bottom-center";
-    inset: number;
-  }>().type.toBeAssignableTo<
-    RuntimePackage.RuntimeOptions<TestContext>["includePerformanceStats"]
-  >();
-  expect<PerformanceStatsPosition>().type.toBe<
-    OverlayPosition
-  >();
-  expect<FocusHintPosition>().type.toBe<
-    OverlayPosition
-  >();
-});
-
-test("performance stats accept a profiler", () => {
-  expect<{
-    profiler: true;
-  }>().type.toBeAssignableTo<
-    RuntimePackage.RuntimeOptions<TestContext>["includePerformanceStats"]
-  >();
-  expect<{
-    profiler: {
-      target: HTMLElement;
-      toggleKey: string;
+    focusHint: { position: "top-center"; inset: number; text: string; };
+    overlay: { container: string; };
+    viewHelper: { position: "bottom-right"; inset: number; };
+    includePerformanceStats: {
+      position: "bottom-center";
+      inset: number;
+      profiler: { target: HTMLElement; toggleKey: string; };
     };
-  }>().type.toBeAssignableTo<
-    RuntimePackage.RuntimeOptions<TestContext>["includePerformanceStats"]
-  >();
-  expect<"Profiler">().type.not.toBeAssignableTo<
-    keyof typeof RuntimePackage
-  >();
+  }>().type.toBeAssignableTo<Options>();
+  expect<{ focusHint: { position: "top"; }; }>().type.not.toBeAssignableTo<Options>();
+  expect<{ overlay: { container: number; }; }>().type.not.toBeAssignableTo<Options>();
+  expect<{ viewHelper: { position: "top-center"; }; }>().type.not.toBeAssignableTo<Options>();
+});
+
+test("Runtime options forward the renderer options", () => {
+  expect<{
+    webgpu: { antialias: false; };
+    output: { pixelRatio: number; };
+  }>().type.toBeAssignableTo<Options["renderer"]>();
+  expect<{ output: { pixelRatio: string; }; }>().type.not.toBeAssignableTo<Options["renderer"]>();
 });
 
 test("every metric goes through runtime.stats", () => {
   expect(runtime.stats.addSource).type.toBeCallableWith({
-    metrics: [
-      {
-        id: "chunks",
-        label: "chunks",
-        unit: "count",
-        sample: () => 1
-      }
-    ]
+    metrics: [{ id: "chunks", label: "chunks", unit: "count", sample: () => 1 }]
   });
   expect(runtime.stats.addSource).type.not.toBeCallableWith({
     metrics: [{ label: "chunks" }]
@@ -140,45 +81,6 @@ test("every metric goes through runtime.stats", () => {
 test("runtime.overlay mounts content with placement options", () => {
   expect(runtime.overlay.mount).type.toBeCallableWith(
     document.createElement("div"),
-    {
-      position: "center",
-      inset: 4,
-      interactive: true
-    }
+    { position: "center", inset: 4, interactive: true }
   );
-});
-
-test("Runtime options forward the renderer options", () => {
-  expect<{
-    webgpu: { antialias: false; };
-    output: { pixelRatio: number; };
-  }>().type.toBeAssignableTo<
-    RuntimePackage.RuntimeOptions<TestContext>["renderer"]
-  >();
-  expect<{
-    output: { pixelRatio: string; };
-  }>().type.not.toBeAssignableTo<
-    RuntimePackage.RuntimeOptions<TestContext>["renderer"]
-  >();
-});
-
-test("Runtime options accept both view helper forms", () => {
-  expect<boolean>().type.toBeAssignableTo<
-    RuntimePackage.RuntimeOptions<TestContext>["viewHelper"]
-  >();
-  expect<{
-    position: RuntimePackage.ViewHelperPosition;
-    inset: number;
-  }>().type.toBeAssignableTo<
-    RuntimePackage.RuntimeOptions<TestContext>["viewHelper"]
-  >();
-  expect<"bottom-right">().type.toBeAssignableTo<
-    RuntimePackage.ViewHelperPosition
-  >();
-  expect<"top-center">().type.not.toBeAssignableTo<
-    RuntimePackage.ViewHelperPosition
-  >();
-  expect<"mountViewHelper">().type.not.toBeAssignableTo<
-    keyof typeof RuntimePackage
-  >();
 });
