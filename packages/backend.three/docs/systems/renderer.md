@@ -185,7 +185,8 @@ renderer.unlockAspectRatio();
 ```
 
 When a ratio is set, the canvas is centered and letter-boxed
-within the viewport.
+within the viewport. While the renderer observes its size, both calls resize
+the canvas right away.
 
 ## Resize
 

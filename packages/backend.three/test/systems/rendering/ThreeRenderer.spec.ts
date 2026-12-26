@@ -103,6 +103,73 @@ describe("Systems.Rendering.ThreeRenderer", () => {
     assert.deepStrictEqual(renderer.renderComponents, []);
   });
 
+  test("should refit an observed canvas as soon as its aspect ratio changes", (t) => {
+    const { source, renderer } = setup();
+    const parent = document.createElement("div");
+    parent.getBoundingClientRect = () => new DOMRect(0, 0, 400, 300);
+    parent.append(source.domElement);
+    document.body.append(parent);
+    t.mock.method(document.body, "getBoundingClientRect", () => new DOMRect(0, 0, 800, 300));
+    const observe = t.mock.method(ResizeObserver.prototype, "observe");
+    const disconnect = t.mock.method(ResizeObserver.prototype, "disconnect");
+    renderer.lockAspectRatio(1).unlockAspectRatio();
+    assert.strictEqual(observe.mock.callCount(), 0);
+
+    renderer.observeResize();
+    renderer.resize();
+    renderer.lockAspectRatio(2);
+    renderer.unlockAspectRatio();
+    assert.deepStrictEqual(
+      source.setSize.mock.calls.map((call) => call.arguments),
+      [[400, 300, false], [600, 300, false], [400, 300, false]]
+    );
+    assert.deepStrictEqual(
+      observe.mock.calls.map((call) => call.arguments[0]),
+      [parent, document.body, parent]
+    );
+    assert.strictEqual(disconnect.mock.callCount(), 2);
+    renderer.dispose();
+    parent.remove();
+  });
+
+  test("should present a held frame once the canvas is resized", (t) => {
+    const backend = {
+      createRenderPipeline: (_renderObject: unknown, promises: Promise<void>[] | null) => {
+        promises?.push(Promise.withResolvers<void>().promise);
+      }
+    };
+    const { source, renderer } = setup({ backend });
+    let width = 400;
+    t.mock.method(
+      source.domElement,
+      "getBoundingClientRect",
+      () => new DOMRect(0, 0, width, 300)
+    );
+    const graph = new ThreeSceneGraph();
+    let presented = 0;
+    source.render.mock.mockImplementation(() => {
+      presented += Number(source.getRenderTarget() === null);
+    });
+    function draw(): number {
+      presented = 0;
+      renderer.draw(graph);
+
+      return presented;
+    }
+    renderer.observeResize();
+    renderer.addRenderComponent(createRenderComponent());
+    assert.strictEqual(draw(), 1);
+
+    backend.createRenderPipeline({}, null);
+    graph.scene.fog = new THREE.Fog(0xffffff);
+    assert.strictEqual(draw(), 0);
+    width = 500;
+    renderer.unobserveResize();
+    renderer.observeResize();
+    assert.strictEqual(draw(), 1);
+    renderer.dispose();
+  });
+
   test("should compile pipelines asynchronously and settle once all of them have", async() => {
     const compiles: PromiseWithResolvers<void>[] = [];
     const backend = {
