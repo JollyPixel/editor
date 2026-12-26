@@ -1,29 +1,26 @@
 // Import Node.js Dependencies
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { EventEmitter } from "node:events";
 
 // Import Third-party Dependencies
-import {
-  ScriptDocument,
-  TextEdit
-} from "@jolly-pixel/asset.script/client";
 import {
   Behavior,
   isEditorPreview
 } from "@jolly-pixel/ecs";
-import type { SceneAssetContext } from "@jolly-pixel/editor.host/scene";
 
 // Import Internal Dependencies
-import {
-  SceneScripts,
-  type SceneScript
-} from "#src/sceneComponents/SceneScripts.ts";
+import { SceneScripts } from "#src/sceneComponents/SceneScripts.ts";
+import { sceneAssets } from "../helpers/sceneAssets.ts";
 
 // CONSTANTS
 const kReference = {
   kind: "script",
   id: "platform"
+};
+const kScripts = {
+  path: "scripts/moving-platform.ts",
+  source: platformSource(9),
+  open: SceneScripts
 };
 
 function platformSource(
@@ -38,120 +35,67 @@ export class MovingPlatform extends Behavior {
 `;
 }
 
-function createScripts() {
-  const document = new ScriptDocument();
-  document.load(platformSource(9));
-  const room = Object.assign(new EventEmitter(), {
-    sent: [] as unknown[],
-    send(message: unknown) {
-      this.sent.push(message);
-    }
-  });
-  let released = 0;
-  const session = {
-    assets: {
-      open: () => {
-        return {
-          document,
-          room,
-          ready: Promise.resolve(),
-          release: () => {
-            released++;
-          }
-        };
-      }
-    },
-    catalog: {
-      record: () => {
-        return { path: "scripts/moving-platform.ts" };
-      }
-    }
-  } as unknown as SceneAssetContext;
-  let loaded = Promise.withResolvers<void>();
-  const scripts = new SceneScripts(session, {
-    loaded: () => loaded.resolve()
-  });
-
-  return {
-    document,
-    room,
-    scripts,
-    released: () => released,
-    nextLoad: async() => {
-      await loaded.promise;
-      loaded = Promise.withResolvers<void>();
-    }
-  };
-}
-
-function compiledPlatform(
-  script: SceneScript
-): typeof Behavior | undefined {
-  const platform = script.module?.MovingPlatform;
-
-  return typeof platform === "function" ? platform as typeof Behavior : undefined;
-}
-
 describe("SceneScripts", () => {
-  test("resolves one scene script per asset, with the outline the server sends", async() => {
-    const { room, scripts, nextLoad } = createScripts();
-    const script = scripts.resolve(kReference);
+  test("resolves one scene script per asset, with the outline the server sends", async(context) => {
+    const { assets, leases, room, nextLoad } = sceneAssets(context, kScripts);
+    const script = assets.resolve(kReference);
 
-    assert.strictEqual(scripts.resolve(kReference), script);
+    assert.strictEqual(assets.resolve(kReference), script);
     assert.strictEqual(script.outline, null);
     await Promise.resolve();
     assert.equal(room.sent.length, 1);
 
     const outline = { behaviors: [] };
-    room.emit("message", { type: "outline", outline });
+    room.receive({ type: "outline", outline });
     await nextLoad();
     assert.deepEqual(script.outline, outline);
-    scripts.dispose();
+
+    assets.dispose();
+    assert.deepEqual(leases, { opened: 1, released: 1 });
   });
 
-  test("asks for the outline again once the script stops changing", async(context) => {
-    context.mock.timers.enable({ apis: ["setTimeout"] });
-    const { document, room, scripts } = createScripts();
-    scripts.resolve(kReference);
+  test("asks for the outline again once the script stops changing, until disposed", async(context) => {
+    const { assets, room, edit } = sceneAssets(context, kScripts);
+    assets.resolve(kReference);
     await Promise.resolve();
 
-    document.edit(TextEdit.between(document.text, platformSource(4)));
-    document.edit(TextEdit.between(document.text, platformSource(5)));
+    edit(platformSource(4));
+    edit(platformSource(5));
     assert.equal(room.sent.length, 1);
     context.mock.timers.runAll();
     assert.equal(room.sent.length, 2);
 
-    document.edit(TextEdit.between(document.text, platformSource(6)));
-    scripts.dispose();
+    edit(platformSource(6));
+    assets.dispose();
     context.mock.timers.runAll();
     assert.equal(room.sent.length, 2);
   });
 
-  test("compiles the module once asked, and again after each edit", async(context) => {
-    context.mock.timers.enable({ apis: ["setTimeout"] });
-    const { document, scripts, nextLoad } = createScripts();
-    const script = scripts.resolve(kReference);
+  test("asks nothing for a script disposed before it was ready", async(context) => {
+    const { assets, room } = sceneAssets(context, kScripts);
+    const script = assets.resolve(kReference);
 
-    assert.strictEqual(compiledPlatform(script), undefined);
+    assets.dispose();
     script.compile();
-    await nextLoad();
-    const platform = compiledPlatform(script);
-    assert.ok(platform?.prototype instanceof Behavior);
-    assert.strictEqual(isEditorPreview(platform), true);
+    await Promise.resolve();
 
-    document.edit(TextEdit.between(document.text, platformSource(4)));
-    context.mock.timers.runAll();
-    await nextLoad();
-    assert.notStrictEqual(compiledPlatform(script), platform);
-    scripts.dispose();
+    assert.deepEqual([room.sent, script.module], [[], null]);
   });
 
-  test("releases every script lease it opened", () => {
-    const { scripts, released } = createScripts();
-    scripts.resolve(kReference);
+  test("compiles the module once asked, and again after each edit", async(context) => {
+    const { assets, edit, nextLoad } = sceneAssets(context, kScripts);
+    const script = assets.resolve(kReference);
 
-    scripts.dispose();
+    assert.strictEqual(script.module ?? null, null);
+    script.compile();
+    await nextLoad();
+    const platform = script.module?.MovingPlatform as typeof Behavior;
+    assert.ok(platform.prototype instanceof Behavior);
+    assert.strictEqual(isEditorPreview(platform), true);
 
-    assert.equal(released(), 1);
+    edit(platformSource(4));
+    context.mock.timers.runAll();
+    await nextLoad();
+    assert.notStrictEqual(script.module?.MovingPlatform, platform);
   });
 });

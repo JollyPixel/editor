@@ -6,30 +6,16 @@ import assert from "node:assert/strict";
 import { changedSpan } from "#src/text/changedSpan.ts";
 
 describe("changedSpan", () => {
-  test("spans only what differs between the shared prefix and suffix", () => {
-    assert.deepEqual(changedSpan("let a = 1;", "let b = 1;"), {
-      start: 4,
-      beforeEnd: 5,
-      afterEnd: 5
-    });
-    assert.deepEqual(changedSpan("same", "same"), {
-      start: 4,
-      beforeEnd: 4,
-      afterEnd: 4
-    });
-  });
-
-  test("never lets the suffix overlap the prefix when a repeated item is inserted or removed", () => {
-    assert.deepEqual(changedSpan("aa", "aaa"), {
-      start: 2,
-      beforeEnd: 2,
-      afterEnd: 3
-    });
-    assert.deepEqual(changedSpan("aaa", "aa"), {
-      start: 2,
-      beforeEnd: 3,
-      afterEnd: 2
-    });
+  test("spans only what differs, the shared suffix never overlapping the shared prefix", () => {
+    const cases = [
+      ["let a = 1;", "let b = 1;", [4, 5, 5]],
+      ["same", "same", [4, 4, 4]],
+      ["aa", "aaa", [2, 2, 3]],
+      ["aaa", "aa", [2, 3, 2]]
+    ] as const;
+    for (const [before, after, [start, beforeEnd, afterEnd]] of cases) {
+      assert.deepEqual(changedSpan(before, after), { start, beforeEnd, afterEnd }, `${before} > ${after}`);
+    }
   });
 
   test("compares items of different types through the given predicate", () => {

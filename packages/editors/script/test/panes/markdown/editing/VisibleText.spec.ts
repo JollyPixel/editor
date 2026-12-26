@@ -39,15 +39,22 @@ describe("VisibleText", () => {
     }
   });
 
-  test("places the caret in an empty line", () => {
-    const root = article("<p>a</p><p><br></p><p>b</p>");
-    const empty = root.children[1];
+  test("places the caret in an empty line, and after a line break", () => {
+    const root = article("<p>a</p><p><br></p><p>b<br>c</p>");
+    const [, empty, broken] = root.children;
     const visible = new VisibleText(root);
 
-    assert.equal(visible.text, "\na\n\nb");
-    assert.deepEqual(visible.pointAt(3), {
-      node: empty,
-      offset: 0
-    });
+    assert.equal(visible.text, "\na\n\nb\nc");
+    assert.deepEqual(visible.pointAt(3), { node: empty, offset: 0 });
+    assert.equal(visible.locate({ node: broken, offset: 2 }), 6);
+    assert.equal(visible.locate({ node: root, offset: 3 }), visible.text.length);
+  });
+
+  test("reads nothing of a field or an opaque element, nor of a node outside", () => {
+    const visible = new VisibleText(article("<input><div contenteditable=\"false\">x</div>"));
+
+    assert.equal(visible.text, "\n");
+    assert.equal(visible.locate({ node: document.createElement("p"), offset: 0 }), null);
+    assert.deepEqual(new VisibleText(article("")).pointAt(2).offset, 0);
   });
 });

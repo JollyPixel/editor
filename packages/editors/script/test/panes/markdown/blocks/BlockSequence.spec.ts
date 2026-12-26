@@ -48,7 +48,7 @@ function rewrite(
   );
 }
 
-describe("BlockSequence.rewrite", () => {
+describe("BlockSequence", () => {
   const one = text("One");
   const two = text("Two");
   const three = text("Three");
@@ -74,14 +74,17 @@ describe("BlockSequence.rewrite", () => {
   });
 
   test("separates a new block by a blank line, and keeps the end of the file", () => {
+    const added = text("New");
+
     assert.equal(
-      rewrite(sequence, [one, two, text("New"), three]).markdown,
+      rewrite(sequence, [one, two, added, three]).markdown,
       "One\n\n\n<!-- kept -->\n\nTwo\n\nNew\n\nThree\n"
     );
     assert.equal(
-      rewrite(sequence, [one, two, three, text("New")]).markdown,
-      "One\n\n\n<!-- kept -->\n\nTwo\n\nThree\n\nNew\n"
+      rewrite(sequence, [one, added, two, three]).markdown,
+      "One\n\nNew\n\n<!-- kept -->\n\nTwo\n\nThree\n"
     );
+    assert.equal(rewrite(sequence, [one, two, three, added]).markdown, `${sequence.markdown}\nNew\n`);
   });
 
   test("closes the gap a removed block leaves, without losing a comment", () => {
@@ -103,29 +106,21 @@ describe("BlockSequence.rewrite", () => {
   });
 
   test("moves a block to its new place", () => {
-    assert.equal(
-      rewrite(new BlockSequence([one, space("\n\n"), two]), [two, one]).markdown,
-      "Two\n\nOne"
-    );
+    const pair = new BlockSequence([one, space("\n\n"), two]);
+
+    assert.equal(rewrite(pair, [two, one]).markdown, "Two\n\nOne");
   });
-});
 
-describe("BlockSequence.surviving", () => {
   test("places the blocks an edit leaves alone where they end up", () => {
-    const one = text("One");
-    const two = text("Two");
-    const three = text("Three");
-    const sequence = new BlockSequence([one, space("\n\n"), two, space("\n\n"), three]);
+    const lines = new BlockSequence([one, space("\n\n"), two, space("\n\n"), three]);
+    function surviving(
+      markdown: string
+    ): unknown[] {
+      return lines.surviving(MarkdownEdit.between(lines.markdown, markdown))
+        .map(({ at, block }) => [at, block.raw]);
+    }
 
-    assert.deepEqual(
-      sequence.surviving(MarkdownEdit.between(sequence.markdown, "One\n\nTwo more\n\nThree"))
-        .map(({ at, block }) => [at, block.raw]),
-      [[0, "One"], [5, "Two"], [15, "Three"]]
-    );
-    assert.deepEqual(
-      sequence.surviving(MarkdownEdit.between(sequence.markdown, "One\n\nTo\n\nThree"))
-        .map(({ at, block }) => [at, block.raw]),
-      [[0, "One"], [9, "Three"]]
-    );
+    assert.deepEqual(surviving("One\n\nTwo more\n\nThree"), [[0, "One"], [5, "Two"], [15, "Three"]]);
+    assert.deepEqual(surviving("One\n\nTo\n\nThree"), [[0, "One"], [9, "Three"]]);
   });
 });

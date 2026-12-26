@@ -6,17 +6,27 @@ import assert from "node:assert/strict";
 import { TextFormat } from "@jolly-pixel/asset.script/client";
 
 // Import Internal Dependencies
+import { revealedPosition } from "#src/text/revealKey.ts";
 import { TextLines } from "#src/text/TextLines.ts";
+
+// CONSTANTS
+const kText = "let a;\n\tx = 1;";
+const kSecondLine = "let a;\n".length;
 
 describe("TextLines", () => {
   test("offsetAt finds the character drawn at a visual column, a tab covering its whole stop", () => {
-    const lines = new TextLines("let a;\n\tx = 1;");
-    const secondLine = "let a;\n".length;
-
-    assert.equal(lines.offsetAt(0, 4), 4);
-    assert.equal(lines.offsetAt(1, 0), secondLine);
-    assert.equal(lines.offsetAt(1, 1), secondLine);
-    assert.equal(lines.offsetAt(1, 2), secondLine + 1);
+    const lines = new TextLines(kText);
+    const cases = [
+      [0, 4, 4],
+      [1, 0, kSecondLine],
+      [1, 1, kSecondLine],
+      [1, 2, kSecondLine + 1],
+      [0, 6, null],
+      [2, 0, null]
+    ] as const;
+    for (const [line, column, offset] of cases) {
+      assert.equal(lines.offsetAt(line, column), offset, `${line}:${column}`);
+    }
   });
 
   test("a tab reaches the next stop of the document's tab width", () => {
@@ -26,20 +36,25 @@ describe("TextLines", () => {
     assert.equal(lines.visualColumn({ line: 1, column: 3 }), 4);
   });
 
-  test("offsetAt is null past the end of a line or below the last line", () => {
-    const lines = new TextLines("let a;\n\tx = 1;");
-
-    assert.equal(lines.offsetAt(0, 6), null);
-    assert.equal(lines.offsetAt(2, 0), null);
-  });
-
   test("clampedOffset finds a line and column, clamped inside the text", () => {
-    const lines = new TextLines("let a;\nx = 1;");
-    const secondLine = "let a;\n".length;
+    const lines = new TextLines(kText);
+    const cases = [
+      [1, 2, kSecondLine + 2],
+      [0, 40, "let a;".length],
+      [9, 0, kSecondLine],
+      [-1, -1, 0]
+    ];
+    for (const [line, column, offset] of cases) {
+      assert.equal(lines.clampedOffset({ line, column }), offset, `${line}:${column}`);
+    }
+  });
+});
 
-    assert.equal(lines.clampedOffset({ line: 1, column: 2 }), secondLine + 2);
-    assert.equal(lines.clampedOffset({ line: 0, column: 40 }), "let a;".length);
-    assert.equal(lines.clampedOffset({ line: 9, column: 0 }), secondLine);
-    assert.equal(lines.clampedOffset({ line: -1, column: -1 }), 0);
+describe("revealedPosition", () => {
+  test("reads a one-based line:column key as a zero-based position, and no other key", () => {
+    assert.deepEqual(revealedPosition("12:5"), { line: 11, column: 4 });
+    for (const key of ["hero", "12", "12:5:1"]) {
+      assert.equal(revealedPosition(key), null, key);
+    }
   });
 });

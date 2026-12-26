@@ -19,28 +19,32 @@ function rendered(
   return element;
 }
 
+function element(
+  tag: string,
+  html: string
+): HTMLElement {
+  const created = document.createElement(tag);
+  created.innerHTML = html;
+
+  return created;
+}
+
 describe("MarkdownWriter.canWrite", () => {
   test("refuses a list or quote holding a block it would flatten", () => {
-    for (const markdown of [
-      "- one\n\n  ```ts\n  const a = 1;\n  ```\n- two",
-      "- one\n  - nested\n\n    ```\n    code\n    ```",
-      "- | a |\n  | - |\n  | b |",
-      "- > quoted",
-      "- # Title",
-      "> ```ts\n> const a = 1;\n> ```",
-      "> one\n>\n> ---"
-    ]) {
-      assert.equal(MarkdownWriter.canWrite(rendered(markdown)), false, markdown);
-    }
-  });
-
-  test("accepts text, nested lists and quoted headings", () => {
-    for (const markdown of [
-      "Hello `code`.",
-      "- one\n  - `nested`\n- two",
-      "> # Title\n>\n> Quoted\n>\n> - item"
-    ]) {
-      assert.equal(MarkdownWriter.canWrite(rendered(markdown)), true, markdown);
+    const cases = [
+      ["- one\n\n  ```ts\n  const a = 1;\n  ```\n- two", false],
+      ["- one\n  - nested\n\n    ```\n    code\n    ```", false],
+      ["- | a |\n  | - |\n  | b |", false],
+      ["- > quoted", false],
+      ["- # Title", false],
+      ["> ```ts\n> const a = 1;\n> ```", false],
+      ["> one\n>\n> ---", false],
+      ["Hello `code`.", true],
+      ["- one\n  - `nested`\n- two", true],
+      ["> # Title\n>\n> Quoted\n>\n> - item", true]
+    ] as const;
+    for (const [markdown, writable] of cases) {
+      assert.equal(MarkdownWriter.canWrite(rendered(markdown)), writable, markdown);
     }
   });
 });
@@ -52,6 +56,7 @@ describe("MarkdownWriter.block", () => {
       "A [link](https://jollypixel.dev \"Home\") and `code`.",
       "Line one\\\nline two",
       "Soft\nbreak",
+      "[bracket](<a(b.md>) and ![](a.png \"say \\\"hi\\\"\")",
       "Escaped \\* star, \\[brackets\\] and snake_case.",
       "~~gone~~ and ![logo](images/logo.png)",
       "Code with a ``tick ` inside``.",
@@ -59,6 +64,8 @@ describe("MarkdownWriter.block", () => {
       "### Small *title*",
       "- one\n- two\n  - nested\n- three",
       "1. first\n2. second",
+      "3. third\n4. fourth",
+      "- loose\n\n- items\n\n  of two",
       "- [ ] todo\n- [x] done",
       "> Quoted\n>\n> Second paragraph"
     ]) {
@@ -74,59 +81,49 @@ describe("MarkdownWriter.block", () => {
   });
 
   test("writes elements a contenteditable inserts", () => {
-    const paragraph = document.createElement("p");
-    paragraph.innerHTML = "<b>bold</b> <i>it</i><br><div>next</div><span>plain</span> end";
-
-    assert.equal(MarkdownWriter.block(paragraph), "**bold** *it*\\\n\\\nnextplain end");
-  });
-
-  test("moves the spaces around a mark outside of it", () => {
-    const paragraph = document.createElement("p");
-    paragraph.innerHTML = "a<b> bold </b>b";
-
-    assert.equal(MarkdownWriter.block(paragraph), "a **bold** b");
-  });
-
-  test("writes neighbouring marks as one and keeps the inline HTML it knows", () => {
-    const paragraph = document.createElement("p");
-    paragraph.innerHTML = "<strong>one</strong><b> two</b> press <kbd>F5</kbd><br>";
-
-    assert.equal(MarkdownWriter.block(paragraph), "**one two** press <kbd>F5</kbd>");
-  });
-
-  test("drops a heading's line breaks", () => {
-    const heading = document.createElement("h2");
-    heading.innerHTML = "one<br>two";
-
-    assert.equal(MarkdownWriter.block(heading), "## one two");
+    const cases = [
+      [
+        "p",
+        "<b>bold</b> <i>it</i><br><div>next</div><span>plain</span> end",
+        "**bold** *it*\\\n\\\nnextplain end"
+      ],
+      ["p", "a<b> bold </b>b", "a **bold** b"],
+      ["p", "<strong>one</strong><b> two</b> press <kbd>F5</kbd><br>", "**one two** press <kbd>F5</kbd>"],
+      ["p", "a<b></b><code></code><!-- c --><a>b</a>&nbsp;c", "ab c"],
+      ["h2", "one<br>two", "## one two"],
+      ["blockquote", "loose<p>line</p><p></p>", "> loose\n>\n> line"]
+    ];
+    for (const [tag, html, markdown] of cases) {
+      assert.equal(MarkdownWriter.block(element(tag, html)), markdown, html);
+    }
   });
 });
 
 describe("MarkdownWriter.text", () => {
   test("typed text reads back as it was typed", () => {
     for (const typed of ["C #", "## #", "C#", "AT&amp;T", "&lt;b&gt; &#35; &#x23;", "Q&A; R&D", "a & b"]) {
-      const heading = document.createElement("h1");
-      heading.textContent = typed;
-      const paragraph = document.createElement("p");
-      paragraph.textContent = typed;
+      for (const tag of ["h1", "p"]) {
+        const block = document.createElement(tag);
+        block.textContent = typed;
 
-      for (const element of [heading, paragraph]) {
-        assert.equal(rendered(MarkdownWriter.block(element)).textContent?.trim(), typed);
+        assert.equal(rendered(MarkdownWriter.block(block)).textContent?.trim(), typed, tag);
       }
     }
   });
 
-  test("escapes what would read as Markdown", () => {
-    assert.equal(MarkdownWriter.text("2 * 3 = `6` <b>"), "2 \\* 3 = \\`6\\` \\<b>");
-    assert.equal(MarkdownWriter.text("# not a heading"), "\\# not a heading");
-    assert.equal(MarkdownWriter.text("- not a list\n> nor a quote"), "\\- not a list\n\\> nor a quote");
-    assert.equal(MarkdownWriter.text("1. not numbered"), "1\\. not numbered");
-    assert.equal(MarkdownWriter.text("_emphasis_ but snake_case"), "\\_emphasis\\_ but snake_case");
-    assert.equal(MarkdownWriter.text("---"), "\\---");
-    assert.equal(MarkdownWriter.text("~~strike~~"), "\\~\\~strike\\~\\~");
-  });
-
-  test("leaves plain text alone", () => {
-    assert.equal(MarkdownWriter.text("Version 1.2 - 3 #tags > 2"), "Version 1.2 - 3 #tags > 2");
+  test("escapes only what would read as Markdown", () => {
+    const cases = [
+      ["2 * 3 = `6` <b>", "2 \\* 3 = \\`6\\` \\<b>"],
+      ["# not a heading", "\\# not a heading"],
+      ["- not a list\n> nor a quote", "\\- not a list\n\\> nor a quote"],
+      ["1. not numbered", "1\\. not numbered"],
+      ["_emphasis_ but snake_case", "\\_emphasis\\_ but snake_case"],
+      ["---", "\\---"],
+      ["~~strike~~", "\\~\\~strike\\~\\~"],
+      ["Version 1.2 - 3 #tags > 2", "Version 1.2 - 3 #tags > 2"]
+    ];
+    for (const [text, markdown] of cases) {
+      assert.equal(MarkdownWriter.text(text), markdown);
+    }
   });
 });

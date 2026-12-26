@@ -4,6 +4,7 @@ import {
   caretAt,
   edited,
   expect,
+  harness,
   mountEditable,
   paste,
   remoteEdit,
@@ -88,23 +89,12 @@ test("typed markers start a heading, a list, a quote and a code block", async({ 
   await mountEditable(page, "");
   await page.locator("jolly-markdown#visual article").click();
 
-  await page.keyboard.type("## Title");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("- one");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("two");
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("1. first");
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("> said");
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("```ts");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("const a = 1;");
-  await page.keyboard.press("Enter");
+  for (const line of [
+    "## Title", "- one", "two", "", "1. first", "", "> said", "", "```ts", "const a = 1;"
+  ]) {
+    await page.keyboard.type(line);
+    await page.keyboard.press("Enter");
+  }
   await page.keyboard.type("- a;");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.type("A # stays - as typed.");
@@ -155,36 +145,18 @@ test("another peer's edit keeps the caret, in its block or in another", async({ 
   await expect.poll(() => edited(page)).toContain("paragraph. ABC\n\nNew\n\n```ts");
 });
 
-test("pasted text comes in without its formatting", async({ page }) => {
+test("pasted lines come in as one edit, without their formatting", async({ page }) => {
   const view = await mountEditable(page, "Start.\n\n```\ncode\n```");
 
   await caretAt(page, view.locator("p", { hasText: "Start." }), "End");
-  await paste(view, " one\r\n\r\ntwo");
-  await expect.poll(() => edited(page)).toBe("Start. one\n\ntwo\n\n```\ncode\n```");
+  await paste(view, " one\r\n\r\ntwo\nthree");
+  expect(await edited(page)).toBe("Start. one\n\ntwo\n\nthree\n\n```\ncode\n```");
+  expect((await harness(page)).edits).toBe(1);
 
   await caretAt(page, view.locator("pre code"), "End");
   await paste(view, "\na\n  b");
-  await expect.poll(() => edited(page)).toBe("Start. one\n\ntwo\n\n```\ncode\na\n  b\n```");
-});
-
-test("pasting several lines is one edit", async({ page }) => {
-  const view = await mountEditable(page, "Start.\n\nEnd.");
-
-  await caretAt(page, view.locator("p", { hasText: "Start." }), "End");
-  const edits = await view.evaluate((element) => {
-    let count = 0;
-    element.addEventListener("markdown-edit", () => count++);
-    const clipboardData = new DataTransfer();
-    clipboardData.setData("text/plain", " one\ntwo\nthree");
-    element.shadowRoot?.querySelector("article")?.dispatchEvent(
-      new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true })
-    );
-
-    return count;
-  });
-
-  expect(edits).toBe(1);
-  expect(await edited(page)).toBe("Start. one\n\ntwo\n\nthree\n\nEnd.");
+  expect(await edited(page)).toBe("Start. one\n\ntwo\n\nthree\n\n```\ncode\na\n  b\n```");
+  expect((await harness(page)).edits).toBe(2);
 });
 
 test("Ctrl+Z and Ctrl+Y ask the document for its history", async({ page }) => {
@@ -195,9 +167,5 @@ test("Ctrl+Z and Ctrl+Y ask the document for its history", async({ page }) => {
   await page.keyboard.press("Control+y");
   await page.keyboard.press("Control+Shift+z");
 
-  expect(await page.evaluate(() => (window as unknown as { steps: string[]; }).steps)).toEqual([
-    "undo",
-    "redo",
-    "redo"
-  ]);
+  expect((await harness(page)).steps).toEqual(["undo", "redo", "redo"]);
 });

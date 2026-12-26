@@ -20,34 +20,27 @@ function codeBlock(
 }
 
 describe("CodeBlock", () => {
-  test("writes an edited block in its own fence", () => {
+  test("writes an edited block in its own fence, wide enough for the code", () => {
     const fence = "~~~~ts title\nconst a = 1;\n~~~~";
     const block = codeBlock(fence, "const a = 1;\n");
 
     assert.equal(block.markdown(fence), fence);
     assert.equal(block.markdown(), "```ts title\nconst a = 1;\n```");
-  });
-
-  test("widens a fence around code that holds one", () => {
     assert.equal(
       codeBlock("", "```\ninner\n```\n").markdown(),
       "````\n```\ninner\n```\n````"
     );
   });
 
-  test("reads the info of its fence, and none from indented code", () => {
-    assert.equal(codeBlock("~~~ts title\na\n~~~", "a\n").info, "ts title");
-    assert.equal(codeBlock("    a", "a\n").info, "");
-  });
-
   test("its language field renames the language and keeps the rest of the info", () => {
-    const block = codeBlock("```ts title\na\n```", "a\n");
+    assert.equal(codeBlock("    a", "a\n").info, "");
+    const block = codeBlock("~~~ts title\na\n~~~", "a\n");
     const field = block.element.querySelector("input");
     assert.ok(field !== null);
+    assert.deepEqual([block.info, field.value], ["ts title", "ts"]);
 
-    field.value = "js";
+    field.value = "j s`";
     field.dispatchEvent(new Event("input", { bubbles: true }));
-
     assert.equal(block.markdown(), "```js title\na\n```");
   });
 

@@ -10,29 +10,26 @@ import {
 
 describe("typed markers", () => {
   test("name the block their text starts", () => {
-    assert.deepEqual(
-      ["#", "##", "###", ">", "-", "*", "+", "1.", "1)"].map(typedBlockType),
-      [
-        "heading-1",
-        "heading-2",
-        "heading-3",
-        "quote",
-        "bullet-list",
-        "bullet-list",
-        "bullet-list",
-        "ordered-list",
-        "ordered-list"
-      ]
-    );
-    assert.equal(typedBlockType("2."), null);
-    assert.equal(typedBlockType("a #"), null);
-    assert.equal(typedBlockType(""), null);
+    const cases = {
+      "heading-1": ["#"],
+      "heading-2": ["##"],
+      "heading-3": ["###"],
+      quote: [">"],
+      "bullet-list": ["-", "*", "+"],
+      "ordered-list": ["1.", "1)"],
+      null: ["2.", "a #", ""]
+    };
+    for (const [type, markers] of Object.entries(cases)) {
+      for (const marker of markers) {
+        assert.equal(String(typedBlockType(marker)), type, marker);
+      }
+    }
   });
 
   test("read the language of a fence", () => {
-    assert.equal(typedFenceLanguage("```ts"), "ts");
-    assert.equal(typedFenceLanguage("```"), "");
-    assert.equal(typedFenceLanguage("```ts title"), null);
-    assert.equal(typedFenceLanguage("``"), null);
+    assert.deepEqual(
+      ["```ts", "```", "```ts title", "``"].map(typedFenceLanguage),
+      ["ts", "", null, null]
+    );
   });
 });

@@ -29,53 +29,47 @@ test("code is edited in place, with its language, and colored again once left", 
   await expect.poll(() => edited(page)).toContain("```js\nconst x = 1;\nreturn *x*;\n```");
 });
 
-test("text typed past the end of a code block joins the code", async({ page }) => {
-  const view = await mountEditable(page, "```ts\na\n```\n\nAfter.");
+for (const [name, source, target, keys, expected] of [
+  [
+    "text typed past the end of a code block joins the code",
+    "```ts\na\n```\n\nAfter.",
+    "pre code",
+    "End ArrowRight b Enter c",
+    "```ts\na\nb\nc\n```\n\nAfter."
+  ],
+  [
+    "a fence typed on the last line leaves a line below it",
+    "",
+    "article",
+    "` ` ` t s Enter ArrowDown B e l o w",
+    "```ts\n```\n\nBelow"
+  ],
+  [
+    "Backspace removes a blank first line of code",
+    "```\n\na\n```\n\nAfter.",
+    "pre code",
+    "Control+Home ArrowDown Home Backspace",
+    "```\na\n```\n\nAfter."
+  ],
+  [
+    "Backspace on an empty line below code goes back into the code",
+    "```ts\na\n```\n\nAfter.",
+    "p:has-text('After.')",
+    "Home Enter ArrowUp Backspace b",
+    "```ts\nab\n```\n\nAfter."
+  ]
+]) {
+  test(name, async({ page }) => {
+    const view = await mountEditable(page, source);
 
-  await caretAt(page, view.locator("pre code"), "End");
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.type("b");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("c");
+    await view.locator(target).click();
+    for (const key of keys.split(" ")) {
+      await page.keyboard.press(key);
+    }
 
-  await expect.poll(() => edited(page)).toBe("```ts\na\nb\nc\n```\n\nAfter.");
-});
-
-test("a fence typed on the last line leaves a line below it", async({ page }) => {
-  const view = await mountEditable(page, "");
-
-  await view.locator("article").click();
-  await page.keyboard.type("```ts");
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.type("Below.");
-
-  await expect.poll(() => edited(page)).toBe("```ts\n```\n\nBelow.");
-});
-
-test("Backspace removes a blank first line of code", async({ page }) => {
-  const view = await mountEditable(page, "```\n\na\n```\n\nAfter.");
-
-  await view.locator("pre code").click();
-  await page.keyboard.press("Control+Home");
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("Home");
-  await page.keyboard.press("Backspace");
-
-  await expect.poll(() => edited(page)).toBe("```\na\n```\n\nAfter.");
-});
-
-test("Backspace on an empty line below code goes back into the code", async({ page }) => {
-  const view = await mountEditable(page, "```ts\na\n```\n\nAfter.");
-
-  await caretAt(page, view.locator("p", { hasText: "After." }), "Home");
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("ArrowUp");
-  await page.keyboard.press("Backspace");
-  await page.keyboard.type("b");
-
-  await expect.poll(() => edited(page)).toBe("```ts\nab\n```\n\nAfter.");
-});
+    await expect.poll(() => edited(page)).toBe(expected);
+  });
+}
 
 for (const [name, block] of [["code", "```ts\na\n```"], ["a table", kTable]]) {
   test(`deleting a character or a word keeps ${name} and the text beside it apart`, async({ page }) => {

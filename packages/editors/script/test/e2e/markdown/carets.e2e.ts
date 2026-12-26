@@ -6,6 +6,7 @@ import {
   SAMPLE_DOCUMENT,
   caretAt,
   expect,
+  harness,
   mountEditable,
   test
 } from "./fixtures.ts";
@@ -91,14 +92,8 @@ test("a mark stays on its text when the article is edited above it", async({ pag
 
 test("moving the caret and selecting announce the selection in source offsets", async({ page }) => {
   const view = await mountEditable(page, SAMPLE_DOCUMENT);
-  await page.evaluate(() => {
-    const harness = window as unknown as { selected: number[]; };
-    document.querySelector("jolly-markdown")?.addEventListener("markdown-select", ({ anchor, head }) => {
-      harness.selected = [anchor, head];
-    });
-  });
-  function selected(): Promise<number[] | undefined> {
-    return page.evaluate(() => (window as unknown as { selected?: number[]; }).selected);
+  async function selected(): Promise<number[]> {
+    return (await harness(page)).selected;
   }
   const start = SAMPLE_DOCUMENT.indexOf("First");
   const end = SAMPLE_DOCUMENT.indexOf("Second") - 2;
@@ -110,8 +105,6 @@ test("moving the caret and selecting announce the selection in source offsets", 
   await expect.poll(selected).toEqual([end, start]);
 
   await caretAt(page, view.locator("li", { hasText: "two" }), "End");
-  await expect.poll(selected).toEqual([
-    SAMPLE_DOCUMENT.indexOf("two") + 3,
-    SAMPLE_DOCUMENT.indexOf("two") + 3
-  ]);
+  const item = SAMPLE_DOCUMENT.indexOf("two") + 3;
+  await expect.poll(selected).toEqual([item, item]);
 });

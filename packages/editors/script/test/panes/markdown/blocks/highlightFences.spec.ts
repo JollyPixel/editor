@@ -18,16 +18,10 @@ function highlighted(
   return container;
 }
 
-function rendered(
-  markdown: string
-): string {
-  return marked.parse(markdown, { async: false });
-}
-
 describe("highlightFences", () => {
   test("colors a fence and keeps its exact text", () => {
     const text = "// <b>\n\nconst a = 'x';\n";
-    const container = highlighted(rendered(`\`\`\`ts\n${text}\`\`\``));
+    const container = highlighted(marked(`\`\`\`ts\n${text}\`\`\``, { async: false }));
 
     assert.equal(container.querySelector("code")?.textContent, text);
     assert.equal(container.querySelector(".token-comment")?.textContent, "// <b>");
@@ -35,22 +29,19 @@ describe("highlightFences", () => {
   });
 
   test("colors a fence nested in a list", () => {
-    const container = highlighted(rendered("- one\n\n  ```wgsl\n  let a = 1;\n  ```"));
+    const container = highlighted("<li><pre><code class=\"language-wgsl\">let a = 1;</code></pre></li>");
 
     assert.equal(container.querySelector("li .token-keyword")?.textContent, "let");
   });
 
   test("leaves other code as it was rendered", () => {
     for (const html of [
-      rendered("```mermaid\nconst a;\n```"),
-      rendered("```\nconst a;\n```"),
-      rendered("Inline `const a`."),
+      "<pre><code class=\"language-mermaid\">const a;</code></pre>",
+      "<pre><code>const a;</code></pre>",
+      "<p>Inline <code class=\"language-ts\">const a</code>.</p>",
       "<pre><code class=\"language-ts\">const <b>a</b>;</code></pre>"
     ]) {
-      const untouched = document.createElement("div");
-      untouched.innerHTML = html;
-
-      assert.equal(highlighted(html).innerHTML, untouched.innerHTML);
+      assert.equal(highlighted(html).innerHTML, html);
     }
   });
 });

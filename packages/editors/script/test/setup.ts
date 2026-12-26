@@ -5,48 +5,37 @@ import { Window } from "happy-dom";
 const kEmulatedBrowserWindow = new Window({
   url: "http://localhost/"
 });
-const kDomGlobals = new Set([
+const kDomGlobals = [
   "CSSStyleSheet",
+  "CustomEvent",
   "Document",
   "DocumentFragment",
   "DOMParser",
   "Element",
+  "Event",
+  "EventTarget",
+  "InputEvent",
+  "KeyboardEvent",
+  "MouseEvent",
   "MutationObserver",
   "Node",
   "NodeFilter",
+  "PointerEvent",
   "ResizeObserver",
   "ShadowRoot",
   "Text",
-  "TreeWalker"
-]);
-const kDomConstructors = Object.fromEntries(
-  Object.keys(kEmulatedBrowserWindow)
-    .filter((key) => kDomGlobals.has(key) || /^HTML\w*Element$/.test(key))
-    .map((key) => [
-      key,
-      Reflect.get(kEmulatedBrowserWindow, key)
-    ])
-);
+  "TreeWalker",
+  "customElements",
+  "document",
+  ...Object.keys(kEmulatedBrowserWindow).filter((key) => /^HTML\w*Element$/.test(key))
+];
+const kDomFunctions = ["getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame"] as const;
 
 Object.assign(globalThis, {
-  ...kDomConstructors,
   window: kEmulatedBrowserWindow,
-  document: kEmulatedBrowserWindow.document,
-  customElements: kEmulatedBrowserWindow.customElements,
-  Event: kEmulatedBrowserWindow.Event,
-  CustomEvent: kEmulatedBrowserWindow.CustomEvent,
-  EventTarget: kEmulatedBrowserWindow.EventTarget,
-  InputEvent: kEmulatedBrowserWindow.InputEvent,
-  KeyboardEvent: kEmulatedBrowserWindow.KeyboardEvent,
-  PointerEvent: kEmulatedBrowserWindow.PointerEvent,
-  MouseEvent: kEmulatedBrowserWindow.MouseEvent,
-  getComputedStyle: kEmulatedBrowserWindow.getComputedStyle.bind(
-    kEmulatedBrowserWindow
-  ),
-  requestAnimationFrame: kEmulatedBrowserWindow.requestAnimationFrame.bind(
-    kEmulatedBrowserWindow
-  ),
-  cancelAnimationFrame: kEmulatedBrowserWindow.cancelAnimationFrame.bind(
-    kEmulatedBrowserWindow
-  )
+  ...Object.fromEntries(kDomGlobals.map((key) => [key, Reflect.get(kEmulatedBrowserWindow, key)])),
+  ...Object.fromEntries(kDomFunctions.map((key) => [
+    key,
+    kEmulatedBrowserWindow[key].bind(kEmulatedBrowserWindow)
+  ]))
 });

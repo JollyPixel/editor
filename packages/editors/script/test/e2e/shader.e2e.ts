@@ -1,7 +1,9 @@
 // Import Third-party Dependencies
 import { expect } from "@playwright/test";
-import { e2eFolder, editorFixture } from "@jolly-pixel/e2e/editor";
 import { SHADER_KIND } from "@jolly-pixel/asset.script";
+
+// Import Internal Dependencies
+import { assetEditor } from "./fixtures.ts";
 
 // CONSTANTS
 const kShader = `
@@ -12,17 +14,7 @@ export default function material() {
 }
 `;
 
-const test = editorFixture({
-  async create(catalog) {
-    const id = await catalog.create(
-      `${e2eFolder()}/Green.tsl.ts`,
-      new TextEncoder().encode(kShader),
-      { kind: SHADER_KIND }
-    );
-
-    return { id };
-  }
-});
+const test = assetEditor("Green.tsl.ts", kShader, SHADER_KIND);
 
 test("the shader preview frames the mesh on first load", async({ page }) => {
   const canvas = page.locator("#shader-preview canvas");

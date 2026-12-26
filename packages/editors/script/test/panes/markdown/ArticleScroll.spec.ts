@@ -1,9 +1,6 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
-import {
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 
 // Import Internal Dependencies
 import {
@@ -31,69 +28,31 @@ function stacked(
 
 describe("ArticleScroll", () => {
   test("reads the block under the reading line and how far into it the line is", () => {
-    const scroll = ArticleScroll.reading(stacked(150, [100, 200, 100]));
-
-    assert.deepEqual(scroll.toJSON(), {
-      block: 1,
-      offset: 0.25
-    });
+    const cases: [string, BlockBox[], number, number][] = [
+      ["inside a block", stacked(150, [100, 200, 100]), 1, 0.25],
+      ["above the first block", stacked(0, [100, 100], 20), 0, -0.2],
+      ["below the last block", stacked(500, [100, 200]), 1, 1],
+      ["without blocks", [], 0, 0],
+      ["past a block without height", [{ top: 5, height: 0 }, { top: 5, height: 100 }], 1, -0.05]
+    ];
+    for (const [name, boxes, block, offset] of cases) {
+      assert.deepEqual(ArticleScroll.reading(boxes).toJSON(), { block, offset }, name);
+    }
   });
 
-  test("reads a line above the first block as a negative offset into it", () => {
-    const scroll = ArticleScroll.reading(stacked(0, [100, 100], 20));
-
-    assert.deepEqual(scroll.toJSON(), {
-      block: 0,
-      offset: -0.2
-    });
-  });
-
-  test("reads the end of the last block once every block is above the line", () => {
-    const scroll = ArticleScroll.reading(stacked(500, [100, 200]));
-
-    assert.deepEqual(scroll.toJSON(), {
-      block: 1,
-      offset: 1
-    });
-  });
-
-  test("reads the top of an article without blocks", () => {
-    assert.deepEqual(ArticleScroll.reading([]).toJSON(), {
-      block: 0,
-      offset: 0
-    });
-  });
-
-  test("skips blocks without height", () => {
-    const scroll = ArticleScroll.reading([
-      { top: 0, height: 0 },
-      { top: -50, height: 100 }
-    ]);
-
-    assert.deepEqual(scroll.toJSON(), {
-      block: 1,
-      offset: 0.5
-    });
-  });
-
-  for (const scrolled of [0, 150, 290]) {
-    test(`is already reached where it was read, scrolled by ${scrolled}`, () => {
+  test("is already reached where it was read", () => {
+    for (const scrolled of [0, 150, 290]) {
       const boxes = stacked(scrolled, [100, 200, 100], 20);
 
-      assert.ok(Math.abs(ArticleScroll.reading(boxes).distance(boxes)) < 0.5);
-    });
-  }
+      assert.ok(Math.abs(ArticleScroll.reading(boxes).distance(boxes)) < 0.5, `scrolled by ${scrolled}`);
+    }
+  });
 
-  test("measures the way to the same reading in an article laid out narrower", () => {
+  test("measures the way to its block in another layout, or to the last one", () => {
     const scroll = ArticleScroll.reading(stacked(150, [100, 200, 100]));
 
     assert.equal(scroll.distance(stacked(0, [300, 400, 100])), 400);
-  });
-
-  test("goes to the last block when the article holds fewer blocks", () => {
-    const scroll = new ArticleScroll(7, 0.5);
-
-    assert.equal(scroll.distance(stacked(0, [100, 200])), 200);
+    assert.equal(new ArticleScroll(7, 0.5).distance(stacked(0, [100, 200])), 200);
     assert.equal(scroll.distance([]), 0);
   });
 });

@@ -55,58 +55,29 @@ function firstText(
 }
 
 describe("ArticleSource", () => {
-  test("reads the source offset of a point in a paragraph, past inline markup", () => {
+  test("maps a point of the article to its source offset, and back", () => {
     const { article, source } = render();
 
-    assert.equal(
-      source.offsetAt({ node: firstText(article, "p em"), offset: 4 }),
-      kMarkdown.indexOf("paragraph") + 4
-    );
-    assert.equal(
-      source.offsetAt({ node: firstText(article, "h1"), offset: 0 }),
-      kMarkdown.indexOf("Title")
-    );
-  });
-
-  test("reads the source offset of a point in a code block and in a list", () => {
-    const { article, source } = render();
-
-    assert.equal(
-      source.offsetAt({ node: firstText(article, "pre code"), offset: 6 }),
-      kMarkdown.indexOf("const x") + 6
-    );
-    assert.equal(
-      source.offsetAt({ node: firstText(article, "li:last-child"), offset: 3 }),
-      kMarkdown.indexOf("two") + 3
-    );
-  });
-
-  test("finds back the point of a source offset", () => {
-    const { article, source } = render();
-
-    for (const point of [
-      { node: firstText(article, "p em"), offset: 4 },
-      { node: firstText(article, "pre code"), offset: 6 },
-      { node: firstText(article, "li:last-child"), offset: 2 }
-    ]) {
-      const offset = source.offsetAt(point);
-      assert.ok(offset !== null);
-      assert.deepEqual(source.pointAt(offset), point);
+    for (const [selector, offset, expected] of [
+      ["h1", 0, kMarkdown.indexOf("Title")],
+      ["p em", 4, kMarkdown.indexOf("paragraph") + 4],
+      ["pre code", 6, kMarkdown.indexOf("const x") + 6],
+      ["li:last-child", 2, kMarkdown.indexOf("two") + 2]
+    ] as const) {
+      const point = { node: firstText(article, selector), offset };
+      assert.equal(source.offsetAt(point), expected, selector);
+      assert.deepEqual(source.pointAt(expected), point, selector);
     }
   });
 
   test("a point in a block the article cannot write maps to the whole block", () => {
     const { article, source } = render();
-    const island = article.querySelector(".island");
-    assert.ok(island);
 
-    const offset = source.offsetAt({ node: firstText(article, ".island td"), offset: 1 });
-
-    assert.equal(offset, kMarkdown.indexOf("| a |"));
-    assert.deepEqual(source.pointAt(kMarkdown.indexOf("| b |")), {
-      node: article,
-      offset: Array.from(article.childNodes).indexOf(island)
-    });
+    assert.equal(
+      source.offsetAt({ node: firstText(article, ".island td"), offset: 1 }),
+      kMarkdown.indexOf("| a |")
+    );
+    assert.deepEqual(source.pointAt(kMarkdown.indexOf("| b |")), { node: article, offset: 4 });
   });
 
   test("the end of the last paragraph stays in that paragraph, not in the empty line after it", () => {
@@ -118,16 +89,15 @@ describe("ArticleSource", () => {
     });
   });
 
-  test("a point between two blocks is the start of the block after it", () => {
+  test("a point between two blocks is the start of the next, and one outside is nowhere", () => {
     const { article, source } = render();
 
     assert.equal(source.offsetAt({ node: article, offset: 1 }), kMarkdown.indexOf("First"));
     assert.equal(source.offsetAt({ node: article, offset: kBlocks.length }), kMarkdown.length);
+    assert.equal(source.offsetAt({ node: document.createElement("p"), offset: 0 }), null);
   });
 
-  test("a point outside the article has no source offset", () => {
-    const { source } = render();
-
-    assert.equal(source.offsetAt({ node: document.createElement("p"), offset: 0 }), null);
+  test("an article without blocks has no point", () => {
+    assert.equal(new ArticleSource(document.createElement("article"), [], {}).pointAt(0), null);
   });
 });
