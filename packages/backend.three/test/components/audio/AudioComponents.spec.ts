@@ -9,6 +9,7 @@ import type { Actor } from "@jolly-pixel/ecs";
 // Import Internal Dependencies
 import { Sound } from "../../../src/audio/Sound.ts";
 import { AudioListenerDefinition } from "../../../src/components/audio/AudioListenerDefinition.ts";
+import { AudioSourceComponent } from "../../../src/components/audio/AudioSourceComponent.ts";
 import { AudioSourceDefinition } from "../../../src/components/audio/AudioSourceDefinition.ts";
 import { AudioZoneComponent } from "../../../src/components/audio/AudioZoneComponent.ts";
 import { AudioZoneDefinition } from "../../../src/components/audio/AudioZoneDefinition.ts";
@@ -18,6 +19,7 @@ import {
   fakeAudioBuffer,
   installFakeAudioContext
 } from "../../helpers/audio/FakeAudioContext.ts";
+import { countDisposals } from "../../helpers/countDisposals.ts";
 import {
   createTestContext,
   createTestWorld
@@ -43,6 +45,27 @@ describe("Components.AudioSourceDefinition", () => {
         assert.strictEqual(component.instance.volume, 0.25);
       }
     }
+  });
+});
+
+describe("Components.AudioSourceComponent", () => {
+  test("plays flat unless spatial, paused and stopped with its component", () => {
+    installFakeAudioContext();
+    const source = createTestWorld().createActor().addComponentAndGet(AudioSourceComponent, {
+      spatial: false
+    });
+    assert.strictEqual(source.play(), null);
+    source.sound = new Sound(fakeAudioBuffer());
+    const instance = source.play();
+    assert.ok(instance);
+    assert.strictEqual(instance.audio.parent, null);
+
+    source.pause();
+    assert.deepStrictEqual([instance.state, source.playing], ["paused", false]);
+    source.resume();
+    assert.strictEqual(source.playing, true);
+    source.destroy();
+    assert.strictEqual(instance.state, "stopped");
   });
 });
 
@@ -77,6 +100,14 @@ describe("Components.AudioZoneShape", () => {
       assert.ok(Math.abs(distance - expected) < 1e-9, `${shape} ${point}: ${distance}`);
     }
   });
+
+  test("outlines a sphere at its radius on the three axes", () => {
+    const outline = new AudioZoneShape({ shape: "sphere", size: { x: 1, y: 1, z: 1 }, radius: 2 }).outline();
+    outline.computeBoundingBox();
+    const size = outline.boundingBox?.getSize(new THREE.Vector3());
+
+    assert.ok(size && size.distanceTo({ x: 4, y: 4, z: 4 }) < 1e-6);
+  });
 });
 
 describe("Components.AudioZoneComponent", () => {
@@ -102,6 +133,27 @@ describe("Components.AudioZoneComponent", () => {
     assert.deepStrictEqual(crossings, [["entered", player], ["exited", player]]);
     assert.strictEqual(played?.state, "stopped");
     assert.strictEqual(component.instance, null);
+  });
+
+  test("grows around its target once configured, and stays silent without one", () => {
+    installFakeAudioContext();
+    const world = createTestWorld();
+    const player = world.createActor("player");
+    player.transform.local.position = { x: 10, y: 0, z: 0 };
+    const component = world.createActor("zone").addComponentAndGet(AudioZoneComponent, {
+      mode: "trigger",
+      shape: "sphere",
+      target: "nobody",
+      sound: new Sound(fakeAudioBuffer())
+    });
+    component.configure({ radius: 20 }).update();
+    assert.deepStrictEqual([component.inside, component.instance], [false, null]);
+
+    component.configure({ target: "player" }).update();
+    const { instance } = component;
+    assert.strictEqual(component.inside, true);
+    component.destroy();
+    assert.strictEqual(instance?.state, "stopped");
   });
 
   test("fades an ambient sound with the listener distance and stops it past the falloff", () => {
@@ -159,5 +211,9 @@ describe("Components.AudioZoneDefinition", () => {
 
     definition.apply(outline, definition.parse({ color: "#00ff00" }));
     assert.strictEqual(lines.material.color.getHexString(), "00ff00");
+    const disposals = [countDisposals(lines.geometry), countDisposals(lines.material)];
+    outline.destroy();
+    assert.strictEqual(lines.parent, null);
+    assert.deepStrictEqual(disposals.map((count) => count()), [1, 1]);
   });
 });

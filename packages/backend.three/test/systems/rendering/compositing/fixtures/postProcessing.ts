@@ -6,10 +6,11 @@ import { Systems } from "@jolly-pixel/ecs";
 // Import Internal Dependencies
 import { CameraCompositor } from "../../../../../src/rendering/compositing/CameraCompositor.ts";
 import type { ThreeRenderComponent } from "../../../../../src/rendering/ThreeRenderComponent.ts";
-
-// CONSTANTS
-const kSize = 32;
-const kFrames = 3;
+import {
+  CANVAS_SIZE,
+  createProbeRenderer,
+  renderFrames
+} from "./renderFrames.ts";
 
 export interface ProbeOptions {
   forceWebGL: boolean;
@@ -28,24 +29,10 @@ export interface ProbeResult {
   topRight: number[];
 }
 
-function pixelAt(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y = kSize / 2
-): number[] {
-  return Array.from(context.getImageData(x, y, 1, 1).data);
-}
-
 export async function probe(
   options: ProbeOptions
 ): Promise<ProbeResult> {
-  const renderer = new THREE.WebGPURenderer({
-    forceWebGL: options.forceWebGL,
-    antialias: false
-  });
-  renderer.setSize(kSize, kSize);
-  await renderer.init();
-  renderer.autoClear = false;
+  const renderer = await createProbeRenderer(options.forceWebGL);
   renderer.toneMapping = THREE.NeutralToneMapping;
 
   const scene = new THREE.Scene();
@@ -93,49 +80,24 @@ export async function probe(
       prepareRender: () => void 0
     });
   }
-  const sample = document.createElement("canvas");
-  sample.width = kSize;
-  sample.height = kSize;
-  const context = sample.getContext("2d", { willReadFrequently: true });
-  if (context === null) {
-    throw new Error("The sample canvas has no 2D context.");
-  }
-
   try {
-    const rendered = Promise.withResolvers<void>();
-    let remaining = kFrames;
-    void renderer.setAnimationLoop(() => {
-      try {
-        compositor.render(
-          scene,
-          new Systems.CanvasDimensions(kSize, kSize),
-          null,
-          () => {
-            if (options.overlay) {
-              renderer.setViewport(kSize / 2, 0, kSize / 2, kSize);
-              renderer.render(overlay, camera);
-              renderer.setViewport(0, 0, kSize, kSize);
-            }
-          }
-        );
-        remaining--;
-        if (remaining === 0) {
-          context.drawImage(renderer.domElement, 0, 0);
-          void renderer.setAnimationLoop(null);
-          rendered.resolve();
+    const pixelAt = await renderFrames(renderer, () => compositor.render(
+      scene,
+      new Systems.CanvasDimensions(CANVAS_SIZE, CANVAS_SIZE),
+      null,
+      () => {
+        if (options.overlay) {
+          renderer.setViewport(CANVAS_SIZE / 2, 0, CANVAS_SIZE / 2, CANVAS_SIZE);
+          renderer.render(overlay, camera);
+          renderer.setViewport(0, 0, CANVAS_SIZE, CANVAS_SIZE);
         }
       }
-      catch (error) {
-        void renderer.setAnimationLoop(null);
-        rendered.reject(error);
-      }
-    });
-    await rendered.promise;
+    ));
 
     return {
-      left: pixelAt(context, kSize / 4),
-      right: pixelAt(context, kSize * 3 / 4, kSize * 5 / 8),
-      topRight: pixelAt(context, kSize * 3 / 4, kSize / 4)
+      left: pixelAt(CANVAS_SIZE / 4, CANVAS_SIZE / 2),
+      right: pixelAt(CANVAS_SIZE * 3 / 4, CANVAS_SIZE * 5 / 8),
+      topRight: pixelAt(CANVAS_SIZE * 3 / 4, CANVAS_SIZE / 4)
     };
   }
   finally {

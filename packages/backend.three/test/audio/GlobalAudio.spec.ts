@@ -79,6 +79,8 @@ describe("Audio.GlobalAudio", () => {
 
     audio.mixer.category("sfx").muted = true;
     assert.deepStrictEqual(gains(), [0, 0.8]);
+    audio.muted = true;
+    assert.deepStrictEqual(gains(), [0, 0]);
     audio.stopAll({ category: "music" });
     assert.deepStrictEqual([effect.state, music.state], ["playing", "stopped"]);
   });
@@ -143,6 +145,49 @@ describe("Audio.GlobalAudio", () => {
 
     await audio.resume();
     assert.ok(audio.play(oneShot));
+  });
+
+  test("should resume the audio context on the first gesture of the page", (t) => {
+    const page = document.createElement("div");
+    for (const name of ["addEventListener", "removeEventListener"] as const) {
+      const original = Object.getOwnPropertyDescriptor(globalThis, name);
+      Object.defineProperty(globalThis, name, {
+        configurable: true,
+        value: page[name].bind(page)
+      });
+      t.after(() => {
+        if (original === undefined) {
+          Reflect.deleteProperty(globalThis, name);
+        }
+        else {
+          Object.defineProperty(globalThis, name, original);
+        }
+      });
+    }
+    context.state = "suspended";
+    const resume = t.mock.method(context, "resume");
+    assert.strictEqual(audio.unlocked, false);
+    page.dispatchEvent(new window.Event("pointerdown"));
+    page.dispatchEvent(new window.Event("keydown"));
+
+    assert.strictEqual(audio.unlocked, true);
+    assert.strictEqual(resume.mock.callCount(), 1);
+  });
+
+  test("should pause, resume and bound the pitch of a sound until it stopped", () => {
+    const instance = play();
+    instance.pitch = -1;
+    assert.strictEqual(instance.pitch, 0.01);
+    instance.pause();
+    assert.strictEqual(instance.state, "paused");
+    instance.resume();
+    assert.strictEqual(instance.state, "playing");
+
+    instance.pause();
+    instance.stop({ fade: 2 });
+    instance.fade(1, 1);
+    assert.deepStrictEqual([instance.state, audio.voices.size], ["stopped", 0]);
+    assert.deepStrictEqual(findFader(play()).gain.ramps, []);
   });
 
   test("should fade a sound in", () => {

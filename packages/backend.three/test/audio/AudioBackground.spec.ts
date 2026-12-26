@@ -118,6 +118,12 @@ describe("Audio.AudioBackground", () => {
     assert.strictEqual(background.instance?.sound, sound);
   });
 
+  test("should refuse to load a track without the assets option", async() => {
+    const { background } = setup({ assets: undefined });
+
+    await assert.rejects(background.play([0, 0]), /"track1" needs the assets option/);
+  });
+
   test("should start music asked for before the page allows sound", async() => {
     const { context, background } = setup();
     context.state = "suspended";

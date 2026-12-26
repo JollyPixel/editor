@@ -190,6 +190,28 @@ describe("Components.Renderers.ModelRenderer", () => {
     assert.strictEqual(renderer.needUpdate, false);
   });
 
+  test("should bring back a clip that is fading out, and stop at once without a fade", () => {
+    const renderer = animate({ default: "spin", fadeDuration: 0.2 }, "spin", "walk");
+    const { animation } = renderer;
+    renderer.update(0);
+    animation.play("walk");
+    renderer.update(0.05);
+    animation.play("spin");
+    renderer.update(0.05);
+    renderer.update(0.3);
+    const pose = renderer.group.rotation.y;
+    renderer.update(0.1);
+    assert.strictEqual(animation.currentName, "spin");
+    assert.ok(renderer.group.rotation.y > pose);
+
+    animation.stop();
+    renderer.update(0);
+    assert.deepEqual([animation.state, renderer.needUpdate], ["stopped", false]);
+    animation.pause();
+    animation.resume();
+    assert.strictEqual(animation.state, "stopped");
+  });
+
   test("should bind clips under the names its rewriter gives them", () => {
     const { animation } = animate({
       clipNameRewriter: (name) => name.replace("Armature|", "")

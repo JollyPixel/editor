@@ -93,19 +93,19 @@ describe("GateSettings", () => {
   });
 
   test("refuses a missing public URL, a short secret, half a provider or an unsafe link", () => {
-    for (const [name, value] of [
-      ["JOLLY_GATE_PUBLIC_URL", undefined],
-      ["JOLLY_GATE_PUBLIC_URL", "ftp://studio.example.com"],
-      ["JOLLY_TRUSTED_SIGN_IN_SECRET", "short"],
-      ["JOLLY_GATE_GITHUB_CLIENT_SECRET", "secret"],
-      ["JOLLY_GATE_GOOGLE_CLIENT_ID", "id"],
-      ["JOLLY_GATE_TERMS_URL", "//evil.example/terms.pdf"],
-      ["JOLLY_GATE_PRIVACY_URL", "ftp://example.com/privacy.pdf"]
-    ]) {
-      assert.throws(() => GateSettings.parse({ ...kRequired, [`${name}`]: value }), {
+    for (const [env, message] of [
+      [{ JOLLY_GATE_PUBLIC_URL: undefined }, /JOLLY_GATE_PUBLIC_URL/],
+      [{ JOLLY_GATE_PUBLIC_URL: "ftp://studio.example.com" }, /JOLLY_GATE_PUBLIC_URL/],
+      [{ JOLLY_TRUSTED_SIGN_IN_SECRET: "short" }, /JOLLY_TRUSTED_SIGN_IN_SECRET/],
+      [{ JOLLY_GATE_GITHUB_CLIENT_SECRET: "secret" }, /JOLLY_GATE_GITHUB_CLIENT_SECRET/],
+      [{ JOLLY_GATE_GOOGLE_CLIENT_ID: "id" }, /JOLLY_GATE_GOOGLE_CLIENT_ID/],
+      [{ JOLLY_GATE_TERMS_URL: "//evil.example/terms.pdf" }, /JOLLY_GATE_TERMS_URL/],
+      [{ JOLLY_GATE_PRIVACY_URL: "ftp://example.com/privacy.pdf" }, /JOLLY_GATE_PRIVACY_URL/]
+    ] as const) {
+      assert.throws(() => GateSettings.parse({ ...kRequired, ...env }), {
         name: "TypeError",
-        message: new RegExp(`${name}`)
-      }, `${name}=${value}`);
+        message
+      }, JSON.stringify(env));
     }
   });
 });

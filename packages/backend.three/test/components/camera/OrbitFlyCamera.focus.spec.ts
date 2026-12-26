@@ -39,6 +39,27 @@ describe("OrbitFlyCamera without focus", () => {
 });
 
 describe("OrbitFlyCamera lock focus", () => {
+  test("keeps its facing when it locks on no point", () => {
+    const harness = new CameraHarness({ focusMode: "lock", yaw: 0.7 });
+    const facing = harness.orientation.clone();
+    harness.camera.enterOrbitFocus();
+    harness.advance();
+
+    assert.equal(harness.camera.isOrbiting, true);
+    assert.ok(harness.orientation.angleTo(facing) < 1e-6);
+  });
+
+  test("keeps the world alive while a nudge to the left glides", () => {
+    const harness = CameraHarness.locked();
+    harness.advance(60);
+    assert.equal(harness.keepsAlive, false);
+    harness.press("KeyA", 2);
+    assert.equal(harness.keepsAlive, true);
+    harness.advance(120);
+    assert.equal(harness.keepsAlive, false);
+    assert.deepEqual(harness.pivot.toArray(), [-1, 0, -10]);
+  });
+
   test("faces the first point it is given and holds it until released", () => {
     const harness = CameraHarness.locked({}, { x: 5, y: 0, z: 0 });
     const { camera } = harness;

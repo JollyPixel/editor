@@ -24,6 +24,41 @@ const kTriangleObj = "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
 const kTexturedObj = "v 0 0 0\nv 1 0 0\nv 0 1 0\n" +
   "vt 0 0\nvt 1 0\nvt 0 1\nf 1/1 2/2 3/3\n";
 const kRedTriangleObj = `mtllib paint.mtl\nusemtl red\n${kTriangleObj}`;
+const kPaintedFbx = `; FBX 7.4.0 project file
+FBXHeaderExtension:  {
+	FBXVersion: 7400
+}
+Objects:  {
+	Geometry: 1, "Geometry::triangle", "Mesh" {
+		Vertices: *9 {
+			a: 0,0,0,1,0,0,0,1,0
+		}
+		PolygonVertexIndex: *3 {
+			a: 0,1,-3
+		}
+	}
+	Model: 2, "Model::triangle", "Mesh" {
+		Version: 232
+	}
+	Material: 3, "Material::paint", "" {
+		ShadingModel: "phong"
+	}
+	Video: 4, "Video::paint", "Clip" {
+		RelativeFilename: "paint.png"
+	}
+	Texture: 5, "Texture::paint", "" {
+		FileName: "paint.png"
+		RelativeFilename: "paint.png"
+	}
+}
+Connections:  {
+	C: "OO",2,0
+	C: "OO",1,2
+	C: "OO",3,2
+	C: "OP",5,3, "DiffuseColor"
+	C: "OO",4,5
+}
+`;
 const kMeshoptTriangle = "oAAAATwAAAD//wE8AAAAfn0AAAEMAAAA/wEMAAAAfg" +
   "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==";
 const kTriangle = [0, 0, 0, 1, 0, 0, 0, 1, 0];
@@ -186,6 +221,39 @@ describe("parseModel", () => {
     assert.deepEqual(positions(model), kTriangle);
     assert.equal(model.object.name, "triangle");
     assert.deepEqual(model.animations, []);
+  });
+
+  test("reads an .fbx file, lit and with pixelated textures", async() => {
+    const model = await parseModel(
+      new TextEncoder().encode(kPaintedFbx),
+      "models/triangle.fbx",
+      { resourcePath: "models/", manager: dataFiles({ "models/paint.png": atob(kPixelPng) }) }
+    );
+    const { castShadow, receiveShadow, material } = findMesh(model);
+
+    assert.equal(model.object.name, "triangle");
+    assert.deepEqual(positions(model), kTriangle);
+    assert.deepEqual([castShadow, receiveShadow], [true, true]);
+    assert.equal(material.map?.magFilter, THREE.NearestFilter);
+    assert.deepEqual(model.animations, []);
+  });
+
+  test("merges several mtllib libraries, their textures pixelated", async() => {
+    const { material } = findMesh(await parseModel(
+      new TextEncoder().encode(`mtllib other.mtl\n${kRedTriangleObj}`),
+      "triangle.obj",
+      {
+        resourcePath: "models/",
+        manager: dataFiles({
+          "models/other.mtl": "newmtl blue\nKd 0 0 1\n",
+          "models/paint.mtl": "newmtl red\nKd 1 0 0\nmap_Kd paint.png\n",
+          "models/paint.png": atob(kPixelPng)
+        })
+      }
+    ));
+
+    assert.equal(material.name, "red");
+    assert.equal(material.map?.magFilter, THREE.NearestFilter);
   });
 
   test("colors an .obj file with its mtllib libraries, before its texture", async() => {

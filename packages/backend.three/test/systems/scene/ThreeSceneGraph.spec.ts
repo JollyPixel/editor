@@ -171,6 +171,21 @@ describe("Systems.ThreeSceneGraph", () => {
     assert.strictEqual(socket.parent, null);
   });
 
+  test("unseats a node under the parent its socket has", () => {
+    const { world } = setup();
+    const parent = world.createActor("parent").node;
+    const child = world.createActor("child").node;
+    child.attach(parent);
+    child.seat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 0, 0, 1]);
+    const socket = child.object3D.parent;
+    assert.deepEqual(worldPosition(child.object3D), [5, 0, 0]);
+
+    child.seat(null);
+    assert.strictEqual(child.object3D.parent, parent.object3D);
+    assert.strictEqual(socket?.parent, null);
+    assert.throws(() => child.attach({} as Systems.ActorNode), /not a ThreeActorNode/);
+  });
+
   test("finds the actor owning a nested three object", () => {
     const actor = setup().world.createActor("owner");
     const mesh = new THREE.Object3D();
@@ -209,6 +224,8 @@ describe("Systems.ThreeSceneGraph", () => {
       return meshes.map((mesh) => mesh.visible);
     }
     graph.batches.sync();
+    graph.prune(meshes.map(({ parent }) => findActor(parent)?.node).filter((node) => node !== undefined));
+    assert.strictEqual(graph.batches.root.parent, graph.scene);
     assert.equal(graph.batches.batchedCount, 2);
     assert.deepEqual(visible(), [false, false, true]);
 

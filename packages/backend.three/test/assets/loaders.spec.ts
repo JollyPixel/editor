@@ -1,5 +1,9 @@
 // Import Node.js Dependencies
-import { describe, test } from "node:test";
+import {
+  describe,
+  mock,
+  test
+} from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
@@ -13,6 +17,10 @@ import {
   AssetType
 } from "@jolly-pixel/asset";
 import { Systems } from "@jolly-pixel/ecs";
+import {
+  createDefaultContainer,
+  write
+} from "three/examples/jsm/libs/ktx-parse.module.js";
 
 // Import Internal Dependencies
 import {
@@ -155,5 +163,35 @@ describe("LazyCompressedTextureLoader", () => {
     await loading;
 
     assert.deepEqual(calls.toSorted(), ["a.ktx2", "b.ktx2", "create", "dispose"]);
+  });
+
+  test("transcodes .ktx2 files for the renderer with the transcoder at the given path", async() => {
+    const container = Object.assign(createDefaultContainer(), {
+      pixelWidth: 4,
+      pixelHeight: 4,
+      levels: [{ levelData: new Uint8Array(16), uncompressedByteLength: 16 }]
+    });
+    const files = dataFiles({ "a.ktx2": String.fromCharCode(...write(container)) });
+    const requested: string[] = [];
+    const manager = new THREE.LoadingManager().setURLModifier((url) => {
+      requested.push(url);
+
+      return files.resolveURL(url);
+    });
+    const hasFeature = mock.fn((_feature: string) => false);
+    const loader = LazyCompressedTextureLoader.ktx2(
+      manager,
+      "/basis/",
+      { isWebGPURenderer: true, hasFeature } as unknown as THREE.WebGPURenderer
+    );
+
+    await assert.rejects(loader.loadAsync("a.ktx2"));
+    assert.deepEqual(
+      requested,
+      ["a.ktx2", "/basis/basis_transcoder.js", "/basis/basis_transcoder.wasm"]
+    );
+    assert.ok(hasFeature.mock.calls.some(
+      (call) => call.arguments[0] === "texture-compression-bc"
+    ));
   });
 });

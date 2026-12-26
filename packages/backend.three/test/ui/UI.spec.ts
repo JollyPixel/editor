@@ -16,6 +16,7 @@ import {
   UINode,
   UIRenderer,
   UISprite,
+  UIText,
   type UINodeOptions
 } from "../../src/ui/index.ts";
 import { countDisposals } from "../helpers/countDisposals.ts";
@@ -139,6 +140,25 @@ describe("UI.UISprite", () => {
     const disposals = [countDisposals(material), countDisposals(geometry)];
     sprite.destroy();
     assert.deepStrictEqual(disposals.map((count) => count()), [1, 1]);
+  });
+});
+
+describe("UI.UIText", () => {
+  test("should change its text and only the given styles until destroyed", () => {
+    const node = createUIWorld().createActor("label").addComponentAndGet(UINode);
+    const text = new UIText(node, { textContent: "Play", style: { color: "red" } });
+    const { object3D } = node.actor.node;
+    text.text = "Pause";
+    text.restyle({ fontSize: "20px" });
+
+    const { style, textContent } = text.element;
+    assert.deepStrictEqual(
+      [text.text, textContent, style.color, style.fontSize],
+      ["Pause", "Pause", "red", "20px"]
+    );
+    assert.strictEqual(object3D.children.length, 1);
+    text.destroy();
+    assert.strictEqual(object3D.children.length, 0);
   });
 });
 

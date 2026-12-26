@@ -16,6 +16,7 @@ const kMapPath = new URL(
   "../../../../src/rendering/environment/roomEnvironment.bin",
   import.meta.url
 );
+const kModulePath = "../../../../src/rendering/environment/BakedRoomEnvironment.ts";
 const kSizes = [64, 32, 16, 8];
 
 describe("Systems.BakedRoomEnvironment", () => {
@@ -34,6 +35,15 @@ describe("Systems.BakedRoomEnvironment", () => {
 
     assert.equal(await loading, await BakedRoomEnvironment.load());
     assert.equal(request.mock.callCount(), 1);
+  });
+
+  test("does not take an error page for the map", async(t) => {
+    const { BakedRoomEnvironment: Fresh }: typeof import(
+      "../../../../src/rendering/environment/BakedRoomEnvironment.ts"
+    ) = await import(`${kModulePath}?missing`);
+    t.mock.method(globalThis, "fetch", async() => new Response("", { status: 404 }));
+
+    await assert.rejects(Fresh.load(), /failed with status 404/);
   });
 
   test("copies each mip level into a PMREM cube render target on WebGPU", async() => {

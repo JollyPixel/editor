@@ -13,6 +13,8 @@ import {
 // Import Internal Dependencies
 import { ColliderFill } from "../../../src/components/physics/ColliderFill.ts";
 import { ColliderOutline } from "../../../src/components/physics/ColliderOutline.ts";
+import { outlinePoints } from "../../../src/components/physics/outline.ts";
+import { countDisposals } from "../../helpers/countDisposals.ts";
 import { createTestWorld } from "../../helpers/scene/testWorld.ts";
 
 // CONSTANTS
@@ -123,10 +125,27 @@ describe("ColliderFill", () => {
     assert.strictEqual(fill.geometry, drawn);
     fill.draw(createCollider(kBox), { x: 2, y: 1, z: 1 }, { x: 5, y: 0, z: 0 });
     assert.notStrictEqual(fill.geometry, drawn);
+
+    const disposals = [countDisposals(fill.geometry), countDisposals(fill.material)];
+    fill.dispose();
+    assert.deepEqual(disposals.map((count) => count()), [1, 1]);
   });
 });
 
 describe("ColliderOutline", () => {
+  it("outlines the edges of a triangle mesh, moved by its offset", () => {
+    const shape = {
+      type: "trimesh",
+      vertices: Float32Array.from([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+      indices: Uint32Array.from([0, 1, 2])
+    } as const;
+
+    assert.deepEqual(
+      outlinePoints({ ...COLLIDER_SETTINGS_DEFAULTS, shape, offset: { x: 0, y: 0, z: 2 } }),
+      [0, 0, 2, 1, 0, 2, 1, 0, 2, 0, 1, 2, 0, 1, 2, 0, 0, 2]
+    );
+  });
+
   it("outlines each shape at the size the body gets on a stretched actor", () => {
     for (const [shape, halfSize] of kStretchedShapes) {
       const { scene } = outlineActor(shape, { x: 1, y: 2, z: 1 });
