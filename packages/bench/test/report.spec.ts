@@ -1,85 +1,69 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
 import {
-  afterEach,
-  beforeEach,
   describe,
-  it,
-  mock,
-  type Mock
+  it
 } from "node:test";
 
 // Import Internal Dependencies
 import {
-  JsonReporter,
-  TableReporter,
   createReport,
-  type BenchmarkReport
-} from "../src/report/index.ts";
+  createReporter
+} from "../src/index.ts";
 
-function sample(
-  suite: string,
-  results: object[] = [{ task: "task" }]
-): BenchmarkReport<object> {
-  return createReport({
-    suite,
-    results
-  });
-}
-
-describe("createReport", () => {
+describe("reports", () => {
   it("should merge a foreign runtime over the host metadata", () => {
-    const value = createReport({
+    const { runtime } = createReport({
       suite: "unit / browser",
-      runtime: { userAgent: "HeadlessChrome" },
+      runtime: {
+        userAgent: "HeadlessChrome",
+        cpu: "foreign"
+      },
+      results: []
+    });
+
+    assert.equal(runtime.userAgent, "HeadlessChrome");
+    assert.equal(runtime.cpu, "foreign");
+    assert.equal(runtime.node, process.version);
+  });
+
+  it("should print one JSON line per report in json format", (context) => {
+    const { mock: log } = context.mock.method(console, "log", () => void 0);
+    const report = createReport({
+      suite: "unit / json",
       results: [{ task: "task" }]
     });
 
-    assert.equal(value.runtime.userAgent, "HeadlessChrome");
-    assert.equal(value.runtime.node, process.version);
-  });
-});
+    createReporter("json").print(report);
 
-describe("reporters", () => {
-  let log: Mock<typeof console.log>;
-  let table: Mock<typeof console.table>;
-
-  beforeEach(() => {
-    log = mock.method(console, "log", () => void 0);
-    table = mock.method(console, "table", () => void 0);
+    assert.equal(log.callCount(), 1);
+    assert.deepEqual(JSON.parse(String(log.calls[0].arguments[0])), report);
   });
 
-  afterEach(() => {
-    mock.restoreAll();
-  });
+  it("should print the runtime once, a single row vertically and several as a table", (context) => {
+    const { mock: log } = context.mock.method(console, "log", () => void 0);
+    const { mock: table } = context.mock.method(console, "table", () => void 0);
+    const rows = [{ task: "first" }, { task: "second" }];
+    const single = createReport({
+      suite: "unit / single",
+      results: rows.slice(1)
+    });
+    const reporter = createReporter("table");
 
-  it("should print one JSON line per report in json format", () => {
-    const value = sample("unit / json");
+    reporter.print(single);
+    reporter.print({
+      ...single,
+      suite: "unit / several",
+      results: rows
+    });
 
-    new JsonReporter().print(value);
-
-    assert.equal(log.mock.calls.length, 1);
-    assert.deepEqual(JSON.parse(String(log.mock.calls[0].arguments[0])), value);
-  });
-
-  it("should print the runtime table once per table reporter", () => {
-    const reporter = new TableReporter();
-
-    reporter.print(sample("unit / first"));
-    reporter.print(sample("unit / second"));
-    new TableReporter().print(sample("unit / third"));
-
-    assert.equal(table.mock.calls.length, 5);
-  });
-
-  it("should print a single row vertically and several as a table", () => {
-    const single = { task: "only" };
-    const several = [{ task: "first" }, { task: "second" }];
-
-    new TableReporter().print(sample("unit / single", [single]));
-    new TableReporter().print(sample("unit / several", several));
-
-    assert.equal(table.mock.calls[1].arguments[0], single);
-    assert.equal(table.mock.calls[3].arguments[0], several);
+    assert.deepEqual(
+      log.calls.map((call) => call.arguments[0]),
+      ["# Runtime", "\n# unit / single", "\n# unit / several"]
+    );
+    assert.deepEqual(
+      table.calls.map((call) => call.arguments[0]),
+      [single.runtime, rows[1], rows]
+    );
   });
 });
