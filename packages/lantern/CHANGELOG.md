@@ -1,5 +1,21 @@
 # @jolly-pixel/lantern
 
+## 2.0.0
+
+### Major Changes
+
+- [#1409](https://github.com/JollyPixel/editor/pull/1409) [`7feb392`](https://github.com/JollyPixel/editor/commit/7feb3928e4c0bbf170fe09f266170474e7922fac) Thanks [@fraxken](https://github.com/fraxken)! - Add `Welcome` and `lantern.greet()`: a first-visit dialog where the user picks how to start, from exploring alone to a full course of tours, now in the voxel-map editor. `lantern.reset()` starts it all over. Replace `Tour.followUp` with a welcome path listing tours in order.
+
+### Minor Changes
+
+- [#1409](https://github.com/JollyPixel/editor/pull/1409) [`3ecfebd`](https://github.com/JollyPixel/editor/commit/3ecfebdc5ab336473658e1e0e35b7da1594e3c85) Thanks [@fraxken](https://github.com/fraxken)! - The `jolly-lantern` tour card now shows a progress bar along its top edge, which shimmers while a step waits for the user.
+
+### Patch Changes
+
+- Updated dependencies [[`9515840`](https://github.com/JollyPixel/editor/commit/95158405de776f04204d67ef4b060b983d6e9a7c), [`15646fb`](https://github.com/JollyPixel/editor/commit/15646fbad577d4229fe2554067e41ac4bba68858), [`f431796`](https://github.com/JollyPixel/editor/commit/f431796938c3f29bc43808549e5d05817c85bee4), [`caae86d`](https://github.com/JollyPixel/editor/commit/caae86d99005023cf9ae42e917d2dc3535b39159), [`a1e2834`](https://github.com/JollyPixel/editor/commit/a1e2834489f4678452bdcd70c81be53fafee078a), [`c67e349`](https://github.com/JollyPixel/editor/commit/c67e3493e503ee23ad3ec8bc176dd349a7a1cb2e), [`d23407e`](https://github.com/JollyPixel/editor/commit/d23407e57a2827ec72763d1b0cdf996f18225663), [`1f6f75c`](https://github.com/JollyPixel/editor/commit/1f6f75c179458138e4b1d846906580ed45c209fd), [`58455ec`](https://github.com/JollyPixel/editor/commit/58455ec8b5788f9b88f9527f0ed8e7a46e285ddd), [`6dd85dd`](https://github.com/JollyPixel/editor/commit/6dd85dd9b8ce304671853eade42f7edb51f7094f), [`d8970f2`](https://github.com/JollyPixel/editor/commit/d8970f2643f57404ce4e0ff7fb77454a28767a62), [`08bbe91`](https://github.com/JollyPixel/editor/commit/08bbe919772ab5f6e3cc39218d42e62e8dabbd54), [`3388932`](https://github.com/JollyPixel/editor/commit/33889324e012c8432a2a723ef9a990a9b28477fb), [`6eca454`](https://github.com/JollyPixel/editor/commit/6eca45450c66577c121e4a031e4625179a3b22d2), [`852364b`](https://github.com/JollyPixel/editor/commit/852364bb5049d7c42dd889bfe25f4705e7010379), [`7a6e878`](https://github.com/JollyPixel/editor/commit/7a6e8786a2c1613dc761fe3d3e3797bccf584d41), [`2918517`](https://github.com/JollyPixel/editor/commit/29185176def299daad3bfbbc259b360d52950971), [`2e388b7`](https://github.com/JollyPixel/editor/commit/2e388b76c45349f06cae39613764c45ddceae32b), [`a820c8c`](https://github.com/JollyPixel/editor/commit/a820c8c2ede344e1906ddea40c1892fcd617585a), [`d245bca`](https://github.com/JollyPixel/editor/commit/d245bcad2bcab4280de4108dac0cf6fa37c02330), [`5732498`](https://github.com/JollyPixel/editor/commit/57324983f05482c9e37ce28b44d54a66d6cb3d6a), [`756de2e`](https://github.com/JollyPixel/editor/commit/756de2e57aebae9da01c74e09941dde4cc1aa980)]:
+  - @jolly-pixel/utils@1.2.0
+  - @jolly-pixel/ui@6.0.0
+
 ## 1.2.1
 
 ### Patch Changes
