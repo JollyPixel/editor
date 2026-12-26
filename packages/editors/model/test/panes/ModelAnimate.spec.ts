@@ -6,16 +6,12 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import { FakeNetwork } from "@jolly-pixel/network/testing";
-
 // Import Internal Dependencies
 import "#src/panes/ModelAnimate.ts";
 import {
-  clock,
-  connect,
+  watchParty,
   type Viewer
-} from "../helpers/peers.ts";
+} from "../helpers/viewers.ts";
 
 async function mountAnimate(
   viewer: Viewer
@@ -24,8 +20,20 @@ async function mountAnimate(
   pane.attach(viewer.player, viewer.collaboration);
   document.body.append(pane);
   await pane.updateComplete;
+  function tool(
+    name: string
+  ) {
+    return pane.renderRoot.querySelector<HTMLElement>(`[data-tool=${name}]`);
+  }
 
-  return pane;
+  return {
+    pane,
+    tool,
+    click: async(name: string) => {
+      tool(name)?.click();
+      await pane.updateComplete;
+    }
+  };
 }
 
 describe("ModelAnimate", () => {
@@ -33,48 +41,57 @@ describe("ModelAnimate", () => {
     document.body.replaceChildren();
   });
 
-  test("lists the clips in one select and selects the picked clip", async(t) => {
-    const viewer = connect(new FakeNetwork(), "alice");
-    clock(t, [viewer]);
-    t.after(() => viewer.collaboration.dispose());
-    const pane = await mountAnimate(viewer);
+  test("lists the clips and drives the player from its controls", async(t) => {
+    const { alice } = watchParty(t);
+    const { player } = alice;
+    const { pane, tool, click } = await mountAnimate(alice);
     const select = pane.renderRoot.querySelector("jolly-select");
-    assert.ok(select);
-
     assert.deepEqual(
-      select.options.map((option) => option.label),
+      select?.options.map((option) => option.label),
       ["spin (1.00 s)", "lift (2.00 s)"]
     );
 
-    select.dispatchEvent(new CustomEvent("jolly-change", {
-      detail: { value: "lift" }
-    }));
+    for (const [name, value] of [["clip", "lift"], ["speed", 2], ["seek", 1.5]] as const) {
+      tool(name)?.dispatchEvent(new CustomEvent("jolly-change", {
+        detail: { value }
+      }));
+    }
+    await click("loop");
+    assert.deepEqual(
+      [player.selected, player.speed, player.time, player.loop],
+      ["lift", 2, 1.5, false]
+    );
 
-    assert.equal(viewer.player.selected, "lift");
+    await click("play");
+    assert.equal(player.state, "playing");
+    assert.equal(tool("play")?.title, "Pause");
+    await click("stop");
+    assert.equal(player.state, "stopped");
+
+    player.unload();
+    await pane.updateComplete;
+    assert.match(pane.renderRoot.textContent, /no animation/);
   });
 
   test("names the driver and watches along once asked", async(t) => {
-    const network = new FakeNetwork();
-    const alice = connect(network, "alice");
-    const bob = connect(network, "bob");
-    clock(t, [alice, bob]);
-    t.after(() => {
-      alice.collaboration.dispose();
-      bob.collaboration.dispose();
-    });
-    alice.collaboration.session.drive();
-    alice.collaboration.toggle();
-    const pane = await mountAnimate(bob);
-    const driver = pane.renderRoot.querySelector(".driver");
-    assert.ok(driver);
+    const { alice, bob } = watchParty(t);
+    const driver = await mountAnimate(alice);
+    const watcher = await mountAnimate(bob);
+    await driver.click("drive");
+    await driver.click("play");
+    await watcher.pane.updateComplete;
+    assert.match(watcher.pane.renderRoot.textContent, /alice\s+is driving/);
+    assert.equal(watcher.tool("drive"), null);
+    assert.equal(bob.player.playing, false);
 
-    assert.match(driver.textContent, /alice\s+is driving/);
-    assert.equal(pane.renderRoot.querySelector("[data-tool=drive]"), null);
-
-    const watchElement = driver.querySelector("[data-tool=watch]");
-    assert.ok(watchElement);
-    watchElement.dispatchEvent(new Event("click"));
-
+    await watcher.click("watch");
     assert.equal(bob.player.playing, true);
+
+    await watcher.click("watch");
+    await driver.click("play");
+    assert.equal(bob.player.playing, true);
+
+    await driver.click("drive");
+    assert.equal(bob.collaboration.session.stance.kind, "open");
   });
 });

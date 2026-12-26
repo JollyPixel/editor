@@ -11,31 +11,25 @@ import {
   fitModelGrid
 } from "#src/scene/modelGrid.ts";
 
-function box(
-  min: [number, number, number],
-  max: [number, number, number]
-): THREE.Box3 {
-  return new THREE.Box3(
-    new THREE.Vector3(...min),
-    new THREE.Vector3(...max)
-  );
-}
-
 describe("fitModelGrid", () => {
-  test("scales the cells and extent with each model footprint", () => {
+  test("scales with the model's footprint and sits under what reaches below the ground", () => {
     const grid = createModelGrid();
 
-    fitModelGrid(grid, box([-0.5, 0, -0.5], [0.5, 1, 0.5]));
-    assert.deepEqual([grid.cellSize, grid.extent, grid.fadeDistance], [0.1, 3, 3]);
-
-    fitModelGrid(grid, box([-60, 0, -20], [40, 180, 20]));
-    assert.deepEqual([grid.cellSize, grid.extent, grid.fadeDistance], [10, 400, 400]);
-  });
-
-  test("sits under a model that reaches below the ground", () => {
-    const grid = createModelGrid();
-    fitModelGrid(grid, box([-1, -2, -1], [1, 2, 1]));
-
-    assert.equal(grid.offset, -2);
+    for (const [min, max, cellSize, extent, offset] of [
+      [[-0.5, 0, -0.5], [0.5, 1, 0.5], 0.1, 3, 0],
+      [[-60, 5, -20], [40, 180, 20], 10, 400, 0],
+      [[-1, -2, -1], [1, 2, 1], 0.1, 6, -2],
+      [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity], 0.1, 6, 0]
+    ] as const) {
+      fitModelGrid(grid, new THREE.Box3(
+        new THREE.Vector3(...min),
+        new THREE.Vector3(...max)
+      ));
+      assert.deepEqual(
+        [grid.cellSize, grid.extent, grid.fadeDistance, grid.offset],
+        [cellSize, extent, extent, offset],
+        `from ${min} to ${max}`
+      );
+    }
   });
 });
