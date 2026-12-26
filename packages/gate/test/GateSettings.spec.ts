@@ -17,7 +17,7 @@ const kRequired = {
 
 describe("GateSettings", () => {
   test("defaults to the loopback interface, the local studio and no provider", () => {
-    const settings = GateSettings.parse(kRequired);
+    const settings = GateSettings.parse({ ...kRequired, JOLLY_GATE_GITHUB_CLIENT_ID: "" });
 
     assert.deepEqual(
       [settings.host, settings.port, settings.studioUrl.href, settings.publicUrl.href],
@@ -43,39 +43,69 @@ describe("GateSettings", () => {
   test("offers each provider with both credentials, called back on the public origin", () => {
     const settings = GateSettings.parse({
       ...kRequired,
-      JOLLY_GATE_GITHUB_CLIENT_ID: "id",
+      JOLLY_GATE_GITHUB_CLIENT_ID: "github-id",
       JOLLY_GATE_GITHUB_CLIENT_SECRET: "secret",
-      JOLLY_GATE_GOOGLE_CLIENT_ID: "",
-      JOLLY_GATE_GOOGLE_CLIENT_SECRET: "",
-      JOLLY_GATE_PRIVACY_URL: "/legal/privacy.pdf"
+      JOLLY_GATE_GOOGLE_CLIENT_ID: "google-id",
+      JOLLY_GATE_GOOGLE_CLIENT_SECRET: "secret"
     });
-    const providers = [...settings.providers()];
+    const pkce = {
+      state: "state",
+      code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+      code_challenge_method: "S256"
+    };
 
-    assert.deepEqual(providers.map((provider) => provider.id), ["github"]);
-    const authorization = providers[0].authorizationUrl({
+    const urls = Array.from(settings.providers(), (provider) => provider.authorizationUrl({
       state: "state",
       nonce: "nonce",
-      codeVerifier: "verifier"
+      codeVerifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+    }));
+
+    assert.deepEqual(urls.map((url) => [url.origin + url.pathname, Object.fromEntries(url.searchParams)]), [
+      ["https://github.com/login/oauth/authorize", {
+        ...pkce,
+        client_id: "github-id",
+        redirect_uri: "https://studio.example.com/_gate/github/callback",
+        scope: "read:user user:email"
+      }],
+      ["https://accounts.google.com/o/oauth2/v2/auth", {
+        ...pkce,
+        client_id: "google-id",
+        redirect_uri: "https://studio.example.com/_gate/google/callback",
+        response_type: "code",
+        scope: "openid email profile",
+        nonce: "nonce",
+        prompt: "select_account"
+      }]
+    ]);
+  });
+
+  test("links the terms and the privacy policy, on the public origin or elsewhere", () => {
+    const settings = GateSettings.parse({
+      ...kRequired,
+      JOLLY_GATE_TERMS_URL: "https://example.com/terms.pdf",
+      JOLLY_GATE_PRIVACY_URL: "/legal/privacy.pdf"
     });
-    assert.equal(
-      authorization.searchParams.get("redirect_uri"),
-      "https://studio.example.com/_gate/github/callback"
-    );
+
     assert.deepEqual(settings.footerLinks, [
+      { label: "Terms of use", href: "https://example.com/terms.pdf" },
       { label: "Privacy policy", href: "/legal/privacy.pdf" }
     ]);
   });
 
   test("refuses a missing public URL, a short secret, half a provider or an unsafe link", () => {
-    for (const env of [
-      { JOLLY_TRUSTED_SIGN_IN_SECRET: kRequired.JOLLY_TRUSTED_SIGN_IN_SECRET },
-      { ...kRequired, JOLLY_GATE_PUBLIC_URL: "ftp://studio.example.com" },
-      { ...kRequired, JOLLY_TRUSTED_SIGN_IN_SECRET: "short" },
-      { ...kRequired, JOLLY_GATE_GOOGLE_CLIENT_ID: "id" },
-      { ...kRequired, JOLLY_GATE_TERMS_URL: "//evil.example/terms.pdf" },
-      { ...kRequired, JOLLY_GATE_PRIVACY_URL: "ftp://example.com/privacy.pdf" }
+    for (const [name, value] of [
+      ["JOLLY_GATE_PUBLIC_URL", undefined],
+      ["JOLLY_GATE_PUBLIC_URL", "ftp://studio.example.com"],
+      ["JOLLY_TRUSTED_SIGN_IN_SECRET", "short"],
+      ["JOLLY_GATE_GITHUB_CLIENT_SECRET", "secret"],
+      ["JOLLY_GATE_GOOGLE_CLIENT_ID", "id"],
+      ["JOLLY_GATE_TERMS_URL", "//evil.example/terms.pdf"],
+      ["JOLLY_GATE_PRIVACY_URL", "ftp://example.com/privacy.pdf"]
     ]) {
-      assert.throws(() => GateSettings.parse(env), TypeError);
+      assert.throws(() => GateSettings.parse({ ...kRequired, [`${name}`]: value }), {
+        name: "TypeError",
+        message: new RegExp(`${name}`)
+      }, `${name}=${value}`);
     }
   });
 });

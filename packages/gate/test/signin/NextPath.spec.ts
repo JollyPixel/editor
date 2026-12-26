@@ -10,42 +10,42 @@ import { NextPath } from "../../src/index.ts";
 
 describe("NextPath", () => {
   test("keeps a path on the same site and turns anything else into the home page", () => {
-    for (const [value, expected] of [
-      ["/projects/?tab=1", "/projects/?tab=1"],
-      ["/", "/"],
-      ["//evil.example/", "/"],
-      ["/\\evil.example/", "/"],
-      ["https://evil.example/", "/"],
-      ["projects/", "/"],
-      ["/a\nb", "/"],
-      ["/a\u007Fb", "/"],
-      ["", "/"],
-      [undefined, "/"],
-      [["/projects/"], "/"]
-    ] as const) {
-      assert.equal(NextPath.parse(value).value, expected, String(value));
+    for (const value of ["/projects/?tab=1", "/"]) {
+      assert.equal(NextPath.parse(value).value, value);
+    }
+    for (const value of [
+      "//evil.example/",
+      "/\\evil.example/",
+      "https://evil.example/",
+      "projects/",
+      "/a\nb",
+      "/a\tb",
+      "/a\u007Fb",
+      "",
+      undefined,
+      ["/projects/"]
+    ]) {
+      assert.equal(NextPath.parse(value).value, "/", String(value));
     }
   });
 
   test("names the project a path leads to, with the invitation it carries", () => {
-    const invited = NextPath.parse("/p/demo/scene?invitation=abc");
-    const project = NextPath.parse("/p/demo/");
-    const outside = NextPath.parse("/projects/?invitation=abc");
+    for (const [value, projectPrefix, invitationToken] of [
+      ["/p/demo/scene?invitation=abc", "/p/demo/", "abc"],
+      ["/p/My_demo-2.0/", "/p/My_demo-2.0/", null],
+      ["/p/demo/?invitation=", "/p/demo/", null],
+      ["/projects/?invitation=abc", null, null],
+      ["/p/demo", null, null],
+      ["/p/../", null, null],
+      ["/p/%2e%2e/", null, null],
+      ["/p/x\\..\\..\\admin/", null, null],
+      ["/p/.demo/", null, null],
+      ["/p/de mo/", null, null]
+    ] as const) {
+      const next = NextPath.parse(value);
 
-    assert.equal(invited.projectPrefix, "/p/demo/");
-    assert.equal(invited.invitationToken, "abc");
-    assert.equal(project.projectPrefix, "/p/demo/");
-    assert.equal(project.invitationToken, null);
-    assert.equal(NextPath.parse("/p/demo/?invitation=").invitationToken, null);
-    assert.equal(outside.projectPrefix, null);
-    assert.equal(outside.invitationToken, null);
-    assert.equal(NextPath.parse("/p/demo").projectPrefix, null);
-  });
-
-  test("names no project for a slug the studio would not give, such as a dot segment", () => {
-    for (const value of ["/p/../", "/p/%2e%2e/", "/p/x\\..\\..\\admin/", "/p/.demo/", "/p/de mo/"]) {
-      assert.equal(NextPath.parse(value).projectPrefix, null, value);
+      assert.equal(next.projectPrefix, projectPrefix, value);
+      assert.equal(next.invitationToken, invitationToken, value);
     }
-    assert.equal(NextPath.parse("/p/My_demo-2.0/").projectPrefix, "/p/My_demo-2.0/");
   });
 });
