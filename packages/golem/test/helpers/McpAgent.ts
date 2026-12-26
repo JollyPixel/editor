@@ -19,15 +19,23 @@ export class McpAgent implements AsyncDisposable {
     options: GolemMcpServerOptions
   ): Promise<McpAgent> {
     const server = new GolemMcpServer(options);
-    const client = new Client({
-      name: "golem-test",
-      version: "0.0.0"
-    });
+    const client = new Client({ name: "golem-test", version: "0.0.0" });
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     await server.connect(serverSide);
     await client.connect(clientSide);
 
     return new McpAgent(client, server);
+  }
+
+  static withoutStudio(
+    options: GolemMcpServerOptions = {}
+  ): Promise<McpAgent> {
+    return McpAgent.connect({
+      url: "http://127.0.0.1:9",
+      token: "any",
+      timeoutMs: 100,
+      ...options
+    });
   }
 
   readonly client: Client;
@@ -42,57 +50,61 @@ export class McpAgent implements AsyncDisposable {
     this.#server = server;
   }
 
-  async call<T = unknown>(
+  async result(
     name: string,
     args: Record<string, unknown> = {}
-  ): Promise<T> {
-    const result = await this.#callTool(name, args);
-    assert.ok(!result.isError, `${name} failed: ${resultText(result)}`);
+  ): Promise<{ isError: boolean; text: string; content: CallToolResult["content"]; }> {
+    const { isError = false, content } = await this.client.callTool({
+      name,
+      arguments: args
+    }) as CallToolResult;
+    const text = content.find((part) => part.type === "text")?.text ?? "";
 
-    return JSON.parse(resultText(result));
+    return { isError, text, content };
+  }
+
+  async call<T = unknown>(
+    name: string,
+    args?: Record<string, unknown>
+  ): Promise<T> {
+    const { isError, text } = await this.result(name, args);
+    assert.ok(!isError, `${name} failed: ${text}`);
+
+    return JSON.parse(text);
   }
 
   async error(
     name: string,
-    args: Record<string, unknown> = {}
+    args?: Record<string, unknown>
   ): Promise<string> {
-    const result = await this.#callTool(name, args);
-    assert.ok(result.isError, `${name} succeeded: ${resultText(result)}`);
+    const { isError, text } = await this.result(name, args);
+    assert.ok(isError, `${name} succeeded: ${text}`);
 
-    return resultText(result);
+    return text;
+  }
+
+  async create(
+    path: string
+  ): Promise<string> {
+    const { assetId } = await this.call<{ assetId: string; }>("catalog_create", { path });
+
+    return assetId;
   }
 
   async intent<T = unknown>(
     assetId: string,
     intent: string,
-    input: Record<string, unknown> = {}
+    input?: Record<string, unknown>
   ): Promise<T> {
-    const { result } = await this.call<{ result: T; }>("asset_intent", {
-      assetId,
-      intent,
-      input
-    });
+    const { result } = await this.call<{ result: T; }>("asset_intent", { assetId, intent, input });
 
     return result;
-  }
-
-  intentError(
-    assetId: string,
-    intent: string,
-    input: Record<string, unknown> = {}
-  ): Promise<string> {
-    return this.error("asset_intent", {
-      assetId,
-      intent,
-      input
-    });
   }
 
   async read(
     uri: string
   ): Promise<string> {
-    const { contents } = await this.client.readResource({ uri });
-    const [content] = contents;
+    const { contents: [content] } = await this.client.readResource({ uri });
     assert.ok(content !== undefined && "text" in content);
 
     return content.text;
@@ -102,25 +114,4 @@ export class McpAgent implements AsyncDisposable {
     await this.client.close();
     await this.#server.close();
   }
-
-  async #callTool(
-    name: string,
-    args: Record<string, unknown>
-  ): Promise<CallToolResult> {
-    const result = await this.client.callTool({
-      name,
-      arguments: args
-    });
-
-    return result as CallToolResult;
-  }
-}
-
-function resultText(
-  result: CallToolResult
-): string {
-  const text = result.content.find((content) => content.type === "text");
-  assert.ok(text?.type === "text", "the result has no text content");
-
-  return text.text;
 }
