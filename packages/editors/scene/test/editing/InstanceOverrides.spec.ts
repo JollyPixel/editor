@@ -3,164 +3,151 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import {
-  ComponentChange,
-  SceneDocument
-} from "@jolly-pixel/asset.scene/client";
+import { ComponentChange } from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
-import { ActorWrites } from "../../src/editing/ActorWrites.ts";
-import { InstanceOverrides } from "../../src/editing/InstanceOverrides.ts";
 import {
-  createSceneHistory,
-  SCENE_HISTORY_SCOPE
-} from "../../src/features/history/sceneHistory.ts";
-import { createPrefabScenes } from "../helpers/prefabScenes.ts";
-import { createProbeBinding } from "../helpers/probeComponents.ts";
-import { sceneAccess } from "../helpers/sceneAccess.ts";
+  houseLevel,
+  lampLevel
+} from "../helpers/levels.ts";
+import { TestSceneAccess } from "../helpers/sceneAccess.ts";
+import { createSceneEditing } from "../helpers/sceneEditing.ts";
 
 function overriddenHouse() {
-  const room = new SceneDocument();
-  const lampId = room.addActor({ name: "Lamp" });
-  assert.ok(lampId !== null);
-  const house = new SceneDocument();
-  const doorId = house.addActor({
-    name: "Door",
-    components: [{ id: "knob", type: "Patched", data: { label: "brass" }, assets: {} }]
+  const { level, scenes } = houseLevel();
+  const houseAccess = new TestSceneAccess();
+  const editing = createSceneEditing(level, {
+    scenes,
+    sceneAccess: { house: houseAccess }
   });
-  assert.ok(doorId !== null);
-  const roomId = house.addActor({ name: "Room", prefab: { id: "room", kind: "scene" } });
-  assert.ok(roomId !== null);
-  const level = new SceneDocument();
-  const instanceId = level.addActor({ name: "House", prefab: { id: "house", kind: "scene" } });
-  assert.ok(instanceId !== null);
-  const houseAccess = sceneAccess();
-  const { scenes } = createPrefabScenes({ house, room }, { house: houseAccess });
-  const { binding } = createProbeBinding(level, scenes);
-  const history = createSceneHistory(level);
-  const access = sceneAccess();
-  const overrides = new InstanceOverrides({
-    document: level,
-    history,
-    live: binding,
-    prefabs: scenes,
-    access
-  });
-
-  const writes = new ActorWrites(level, sceneAccess());
-  writes.rename(`${instanceId}/${doorId}`, "Front door");
-  writes.changeComponent(`${instanceId}/knob`, new ComponentChange({ data: { label: "steel" } }));
-  writes.rename(`${instanceId}/${roomId}/${lampId}`, "Hall lamp");
+  level.rename("home/door", "Front door");
+  level.changeComponent("home/knob", new ComponentChange({ data: { label: "steel" } }));
+  level.rename("home/room/lamp", "Hall lamp");
 
   return {
+    ...editing,
     level,
-    house,
-    room,
-    doorId,
-    roomId,
-    lampId,
-    instanceId,
-    history,
-    overrides,
-    access,
+    ...scenes,
     houseAccess
   };
 }
 
 describe("InstanceOverrides", () => {
   test("tells own actors, instances and expanded actors apart, a nested instance being expanded", () => {
-    const { level, roomId, instanceId, overrides } = overriddenHouse();
-    const ownId = level.addActor({ name: "Lamp post" });
-    assert.ok(ownId !== null);
+    const { level, overrides } = overriddenHouse();
+    level.addActor({ id: "post", name: "Lamp post" });
+    const lamp = createSceneEditing(lampLevel()).overrides;
 
-    assert.strictEqual(overrides.role(ownId), "own");
-    assert.strictEqual(overrides.role(instanceId), "instance");
-    assert.strictEqual(overrides.role(`${instanceId}/${roomId}`), "inner");
-    assert.strictEqual(overrides.exists(`${instanceId}/${roomId}`), true);
-    assert.strictEqual(overrides.exists(`${instanceId}/gone`), false);
+    assert.deepEqual(
+      ["post", "home", "home/room"].map((id) => overrides.role(id)),
+      ["own", "instance", "inner"]
+    );
+    assert.deepEqual(["lamp-1", "lamp-1/bulb"].map((id) => lamp.role(id)), ["instance", "inner"]);
+    assert.deepEqual(
+      ["post", "home/room", "home/gone"].map((id) => overrides.exists(id)),
+      [true, true, false]
+    );
+    assert.strictEqual(overrides.applyLabel("home"), "Apply overrides to prefab");
+    assert.strictEqual(lamp.applyLabel("lamp-1"), "Apply overrides to template");
   });
 
   test("reverts an inner actor with its components as one step, and the whole instance as another", () => {
-    const { level, doorId, roomId, lampId, instanceId, history, overrides } = overriddenHouse();
-    const doorPath = `${instanceId}/${doorId}`;
+    const { level, actions, overrides } = overriddenHouse();
+    assert.strictEqual(overrides.componentOverridden("home/knob"), true);
 
-    assert.strictEqual(overrides.componentOverridden(`${instanceId}/knob`), true);
-    overrides.revertActor(doorPath);
-
-    assert.strictEqual(overrides.actorOverridden(doorPath), false);
-    assert.strictEqual(overrides.componentOverridden(`${instanceId}/knob`), false);
-    assert.deepEqual(level.tree.actor(instanceId)?.overrides, {
-      actors: { [`${roomId}/${lampId}`]: { name: "Hall lamp" } }
+    overrides.revertActor("home/door");
+    assert.strictEqual(overrides.actorOverridden("home/door"), false);
+    assert.strictEqual(overrides.componentOverridden("home/knob"), false);
+    assert.deepEqual(level.tree.actor("home")?.overrides, {
+      actors: { "room/lamp": { name: "Hall lamp" } }
     });
 
-    overrides.revertActor(instanceId);
-    assert.strictEqual(level.tree.actor(instanceId)?.overrides, undefined);
+    overrides.revertActor("home");
+    assert.strictEqual(level.tree.actor("home")?.overrides, undefined);
 
-    history.undo(SCENE_HISTORY_SCOPE);
-    assert.strictEqual(overrides.actorOverridden(`${instanceId}/${roomId}/${lampId}`), true);
+    actions.undo();
+    assert.strictEqual(overrides.actorOverridden("home/room/lamp"), true);
+    assert.strictEqual(overrides.actorOverridden("home/door"), false);
+
+    actions.undo();
+    assert.strictEqual(overrides.actorOverridden("home/door"), true);
+    overrides.revertComponent("home/knob");
+    assert.strictEqual(overrides.componentOverridden("home/knob"), false);
+    assert.strictEqual(overrides.actorOverridden("home/door"), true);
   });
 
   test("applies overrides to the prefab, nested ones as overrides there, and undo restores them here", () => {
-    const { level, house, room, doorId, roomId, lampId, instanceId, history, overrides } = overriddenHouse();
+    const { level, house, room, actions, overrides } = overriddenHouse();
 
-    overrides.applyToSource(instanceId);
+    overrides.applyToSource("home");
 
-    assert.strictEqual(house.tree.actor(doorId)?.name, "Front door");
+    assert.strictEqual(house.tree.actor("door")?.name, "Front door");
     assert.deepEqual(house.tree.component("knob")?.data, { label: "steel" });
-    assert.deepEqual(house.tree.actor(roomId)?.overrides, {
-      actors: { [lampId]: { name: "Hall lamp" } }
+    assert.deepEqual(house.tree.actor("room")?.overrides, {
+      actors: { lamp: { name: "Hall lamp" } }
     });
-    assert.strictEqual(room.tree.actor(lampId)?.name, "Lamp");
-    assert.strictEqual(level.tree.actor(instanceId)?.overrides, undefined);
+    assert.strictEqual(room.tree.actor("lamp")?.name, "Lamp");
+    assert.strictEqual(level.tree.actor("home")?.overrides, undefined);
 
-    history.undo(SCENE_HISTORY_SCOPE);
-    assert.strictEqual(overrides.actorOverridden(instanceId), true);
-    assert.strictEqual(house.tree.actor(doorId)?.name, "Front door");
+    actions.undo();
+    assert.strictEqual(overrides.actorOverridden("home"), true);
+    assert.strictEqual(house.tree.actor("door")?.name, "Front door");
+  });
+
+  test("applies overrides to a template of the scene in one undo step", () => {
+    const { document: { tree }, writes, actions, overrides } = createSceneEditing(lampLevel());
+    writes.rename("lamp-1/bulb", "Warm bulb");
+    writes.changeComponent("lamp-1/glow", new ComponentChange({ data: { label: "cold" } }));
+    function read() {
+      return [
+        tree.actor("bulb")?.name,
+        tree.component("glow")?.data.label,
+        tree.actor("lamp-1")?.overrides !== undefined
+      ];
+    }
+
+    assert.strictEqual(overrides.canApplyToSource("lamp-1"), true);
+    overrides.applyToSource("lamp-1");
+    assert.deepEqual(read(), ["Warm bulb", "cold", false]);
+
+    actions.undo();
+    assert.deepEqual(read(), ["Bulb", "warm", true]);
   });
 
   test("applies a binding to the prefab only when its source is inside the instance", () => {
-    const { level, house, instanceId, overrides } = overriddenHouse();
-    const writes = new ActorWrites(level, sceneAccess());
-    writes.changeComponentBindings(`${instanceId}/knob`, {
+    const { level, house, overrides } = overriddenHouse();
+    level.changeComponentBindings("home/knob", {
       banks: { component: "terrain", output: "slice" }
     });
-    assert.strictEqual(overrides.canApplyToSource(instanceId), false);
+    assert.strictEqual(overrides.canApplyToSource("home"), false);
 
-    writes.changeComponentBindings(`${instanceId}/knob`, {
-      banks: { component: `${instanceId}/yard/terrain`, output: "slice" }
+    level.changeComponentBindings("home/knob", {
+      banks: { component: "home/yard/terrain", output: "slice" }
     });
-    overrides.applyToSource(instanceId);
+    overrides.applyToSource("home");
 
     assert.deepEqual(house.tree.component("knob")?.bindings, {
       banks: { component: "yard/terrain", output: "slice" }
     });
-    assert.strictEqual(level.tree.actor(instanceId)?.overrides, undefined);
+    assert.strictEqual(level.tree.actor("home")?.overrides, undefined);
   });
 
-  test("neither reverts nor applies overrides without \"instances\"", () => {
-    const { level, house, doorId, instanceId, access, overrides } = overriddenHouse();
-    const before = structuredClone(level.tree.actor(instanceId)?.overrides);
+  test("applies nothing while either scene refuses it, and tells when the prefab's access changes", () => {
+    const { level, house, access, houseAccess, overrides } = overriddenHouse();
     access.withhold("instances");
-
-    overrides.revertActor(instanceId);
-    overrides.applyToSource(instanceId);
-
-    assert.deepEqual(level.tree.actor(instanceId)?.overrides, before);
-    assert.strictEqual(house.tree.actor(doorId)?.name, "Door");
-  });
-
-  test("applies nothing while the prefab refuses an override, and tells when that changes", () => {
-    const { level, house, doorId, instanceId, houseAccess, overrides } = overriddenHouse();
-    const before = structuredClone(level.tree.actor(instanceId)?.overrides);
+    assert.strictEqual(overrides.canApplyToSource("home"), false);
+    access.grant("instances");
+    assert.strictEqual(overrides.canApplyToSource("home"), true);
+    const before = structuredClone(level.tree.actor("home")?.overrides);
     let changes = 0;
     overrides.subscribe(() => changes++);
     houseAccess.withhold("components");
 
     assert.strictEqual(changes, 1);
-    assert.strictEqual(overrides.canApplyToSource(instanceId), false);
-    overrides.applyToSource(instanceId);
+    assert.strictEqual(overrides.canApplyToSource("home"), false);
+    overrides.applyToSource("home");
 
-    assert.strictEqual(house.tree.actor(doorId)?.name, "Door");
-    assert.deepEqual(level.tree.actor(instanceId)?.overrides, before);
+    assert.strictEqual(house.tree.actor("door")?.name, "Door");
+    assert.deepEqual(level.tree.actor("home")?.overrides, before);
   });
 });

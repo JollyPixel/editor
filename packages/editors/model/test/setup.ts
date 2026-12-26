@@ -5,48 +5,21 @@ import { Window } from "happy-dom";
 const kEmulatedBrowserWindow = new Window({
   url: "http://localhost/"
 });
-const kDomGlobals = new Set([
-  "Comment",
-  "CSSStyleSheet",
-  "Document",
-  "DocumentFragment",
-  "Element",
-  "MutationObserver",
-  "Node",
-  "NodeFilter",
-  "ResizeObserver",
-  "ShadowRoot",
-  "Text",
-  "TreeWalker"
-]);
-const kDomConstructors = Object.fromEntries(
-  Object.keys(kEmulatedBrowserWindow)
-    .filter((key) => kDomGlobals.has(key) || /^HTML\w*Element$/.test(key))
-    .map((key) => [
-      key,
-      Reflect.get(kEmulatedBrowserWindow, key)
-    ])
-);
+const kEvents = /^(Custom|Keyboard|Mouse|Pointer|Progress)?Event(Target)?$/;
+const kNodes = /^(HTML\w*Element|Element|Node|NodeFilter|Text|Comment|Document|DocumentFragment|ShadowRoot)$/;
+const kServices = /^(CSSStyleSheet|MutationObserver|ResizeObserver|TreeWalker)$/;
 
 Object.assign(globalThis, {
-  ...kDomConstructors,
+  ...Object.fromEntries(
+    Object.getOwnPropertyNames(kEmulatedBrowserWindow)
+      .filter((key) => [kEvents, kNodes, kServices].some((names) => names.test(key)))
+      .map((key) => [key, Reflect.get(kEmulatedBrowserWindow, key)])
+  ),
   window: kEmulatedBrowserWindow,
   document: kEmulatedBrowserWindow.document,
   customElements: kEmulatedBrowserWindow.customElements,
   localStorage: kEmulatedBrowserWindow.localStorage,
-  Event: kEmulatedBrowserWindow.Event,
-  CustomEvent: kEmulatedBrowserWindow.CustomEvent,
-  EventTarget: kEmulatedBrowserWindow.EventTarget,
-  KeyboardEvent: kEmulatedBrowserWindow.KeyboardEvent,
-  PointerEvent: kEmulatedBrowserWindow.PointerEvent,
-  MouseEvent: kEmulatedBrowserWindow.MouseEvent,
-  requestAnimationFrame: kEmulatedBrowserWindow.requestAnimationFrame.bind(
-    kEmulatedBrowserWindow
-  ),
-  cancelAnimationFrame: kEmulatedBrowserWindow.cancelAnimationFrame.bind(
-    kEmulatedBrowserWindow
-  ),
-  getComputedStyle: kEmulatedBrowserWindow.getComputedStyle.bind(
-    kEmulatedBrowserWindow
-  )
+  getComputedStyle: kEmulatedBrowserWindow.getComputedStyle.bind(kEmulatedBrowserWindow),
+  requestAnimationFrame: kEmulatedBrowserWindow.requestAnimationFrame.bind(kEmulatedBrowserWindow),
+  cancelAnimationFrame: kEmulatedBrowserWindow.cancelAnimationFrame.bind(kEmulatedBrowserWindow)
 });

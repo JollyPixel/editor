@@ -38,7 +38,7 @@ function plan(
 describe("BlockReuse.plan", () => {
   test("keeps a block in place, and renders the others", () => {
     const one = text("One");
-    const [first, , second] = plan("One\n\nTwo\n", [{ at: 0, block: one }]);
+    const [first, , second] = plan("One\n\nOne\n", [{ at: 0, block: one }], [one]);
 
     assert.equal(first, one);
     assert.ok("token" in second);

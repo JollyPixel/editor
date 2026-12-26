@@ -2,16 +2,9 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import {
-  ScriptDocument,
-  TextEdit
-} from "@jolly-pixel/asset.script/client";
-import type { SceneAssetContext } from "@jolly-pixel/editor.host/scene";
-import * as THREE from "three/webgpu";
-
 // Import Internal Dependencies
 import { SceneShaders } from "#src/sceneComponents/SceneShaders.ts";
+import { sceneAssets } from "../helpers/sceneAssets.ts";
 
 // CONSTANTS
 const kReference = {
@@ -28,67 +21,34 @@ export default () => new ${material}();
 `;
 }
 
-function createShaders() {
-  const document = new ScriptDocument();
-  document.load(shaderSource("MeshBasicNodeMaterial"));
-  const session = {
-    assets: {
-      open: () => {
-        return {
-          document,
-          ready: Promise.resolve(),
-          release: () => undefined
-        };
-      }
-    },
-    catalog: {
-      record: () => {
-        return { path: "shaders/Water.tsl.ts" };
-      }
-    }
-  } as unknown as SceneAssetContext;
-  let loaded = Promise.withResolvers<void>();
-  const shaders = new SceneShaders(session, {
-    loaded: () => loaded.resolve()
-  });
-
-  return {
-    document,
-    shaders,
-    nextLoad: async() => {
-      await loaded.promise;
-      loaded = Promise.withResolvers<void>();
-    }
-  };
-}
-
-function replaceText(
-  document: ScriptDocument,
-  text: string
-): void {
-  document.edit(TextEdit.between(document.text, text));
-}
-
 describe("SceneShaders", () => {
   test("rebuilds the scene with each working version of an edited shader", async(context) => {
-    context.mock.timers.enable({ apis: ["setTimeout"] });
-    const { document, shaders, nextLoad } = createShaders();
+    const warn = context.mock.method(console, "warn", () => undefined);
+    const { assets, edit, leases, nextLoad } = sceneAssets(context, {
+      path: "shaders/Water.tsl.ts",
+      source: shaderSource("MeshBasicNodeMaterial"),
+      open: SceneShaders
+    });
+    function material(): string | undefined {
+      return assets.resolve(kReference)?.createMaterial().material.type;
+    }
 
-    assert.strictEqual(shaders.resolve(kReference), null);
+    assert.strictEqual(assets.resolve(kReference), null);
     await nextLoad();
-    assert.ok(
-      shaders.resolve(kReference)?.createMaterial().material instanceof THREE.MeshBasicNodeMaterial
-    );
+    assert.equal(material(), "MeshBasicNodeMaterial");
 
-    replaceText(document, "export default () => 1;\n");
+    edit("export default () => {");
     context.mock.timers.runAll();
-    replaceText(document, shaderSource("MeshStandardNodeMaterial"));
+    await new Promise(setImmediate);
+    assert.equal(material(), "MeshBasicNodeMaterial");
+    assert.match(String(warn.mock.calls[0]?.arguments[0]), /Water\.tsl\.ts.*kept its last working version/);
+
+    edit(shaderSource("MeshStandardNodeMaterial"));
     context.mock.timers.runAll();
     await nextLoad();
+    assert.equal(material(), "MeshStandardNodeMaterial");
 
-    assert.ok(
-      shaders.resolve(kReference)?.createMaterial().material instanceof THREE.MeshStandardNodeMaterial
-    );
-    shaders.dispose();
+    assets.dispose();
+    assert.deepEqual(leases, { opened: 1, released: 1 });
   });
 });

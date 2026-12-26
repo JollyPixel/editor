@@ -5,7 +5,6 @@ import {
   type Page
 } from "@playwright/test";
 import type { Vector3Like } from "three";
-import type { SceneActorView } from "@jolly-pixel/asset.scene/client";
 import {
   dialog,
   textField
@@ -22,22 +21,10 @@ import { ArchiveConsole } from "@jolly-pixel/e2e/scenario";
 
 // Import Internal Dependencies
 import {
-  addActor,
-  addComponent,
-  editTransform,
-  hierarchy,
-  inspectedActor,
-  inspector,
-  sceneTool,
-  type TransformAxis,
-  type TransformField
-} from "./panels.ts";
-import {
   actorOverridden,
   actorPoint,
   findActor,
-  gizmoHandlePoints,
-  type GizmoAxis
+  gizmoHandlePoints
 } from "./scene.ts";
 
 // CONSTANTS
@@ -48,8 +35,6 @@ const kOfflineEditor = {
     render: "on-demand"
   }
 };
-
-export type PaneName = "Hierarchy" | "Inspector" | "Scene";
 
 export class ScenePage {
   readonly page: Page;
@@ -63,9 +48,9 @@ export class ScenePage {
     page: Page
   ) {
     this.page = page;
-    this.hierarchy = hierarchy(page);
-    this.inspector = inspector(page);
-    this.inspectedActor = inspectedActor(page);
+    this.hierarchy = page.locator("jolly-scene-hierarchy");
+    this.inspector = page.locator("jolly-scene-inspector");
+    this.inspectedActor = this.inspector.locator("jolly-folder[key=\"actor\"]");
     this.archives = new ArchiveConsole(page);
     this.toolbar = new EditorToolbar(page);
   }
@@ -81,36 +66,31 @@ export class ScenePage {
   tool(
     name: string
   ): Locator {
-    return sceneTool(this.page, name);
+    return this.page.locator(`.viewport-column [data-tool="${name}"]`);
   }
 
-  async openPane(
-    name: PaneName
+  async addActor(
+    item: string
   ): Promise<void> {
-    await this.page.getByRole("tab", {
-      name,
-      exact: true
-    }).click();
+    await this.hierarchy.getByRole("button", { name: "Add", exact: true }).click();
+    await this.#chooseMenuPath(item);
   }
 
-  addActor(
-    path: readonly string[]
+  async addComponent(
+    ...path: string[]
   ): Promise<void> {
-    return addActor(this.page, path);
+    await this.hierarchy.getByRole("treeitem", { selected: true }).click({ button: "right" });
+    await this.#chooseMenuPath("Add component", ...path);
   }
 
-  addComponent(
-    path: readonly string[]
+  async stretch(
+    height: string
   ): Promise<void> {
-    return addComponent(this.page, path);
-  }
-
-  editTransform(
-    field: TransformField,
-    axis: TransformAxis,
-    value: string
-  ): Promise<void> {
-    return editTransform(this.page, field, axis, value);
+    const input = this.inspector
+      .locator("jolly-folder[key=\"transform\"] jolly-vector3[label=\"Scale\"]")
+      .getByRole("textbox", { name: "Y" });
+    await input.fill(height);
+    await input.press("Enter");
   }
 
   async pick(
@@ -120,11 +100,9 @@ export class ScenePage {
     await pressAt(this.page, [await actorPoint(this.page, name, offset)]);
   }
 
-  async dragGizmo(
-    axis: GizmoAxis
-  ): Promise<void> {
+  async slideAlongX(): Promise<void> {
     const { mouse } = this.page;
-    const [grab, release] = await gizmoHandlePoints(this.page, axis);
+    const [grab, release] = await gizmoHandlePoints(this.page, "x");
     await mouse.move(grab.x, grab.y);
     await nextFrames(this.page);
     await mouse.down();
@@ -212,15 +190,12 @@ export class ScenePage {
       .click();
   }
 
-  visible(): Locator {
-    return this.inspectedActor.locator("jolly-checkbox")
+  async hide(): Promise<void> {
+    const visible = this.inspectedActor.locator("jolly-checkbox")
       .filter({ hasText: "Visible" })
       .getByRole("checkbox");
-  }
-
-  async hide(): Promise<void> {
-    await this.visible().click();
-    await expect(this.visible()).not.toBeChecked();
+    await visible.click();
+    await expect(visible).not.toBeChecked();
   }
 
   component(
@@ -295,7 +270,7 @@ export class ScenePage {
   async positionX(
     name: string
   ): Promise<number | undefined> {
-    return (await this.actor(name))?.transform.position.x;
+    return (await findActor(this.page, name))?.transform.position.x;
   }
 
   overridden(
@@ -304,18 +279,21 @@ export class ScenePage {
     return actorOverridden(this.page, name);
   }
 
-  actor(
-    name: string
-  ): Promise<SceneActorView | null> {
-    return findActor(this.page, name);
-  }
-
   async openOffline(): Promise<void> {
     await openEditor(this.page, kOfflineEditor);
   }
 
   async reload(): Promise<void> {
     await reloadEditor(this.page);
+  }
+
+  async #chooseMenuPath(
+    ...path: string[]
+  ): Promise<void> {
+    await expect(this.page.getByRole("menu", { name: "Hierarchy actions" })).toBeVisible();
+    for (const item of path) {
+      await this.page.getByRole("menuitem", { name: item, exact: true }).click();
+    }
   }
 }
 

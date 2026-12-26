@@ -47,7 +47,7 @@ function setup() {
 }
 
 describe("CodeAssist", () => {
-  test("asks the type checker and the lint relay again 400 ms after the last edit", async(t) => {
+  test("asks for types and lint again 400 ms after the last edit, until disposed", async(t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
     const { document, room, asked, assist } = setup();
 
@@ -67,17 +67,12 @@ describe("CodeAssist", () => {
       assist.diagnostics.all.map(({ message }) => message),
       ["type error in yxlet a = 1;"]
     );
-  });
 
-  test("asks nothing for an edit made before it was disposed", (t) => {
-    t.mock.timers.enable({ apis: ["setTimeout"] });
-    const { document, room, asked, assist } = setup();
-
-    document.edit(TextEdit.insertion(0, "x"));
+    document.edit(TextEdit.insertion(0, "z"));
     assist.dispose();
+    document.edit(TextEdit.insertion(0, "z"));
     t.mock.timers.tick(400);
-
-    assert.deepEqual(asked, ["let a = 1;"]);
-    assert.equal(room.sent.length, 1);
+    assert.equal(asked.length, 2);
+    assert.equal(room.sent.length, 2);
   });
 });

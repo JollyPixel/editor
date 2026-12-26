@@ -56,11 +56,10 @@ function setup() {
 }
 
 describe("shareArticleCarets", () => {
-  test("shows each peer caret as a mark named and colored after the peer", () => {
-    const { local, bob, view } = setup();
+  test("shows each peer caret as a mark named and colored after the peer, until released", () => {
+    const { local, bob, view, release } = setup();
 
     bob.publish(new ScriptCaret(9, 13));
-
     const [{ peer }] = local.carets;
     assert.deepEqual(view.marks, [{
       label: peer.displayName,
@@ -68,40 +67,32 @@ describe("shareArticleCarets", () => {
       anchor: 9,
       head: 13
     }]);
+
+    release();
+    assert.deepEqual(view.marks, []);
+    bob.publish(new ScriptCaret(4, 4));
+    assert.deepEqual(view.marks, []);
   });
 
-  test("publishes the selection of the article as the local caret", () => {
-    const { bob, view } = setup();
+  test("publishes the selection of the article as the local caret, until released", () => {
+    const { bob, view, release } = setup();
 
     view.dispatchEvent(new MarkdownSelectEvent(2, 7));
+    release();
+    view.dispatchEvent(new MarkdownSelectEvent(3, 3));
 
     assert.deepEqual(bob.carets.map(({ caret }) => caret.toJSON()), [{ anchor: 2, head: 7 }]);
   });
 
   test("reveals the caret of a peer in the article, and gives the reveal back once released", () => {
-    const { local, bob, view, shownInCode, peerReveal, release } = setup();
+    const { bob, view, shownInCode, peerReveal, release } = setup();
     bob.publish(new ScriptCaret(9, 13));
-    const [{ peer }] = local.carets;
 
-    peerReveal.show(peer.clientId);
-    assert.deepEqual(view.revealed, [13]);
-    assert.deepEqual(shownInCode, []);
+    peerReveal.show("B");
+    assert.deepEqual([view.revealed, shownInCode], [[13], []]);
 
     release();
-    peerReveal.show(peer.clientId);
-    assert.deepEqual(view.revealed, [13]);
-    assert.deepEqual(shownInCode, [peer.clientId]);
-  });
-
-  test("clears the marks and stops publishing once released", () => {
-    const { bob, view, release } = setup();
-    bob.publish(new ScriptCaret(3, 3));
-
-    release();
-    view.dispatchEvent(new MarkdownSelectEvent(2, 7));
-    bob.publish(new ScriptCaret(4, 4));
-
-    assert.deepEqual(view.marks, []);
-    assert.equal(bob.carets.length, 0);
+    peerReveal.show("B");
+    assert.deepEqual([view.revealed, shownInCode], [[13], ["B"]]);
   });
 });

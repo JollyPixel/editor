@@ -12,6 +12,10 @@ import {
 } from "#src/sceneComponents/scriptForm.ts";
 
 // CONSTANTS
+const kSignals = {
+  signals: [{ key: "jumped", params: [{ name: "height", type: "number" }] }],
+  methods: [{ key: "jump", params: [] }]
+};
 const kOutline: ScriptOutline = {
   behaviors: [
     {
@@ -21,8 +25,7 @@ const kOutline: ScriptOutline = {
         { key: "target", type: "Actor", label: "target", description: "", default: null },
         { key: "jump", type: "Sound", label: "Jump sound", description: "", default: null }
       ],
-      signals: [{ key: "jumped", params: [{ name: "height", type: "number" }] }],
-      methods: [{ key: "jump", params: [] }]
+      ...kSignals
     },
     {
       name: "Idle",
@@ -33,65 +36,47 @@ const kOutline: ScriptOutline = {
   ]
 };
 
+function picked(
+  behavior: string
+) {
+  return {
+    behavior,
+    properties: {}
+  };
+}
+
 describe("scriptForm", () => {
-  test("offers the script behaviors and declares the picked behavior properties", () => {
-    const [behavior, properties] = scriptForm({ behavior: "Player", properties: {} }, kOutline);
+  test("offers the behaviors, and the properties and asset slots of the picked one", () => {
+    const [behavior, properties, jump, ...rest] = scriptForm(picked("Player"), kOutline);
 
-    assert.equal(behavior.control, "choice");
+    assert.ok(behavior.control === "choice");
+    assert.deepEqual(behavior.options.map(({ value }) => value), ["", "Player", "Idle"]);
+    assert.ok(properties.control === "properties");
+    assert.deepEqual(properties.declared?.map(({ key }) => key), ["speed"]);
+    assert.ok(jump.control === "asset");
     assert.deepEqual(
-      behavior.control === "choice" ? behavior.options.map(({ value }) => value) : [],
-      ["", "Player", "Idle"]
-    );
-    assert.deepEqual(
-      properties.control === "properties" ? properties.declared?.map(({ key }) => key) : [],
-      ["speed"]
-    );
-  });
-
-  test("picks the sound of a Sound property from its own asset slot", () => {
-    const [, , jump, ...rest] = scriptForm({ behavior: "Player", properties: {} }, kOutline);
-
-    assert.deepEqual(rest, []);
-    assert.equal(jump.control, "asset");
-    assert.deepEqual(
-      jump.control === "asset" ? [jump.slot, jump.label, jump.type.kind.value] : [],
+      [jump.slot, jump.label, jump.type.kind.value],
       ["property:jump", "Jump sound", "sound"]
     );
+    assert.deepEqual(rest, []);
   });
 
   test("keeps a behavior the script no longer declares visible as missing", () => {
-    const [behavior] = scriptForm({ behavior: "Removed", properties: {} }, kOutline);
+    const [behavior] = scriptForm(picked("Removed"), kOutline);
 
-    assert.deepEqual(
-      behavior.control === "choice" ? behavior.options.at(-1) : null,
-      { value: "Removed", label: "Removed (missing)" }
-    );
+    assert.ok(behavior.control === "choice");
+    assert.deepEqual(behavior.options.at(-1), { value: "Removed", label: "Removed (missing)" });
   });
 
   test("falls back to a text field while the outline is not loaded", () => {
-    const [behavior] = scriptForm({ behavior: "", properties: {} }, null);
-
-    assert.equal(behavior.control, "text");
+    assert.equal(scriptForm(picked(""), null)[0].control, "text");
   });
 });
 
 describe("scriptSignals", () => {
-  test("lists the signals and methods of the picked behavior", () => {
-    const signals = scriptSignals({ behavior: "Player", properties: {} }, kOutline);
-
-    assert.deepEqual(signals, {
-      signals: [{ key: "jumped", params: [{ name: "height", type: "number" }] }],
-      methods: [{ key: "jump", params: [] }]
-    });
-  });
-
-  test("lists nothing for a behavior the script no longer declares", () => {
-    const signals = scriptSignals({ behavior: "Removed", properties: {} }, kOutline);
-
-    assert.deepEqual(signals, { signals: [], methods: [] });
-  });
-
-  test("knows no signals while the outline is not loaded", () => {
-    assert.equal(scriptSignals({ behavior: "Player", properties: {} }, null), null);
+  test("lists what the picked behavior declares, and knows nothing without an outline", () => {
+    assert.deepEqual(scriptSignals(picked("Player"), kOutline), kSignals);
+    assert.deepEqual(scriptSignals(picked("Removed"), kOutline), { signals: [], methods: [] });
+    assert.equal(scriptSignals(picked("Player"), null), null);
   });
 });

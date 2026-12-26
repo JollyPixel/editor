@@ -67,14 +67,11 @@ describe("BlockRetype", () => {
     assert.equal(retyped("One\n\nTwo", "heading-1"), "# One\n\n# Two");
   });
 
-  test("keeps nested items when a list changes marker, and when it stops being one", () => {
+  test("keeps the nested and the uncovered items of a list", () => {
     const list = "- one\n- two\n  - nested";
 
     assert.equal(retyped(list, "ordered-list"), "1. one\n2. two\n   - nested");
     assert.equal(retyped(list, "paragraph"), "one\n\ntwo\n\nnested");
-  });
-
-  test("takes only the covered items out of a list", () => {
     assert.equal(retyped("- one\n- two\n- three", "paragraph", "two"), "- one\n\ntwo\n\n- three");
     assert.equal(retyped("1. one\n2. two", "heading-2", "one"), "## one\n\n2. two");
   });
@@ -97,13 +94,12 @@ describe("BlockRetype", () => {
 
   test("gives an empty block its marker", () => {
     const types = ["heading-1", "bullet-list", "ordered-list", "quote", "paragraph"] as const;
-    const written = types.map((type) => {
+
+    assert.deepEqual(types.map((type) => {
       const article = document.createElement("article");
       article.append(document.createElement("p"));
 
       return retype(article, type);
-    });
-
-    assert.deepEqual(written, ["#", "-", "1.", ">", ""]);
+    }), ["#", "-", "1.", ">", ""]);
   });
 });

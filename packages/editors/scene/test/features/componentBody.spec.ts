@@ -9,10 +9,14 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import type {
   ComponentChange,
-  SceneBindingJSON
+  SceneBindingJSON,
+  SceneComponentJSON
 } from "@jolly-pixel/asset.scene/client";
 import { LayerNames } from "@jolly-pixel/editor.host";
-import { FormRows } from "@jolly-pixel/editor.host/scene";
+import {
+  FormRows,
+  type NamedSceneComponentPackage
+} from "@jolly-pixel/editor.host/scene";
 import type {
   NumberField,
   Select
@@ -24,87 +28,118 @@ import * as THREE from "three/webgpu";
 import {
   renderComponentBody,
   type ComponentBodyContext
-} from "../../src/features/inspector/componentBody.ts";
-import { sceneAccess } from "../helpers/sceneAccess.ts";
+} from "#src/features/inspector/componentBody.ts";
+import { component } from "../helpers/levels.ts";
+import { TestSceneAccess } from "../helpers/sceneAccess.ts";
 import { createSceneComponents } from "../helpers/sceneComponents.ts";
 
-function renderWater(
-  banks: SceneBindingJSON | null
-) {
-  const changes: unknown[] = [];
-  const shader = {
-    uniforms: {
-      banks: new THREE.Texture(),
-      banksU: new THREE.Vector4(),
-      banksV: new THREE.Vector4()
-    }
-  };
-  const context = {
-    access: sceneAccess(),
-    actions: {
-      changeComponentBindings: (id: string, bindings: unknown) => changes.push([id, bindings])
-    },
-    assets: {
-      resolve: () => shader
-    },
-    assetSlots: {
-      name: () => "Water"
-    },
-    components: createSceneComponents(),
-    draft: {
-      component: (entry: unknown) => entry
-    },
-    layerNames: {
-      names: LayerNames.NONE
-    },
-    live: {
-      components: () => [
-        {
-          id: "terrain",
-          component: {
-            actor: { name: "Island" },
-            fieldOutputs: { footprint: "Footprint", slice: "Height slice" },
-            fieldAt: () => null
-          }
+// CONSTANTS
+const kLimits: NamedSceneComponentPackage = ["limits", {
+  components: [
+    {
+      definition: {
+        type: "Limit",
+        parse: ({ limit }) => {
+          return { limit: typeof limit === "number" ? limit : "project" };
         },
-        {
-          id: "lamp",
-          component: { actor: { name: "Lamp" } }
-        }
-      ].values()
+        create: () => null
+      },
+      label: "Limit",
+      category: "3d",
+      form: () => [
+        new FormRows<{ limit: number | "project"; }>().number(["limit"], "Face limit", {
+          min: 4,
+          auto: {
+            value: "project",
+            label: "Follow project"
+          }
+        })
+      ]
     }
-  };
+  ]
+}];
+
+function renderBody(
+  entry: SceneComponentJSON,
+  context: object = {}
+) {
   const container = document.createElement("div");
   document.body.append(container);
-  render(renderComponentBody({
-    id: "surface",
-    type: "Mesh",
-    data: {},
-    assets: {
-      shader: { id: "water", kind: "shader" }
-    },
-    bindings: { banks }
-  }, "water", context as unknown as ComponentBodyContext), container);
-  const select = container.querySelector<Select<string>>("jolly-select[label=\"banks source\"]");
-  assert.ok(select);
+  render(renderComponentBody(entry, "actor", {
+    access: new TestSceneAccess(),
+    assets: { resolve: () => null },
+    assetSlots: { name: () => "Water" },
+    components: createSceneComponents(kLimits),
+    draft: { component: (stored: unknown) => stored },
+    layerNames: { names: LayerNames.NONE },
+    ...context
+  } as unknown as ComponentBodyContext), container);
 
   return {
-    changes,
-    select,
-    pick: (value: string) => select.dispatchEvent(
-      new CustomEvent("jolly-change", { detail: { value } })
-    )
+    query: <TElement extends Element>(selector: string) => container.querySelector<TElement>(selector),
+    change(
+      selector: string,
+      value: unknown
+    ): void {
+      const field = container.querySelector(selector);
+      assert.ok(field);
+      field.dispatchEvent(new CustomEvent("jolly-change", { detail: { value } }));
+    }
   };
 }
 
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
 describe("renderComponentBody bindings", () => {
-  afterEach(() => {
-    document.body.replaceChildren();
-  });
+  const kSource = "jolly-select[label=\"banks source\"]";
+
+  function renderWater(
+    banks: SceneBindingJSON | null
+  ) {
+    const changes: unknown[] = [];
+    const uniforms = {
+      banks: new THREE.Texture(),
+      banksU: new THREE.Vector4(),
+      banksV: new THREE.Vector4()
+    };
+    const terrain = {
+      actor: { name: "Island" },
+      fieldOutputs: { footprint: "Footprint", slice: "Height slice" },
+      fieldAt: () => null
+    };
+    const body = renderBody({
+      ...component("surface", "Mesh", {}, { shader: { id: "water", kind: "shader" } }),
+      bindings: { banks }
+    }, {
+      actions: {
+        changeComponentBindings: (...change: unknown[]) => changes.push(change)
+      },
+      assets: {
+        resolve: () => {
+          return { uniforms };
+        }
+      },
+      live: {
+        components: () => [
+          { id: "terrain", component: terrain },
+          { id: "lamp", component: { actor: { name: "Lamp" } } }
+        ].values()
+      }
+    });
+    const select = body.query<Select<string>>(kSource);
+    assert.ok(select);
+
+    return {
+      changes,
+      select,
+      pick: (value: string) => body.change(kSource, value)
+    };
+  }
 
   test("lists each output of the components that provide a field, and writes the pick", () => {
     const { changes, select, pick } = renderWater(null);
-
     assert.strictEqual(select.value, "");
     assert.deepEqual(select.options, [
       { value: "", label: "None" },
@@ -114,6 +149,7 @@ describe("renderComponentBody bindings", () => {
 
     pick("terrain#slice");
     pick("");
+
     assert.deepEqual(changes, [
       ["surface", { banks: { component: "terrain", output: "slice" } }],
       ["surface", { banks: null }]
@@ -124,100 +160,28 @@ describe("renderComponentBody bindings", () => {
     const { select } = renderWater({ component: "reef", output: "slice" });
 
     assert.strictEqual(select.value, "reef#slice");
-    assert.deepEqual(select.options.at(-1), {
-      value: "reef#slice",
-      label: "Missing source"
-    });
+    assert.deepEqual(select.options.at(-1), { value: "reef#slice", label: "Missing source" });
   });
 });
 
-function renderLimit(
-  data: Record<string, number>
-) {
-  const commits: unknown[] = [];
-  const rows = new FormRows<{ limit: number | "project"; }>();
-  const context = {
-    access: sceneAccess(),
-    assets: {
-      resolve: () => null
-    },
-    components: createSceneComponents(["limits", {
-      components: [
-        {
-          definition: {
-            type: "Limit",
-            parse: (stored) => {
-              return {
-                limit: typeof stored.limit === "number" ? stored.limit : "project"
-              };
-            },
-            create: () => null
-          },
-          label: "Limit",
-          category: "3d",
-          form: () => [
-            rows.number(["limit"], "Face limit", {
-              min: 4,
-              auto: {
-                value: "project",
-                label: "Follow project"
-              }
-            })
-          ]
+test("an automatic number shows once set to its lower bound, and is unset to follow again", () => {
+  for (const [data, shown, follow, committed] of [
+    [{}, undefined, false, { limit: 4 }],
+    [{ limit: 64 }, 64, true, {}]
+  ] as const) {
+    const commits: unknown[] = [];
+    const { query, change } = renderBody(component("limit", "Limit", data), {
+      draft: {
+        component: (stored: unknown) => stored,
+        components: {
+          commit: (_id: string, edit: ComponentChange) => commits.push(edit.applyTo(data))
         }
-      ],
-      assets: []
-    }]),
-    draft: {
-      component: (entry: unknown) => entry,
-      components: {
-        commit: (_id: string, change: ComponentChange) => commits.push(change.applyTo(data))
       }
-    },
-    layerNames: {
-      names: LayerNames.NONE
-    }
-  };
-  const container = document.createElement("div");
-  document.body.append(container);
-  render(renderComponentBody({
-    id: "limit",
-    type: "Limit",
-    data,
-    assets: {}
-  }, "actor", context as unknown as ComponentBodyContext), container);
-  const follow = container.querySelector("jolly-checkbox[label=\"Follow project\"]");
-  assert.ok(follow);
+    });
+    assert.strictEqual(query<NumberField>("jolly-number[label=\"Face limit\"]")?.value, shown);
 
-  return {
-    commits,
-    number: container.querySelector<NumberField>("jolly-number[label=\"Face limit\"]"),
-    follow: (value: boolean) => follow.dispatchEvent(
-      new CustomEvent("jolly-change", { detail: { value } })
-    )
-  };
-}
+    change("jolly-checkbox[label=\"Follow project\"]", follow);
 
-describe("renderComponentBody automatic numbers", () => {
-  afterEach(() => {
-    document.body.replaceChildren();
-  });
-
-  test("hides the number while the field is automatic, and writes the lower bound when it stops", () => {
-    const { commits, number, follow } = renderLimit({});
-
-    assert.strictEqual(number, null);
-
-    follow(false);
-    assert.deepEqual(commits, [{ limit: 4 }]);
-  });
-
-  test("shows a set number, and unsets it to follow the automatic value again", () => {
-    const { commits, number, follow } = renderLimit({ limit: 64 });
-
-    assert.strictEqual(number?.value, 64);
-
-    follow(true);
-    assert.deepEqual(commits, [{}]);
-  });
+    assert.deepEqual(commits, [committed]);
+  }
 });

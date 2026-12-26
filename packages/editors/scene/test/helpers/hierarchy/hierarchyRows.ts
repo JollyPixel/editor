@@ -6,15 +6,12 @@ import { PeerMarks } from "@jolly-pixel/ui";
 import {
   HierarchyRows,
   type RowSources
-} from "../../../src/features/hierarchy/HierarchyRows.ts";
-import { sceneAccess } from "../sceneAccess.ts";
+} from "#src/features/hierarchy/HierarchyRows.ts";
+import { TestSceneAccess } from "../sceneAccess.ts";
 import { createSceneComponents } from "../sceneComponents.ts";
-
-type RowLive = RowSources["live"];
 
 export function readRows(
   tree: SceneTreeReader,
-  live: Omit<RowLive, "instanceComponents"> & Partial<Pick<RowLive, "instanceComponents">>,
   sources: Partial<RowSources> = {}
 ): HierarchyRows {
   return HierarchyRows.read(tree, {
@@ -23,11 +20,11 @@ export function readRows(
     naming: { name: () => "Overworld" },
     loadable: { canLoad: () => true },
     live: {
-      anchors: (actorId) => live.anchors(actorId),
-      expandedActors: (instanceId) => live.expandedActors(instanceId),
-      instanceComponents: (instanceId) => live.instanceComponents?.(instanceId) ?? [].values()
+      anchors: () => [].values(),
+      expandedActors: () => [].values(),
+      instanceComponents: () => [].values()
     },
-    access: sceneAccess(),
+    access: new TestSceneAccess(),
     templates: { status: () => "found" },
     scope: null,
     ...sources

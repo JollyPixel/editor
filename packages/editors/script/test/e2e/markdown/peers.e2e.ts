@@ -1,25 +1,14 @@
 // Import Third-party Dependencies
 import { expect } from "@playwright/test";
-import {
-  e2eFolder,
-  editorFixture
-} from "@jolly-pixel/e2e/editor";
 import { TEXT_KIND } from "@jolly-pixel/asset.script";
+
+// Import Internal Dependencies
+import { assetEditor } from "../fixtures.ts";
 
 // CONSTANTS
 const kSource = "# Notes\n\nFirst line.\n\nSecond line.\n";
 
-const test = editorFixture({
-  async create(catalog) {
-    const id = await catalog.create(
-      `${e2eFolder()}/Notes.md`,
-      new TextEncoder().encode(kSource),
-      { kind: TEXT_KIND }
-    );
-
-    return { id };
-  }
-});
+const test = assetEditor("Notes.md", kSource, TEXT_KIND);
 
 test("a peer sees where another peer writes in the visual Markdown editor", async({ page, peer }) => {
   const line = page.locator("jolly-markdown p", { hasText: "Second line." });

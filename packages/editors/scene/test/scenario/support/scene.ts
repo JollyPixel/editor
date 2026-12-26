@@ -20,7 +20,7 @@ import {
   type ViewSnapshot
 } from "./projection.ts";
 
-export type GizmoAxis = "x" | "y" | "z";
+type GizmoAxis = "x" | "y" | "z";
 
 export function resolveEditor(
   page: Page

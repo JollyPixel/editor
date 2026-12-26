@@ -3,21 +3,12 @@ import {
   Actor,
   Systems
 } from "@jolly-pixel/ecs";
-import {
-  ThreeSceneGraph
-} from "@jolly-pixel/backend.three";
+import { ThreeSceneGraph } from "@jolly-pixel/backend.three";
 
-export interface EditWorld {
-  world: Systems.World;
-  sceneManager: Systems.SceneManager;
-  animating: () => boolean;
-}
-
-export function createEditWorld(): EditWorld {
+export function createEditWorld() {
   const keepAlives = new Set<() => boolean>();
-  const world = {
+  const fake = {
     logger: new Systems.Logger(),
-    sceneManager: null as unknown as Systems.SceneManager,
     invalidate: () => undefined,
     keepAlive(
       predicate: () => boolean
@@ -26,19 +17,15 @@ export function createEditWorld(): EditWorld {
 
       return () => keepAlives.delete(predicate);
     },
-    createActor(name: string) {
-      return new Actor(world as unknown as Systems.World, { name });
-    }
+    createActor: (name: string): Actor => new Actor(world, { name })
   };
-  const sceneManager = new Systems.SceneManager(
-    world as unknown as Systems.World,
-    new ThreeSceneGraph()
-  );
-  world.sceneManager = sceneManager;
+  const world = fake as unknown as Systems.World;
+  Object.assign(fake, {
+    sceneManager: new Systems.SceneManager(world, new ThreeSceneGraph())
+  });
 
   return {
-    world: world as unknown as Systems.World,
-    sceneManager,
+    world,
     animating: () => [...keepAlives].some((predicate) => predicate())
   };
 }

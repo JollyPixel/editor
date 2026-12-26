@@ -1,10 +1,6 @@
 // Import Node.js Dependencies
 import assert from "node:assert/strict";
-import {
-  afterEach,
-  describe,
-  test
-} from "node:test";
+import { describe, test } from "node:test";
 
 // Import Third-party Dependencies
 import { PeerFollow } from "@jolly-pixel/editor.host";
@@ -14,6 +10,10 @@ import { FakeRoom } from "@jolly-pixel/network/testing";
 import { mirrorView } from "#src/collaboration/mirrorView.ts";
 import { CODE_SCROLL_EVENT } from "#src/panes/code/ScriptCode.ts";
 import type { CodeScroll } from "#src/panes/code/CodeViewport.ts";
+import {
+  followAda,
+  shareAsAda
+} from "../helpers/followAda.ts";
 
 class FakeCode extends EventTarget {
   codeScroll: CodeScroll = {
@@ -35,66 +35,39 @@ class FakeCode extends EventTarget {
   }
 }
 
-function ada(
-  room: FakeRoom,
-  mirror: unknown
-): void {
-  if (room.peers.has("client-7")) {
-    room.patchPeerPresence("client-7", { mirror });
-  }
-  else {
-    room.addPeer("client-7", {
-      profile: { username: "Ada", peerId: "ada" },
-      presence: { mirror }
-    });
-  }
-}
-
-afterEach(() => {
-  PeerFollow.page.personId = null;
-});
-
 describe("mirrorView", () => {
-  test("shares the scroll position and each change of it", () => {
+  test("shares the scroll position and each change of it, mirrored until released", () => {
     const room = new FakeRoom();
     const code = new FakeCode();
     const release = mirrorView({ room, code });
 
+    assert.equal(PeerFollow.page.mirrors, true);
     code.scrollBy({ line: 12, column: 3 });
     release();
+    code.scrollBy({ line: 13, column: 3 });
 
+    assert.equal(PeerFollow.page.mirrors, false);
     assert.deepEqual(
       room.presencePatches.map((patch) => patch.mirror),
       [{ line: 0, column: 0 }, { line: 12, column: 3 }]
     );
   });
 
-  test("scrolls with the followed person and stays there once following stops", () => {
+  test("scrolls with the followed person and stays there once following stops", (t) => {
     const room = new FakeRoom();
     const code = new FakeCode();
     const release = mirrorView({ room, code });
     code.scrollBy({ line: 4, column: 0 });
-    ada(room, { line: 40, column: 2 });
+    shareAsAda(room, { mirror: { line: 40, column: 2 } });
 
-    PeerFollow.page.personId = "ada";
+    const unfollow = followAda(t);
     const landed = code.codeScroll;
-    ada(room, { line: 41, column: 2 });
-    ada(room, { line: -3, column: 2 });
-    PeerFollow.page.personId = null;
+    shareAsAda(room, { mirror: { line: 41, column: 2 } });
+    shareAsAda(room, { mirror: { line: -3, column: 2 } });
+    unfollow();
     release();
 
     assert.deepEqual(landed, { line: 40, column: 2 });
     assert.deepEqual(code.codeScroll, { line: 41, column: 2 });
-  });
-
-  test("tells the shell the view is mirrored until it is released", () => {
-    const release = mirrorView({
-      room: new FakeRoom(),
-      code: new FakeCode()
-    });
-    const mirrored = PeerFollow.page.mirrors;
-    release();
-
-    assert.deepEqual([mirrored, PeerFollow.page.mirrors], [true, false]);
   });
 });

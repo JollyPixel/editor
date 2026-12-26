@@ -7,33 +7,33 @@ import {
   ScriptDocument,
   TextEdit
 } from "@jolly-pixel/asset.script/client";
-import type { Right } from "@jolly-pixel/network/client";
+import { RoomGrants } from "@jolly-pixel/network/client";
 import { FakeRoom } from "@jolly-pixel/network/testing";
 
 // Import Internal Dependencies
+import { SCRIPT_CAPABILITY_TABLE } from "#src/access/ScriptAccess.ts";
 import { ScriptField } from "#src/panes/code/ScriptField.ts";
 import { insertIndent } from "#src/text/EditingKeys.ts";
 import { ScriptCaret } from "#src/text/ScriptCaret.ts";
-import { scriptGrants } from "../../helpers/scriptAccess.ts";
 
 function fieldOn(
-  text: string,
-  right: Right = "write"
+  text: string
 ) {
   const script = new ScriptDocument();
   script.load(text);
-  const room = new FakeRoom({ right });
+  const room = new FakeRoom();
   const textarea = document.createElement("textarea");
   const field = new ScriptField({
     textarea: () => textarea,
     scroller: () => null
   });
-  field.attach({
+  const detach = field.attach({
     document: script,
-    access: scriptGrants(room)
+    access: new RoomGrants(room, SCRIPT_CAPABILITY_TABLE)
   });
 
   return {
+    detach,
     field,
     room,
     script,
@@ -57,7 +57,7 @@ describe("ScriptField", () => {
     assert.equal(edited, 1);
   });
 
-  test("no edit path writes once the rights are gone", () => {
+  test("no edit path writes once only the presence may be", () => {
     const { field, room, script, textarea } = fieldOn("ab");
     field.press(insertIndent);
     const text = script.text;
@@ -66,7 +66,7 @@ describe("ScriptField", () => {
       caret: ScriptCaret.collapsed(1)
     };
 
-    room.changeRights("read");
+    room.changeRights({ $presence: "write", edited: "read", "lint-requested": "read" });
 
     assert.equal(field.readOnly, true);
     assert.equal(field.insertionPoint, null);
@@ -105,19 +105,22 @@ describe("ScriptField", () => {
 
   test("a reloaded script keeps the caret inside its text", () => {
     const { field, script } = fieldOn("a long line");
-    field.place(ScriptCaret.collapsed(11));
+    field.place(new ScriptCaret(0, 11));
+    assert.equal(field.insertionPoint, null);
 
     script.load("short");
-
-    assert.equal(field.caret?.head, 5);
-  });
-
-  test("completes at a collapsed caret only", () => {
-    const { field } = fieldOn("ab");
-
+    assert.deepEqual(field.caret, new ScriptCaret(0, 5));
     field.place(ScriptCaret.collapsed(1));
     assert.equal(field.insertionPoint, 1);
-    field.place(new ScriptCaret(0, 2));
-    assert.equal(field.insertionPoint, null);
+  });
+
+  test("a detached script is neither followed nor written", () => {
+    const { detach, field, script, textarea } = fieldOn("ab");
+
+    detach();
+    script.applyRemote(TextEdit.insertion(0, "x"));
+    assert.equal(textarea.value, "ab");
+    assert.equal(field.press(insertIndent), false);
+    assert.equal(script.text, "xab");
   });
 });

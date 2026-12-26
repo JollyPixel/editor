@@ -8,34 +8,22 @@ import { marked } from "marked";
 // Import Internal Dependencies
 import { leavesElementsOpen } from "#src/panes/markdown/blocks/rawHtml.ts";
 
-function opensAcrossBlocks(
-  markdown: string
-): boolean {
-  return marked.lexer(markdown).some(leavesElementsOpen);
-}
-
 describe("leavesElementsOpen", () => {
-  test("accepts blocks whose raw HTML closes every element it opens", () => {
-    for (const markdown of [
-      "<p align=\"center\">\n  <img src=\"banner.png\">\n</p>",
-      "Line<br>break and <span>inline</span>.",
-      "A <custom-icon /> and <hr/>.",
-      "Code `<b>` stays text.",
-      "```html\n<div>\n```",
-      "Hidden <!-- <div> --> comment."
-    ]) {
-      assert.equal(opensAcrossBlocks(markdown), false, markdown);
-    }
-  });
-
-  test("flags blocks that leave an element or comment open for a later block", () => {
-    for (const markdown of [
-      "<details>\n\nInside.\n\n</details>",
-      "Open <b>bold",
-      "Crossed <b><i>tags</b></i>.",
-      "Open <!-- comment\n\nstill open -->"
-    ]) {
-      assert.equal(opensAcrossBlocks(markdown), true, markdown);
+  test("flags only blocks that leave an element or comment open for a later block", () => {
+    const cases = [
+      ["<p align=\"center\">\n  <img src=\"banner.png\">\n</p>", false],
+      ["Line<br>break and <span>inline</span>.", false],
+      ["A <custom-icon /> and <hr/>.", false],
+      ["Code `<b>` stays text.", false],
+      ["```html\n<div>\n```", false],
+      ["Hidden <!-- <div> --> comment.", false],
+      ["<details>\n\nInside.\n\n</details>", true],
+      ["Open <b>bold", true],
+      ["Crossed <b><i>tags</b></i>.", true],
+      ["Open <!-- comment\n\nstill open -->", true]
+    ] as const;
+    for (const [markdown, open] of cases) {
+      assert.equal(marked.lexer(markdown).some(leavesElementsOpen), open, markdown);
     }
   });
 });

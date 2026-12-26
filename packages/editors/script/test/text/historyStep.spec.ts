@@ -5,27 +5,24 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   inputHistoryStep,
-  keyHistoryStep,
-  type HistoryStep
+  keyHistoryStep
 } from "#src/text/historyStep.ts";
 
-describe("keyHistoryStep", () => {
-  const presses: [string, KeyboardEventInit, HistoryStep | null][] = [
-    ["Ctrl+Z", { key: "z", ctrlKey: true }, "undo"],
-    ["Cmd+Shift+Z", { key: "Z", metaKey: true, shiftKey: true }, "redo"],
-    ["Ctrl+Y", { key: "y", ctrlKey: true }, "redo"],
-    ["Z", { key: "z" }, null],
-    ["Ctrl+Alt+Z", { key: "z", ctrlKey: true, altKey: true }, null],
-    ["Ctrl+A", { key: "a", ctrlKey: true }, null]
-  ];
-  for (const [name, init, step] of presses) {
-    test(`${name} means ${step ?? "nothing"}`, () => {
-      assert.equal(keyHistoryStep(new KeyboardEvent("keydown", init)), step);
-    });
-  }
-});
+describe("historyStep", () => {
+  test("reads the steps the keyboard asks for", () => {
+    const presses: [KeyboardEventInit, string | null][] = [
+      [{ key: "z", ctrlKey: true }, "undo"],
+      [{ key: "Z", metaKey: true, shiftKey: true }, "redo"],
+      [{ key: "y", ctrlKey: true }, "redo"],
+      [{ key: "z" }, null],
+      [{ key: "z", ctrlKey: true, altKey: true }, null],
+      [{ key: "a", ctrlKey: true }, null]
+    ];
+    for (const [init, step] of presses) {
+      assert.equal(keyHistoryStep(new KeyboardEvent("keydown", init)), step, JSON.stringify(init));
+    }
+  });
 
-describe("inputHistoryStep", () => {
   test("reads the steps the browser menu asks for", () => {
     assert.deepEqual(
       ["historyUndo", "historyRedo", "insertText"].map((inputType) => inputHistoryStep({ inputType })),

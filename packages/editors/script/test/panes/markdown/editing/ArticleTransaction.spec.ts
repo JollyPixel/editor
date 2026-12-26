@@ -45,6 +45,7 @@ describe("ArticleTransaction", () => {
         line.textContent = text;
         article.append(line);
         transaction.commit();
+        transaction.commitComposing();
       }
     });
 
@@ -53,12 +54,14 @@ describe("ArticleTransaction", () => {
 
   test("cleans up what the browser left before writing it", () => {
     const { committed, transaction } = transactionOn(
-      "<p>a<font>b</font></p>loose<pre><code>c\n</code>d</pre>"
+      "<p>a<font>b</font></p>loose<b>text</b> <pre><code>c\n</code>d</pre> <div>e</div>"
     );
 
     transaction.commit();
 
-    assert.deepEqual(committed, ["<p>ab</p><p>loose</p><pre><code>c\nd\n</code></pre>"]);
+    assert.deepEqual(committed, [
+      "<p>ab</p><p>loose<b>text</b></p><pre><code>c\nd\n</code></pre><p>e</p>"
+    ]);
   });
 
   test("leaves the elements alone while a composition runs", () => {
@@ -68,6 +71,17 @@ describe("ArticleTransaction", () => {
     transaction.commitComposing();
 
     assert.deepEqual(committed, [html]);
+  });
+
+  test("a replacement is known as one while it runs, and commits nothing", () => {
+    const { committed, transaction } = transactionOn("<p>a</p>");
+    let replacing = false;
+
+    transaction.replace(() => {
+      replacing = transaction.replacing;
+    });
+
+    assert.deepEqual([replacing, transaction.replacing, committed], [true, false, []]);
   });
 
   test("commits again after a change that failed", () => {

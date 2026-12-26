@@ -15,6 +15,13 @@ export const SAMPLE_DOCUMENT = [
   "Last paragraph."
 ].join("\n\n");
 
+interface MarkdownHarness {
+  edited: string;
+  edits: number;
+  steps: string[];
+  selected: number[];
+}
+
 export { expect } from "@playwright/test";
 
 export const test = base.extend({
@@ -35,23 +42,32 @@ export async function mountEditable(
     document.body.append(view);
     view.markdown = initial;
     view.editable = true;
-    const harness = window as unknown as { edited: string; steps: string[]; };
-    harness.edited = initial;
-    harness.steps = [];
+    const state: MarkdownHarness = { edited: initial, edits: 0, steps: [], selected: [] };
+    Object.assign(window, { harness: state });
     view.addEventListener("markdown-edit", ({ edit }) => {
-      harness.edited = edit.applyTo(harness.edited);
-      view.markdown = harness.edited;
+      state.edits++;
+      state.edited = edit.applyTo(state.edited);
+      view.markdown = state.edited;
     });
-    view.addEventListener("markdown-history", ({ step }) => harness.steps.push(step));
+    view.addEventListener("markdown-history", ({ step }) => state.steps.push(step));
+    view.addEventListener("markdown-select", ({ anchor, head }) => {
+      state.selected = [anchor, head];
+    });
   }, markdown);
 
   return page.locator("jolly-markdown#visual");
 }
 
-export function edited(
+export function harness(
+  page: Page
+): Promise<MarkdownHarness> {
+  return page.evaluate(() => (window as unknown as { harness: MarkdownHarness; }).harness);
+}
+
+export async function edited(
   page: Page
 ): Promise<string> {
-  return page.evaluate(() => (window as unknown as { edited: string; }).edited);
+  return (await harness(page)).edited;
 }
 
 export function remoteEdit(
@@ -59,12 +75,8 @@ export function remoteEdit(
   markdown: string
 ): Promise<void> {
   return page.evaluate((next) => {
-    const view = Array.from(document.querySelectorAll("jolly-markdown"))
-      .find((element) => element.id === "visual");
-    (window as unknown as { edited: string; }).edited = next;
-    if (view !== undefined) {
-      view.markdown = next;
-    }
+    (window as unknown as { harness: MarkdownHarness; }).harness.edited = next;
+    Object.assign(document.querySelector("jolly-markdown") ?? {}, { markdown: next });
   }, markdown);
 }
 

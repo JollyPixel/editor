@@ -3,67 +3,81 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import {
-  createEnvironmentFile,
-  EnvironmentDocument
-} from "@jolly-pixel/asset.environment/client";
+import { createEnvironmentFile } from "@jolly-pixel/asset.environment/client";
 
 // Import Internal Dependencies
-import { EnvironmentEdits } from "../../src/editing/EnvironmentEdits.ts";
-import { TestEnvironmentAccess } from "../helpers/environmentAccess.ts";
+import {
+  createEnvironmentHistory,
+  ENVIRONMENT_HISTORY_SCOPE
+} from "#src/editing/environmentHistory.ts";
+import { openEdits } from "../helpers/openEdits.ts";
 
 // CONSTANTS
+const kDefaults = createEnvironmentFile();
 const kDusk = { kind: "exp2", color: "#30203a", density: 0.04 } as const;
+const kNight = { kind: "night" } as const;
 
 describe("EnvironmentEdits", () => {
-  test("previews a change without storing it until it is committed", () => {
-    const document = new EnvironmentDocument();
-    const edits = new EnvironmentEdits(document, new TestEnvironmentAccess());
+  test("previews changes without storing them, until a commit or a reset drops them", () => {
+    const { document, edits } = openEdits();
 
     edits.preview({ fog: kDusk });
-    assert.deepEqual(edits.file.fog, kDusk);
-    assert.deepEqual(document.file.fog, { kind: "none" });
+    edits.preview({ sky: kNight });
+    assert.deepEqual(edits.file, { ...kDefaults, fog: kDusk, sky: kNight });
+    assert.deepEqual(document.file, kDefaults);
 
     edits.commit({ fog: kDusk });
-    assert.deepEqual(document.file.fog, kDusk);
+    assert.deepEqual(document.file, { ...kDefaults, fog: kDusk });
     assert.deepEqual(edits.file, document.file);
+
+    edits.preview({ sky: kNight });
+    document.load(kDefaults);
+    assert.deepEqual(edits.file, kDefaults);
   });
 
-  test("drops a preview when the document resets", () => {
-    const document = new EnvironmentDocument();
-    const edits = new EnvironmentEdits(document, new TestEnvironmentAccess());
+  test("drops the preview and refuses changes while the member lacks \"settings\"", () => {
+    const { document, access, edits } = openEdits();
 
-    edits.preview({ sky: { kind: "night" } });
-    document.load(createEnvironmentFile());
-
-    assert.deepEqual(edits.file.sky, { kind: "none" });
-  });
-
-  test("neither previews nor stores a change without \"settings\", then stores it with it", () => {
-    const document = new EnvironmentDocument();
-    const access = new TestEnvironmentAccess();
-    const edits = new EnvironmentEdits(document, access);
-
-    access.viewOnly();
     edits.preview({ fog: kDusk });
-    edits.commit({ fog: kDusk });
+    access.viewOnly();
+    assert.deepEqual(edits.file, kDefaults);
 
-    assert.deepEqual(edits.file.fog, { kind: "none" });
-    assert.deepEqual(document.file.fog, { kind: "none" });
+    edits.preview({ fog: kDusk });
+    assert.deepEqual(edits.file, kDefaults);
+    edits.commit({ fog: kDusk });
+    assert.deepEqual(document.file, kDefaults);
 
     access.grant("settings");
     edits.commit({ fog: kDusk });
-
     assert.deepEqual(document.file.fog, kDusk);
   });
 
-  test("drops a running preview when the member loses \"settings\"", () => {
-    const access = new TestEnvironmentAccess();
-    const edits = new EnvironmentEdits(new EnvironmentDocument(), access);
+  test("announces every change once, even a refused commit, until it is disposed", () => {
+    const { document, access, edits } = openEdits();
+    let changes = 0;
+    edits.on("change", () => changes++);
+
     edits.preview({ fog: kDusk });
-
+    edits.commit({ fog: kDusk });
+    document.load(kDefaults);
     access.viewOnly();
+    assert.equal(changes, 4);
+    edits.commit({ fog: kDusk });
+    assert.equal(changes, 5);
 
-    assert.deepEqual(edits.file.fog, { kind: "none" });
+    edits.dispose();
+    document.change({ fog: kDusk });
+    document.load(kDefaults);
+    access.grant("settings");
+    assert.equal(changes, 5);
   });
+});
+
+test("createEnvironmentHistory undoes a committed change", () => {
+  const { document, edits } = openEdits();
+  const history = createEnvironmentHistory(document);
+
+  edits.commit({ fog: kDusk });
+  assert.equal(history.undo(ENVIRONMENT_HISTORY_SCOPE), true);
+  assert.deepEqual(document.file, kDefaults);
 });

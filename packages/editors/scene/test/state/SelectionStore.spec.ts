@@ -6,92 +6,77 @@ import assert from "node:assert/strict";
 import { SceneDocument } from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
-import { SelectionStore } from "../../src/state/SelectionStore.ts";
+import { SelectionStore } from "#src/state/SelectionStore.ts";
 import { NO_EXPANDED_ACTORS } from "../helpers/expandedActors.ts";
+import { component } from "../helpers/levels.ts";
+
+// CONSTANTS
+const kLight = { ownerId: "lamp", componentId: "light" };
+
+function createSelection() {
+  const document = new SceneDocument();
+  document.addActor({ id: "lamp", name: "Lamp", components: [component("light", "Light")] });
+  document.addActor({ id: "crate", name: "Crate" });
+
+  return {
+    document,
+    selection: new SelectionStore(document, NO_EXPANDED_ACTORS)
+  };
+}
 
 describe("SelectionStore", () => {
-  test("drops the actors the document removes or loses in a reset", () => {
-    const document = new SceneDocument();
-    const selection = new SelectionStore(document, NO_EXPANDED_ACTORS);
-    const first = document.addActor({ name: "First" });
-    assert.ok(first !== null);
-    const second = document.addActor({ name: "Second" });
-    assert.ok(second !== null);
-    selection.select([first, second]);
+  test("drops the actors the document removes or loses in a reset, until disposed", () => {
+    const { document, selection } = createSelection();
+    selection.select(["lamp", "crate"]);
 
-    document.remove(first);
-    assert.deepEqual(selection.ids, [second]);
+    document.remove("lamp");
+    assert.deepEqual(selection.ids, ["crate"]);
 
-    document.load({
-      environment: null,
-      nodes: []
-    });
+    document.load({ environment: null, nodes: [] });
     assert.deepEqual(selection.ids, []);
+
+    document.addActor({ id: "lamp", name: "Lamp" });
+    selection.select(["lamp"]);
+    selection.dispose();
+    document.remove("lamp");
+    assert.deepEqual(selection.ids, ["lamp"]);
   });
 
   test("toggles an actor in as the primary selection and back out", () => {
-    const selection = new SelectionStore(new SceneDocument(), NO_EXPANDED_ACTORS);
-    selection.select(["a"]);
+    const { selection } = createSelection();
+    selection.select(["lamp"]);
 
-    selection.toggle("b");
-    assert.deepEqual(selection.ids, ["b", "a"]);
+    selection.toggle("crate");
+    assert.deepEqual([selection.ids, selection.primary], [["crate", "lamp"], "crate"]);
 
-    selection.toggle("b");
-    assert.deepEqual(selection.ids, ["a"]);
-  });
-});
-
-describe("SelectionStore component focus", () => {
-  test("selects the owner of a focused component and drops the focus on any other selection", () => {
-    const document = new SceneDocument();
-    const selection = new SelectionStore(document, NO_EXPANDED_ACTORS);
-    const ownerId = document.addActor({
-      name: "Owner",
-      components: [{ id: "light", type: "Light", data: {}, assets: {} }]
-    });
-    assert.ok(ownerId !== null);
-
-    selection.focus({ ownerId, componentId: "light" });
-    assert.deepEqual(
-      [selection.ids, selection.focused],
-      [[ownerId], { ownerId, componentId: "light" }]
-    );
-
-    selection.select([ownerId]);
-    assert.strictEqual(selection.focused, null);
+    selection.toggle("crate");
+    assert.deepEqual(selection.ids, ["lamp"]);
   });
 
-  test("keeps the focus through unrelated edits and drops it once the component is removed", () => {
-    const document = new SceneDocument();
-    const selection = new SelectionStore(document, NO_EXPANDED_ACTORS);
-    const ownerId = document.addActor({
-      name: "Owner",
-      components: [{ id: "light", type: "Light", data: {}, assets: {} }]
-    });
-    assert.ok(ownerId !== null);
-    selection.focus({ ownerId, componentId: "light" });
+  test("selects the owner of a focused component and keeps the focus through unrelated edits only", () => {
+    const { document, selection } = createSelection();
 
+    selection.focus(kLight);
     document.addActor({ name: "Other" });
-    assert.strictEqual(selection.focused?.componentId, "light");
+    assert.deepEqual([selection.ids, selection.focused], [["lamp"], kLight]);
 
+    selection.select(["lamp"]);
+    assert.strictEqual(selection.focused, null);
+
+    selection.focus(kLight);
     document.removeComponent("light");
-    assert.deepEqual([selection.ids, selection.focused], [[ownerId], null]);
+    assert.deepEqual([selection.ids, selection.focused], [["lamp"], null]);
   });
 
   test("shows a selection and its focus, leaving out what the scene does not hold", () => {
-    const document = new SceneDocument();
-    const selection = new SelectionStore(document, NO_EXPANDED_ACTORS);
-    const ownerId = document.addActor({
-      name: "Owner",
-      components: [{ id: "light", type: "Light", data: {}, assets: {} }]
-    });
-    assert.ok(ownerId !== null);
+    const { selection } = createSelection();
 
-    selection.show(["gone", ownerId], { ownerId, componentId: "light" });
-    const shown = [selection.ids, selection.focused?.componentId];
-    selection.show([ownerId], { ownerId, componentId: "gone" });
+    selection.show(["gone", "lamp"], kLight);
+    assert.deepEqual([selection.ids, selection.focused], [["lamp"], kLight]);
 
-    assert.deepEqual(shown, [[ownerId], "light"]);
-    assert.deepEqual([selection.ids, selection.focused], [[ownerId], null]);
+    for (const lost of [{ ...kLight, componentId: "gone" }, { ...kLight, ownerId: "crate" }]) {
+      selection.show(["lamp"], lost);
+      assert.deepEqual([selection.ids, selection.focused], [["lamp"], null]);
+    }
   });
 });

@@ -18,7 +18,7 @@ function kinds(
     .map((token) => [token.value, token.type]);
 }
 
-describe("fileLanguage", () => {
+describe("languages", () => {
   test("resolves the extensions the script, shader and text kinds accept", () => {
     const cases = [
       ["scripts/Player.ts", "typescript"],
@@ -26,22 +26,16 @@ describe("fileLanguage", () => {
       ["docs/README.md", "markdown"],
       ["config.jsonc", "json"],
       ["feed.xml", "html"],
-      ["ci.yml", "yaml"]
+      ["ci.yml", "yaml"],
+      ["notes.txt", "plaintext"],
+      ["LICENSE", "plaintext"],
+      ["data.unknown", "plaintext"]
     ];
-
     for (const [path, language] of cases) {
       assert.equal(fileLanguage(path), language, path);
     }
   });
 
-  test("falls back to plain text for .txt and unknown extensions", () => {
-    assert.equal(fileLanguage("notes.txt"), "plaintext");
-    assert.equal(fileLanguage("LICENSE"), "plaintext");
-    assert.equal(fileLanguage("data.unknown"), "plaintext");
-  });
-});
-
-describe("languageNamed", () => {
   test("resolves the names a code fence uses", () => {
     const cases = [
       ["ts", "typescript"],
@@ -51,7 +45,6 @@ describe("languageNamed", () => {
       ["WGSL", "wgsl"],
       ["mermaid", undefined]
     ] as const;
-
     for (const [name, language] of cases) {
       assert.equal(languageNamed(name), language, name);
     }

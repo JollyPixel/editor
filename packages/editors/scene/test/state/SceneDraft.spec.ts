@@ -9,148 +9,120 @@ import {
 } from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
-import { ActorWrites } from "../../src/editing/ActorWrites.ts";
-import { SceneDraft } from "../../src/state/SceneDraft.ts";
 import {
-  createProbeBinding,
-  type Probe
-} from "../helpers/probeComponents.ts";
-import { sceneAccess } from "../helpers/sceneAccess.ts";
+  at,
+  component,
+  takeSnapshot
+} from "../helpers/levels.ts";
+import type { Probe } from "../helpers/probeComponents.ts";
+import { createSceneEditing } from "../helpers/sceneEditing.ts";
 
-function createDraft(
-  document: SceneDocument
-) {
-  const { binding } = createProbeBinding(document);
-  const draft = new SceneDraft({
-    document,
-    view: binding,
-    writes: new ActorWrites(document, sceneAccess())
+function createDraft() {
+  const document = new SceneDocument();
+  document.addActor({
+    id: "crate",
+    name: "Crate",
+    transform: { scale: at(2, 2, 2) },
+    components: [
+      component("patched", "Patched", { label: "a" }),
+      component("rebuilt", "Rebuilt", { label: "a" })
+    ]
   });
+  document.addActor({ id: "other", name: "Other" });
+  const { binding, draft } = createSceneEditing(document);
+  const crate = binding.actor("crate");
+  assert.ok(crate);
+  let changes = 0;
+  draft.subscribe("change", () => changes++);
 
   return {
+    document,
     binding,
-    draft
+    draft,
+    local: crate.transform.local,
+    probe: binding.component("patched") as Probe,
+    changes: () => changes,
+    positions() {
+      const stored = document.tree.actor("crate");
+      assert.ok(stored);
+
+      return [
+        stored.transform.position,
+        draft.transform(stored).position,
+        crate.transform.local.position
+      ];
+    },
+    labels() {
+      const stored = document.tree.component("patched");
+      assert.ok(stored);
+
+      return [stored.data.label, draft.component(stored).data.label];
+    }
   };
+}
+
+function relabel(
+  label: string
+): ComponentChange {
+  return new ComponentChange({ data: { label } });
 }
 
 describe("SceneDraft", () => {
   test("keeps a transform edit while other actors change and drops it when its own actor changes", () => {
-    const document = new SceneDocument();
-    const actorId = document.addActor({ name: "Actor" });
-    assert.ok(actorId !== null);
-    const otherId = document.addActor({ name: "Other" });
-    assert.ok(otherId !== null);
-    const { binding, draft } = createDraft(document);
-    const actor = binding.actor(actorId);
-    assert.ok(actor);
-    const { transform } = actor;
-    let changes = 0;
-    draft.subscribe("change", () => {
-      changes++;
-    });
+    const { document, draft, positions, changes, local } = createDraft();
 
-    draft.transforms.edit(actorId, { position: { x: 5, y: 0, z: 0 } });
-    document.transform(otherId, { position: { x: 1, y: 1, z: 1 } });
-    assert.strictEqual(changes, 1);
-    const actorView = document.tree.actor(actorId);
-    assert.ok(actorView);
-    assert.deepEqual(draft.transform(actorView).position, { x: 5, y: 0, z: 0 });
-    assert.deepEqual(transform.local.position, { x: 5, y: 0, z: 0 });
-    assert.deepEqual(actorView.transform.position, { x: 0, y: 0, z: 0 });
+    draft.transforms.edit("crate", { position: at(5) });
+    document.transform("other", { position: at(1, 1, 1) });
+    assert.strictEqual(changes(), 1);
+    assert.deepEqual(positions(), [at(0), at(5), at(5)]);
+    assert.deepEqual(local.scale, at(2, 2, 2));
 
-    document.transform(actorId, { position: { x: 2, y: 0, z: 0 } });
-    const moved = document.tree.actor(actorId);
-    assert.ok(moved);
-    assert.deepEqual(draft.transform(moved).position, { x: 2, y: 0, z: 0 });
-    assert.deepEqual(transform.local.position, { x: 2, y: 0, z: 0 });
+    document.transform("crate", { position: at(2) });
+    assert.deepEqual(positions(), [at(2), at(2), at(2)]);
   });
 
-  test("previews a transform edit over the stored transform and restores it on discard", () => {
-    const document = new SceneDocument();
-    const actorId = document.addActor({ name: "Actor", transform: { scale: { x: 2, y: 2, z: 2 } } });
-    assert.ok(actorId !== null);
-    const { binding, draft } = createDraft(document);
-    const actor = binding.actor(actorId);
-    assert.ok(actor);
-    const { transform } = actor;
-    let changes = 0;
-    draft.subscribe("change", () => {
-      changes++;
-    });
+  test("restores the stored transform and component on discard, and forgets edits on a reset", () => {
+    const { document, draft, probe, positions, labels, changes } = createDraft();
 
-    draft.transforms.edit(actorId, { position: { x: 5, y: 0, z: 0 } });
-    assert.deepEqual(transform.local.position, { x: 5, y: 0, z: 0 });
-    assert.deepEqual(transform.local.scale, { x: 2, y: 2, z: 2 });
+    draft.transforms.edit("crate", { position: at(5) });
+    draft.components.edit("patched", relabel("b"));
+    for (const _ of [1, 2]) {
+      draft.transforms.discard("crate");
+      draft.components.discard("patched");
+    }
+    assert.strictEqual(changes(), 4);
+    assert.deepEqual(positions(), [at(0), at(0), at(0)]);
+    assert.deepEqual([...labels(), probe.label], ["a", "a", "a"]);
 
-    draft.transforms.discard(actorId);
-    draft.transforms.discard(actorId);
+    draft.transforms.edit("crate", { position: at(5) });
+    draft.components.edit("patched", relabel("b"));
+    document.load(takeSnapshot(document));
+    assert.deepEqual(positions().slice(0, 2), [at(0), at(0)]);
+    assert.deepEqual(labels(), ["a", "a"]);
 
-    assert.strictEqual(changes, 2);
-    const actorView = document.tree.actor(actorId);
-    assert.ok(actorView);
-    assert.deepEqual(draft.transform(actorView).position, { x: 0, y: 0, z: 0 });
-    assert.deepEqual(transform.local.position, { x: 0, y: 0, z: 0 });
-    assert.deepEqual(actorView.transform.position, { x: 0, y: 0, z: 0 });
+    draft.transforms.edit("crate", { position: at(5) });
+    draft.dispose();
+    document.load(takeSnapshot(document));
+    assert.deepEqual(positions()[1], at(5));
   });
 
   test("previews a component edit only through apply and restores the viewport on a refused commit", () => {
-    const document = new SceneDocument();
-    document.addActor({
-      name: "Actor",
-      components: [
-        { id: "probe", type: "Patched", data: { label: "a" }, assets: {} },
-        { id: "rebuilt", type: "Rebuilt", data: { label: "a" }, assets: {} }
-      ]
-    });
-    const { binding, draft } = createDraft(document);
-    const probe = binding.component("probe") as Probe;
+    const { binding, draft, probe, labels } = createDraft();
     const rebuilt = binding.component("rebuilt") as Probe;
-    function stored() {
-      const probeComponent = document.tree.component("probe");
-      assert.ok(probeComponent);
 
-      return probeComponent;
-    }
-
-    draft.components.edit("probe", new ComponentChange({ data: { label: "b" } }));
-    draft.components.edit("rebuilt", new ComponentChange({ data: { label: "b" } }));
+    draft.components.edit("patched", relabel("b"));
+    draft.components.edit("rebuilt", relabel("b"));
     assert.strictEqual(probe.label, "b");
     assert.strictEqual(binding.component("rebuilt"), rebuilt);
     assert.strictEqual(rebuilt.label, "a");
-    assert.deepEqual(stored().data, { label: "a" });
-    assert.deepEqual(draft.component(stored()).data, { label: "b" });
+    assert.deepEqual(labels(), ["a", "b"]);
 
-    draft.components.commit("probe", ComponentChange.NONE);
+    draft.components.commit("patched", ComponentChange.NONE);
     assert.strictEqual(probe.label, "a");
-    assert.deepEqual(draft.component(stored()).data, { label: "a" });
+    assert.deepEqual(labels(), ["a", "a"]);
 
-    draft.components.edit("probe", new ComponentChange({ data: { label: "c" } }));
-    draft.components.commit("probe", new ComponentChange({ data: { label: "c" } }));
-    assert.deepEqual(stored().data, { label: "c" });
-    assert.deepEqual(draft.component(stored()).data, { label: "c" });
-  });
-
-  test("restores the stored component on discard", () => {
-    const document = new SceneDocument();
-    document.addActor({
-      name: "Actor",
-      components: [{ id: "probe", type: "Patched", data: { label: "a" }, assets: {} }]
-    });
-    const { binding, draft } = createDraft(document);
-    const probe = binding.component("probe") as Probe;
-    let changes = 0;
-    draft.subscribe("change", () => {
-      changes++;
-    });
-
-    draft.components.edit("probe", new ComponentChange({ data: { label: "b" } }));
-    draft.components.discard("probe");
-    draft.components.discard("probe");
-
-    assert.strictEqual(changes, 2);
-    assert.strictEqual(probe.label, "a");
-    const probeComponent = document.tree.component("probe");
-    assert.ok(probeComponent);
-    assert.deepEqual(draft.component(probeComponent).data, { label: "a" });
+    draft.components.edit("patched", relabel("c"));
+    draft.components.commit("patched", relabel("c"));
+    assert.deepEqual(labels(), ["c", "c"]);
   });
 });

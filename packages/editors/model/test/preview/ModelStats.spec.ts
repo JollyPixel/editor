@@ -23,7 +23,7 @@ describe("ModelStats", () => {
         "position",
         new THREE.Float32BufferAttribute(new Float32Array(9), 3)
       ),
-      [material, new THREE.MeshBasicMaterial()]
+      [material, new THREE.MeshBasicMaterial(), new THREE.MeshBasicMaterial()]
     ));
 
     const stats = new ModelStats({
@@ -35,7 +35,7 @@ describe("ModelStats", () => {
       meshes: 3,
       vertices: 11,
       triangles: 5,
-      materials: 2,
+      materials: 3,
       bones: 2,
       clips: 0
     });

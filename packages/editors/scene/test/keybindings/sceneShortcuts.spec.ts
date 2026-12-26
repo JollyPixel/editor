@@ -2,62 +2,83 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-// Import Third-party Dependencies
-import { Preferences } from "@jolly-pixel/preferences";
-import { SceneDocument } from "@jolly-pixel/asset.scene/client";
-
 // Import Internal Dependencies
-import { sceneShortcuts } from "../../src/keybindings/sceneShortcuts.ts";
-import { GizmoSettings } from "../../src/features/viewport/transform/GizmoSettings.ts";
-import { SelectionStore } from "../../src/state/SelectionStore.ts";
-import { NO_EXPANDED_ACTORS } from "../helpers/expandedActors.ts";
-
-// CONSTANTS
-const kKey = new KeyboardEvent("keydown");
+import type { SceneAction } from "#src/keybindings/sceneActions.ts";
+import { sceneShortcuts } from "#src/keybindings/sceneShortcuts.ts";
+import { SCENE_PREFERENCES } from "#src/preferences.ts";
+import {
+  actorNames,
+  createSceneEditing
+} from "../helpers/sceneEditing.ts";
 
 function setup() {
-  const selection = new SelectionStore(new SceneDocument(), NO_EXPANDED_ACTORS);
-  selection.select(["crate"]);
+  const scene = createSceneEditing();
+  scene.document.addActor({ id: "crate", name: "Crate" });
+  scene.selection.select(["crate"]);
+  const calls: string[] = [];
   const mover = {
     dragging: false,
-    dropToGround: () => false
+    dropToGround: () => calls.push("drop") > 0
   };
   const shortcuts = sceneShortcuts({
-    actions: {
-      undo: () => true,
-      redo: () => true,
-      canEditSelection: () => true,
-      duplicateSelection: () => [],
-      removeSelection: () => void 0
-    },
-    gizmo: new GizmoSettings(),
-    preferences: new Preferences(),
+    ...scene,
     mover,
-    selection,
-    frameSelection: () => void 0
+    frameSelection: () => calls.push("frame")
   });
 
   return {
-    selection,
+    ...scene,
+    calls,
     mover,
-    deselect: () => shortcuts["edit.deselect"](kKey)
+    press: (action: SceneAction) => shortcuts[action](new KeyboardEvent("keydown"))
   };
 }
 
-describe("sceneShortcuts edit.deselect", () => {
-  test("clears the selection, then passes the key on", () => {
-    const { selection, deselect } = setup();
+describe("sceneShortcuts", () => {
+  test("clears the selection, then passes the key on, as it does during an actor drag", () => {
+    const { selection, mover, press } = setup();
 
-    assert.equal(deselect(), true);
+    mover.dragging = true;
+    assert.equal(press("edit.deselect"), false);
+    assert.deepEqual(selection.ids, ["crate"]);
+
+    mover.dragging = false;
+    assert.equal(press("edit.deselect"), true);
     assert.deepEqual(selection.ids, []);
-    assert.equal(deselect(), false);
+    assert.equal(press("edit.deselect"), false);
   });
 
-  test("leaves Escape to cancel an actor drag", () => {
-    const { selection, mover, deselect } = setup();
-    mover.dragging = true;
+  test("duplicates, deletes, undoes and redoes, passing the key on without a selection", () => {
+    const { document, press } = setup();
 
-    assert.equal(deselect(), false);
-    assert.deepEqual(selection.ids, ["crate"]);
+    assert.equal(press("edit.duplicate"), true);
+    assert.deepEqual(actorNames(document), ["Crate", "Crate (1)"]);
+    assert.equal(press("edit.delete"), true);
+    assert.deepEqual(actorNames(document), ["Crate"]);
+    assert.deepEqual([press("edit.delete"), press("edit.duplicate")], [false, false]);
+
+    press("edit.undo");
+    assert.deepEqual(actorNames(document), ["Crate", "Crate (1)"]);
+    press("edit.redo");
+    assert.deepEqual(actorNames(document), ["Crate"]);
+  });
+
+  test("switches the gizmo and its snapping, drops to the ground and frames the selection", () => {
+    const { gizmo, preferences, calls, press } = setup();
+
+    for (const mode of ["rotate", "scale", "translate"] as const) {
+      press(`gizmo.${mode}`);
+      assert.equal(gizmo.mode, mode);
+    }
+    for (const space of ["local", "world"]) {
+      press("gizmo.space");
+      assert.equal(gizmo.space, space);
+    }
+    press("gizmo.snap");
+    assert.equal(preferences.values(SCENE_PREFERENCES).snap, true);
+
+    assert.equal(press("edit.dropToGround"), true);
+    press("view.frame");
+    assert.deepEqual(calls, ["drop", "frame"]);
   });
 });

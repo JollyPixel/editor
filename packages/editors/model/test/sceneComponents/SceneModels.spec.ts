@@ -1,21 +1,21 @@
 // Import Node.js Dependencies
+import { EventEmitter, once } from "node:events";
 import {
   describe,
-  test,
-  mock
+  mock,
+  test
 } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { ModelFileDocument } from "@jolly-pixel/asset.model/client";
-import type { SceneAssetContext } from "@jolly-pixel/editor.host/scene";
 import type { Model } from "@jolly-pixel/backend.three";
+import type { SceneAssetContext } from "@jolly-pixel/editor.host/scene";
 import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
 import { SceneModels } from "#src/sceneComponents/SceneModels.ts";
 import { cubeModelGlb } from "#src/seed/cubeModel.ts";
-import { FakeModelCatalog } from "../helpers/file/FakeModelCatalog.ts";
+import { modelFile } from "../helpers/modelFiles.ts";
 
 // CONSTANTS
 const kReference = {
@@ -26,11 +26,10 @@ const kReference = {
 function sceneModels(
   bytes: Uint8Array | null = cubeModelGlb()
 ) {
-  const document = new ModelFileDocument();
-  if (bytes !== null) {
-    document.load(bytes);
-  }
+  const { catalog, document } = modelFile("models/cube.glb", bytes);
+  catalog.add("models/cube.glb", undefined, kReference.id);
   const release = mock.fn();
+  const updates = new EventEmitter();
   const session = {
     assets: {
       open: () => {
@@ -41,104 +40,73 @@ function sceneModels(
         };
       }
     },
-    catalog: new FakeModelCatalog()
-      .add("models/cube.glb", new Uint8Array(), kReference.id)
+    catalog
   } as unknown as SceneAssetContext;
-  let loaded = Promise.withResolvers<void>();
-  const models = new SceneModels(session, {
-    loaded: () => loaded.resolve()
-  });
 
   return {
-    models,
     document,
     release,
-    async nextLoad(): Promise<Model | null> {
-      await loaded.promise;
-      loaded = Promise.withResolvers<void>();
-
-      return models.resolve(kReference);
-    }
+    updates,
+    models: new SceneModels(session, {
+      loaded: (assetId) => updates.emit("loaded", assetId)
+    })
   };
 }
 
-function disposed(
-  model: Model
-): () => boolean {
-  let done = false;
-  model.object.traverse((child) => {
-    if (child instanceof THREE.Mesh) {
-      child.geometry.addEventListener("dispose", () => {
-        done = true;
-      });
-    }
-  });
+function watchDisposal(
+  model: Model | null
+) {
+  const disposed = mock.fn();
+  const mesh = model?.object.getObjectByProperty("type", "Mesh");
+  assert.ok(mesh instanceof THREE.Mesh);
+  mesh.geometry.addEventListener("dispose", disposed);
 
-  return () => done;
+  return disposed.mock;
 }
 
 describe("SceneModels", () => {
   test("resolves the model once its file is parsed", async() => {
-    const { models, nextLoad } = sceneModels();
-
-    const pending = models.resolve(kReference);
-    const model = await nextLoad();
-
-    assert.equal(pending, null);
-    assert.deepEqual(
-      model?.animations.map((clip) => clip.name),
-      ["spin", "bounce"]
-    );
-  });
-
-  test("is ready once the model file is parsed", async() => {
     const { models } = sceneModels();
+    assert.equal(models.resolve(kReference), null);
 
     await models.ready(kReference);
-
-    assert.ok(models.resolve(kReference) !== null);
-  });
-
-  test("rejects ready when the model file cannot be parsed", async() => {
-    const { models } = sceneModels(new Uint8Array([1, 2, 3, 4]));
-
-    await assert.rejects(models.ready(kReference));
-    assert.equal(models.resolve(kReference), null);
+    assert.deepEqual(
+      models.resolve(kReference)?.animations.map((clip) => clip.name),
+      ["spin", "bounce"]
+    );
   });
 
   test("is ready with no model when the asset has no file yet", async() => {
     const { models } = sceneModels(null);
 
     await models.ready(kReference);
-
     assert.equal(models.resolve(kReference), null);
   });
 
-  test("replaces the model and disposes the old one when the file changes", async() => {
-    const { models, document, nextLoad } = sceneModels();
-    models.resolve(kReference);
-    const first = await nextLoad();
-    assert.ok(first !== null);
-    const firstDisposed = disposed(first);
+  test("rejects ready for an unreadable file, an unknown asset or once disposed", async() => {
+    const { models } = sceneModels(new Uint8Array([1, 2, 3, 4]));
 
-    document.load(cubeModelGlb());
-    const second = await nextLoad();
+    await assert.rejects(models.ready(kReference));
+    assert.equal(models.resolve(kReference), null);
+    await assert.rejects(models.ready({ kind: "model", id: "ghost" }), /No catalog record/);
 
-    assert.ok(second !== null);
-    assert.notStrictEqual(second, first);
-    assert.equal(firstDisposed(), true);
+    const late = sceneModels().models;
+    const ready = late.ready(kReference);
+    late.dispose();
+    await assert.rejects(ready, /disposed/);
   });
 
-  test("releases its leases and models when disposed", async() => {
-    const { models, release, nextLoad } = sceneModels();
-    models.resolve(kReference);
-    const model = await nextLoad();
-    assert.ok(model !== null);
-    const modelDisposed = disposed(model);
+  test("disposes the model its file replaces, then everything with itself", async() => {
+    const { models, document, release, updates } = sceneModels();
+    await models.ready(kReference);
+    const first = watchDisposal(models.resolve(kReference));
+
+    document.load(cubeModelGlb());
+    assert.deepEqual(await once(updates, "loaded"), [kReference.id]);
+    const second = watchDisposal(models.resolve(kReference));
+    assert.deepEqual([first.callCount(), second.callCount()], [1, 0]);
 
     models.dispose();
-
-    assert.equal(release.mock.callCount(), 1);
-    assert.equal(modelDisposed(), true);
+    assert.deepEqual([second.callCount(), release.mock.callCount()], [1, 1]);
   });
 });
