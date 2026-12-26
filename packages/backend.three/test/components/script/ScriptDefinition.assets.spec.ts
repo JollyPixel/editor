@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import { AssetReference } from "@jolly-pixel/asset";
 import {
-  Actor,
   Behavior,
   SceneProperty,
   ScriptDefinition,
@@ -20,64 +19,53 @@ import {
   SoundAssetType
 } from "../../../src/index.ts";
 import { fakeAudioBuffer } from "../../helpers/audio/FakeAudioContext.ts";
-import { createSceneSetup } from "../../helpers/scene/sceneSetup.ts";
+import {
+  createTestContext,
+  createTestWorld
+} from "../../helpers/scene/testWorld.ts";
+
+// CONSTANTS
+const kAssets = {
+  [scriptPropertySlot("theme")]: { id: "theme", kind: "sound" },
+  [scriptPropertySlot("hit")]: { id: "crate", kind: "texture" },
+  stray: { id: "other", kind: "sound" }
+};
 
 class Jukebox extends Behavior {
   theme: Sound | null = null;
   hit: Sound | null = null;
   scratch: Sound | null = null;
 }
-SceneProperty({ type: "Sound" })(Jukebox.prototype, "theme");
-SceneProperty({ type: "Sound" })(Jukebox.prototype, "hit");
-SceneProperty({ type: "Sound" })(Jukebox.prototype, "scratch");
+for (const name of ["theme", "hit", "scratch"] as const) {
+  SceneProperty({ type: "Sound" })(Jukebox.prototype, name);
+}
 
 describe("Components.ScriptDefinition asset properties", () => {
-  test("hands a Sound property the sound set in its slot, and null otherwise", () => {
-    const { world } = createSceneSetup();
-    const actor = new Actor(world as any, { name: "jukebox" });
-    const definition = new ScriptDefinition({ Jukebox }, {
-      assetTypes: SCRIPT_ASSET_TYPES
-    });
-    const theme = new Sound(fakeAudioBuffer());
+  const definition = new ScriptDefinition({ Jukebox }, { assetTypes: SCRIPT_ASSET_TYPES });
 
+  test("hands a Sound property the sound set in its slot, and null otherwise", () => {
+    const actor = createTestWorld().createActor("jukebox");
+    const theme = new Sound(fakeAudioBuffer());
     const jukebox = definition.create(actor, definition.parse({ behavior: "Jukebox" }), {
-      mode: "play",
-      preview: false,
-      bindings: Systems.ComponentBindings.NONE,
-      assets: new Systems.ComponentAssets(definition.assets, {
-        [scriptPropertySlot("theme")]: { id: "theme", kind: "sound" },
-        [scriptPropertySlot("hit")]: { id: "crate", kind: "texture" }
-      }, {
+      ...createTestContext(definition, {}, "play"),
+      assets: new Systems.ComponentAssets(definition.assets, kAssets, {
         resolve: <TValue>() => theme as TValue
       })
     }) as Jukebox;
     actor.awake();
 
-    assert.strictEqual(jukebox.theme, theme);
-    assert.strictEqual(jukebox.hit, null);
-    assert.strictEqual(jukebox.scratch, null);
+    assert.deepStrictEqual([jukebox.theme, jukebox.hit, jukebox.scratch], [theme, null, null]);
   });
 
   test("lists the sounds of Sound properties among the assets a scene loads", () => {
-    const components = new Systems.ComponentDefinitions().register(
-      new ScriptDefinition({}, { assetTypes: SCRIPT_ASSET_TYPES })
-    );
-
-    const references = [...components.assets({
-      actors: [{
-        id: "a1",
-        name: "jukebox",
-        components: [{
-          id: "c1",
-          type: "Script",
-          data: { behavior: "Jukebox" },
-          assets: {
-            [scriptPropertySlot("theme")]: { id: "theme", kind: "sound" },
-            [scriptPropertySlot("hit")]: { id: "crate", kind: "texture" },
-            stray: { id: "other", kind: "sound" }
-          }
-        }]
-      } as any]
+    const references = [...new Systems.ComponentDefinitions().register(definition).assets({
+      actors: [
+        {
+          id: "a1",
+          name: "jukebox",
+          components: [{ id: "c1", type: "Script", data: { behavior: "Jukebox" }, assets: kAssets }]
+        } as any
+      ]
     })];
 
     assert.equal(references.length, 1);

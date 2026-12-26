@@ -1,223 +1,291 @@
 // Import Node.js Dependencies
 import {
+  beforeEach,
   describe,
-  test,
-  beforeEach
+  mock,
+  test
 } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import * as THREE from "three/webgpu";
 import {
+  ActorComponent,
   LayerMask,
   Systems
 } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
-import { CameraComponent } from "../../../src/components/camera/Camera.ts";
 import {
-  createActorMock,
-  type ActorMock
-} from "../../helpers/camera/cameraActor.ts";
+  CameraComponent,
+  type CameraOptions
+} from "../../../src/components/camera/Camera.ts";
+import {
+  Camera3DControls,
+  type Camera3DControlsOptions
+} from "../../../src/components/camera/Camera3DControls.ts";
+import { CameraDefinition } from "../../../src/components/camera/CameraDefinition.ts";
+import { installFakeAudioContext } from "../../helpers/audio/FakeAudioContext.ts";
+import {
+  createTestContext,
+  createTestWorld
+} from "../../helpers/scene/testWorld.ts";
 
-function createOutputNode() {
-  return new THREE.Node();
+// CONSTANTS
+const kCanvas = new Systems.CanvasDimensions(800, 600);
+
+function createCameraWorld() {
+  const held = new Set<string>();
+  const world = createTestWorld({
+    renderer: {
+      addRenderComponent: mock.fn(),
+      removeRenderComponent: mock.fn()
+    },
+    input: {
+      keyboard: { isDown: (key: string) => held.has(key) },
+      mouse: {
+        isDown: (button: string) => held.has(button),
+        viewportDelta: () => {
+          return { x: 0.5, y: 4 };
+        }
+      }
+    },
+    time: { delta: 0, unscaledDelta: 0.1 }
+  });
+
+  return { held, world, actor: world.createActor("camera") };
 }
 
+function createCamera(
+  options: CameraOptions = {}
+) {
+  const { actor, world } = createCameraWorld();
+
+  return { actor, renderer: world.renderer, camera: new CameraComponent(actor, options) };
+}
+
+beforeEach(() => {
+  installFakeAudioContext();
+});
+
 describe("Components.Camera.CameraComponent", () => {
-  let mocked: ActorMock;
+  test("should take its pose from the actor, moving its listener along", () => {
+    const { actor, camera } = createCamera({ addAudioListener: true });
+    const { threeCamera } = camera;
+    actor.transform.local.position = { x: 10, y: 2, z: -4 };
+    actor.transform.lookAt({ x: 0, y: 0, z: 0 });
+    camera.prepareRender(kCanvas);
+    const { matrixWorld, quaternion } = actor.node.object3D;
 
-  beforeEach(() => {
-    mocked = createActorMock();
+    assert.strictEqual(threeCamera.matrixWorldAutoUpdate, false);
+    assert.deepStrictEqual(threeCamera.matrixWorld.elements, matrixWorld.elements);
+    assert.deepStrictEqual(threeCamera.position.toArray(), [10, 2, -4]);
+    assert.ok(threeCamera.quaternion.angleTo(quaternion) < 1e-6);
+    assert.deepStrictEqual(
+      threeCamera.matrixWorldInverse.elements,
+      matrixWorld.clone().invert().elements
+    );
+    assert.deepStrictEqual(
+      new THREE.Vector3().setFromMatrixPosition(threeCamera.children[0].matrixWorld).toArray(),
+      [10, 2, -4]
+    );
   });
 
-  describe("actor-driven transform", () => {
-    test("should stop three from recomposing the camera matrix", () => {
-      const camera = new CameraComponent(mocked.actor);
+  test("should keep the settings and the three.js camera configure() does not change", () => {
+    const { camera } = createCamera({ fov: 60, depth: 2 });
+    const { threeCamera } = camera;
+    camera.configure({ near: 1, projectionMode: "perspective" });
 
-      assert.strictEqual(
-        camera.threeCamera.matrixWorldAutoUpdate,
-        false,
-        "three would otherwise overwrite matrixWorld from the camera's own local transform"
-      );
+    assert.partialDeepStrictEqual(camera.settings, { fov: 60, near: 1, far: 10000 });
+    assert.strictEqual(camera.depth, 2);
+    assert.strictEqual(camera.threeCamera, threeCamera);
+  });
+
+  test("should carry its state over to the camera of another projection", () => {
+    const { camera, renderer } = createCamera({
+      addAudioListener: true,
+      cullingMask: LayerMask.from([0, 3])
     });
+    const [listener] = camera.threeCamera.children;
+    camera.awake();
+    camera.configure({ projectionMode: "orthographic" });
+    const { threeCamera } = camera;
 
-    test("should take its world matrix from the actor", () => {
-      const camera = new CameraComponent(mocked.actor);
-      mocked.transform.local.position = { x: 3, y: 4, z: 5 };
+    assert.ok(threeCamera instanceof THREE.OrthographicCamera);
+    assert.strictEqual(threeCamera.matrixWorldAutoUpdate, false);
+    assert.strictEqual(threeCamera.layers.mask, 0b1001);
+    assert.deepStrictEqual(threeCamera.children, [listener]);
+    assert.strictEqual(renderer.addRenderComponent.mock.callCount(), 1);
+    assert.strictEqual(renderer.removeRenderComponent.mock.callCount(), 0);
+  });
 
-      camera.prepareRender(new Systems.CanvasDimensions(800, 600));
+  test("should draw every layer by default and take a mask as bits", () => {
+    const { camera } = createCamera();
+    assert.strictEqual(camera.threeCamera.layers.mask, LayerMask.ALL.bits | 0);
+    camera.configure({ cullingMask: 0b100 });
+    assert.deepEqual([...camera.cullingMask.layers()], [2]);
+    assert.strictEqual(camera.threeCamera.layers.mask, 0b100);
+  });
 
-      assert.deepStrictEqual(
-        camera.threeCamera.matrixWorld.elements,
-        mocked.object3D.matrixWorld.elements
-      );
+  test("should unregister from the renderer once", () => {
+    const { camera, renderer } = createCamera();
+    camera.awake();
+    camera.destroy();
+    camera.destroy();
+
+    assert.deepStrictEqual(
+      renderer.removeRenderComponent.mock.calls.map((call) => call.arguments),
+      [[camera]]
+    );
+  });
+
+  test("should render directly unless given a post-processing", () => {
+    function postProcessing(): THREE.Node {
+      return new THREE.Node();
+    }
+
+    assert.strictEqual(createCamera().camera.postProcessing, null);
+    assert.strictEqual(createCamera({ postProcessing }).camera.postProcessing, postProcessing);
+  });
+});
+
+describe("Components.Camera.Camera3DControls", () => {
+  function createControls(
+    options: Camera3DControlsOptions = {}
+  ) {
+    const { held, actor } = createCameraWorld();
+
+    return { held, actor, controls: new Camera3DControls(actor, options) };
+  }
+
+  test("should forward the camera options", () => {
+    const viewport = { x: 0, y: 0, width: 0.5, height: 1 };
+    const { controls } = createControls({ near: 2, far: 4096, fov: 75, depth: 3, viewport });
+    assert.partialDeepStrictEqual(controls.settings, { near: 2, far: 4096, fov: 75 });
+    assert.deepStrictEqual([controls.camera.far, controls.camera.fov], [4096, 75]);
+    assert.deepStrictEqual(
+      [controls.depth, controls.viewport],
+      [3, new Systems.Viewport(viewport)]
+    );
+
+    const orthographic = createControls({
+      projectionMode: "orthographic",
+      orthographicScale: 12
+    }).controls;
+    assert.strictEqual(orthographic.settings.orthographicScale, 12);
+    assert.ok(orthographic.threeCamera instanceof THREE.OrthographicCamera);
+  });
+
+  test("should attach an audio listener unless told not to", () => {
+    for (const [options, count] of [[{}, 1], [{ addAudioListener: false }, 0]] as const) {
+      assert.strictEqual(createControls(options).controls.threeCamera.children.length, count);
+    }
+  });
+
+  test("should move the actor along the held keys while game time is paused", () => {
+    for (const [key, expected] of [
+      ["KeyW", [0, 0, -1]],
+      ["KeyD", [1, 0, 0]],
+      ["KeyW+KeyD", [Math.SQRT1_2, 0, -Math.SQRT1_2]],
+      ["Space", [0, 1, 0]],
+      ["None", [0, 0, 0]]
+    ] as const) {
+      const { held, actor, controls } = createControls({ speed: 10 });
+      key.split("+").forEach((code) => held.add(code));
+      controls.update();
+      const { x, y, z } = actor.transform.local.position;
+
+      assert.ok(new THREE.Vector3(x, y, z).distanceTo(new THREE.Vector3(...expected)) < 1e-6, key);
+    }
+  });
+
+  test("should look around within its roll limits while the button is held", () => {
+    const { held, actor, controls } = createControls({ rotationSpeed: 2, maxRollUp: 1 });
+    held.add("middle");
+    controls.update();
+    const { x, y } = new THREE.Euler().setFromQuaternion(actor.node.object3D.quaternion, "YXZ");
+
+    assert.ok(Math.abs(x - 1) < 1e-6 && Math.abs(y + 1) < 1e-6, `pitch ${x}, yaw ${y}`);
+  });
+});
+
+describe("Components.CameraDefinition", () => {
+  const definition = new CameraDefinition();
+
+  function create(
+    mode: Systems.SceneMode = "edit"
+  ) {
+    const { actor, world } = createCameraWorld();
+    const component = definition.create(
+      actor,
+      definition.parse({ fov: 60, viewport: { x: 0.5 } }),
+      createTestContext({}, {}, mode)
+    );
+    actor.awake();
+
+    return { component, rendered: world.renderer.addRenderComponent.mock.callCount() };
+  }
+
+  test("renders in play mode and never in edit mode", () => {
+    assert.strictEqual(create("play").rendered, 1);
+    assert.strictEqual(create("edit").rendered, 0);
+  });
+
+  test("parses a partial viewport and patches the camera on apply", () => {
+    const { component } = create();
+    assert.deepEqual(
+      component.viewport,
+      new Systems.Viewport({ x: 0.5, y: 0, width: 1, height: 1 })
+    );
+    assert.strictEqual(component.settings.fov, 60);
+
+    definition.apply(component, definition.parse({
+      projectionMode: "orthographic",
+      orthographicScale: 4
+    }));
+    assert.partialDeepStrictEqual(component.settings, {
+      projectionMode: "orthographic",
+      orthographicScale: 4,
+      fov: 45
     });
+    assert.strictEqual(component.viewport, null);
+  });
 
-    test("should mirror the actor pose into position and quaternion", () => {
-      const camera = new CameraComponent(mocked.actor);
-      mocked.transform.local.position = { x: 10, y: 2, z: -4 };
-      mocked.transform.lookAt({ x: 0, y: 0, z: 0 });
+  test("captures the settings it parses from a live camera", () => {
+    const { component } = create();
+    component.configure({ fov: 70, depth: 2, overlay: true });
 
-      camera.prepareRender(new Systems.CanvasDimensions(800, 600));
-
-      const { position } = camera.threeCamera;
-      assert.deepStrictEqual(
-        [position.x, position.y, position.z],
-        [10, 2, -4]
-      );
-      assert.ok(
-        camera.threeCamera.quaternion.angleTo(mocked.object3D.quaternion) < 1e-6,
-        "the camera must face the same way as the actor"
-      );
-    });
-
-    test("should keep matrixWorldInverse consistent with matrixWorld", () => {
-      const camera = new CameraComponent(mocked.actor);
-      mocked.transform.local.position = { x: 7, y: 0, z: 1 };
-
-      camera.prepareRender(new Systems.CanvasDimensions(800, 600));
-
-      const identity = new THREE.Matrix4().multiplyMatrices(
-        camera.threeCamera.matrixWorld,
-        camera.threeCamera.matrixWorldInverse
-      );
-      assert.deepStrictEqual(
-        identity.elements.map((value) => Math.round(value)),
-        new THREE.Matrix4().elements
-      );
-    });
-
-    test("should move attached listeners along with the camera", () => {
-      const camera = new CameraComponent(mocked.actor, {
-        addAudioListener: true
-      });
-      mocked.transform.local.position = { x: 0, y: 12, z: 0 };
-
-      camera.prepareRender(new Systems.CanvasDimensions(800, 600));
-
-      const listener = camera.threeCamera.children[0];
-      assert.strictEqual(
-        new THREE.Vector3().setFromMatrixPosition(listener.matrixWorld).y,
-        12,
-        "matrixWorldAutoUpdate is off, so children must be updated explicitly"
-      );
+    assert.deepEqual(definition.parse(definition.capture(component)), {
+      projectionMode: "perspective",
+      fov: 70,
+      near: 0.1,
+      far: 10000,
+      orthographicScale: 1,
+      viewport: { x: 0.5, y: 0, width: 1, height: 1 },
+      depth: 2,
+      cullingMask: LayerMask.ALL.bits,
+      overlay: true
     });
   });
 
-  describe("configure()", () => {
-    test("should keep the settings it is not given", () => {
-      const camera = new CameraComponent(mocked.actor, {
-        fov: 60,
-        depth: 2
-      });
-
-      camera.configure({ near: 1 });
-
-      assert.deepStrictEqual(
-        [
-          camera.settings.fov,
-          camera.settings.near,
-          camera.settings.far,
-          camera.depth
-        ],
-        [60, 1, 10000, 2]
-      );
-    });
-
-    test("should carry the audio listener over to the new camera", () => {
-      const camera = new CameraComponent(mocked.actor, {
-        addAudioListener: true
-      });
-      const listener = camera.threeCamera.children[0];
-
-      camera.configure({ projectionMode: "orthographic" });
-
-      assert.strictEqual(camera.threeCamera.children.includes(listener), true);
-      assert.strictEqual(listener.parent, camera.threeCamera);
-    });
-
-    test("should carry the culling mask over to the new camera", () => {
-      const camera = new CameraComponent(mocked.actor, {
-        cullingMask: LayerMask.from([0, 3])
-      });
-
-      camera.configure({ projectionMode: "orthographic" });
-
-      assert.strictEqual(camera.threeCamera.layers.mask, 0b1001);
-    });
-
-    test("should draw every layer by default and take a mask as bits", () => {
-      const camera = new CameraComponent(mocked.actor);
-      const all = camera.threeCamera.layers.mask;
-
-      camera.configure({ cullingMask: 0b100 });
-
-      assert.strictEqual(all, LayerMask.ALL.bits | 0);
-      assert.deepEqual([...camera.cullingMask.layers()], [2]);
-      assert.strictEqual(camera.threeCamera.layers.mask, 0b100);
-    });
-
-    test("should build the new camera as actor-driven too", () => {
-      const camera = new CameraComponent(mocked.actor);
-
-      camera.configure({ projectionMode: "orthographic" });
-
-      assert.ok(camera.threeCamera instanceof THREE.OrthographicCamera);
-      assert.strictEqual(camera.threeCamera.matrixWorldAutoUpdate, false);
-    });
-
-    test("should stay registered with the renderer under the new camera", () => {
-      const camera = new CameraComponent(mocked.actor);
-      camera.awake();
-
-      camera.configure({ projectionMode: "orthographic" });
-
-      const { addRenderComponent, removeRenderComponent } = mocked.renderer;
-      assert.strictEqual(addRenderComponent.mock.callCount(), 1);
-      assert.strictEqual(removeRenderComponent.mock.callCount(), 0);
-      assert.ok(camera.threeCamera instanceof THREE.OrthographicCamera);
-    });
-
-    test("should keep the three.js camera when the mode is unchanged", () => {
-      const camera = new CameraComponent(mocked.actor);
-      const { threeCamera } = camera;
-
-      camera.configure({ projectionMode: "perspective" });
-
-      assert.strictEqual(camera.threeCamera, threeCamera);
-    });
+  test("parses a culling mask and falls back to every layer on a bad one", () => {
+    for (const [cullingMask, expected] of [
+      [0b101, 0b101],
+      [-1, LayerMask.ALL.bits],
+      [1.5, LayerMask.ALL.bits]
+    ]) {
+      assert.strictEqual(definition.parse({ cullingMask }).cullingMask, expected);
+    }
   });
 
-  describe("destroy()", () => {
-    test("should unregister from the renderer once", () => {
-      const camera = new CameraComponent(mocked.actor);
-      camera.awake();
+  test("owns cameras only", () => {
+    const { component } = create();
+    const { actor } = component;
 
-      camera.destroy();
-      camera.destroy();
-
-      const { removeRenderComponent } = mocked.renderer;
-      assert.strictEqual(removeRenderComponent.mock.callCount(), 1);
-      assert.strictEqual(removeRenderComponent.mock.calls[0].arguments[0], camera);
-    });
-  });
-
-  describe("postProcessing", () => {
-    test("should default to a direct render", () => {
-      const camera = new CameraComponent(mocked.actor);
-
-      assert.strictEqual(camera.postProcessing, null);
-    });
-
-    test("should take the post-processing from the options", () => {
-      const postProcessing = createOutputNode;
-      const camera = new CameraComponent(
-        mocked.actor,
-        { postProcessing }
-      );
-
-      assert.strictEqual(camera.postProcessing, postProcessing);
-    });
+    assert.strictEqual(definition.owns(component), true);
+    assert.strictEqual(
+      definition.owns(new ActorComponent({ actor, typeName: "Other" })),
+      false
+    );
   });
 });

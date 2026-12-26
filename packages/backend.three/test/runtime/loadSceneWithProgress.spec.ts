@@ -16,52 +16,37 @@ import type { RuntimeSceneProgress } from "@jolly-pixel/runtime";
 
 // Import Internal Dependencies
 import { loadSceneWithProgress } from "../../src/runtime/loadSceneWithProgress.ts";
+import { createTestWorld } from "../helpers/scene/testWorld.ts";
 
 // CONSTANTS
 const kPendingAsset = new AssetType<string>("pending");
 
-class TestScene extends Systems.Scene {
-}
-
-function createSceneManager() {
-  const coordinator = new AssetCoordinator({
-    catalog: new AssetCatalog([
-      new AssetRecord({
-        id: "pending",
-        kind: kPendingAsset.kind,
-        path: "pending.bin"
-      })
-    ]),
-    loaders: new AssetLoaderRegistry().register(kPendingAsset, {
-      load: () => Promise.withResolvers<string>().promise
-    })
-  });
-
-  return new Systems.SceneManager(
-    {
-      logger: new Systems.Logger(),
-      assetCoordinator: coordinator
-    } as any,
-    new Systems.HeadlessSceneGraph()
-  );
-}
+class TestScene extends Systems.Scene {}
 
 describe("loadSceneWithProgress", () => {
   test("resolves once the scene manager has loaded the scene, reporting its progress", async() => {
-    const sceneManager = createSceneManager();
+    const { sceneManager } = createTestWorld();
     const scene = new TestScene("empty");
     const reports: RuntimeSceneProgress[] = [];
-
     await loadSceneWithProgress(sceneManager, scene, (progress) => reports.push(progress));
 
     assert.strictEqual(sceneManager.sceneLoad?.scene, scene);
-    assert.strictEqual(sceneManager.sceneLoad?.status, "ready");
+    assert.strictEqual(sceneManager.sceneLoad.status, "ready");
     assert.ok(reports.length > 0);
     assert.ok(reports.every((progress) => progress === sceneManager.sceneLoad));
   });
 
   test("rejects when the scene load is cancelled", { timeout: 5_000 }, async() => {
-    const sceneManager = createSceneManager();
+    const { sceneManager } = createTestWorld({
+      assetCoordinator: new AssetCoordinator({
+        catalog: new AssetCatalog([
+          new AssetRecord({ id: "pending", kind: kPendingAsset.kind, path: "pending.bin" })
+        ]),
+        loaders: new AssetLoaderRegistry().register(kPendingAsset, {
+          load: () => Promise.withResolvers<string>().promise
+        })
+      })
+    });
     const scene = new TestScene("cancelled", {
       assets: [new AssetReference("pending", kPendingAsset)]
     });
@@ -71,9 +56,7 @@ describe("loadSceneWithProgress", () => {
 
     await assert.rejects(
       () => loadSceneWithProgress(sceneManager, scene, () => undefined),
-      {
-        message: "Scene load was cancelled."
-      }
+      { message: "Scene load was cancelled." }
     );
   });
 });

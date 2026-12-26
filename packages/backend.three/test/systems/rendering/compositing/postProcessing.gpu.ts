@@ -27,22 +27,49 @@ import type {
 // CONSTANTS
 const kForceWebGL = process.env.ENGINE_TEST_WEBGPU !== "1";
 
-function isRed(
-  pixel: number[]
-): boolean {
-  return pixel[0] > 150 && pixel[1] < 60 && pixel[2] < 60;
-}
+const kLeftHalf = { x: 0, y: 0, width: 0.5, height: 1 };
+const kRightHalf = { x: 0.5, y: 0, width: 0.5, height: 1 };
+const kTopRight = { x: 0.5, y: 0.5, width: 0.5, height: 0.5 };
+const kProbes: [string, Omit<ProbeOptions, "forceWebGL">, Partial<Record<keyof ProbeResult, string>>][] = [
+  ["the pipeline output on the canvas", {}, { left: "red", right: "red" }],
+  [
+    "an overlay inside its own viewport over the pipeline output",
+    { overlay: true },
+    { left: "red", right: "green" }
+  ],
+  [
+    "the pipeline output inside the camera viewport",
+    { viewport: kLeftHalf },
+    { left: "red", right: "cleared" }
+  ],
+  [
+    "both halves of a split screen",
+    { direct: true, viewport: kLeftHalf, second: { viewport: kRightHalf } },
+    { left: "red", right: "green" }
+  ],
+  [
+    "a minimap in the top right corner over the main camera",
+    { direct: true, second: { viewport: kTopRight } },
+    { left: "red", right: "red", topRight: "green" }
+  ],
+  [
+    "an overlay camera over a scene with a background",
+    { direct: true, second: { overlay: true } },
+    { left: "red", right: "green" }
+  ]
+];
 
-function isGreen(
-  pixel: number[]
-): boolean {
-  return pixel[1] > 150 && pixel[0] < 60 && pixel[2] < 60;
-}
+function nameColor(
+  [red, green, blue]: number[]
+): string {
+  if (red > 150 && green < 60 && blue < 60) {
+    return "red";
+  }
+  if (green > 150 && red < 60 && blue < 60) {
+    return "green";
+  }
 
-function isCleared(
-  pixel: number[]
-): boolean {
-  return pixel[0] < 30 && pixel[1] < 30 && pixel[2] < 30;
+  return Math.max(red, green, blue) < 30 ? "cleared" : `${red} ${green} ${blue}`;
 }
 
 describe("cameras on the GPU", { timeout: 120_000 }, () => {
@@ -104,68 +131,15 @@ describe("cameras on the GPU", { timeout: 120_000 }, () => {
     }, { ...options, forceWebGL: kForceWebGL });
   }
 
-  it("should draw the pipeline output on the canvas", async() => {
-    const { left, right } = await probe({});
+  for (const [name, options, expected] of kProbes) {
+    it(`should draw ${name}`, async() => {
+      const pixels = await probe(options);
+      const colors = Object.keys(expected).map(
+        (side) => [side, nameColor(pixels[side as keyof ProbeResult])]
+      );
 
-    assert.ok(isRed(left), `left: ${left}`);
-    assert.ok(isRed(right), `right: ${right}`);
-    assert.deepEqual(errors, []);
-  });
-
-  it("should draw an overlay inside its own viewport over the pipeline output", async() => {
-    const { left, right } = await probe({ overlay: true });
-
-    assert.ok(isRed(left), `left: ${left}`);
-    assert.ok(isGreen(right), `right: ${right}`);
-    assert.deepEqual(errors, []);
-  });
-
-  it("should draw the pipeline output inside the camera viewport", async() => {
-    const { left, right } = await probe({
-      viewport: { x: 0, y: 0, width: 0.5, height: 1 }
+      assert.deepEqual(Object.fromEntries(colors), expected);
+      assert.deepEqual(errors, []);
     });
-
-    assert.ok(isRed(left), `left: ${left}`);
-    assert.ok(isCleared(right), `right: ${right}`);
-    assert.deepEqual(errors, []);
-  });
-
-  it("should draw both halves of a split screen", async() => {
-    const { left, right } = await probe({
-      direct: true,
-      viewport: { x: 0, y: 0, width: 0.5, height: 1 },
-      second: {
-        viewport: { x: 0.5, y: 0, width: 0.5, height: 1 }
-      }
-    });
-
-    assert.ok(isRed(left), `left: ${left}`);
-    assert.ok(isGreen(right), `right: ${right}`);
-    assert.deepEqual(errors, []);
-  });
-
-  it("should draw a minimap in the top right corner over the main camera", async() => {
-    const { left, right, topRight } = await probe({
-      direct: true,
-      second: {
-        viewport: { x: 0.5, y: 0.5, width: 0.5, height: 0.5 }
-      }
-    });
-
-    assert.ok(isRed(left), `left: ${left}`);
-    assert.ok(isRed(right), `right: ${right}`);
-    assert.ok(isGreen(topRight), `top right: ${topRight}`);
-    assert.deepEqual(errors, []);
-  });
-
-  it("should draw an overlay camera over a scene with a background", async() => {
-    const { left, right } = await probe({
-      direct: true,
-      second: { overlay: true }
-    });
-
-    assert.ok(isRed(left), `left: ${left}`);
-    assert.ok(isGreen(right), `right: ${right}`);
-    assert.deepEqual(errors, []);
-  });
+  }
 });

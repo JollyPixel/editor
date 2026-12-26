@@ -4,23 +4,20 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import * as THREE from "three/webgpu";
-import { Actor, type Systems } from "@jolly-pixel/ecs";
+import type { Systems } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
 import { LightDefinition } from "../../../src/components/light/LightDefinition.ts";
 import { LightComponent } from "../../../src/components/light/LightComponent.ts";
-import { createThreeSceneSetup } from "../../helpers/scene/threeSceneSetup.ts";
+import { countDisposals } from "../../helpers/countDisposals.ts";
+import { createTestWorld } from "../../helpers/scene/testWorld.ts";
 
 function createLight(
-  data: Systems.JSONObject = {}
+  data: Systems.JSONObject
 ) {
-  const { world } = createThreeSceneSetup();
-  const actor = new Actor(world as any, { name: "light" });
+  const actor = createTestWorld().createActor();
   const definition = new LightDefinition();
-  const component = definition.create(
-    actor,
-    definition.parse(data)
-  );
+  const component = definition.create(actor, definition.parse(data));
 
   return { actor, definition, component };
 }
@@ -28,12 +25,7 @@ function createLight(
 describe("Components.LightDefinition", () => {
   test("parses missing or invalid fields to their defaults", () => {
     const definition = new LightDefinition();
-
-    assert.deepEqual(
-      definition.parse({ kind: "laser", color: "red", intensity: "bright" }),
-      definition.parse({})
-    );
-    assert.deepEqual(definition.parse({}), {
+    const defaults = {
       kind: "directional",
       color: "#ffffff",
       groundColor: "#444444",
@@ -45,13 +37,15 @@ describe("Components.LightDefinition", () => {
       castShadow: false,
       shadowMapSize: 1024,
       shadowBias: 0
-    });
+    };
+
+    assert.deepEqual(definition.parse({}), defaults);
+    assert.deepEqual(definition.parse({ kind: "laser", color: "red", intensity: "bright" }), defaults);
   });
 
   test("aims a directional light along the actor's forward axis", () => {
     const { actor, component } = createLight({ kind: "directional" });
     actor.transform.local.eulerAngles = new THREE.Euler(0, Math.PI / 2, 0);
-
     const light = component.threeLight as THREE.DirectionalLight;
     const direction = light.target.getWorldPosition(new THREE.Vector3())
       .sub(light.getWorldPosition(new THREE.Vector3()));
@@ -60,69 +54,61 @@ describe("Components.LightDefinition", () => {
     assert.ok(direction.distanceTo(actor.transform.global.forward) < 1e-9);
   });
 
-  test("apply patches the live light in place", () => {
+  test("patches the live light in place, keeping the settings given as undefined", () => {
     const { definition, component } = createLight({ kind: "point" });
     const light = component.threeLight as THREE.PointLight;
-
+    const map = new THREE.RenderTarget(1, 1);
+    light.shadow.map = map;
+    const disposals = countDisposals(map);
     definition.apply(component, definition.parse({
       kind: "point",
       color: "#ff0000",
       intensity: 3,
-      distance: 12,
       castShadow: true,
-      shadowMapSize: 2048
+      shadowMapSize: 2048,
+      shadowBias: -0.01
     }));
+    component.configure({ intensity: undefined, distance: 12 });
 
     assert.strictEqual(component.threeLight, light);
     assert.strictEqual(light.color.getHexString(), "ff0000");
-    assert.strictEqual(light.intensity, 3);
-    assert.strictEqual(light.distance, 12);
+    assert.deepEqual([light.intensity, component.settings.intensity], [3, 3]);
+    assert.deepEqual([light.distance, component.settings.distance], [12, 12]);
     assert.strictEqual(light.castShadow, true);
     assert.deepEqual(light.shadow.mapSize.toArray(), [2048, 2048]);
+    assert.deepEqual([light.shadow.bias, light.shadow.map, disposals()], [-0.01, null, 1]);
   });
 
-  test("configure keeps the settings it is given as undefined", () => {
-    const { component } = createLight({ kind: "point", intensity: 3 });
-
-    component.configure({
-      intensity: undefined,
-      distance: 12
-    });
-
-    assert.strictEqual(component.settings.intensity, 3);
-    assert.strictEqual(component.threeLight.intensity, 3);
-    assert.strictEqual(component.settings.distance, 12);
-  });
-
-  test("apply with another kind swaps the light under the actor", () => {
-    const { actor, definition, component } = createLight({ kind: "point" });
+  test("swaps the light for another kind, and removes it once destroyed", () => {
+    const { actor, definition, component } = createLight({ kind: "ambient" });
     const previous = component.threeLight;
-
+    const disposals = countDisposals(previous);
     definition.apply(component, definition.parse({ kind: "spot", angle: 30 }));
+    const spot = component.threeLight;
 
-    const spot = component.threeLight as THREE.SpotLight;
+    assert.ok(previous instanceof THREE.AmbientLight);
     assert.ok(spot instanceof THREE.SpotLight);
     assert.strictEqual(component.kind, "spot");
-    assert.strictEqual(previous.parent, null);
+    assert.deepEqual([previous.parent, disposals()], [null, 1]);
     assert.strictEqual(spot.parent, actor.node.object3D);
     assert.ok(Math.abs(spot.angle - (Math.PI / 6)) < 1e-9);
+
+    component.destroy();
+    assert.strictEqual(spot.parent, null);
+    assert.deepEqual([...actor.components], []);
   });
 
   test("captures a live light as data it parses back, colors as hex", () => {
-    const { world } = createThreeSceneSetup();
-    const actor = new Actor(world as any, { name: "light" });
-    const component = actor.addComponentAndGet(LightComponent, {
+    const component = createTestWorld().createActor().addComponentAndGet(LightComponent, {
       kind: "hemisphere",
       color: 0xff0000,
       groundColor: new THREE.Color(0, 0, 1),
       intensity: 2
     });
     const definition = new LightDefinition();
-
     const captured = definition.capture(component);
 
-    assert.strictEqual(captured.color, "#ff0000");
-    assert.strictEqual(captured.groundColor, "#0000ff");
+    assert.deepEqual([captured.color, captured.groundColor], ["#ff0000", "#0000ff"]);
     assert.deepEqual(definition.parse(captured), {
       ...definition.parse({}),
       kind: "hemisphere",
@@ -130,16 +116,5 @@ describe("Components.LightDefinition", () => {
       groundColor: "#0000ff",
       intensity: 2
     });
-  });
-
-  test("destroy removes the light from the actor", () => {
-    const { actor, component } = createLight({ kind: "ambient" });
-    const light = component.threeLight;
-
-    component.destroy();
-
-    assert.ok(light instanceof THREE.AmbientLight);
-    assert.strictEqual(light.parent, null);
-    assert.deepEqual([...actor.components], []);
   });
 });

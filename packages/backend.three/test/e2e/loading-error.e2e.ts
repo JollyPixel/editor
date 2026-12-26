@@ -13,6 +13,7 @@ test.describe("Runtime loading errors", () => {
     await expect(bootRuntime(page, {
       load: {
         loadingDelay: 0,
+        skipLoadingScreen: false,
         textures: ["missing.png"]
       }
     })).rejects.toThrow("Failed to load 1 asset(s).");

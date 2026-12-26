@@ -3,136 +3,138 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import type { Systems } from "@jolly-pixel/ecs";
+import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
-import { ThreeRenderer } from "../../../src/rendering/ThreeRenderer.ts";
-import { createRendererSpy } from "./helpers.ts";
+import {
+  ThreeRenderer,
+  type ThreeRendererConstructorOptions
+} from "../../../src/rendering/ThreeRenderer.ts";
+import { ThreeSceneGraph } from "../../../src/scene/ThreeSceneGraph.ts";
+import {
+  createRenderComponent,
+  createRendererSpy
+} from "./helpers.ts";
+
+// CONSTANTS
+const kGeometry = new THREE.BoxGeometry();
+const kMaterial = new THREE.MeshBasicMaterial();
+
+function setup(
+  fields: object = {},
+  options: ThreeRendererConstructorOptions = {}
+) {
+  const source = Object.assign(createRendererSpy(), fields);
+  const renderer = new ThreeRenderer(source as any, options);
+  const events: string[] = [];
+  for (const type of ["draw", "presented", "resize", "compiled", "cameraCovered"] as const) {
+    renderer.on(type, () => events.push(type));
+  }
+
+  return { source, renderer, events };
+}
 
 describe("Systems.Rendering.ThreeRenderer", () => {
   test("should report a lost device after the three.js handler", () => {
-    const calls: string[] = [];
-    const source = {
-      ...createRendererSpy(),
-      onDeviceLost: (_info: unknown) => calls.push("three")
-    };
-    const renderer = new ThreeRenderer(source as any);
-    renderer.on("deviceLost", (info) => {
-      calls.push("engine");
-      assert.deepStrictEqual(info, {
-        api: "WebGPU",
-        message: "GPU reset",
-        reason: "unknown"
-      });
-    });
+    const calls: unknown[] = [];
+    const { source, renderer } = setup({ onDeviceLost: () => calls.push("three") });
+    renderer.on("deviceLost", (info) => calls.push(info));
+    const info = { api: "WebGPU", message: "GPU reset", reason: "unknown" };
+    source.onDeviceLost({ ...info, originalEvent: null });
 
-    source.onDeviceLost({
-      api: "WebGPU",
-      message: "GPU reset",
-      reason: "unknown",
-      originalEvent: null
-    });
-
-    assert.deepStrictEqual(calls, ["three", "engine"]);
+    assert.deepStrictEqual(calls, ["three", info]);
   });
 
   test("should adapt the pixel ratio only when built adaptive", () => {
     const ratios: number[] = [];
-    const source = {
-      ...createRendererSpy(),
-      setPixelRatio: (ratio: number) => ratios.push(ratio)
-    };
-
-    new ThreeRenderer(source as any).adaptPixelRatio(1.5);
-    new ThreeRenderer(source as any, { adaptivePixelRatio: true }).adaptPixelRatio(2);
+    function setPixelRatio(
+      ratio: number
+    ): void {
+      ratios.push(ratio);
+    }
+    setup({ setPixelRatio }).renderer.adaptPixelRatio(1.5);
+    setup({ setPixelRatio }, { adaptivePixelRatio: true }).renderer.adaptPixelRatio(2);
 
     assert.deepStrictEqual(ratios, [2]);
   });
 
-  test("should size the canvas from its parent before the first resize report", () => {
+  test("should draw the cameras once the canvas has the size of its parent", () => {
+    const { source, renderer, events } = setup();
     const parent = document.createElement("div");
     parent.getBoundingClientRect = () => new DOMRect(0, 0, 640.5, 360);
-    const domElement = document.createElement("canvas");
-    parent.append(domElement);
+    parent.append(source.domElement);
     document.body.append(parent);
-    const source = {
-      ...createRendererSpy(),
-      domElement
-    };
-    const renderer = new ThreeRenderer(source as any);
-    const resized: Systems.CanvasDimensions[] = [];
-    renderer.on("resize", (size) => resized.push(size));
+    const graph = new ThreeSceneGraph();
+    graph.scene.background = new THREE.Color(0x000000);
+    const tiles = new THREE.Group().add(...[0, 1].map(() => new THREE.Mesh(kGeometry, kMaterial)));
+    graph.scene.add(tiles);
+    graph.batches.track(tiles);
+    const [covered, camera] = [createRenderComponent(), createRenderComponent()];
+    renderer.addRenderComponent(covered);
+    renderer.addRenderComponent(camera);
+    renderer.draw(graph);
+    assert.deepStrictEqual(events, []);
 
     renderer.observeResize();
-    renderer.resize();
-    renderer.unobserveResize();
-    parent.remove();
+    renderer.draw(graph);
+    renderer.draw(graph);
+    assert.deepStrictEqual(
+      source.setSize.mock.calls.map((call) => call.arguments),
+      [[641, 360, false]]
+    );
+    assert.strictEqual(graph.batches.batchedCount, 2);
+    assert.deepStrictEqual(
+      events,
+      ["resize", "draw", "cameraCovered", "presented", "draw", "presented"]
+    );
+    assert.strictEqual(source.render.mock.calls[0].arguments[1], camera.threeCamera);
 
-    assert.deepStrictEqual(source.setSize.mock.calls.map((call) => call.arguments), [
-      [641, 360, false]
-    ]);
-    assert.strictEqual(resized.length, 1);
+    renderer.removeRenderComponent(camera);
+    assert.deepStrictEqual(renderer.renderComponents, [covered]);
+    renderer.lockAspectRatio(1);
+    assert.deepStrictEqual([renderer.ratio, renderer.canvas.style.margin], [1, "0px"]);
+    renderer.unlockAspectRatio();
+    assert.deepStrictEqual([renderer.ratio, renderer.canvas.style.margin], [null, "auto"]);
+
+    renderer.dispose();
+    parent.remove();
+    assert.deepStrictEqual(source.setAnimationLoop.mock.calls[0].arguments, [null]);
+    assert.strictEqual(source.dispose.mock.callCount(), 1);
+    assert.deepStrictEqual(renderer.renderComponents, []);
   });
 
-  describe("pipeline compiles", () => {
-    function compilingRenderer() {
-      const compiles: PromiseWithResolvers<void>[] = [];
-      const backend = {
-        createRenderPipeline(
-          _renderObject: unknown,
-          promises: Promise<void>[] | null
-        ) {
-          if (promises !== null) {
-            const compile = Promise.withResolvers<void>();
-            compiles.push(compile);
-            promises.push(compile.promise);
-          }
+  test("should compile pipelines asynchronously and settle once all of them have", async() => {
+    const compiles: PromiseWithResolvers<void>[] = [];
+    const backend = {
+      createRenderPipeline(
+        _renderObject: unknown,
+        promises: Promise<void>[] | null
+      ) {
+        if (promises !== null) {
+          const compile = Promise.withResolvers<void>();
+          compiles.push(compile);
+          promises.push(compile.promise);
         }
-      };
-      const renderer = new ThreeRenderer({
-        ...createRendererSpy(),
-        backend
-      } as any);
-      let emitted = 0;
-      renderer.on("compiled", () => emitted++);
+      }
+    };
+    const { renderer, events } = setup({ backend });
+    await renderer.compiled();
+    backend.createRenderPipeline({}, null);
+    backend.createRenderPipeline({}, null);
+    assert.strictEqual(renderer.pendingCompiles, 2);
 
-      return {
-        renderer,
-        compiles,
-        emitted: () => emitted,
-        createPipeline: () => backend.createRenderPipeline({}, null)
-      };
-    }
-
-    test("should compile asynchronously a pipeline three.js would create synchronously", () => {
-      const { renderer, compiles, createPipeline } = compilingRenderer();
-
-      createPipeline();
-
-      assert.strictEqual(compiles.length, 1);
-      assert.strictEqual(renderer.pendingCompiles, 1);
+    let settled = false;
+    const compiled = renderer.compiled().then(() => {
+      settled = true;
     });
+    compiles[0].resolve();
+    await new Promise(setImmediate);
+    assert.strictEqual(settled, false);
+    assert.deepStrictEqual(events, []);
 
-    test("should settle once every pending pipeline has compiled", async() => {
-      const { renderer, compiles, emitted, createPipeline } = compilingRenderer();
-      createPipeline();
-      createPipeline();
-      let settled = false;
-      void renderer.compiled().then(() => {
-        settled = true;
-      });
-
-      compiles[0].resolve();
-      await Promise.resolve();
-      await Promise.resolve();
-      assert.strictEqual(settled, false);
-      assert.strictEqual(emitted(), 0);
-
-      compiles[1].reject(new Error("invalid shader"));
-      await renderer.compiled();
-      assert.strictEqual(settled, true);
-      assert.strictEqual(emitted(), 1);
-      assert.strictEqual(renderer.pendingCompiles, 0);
-    });
+    compiles[1].reject(new Error("invalid shader"));
+    await compiled;
+    assert.deepStrictEqual(events, ["compiled"]);
+    assert.strictEqual(renderer.pendingCompiles, 0);
   });
 });

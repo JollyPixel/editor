@@ -7,33 +7,20 @@ import { setImmediate } from "node:timers/promises";
 import type * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
-import { RendererMetrics } from "../../src/runtime/RendererMetrics.ts";
+import {
+  RendererMetrics,
+  type RendererMetricsOptions
+} from "../../src/runtime/RendererMetrics.ts";
 
-interface FakeRenderer {
-  backend: { trackTimestamp?: boolean; };
-  resolveTimestampsAsync: (type: string) => Promise<number | undefined>;
-  info: {
-    render: { drawCalls: number; triangles: number; };
-    memory: {
-      geometries: number;
-      textures: number;
-      programs: number;
-      attributesSize: number;
-      indexAttributesSize: number;
-      texturesSize: number;
-    };
-  };
-}
-
-function makeRenderer(): FakeRenderer {
-  return {
-    backend: {},
-    resolveTimestampsAsync: () => Promise.resolve(undefined),
+function setup(
+  backend: { trackTimestamp?: boolean; hasTimestamp?: boolean; } = {},
+  options?: RendererMetricsOptions
+) {
+  const renderer = {
+    backend,
+    resolveTimestampsAsync: (_type: string): Promise<number | undefined> => Promise.resolve(undefined),
     info: {
-      render: {
-        drawCalls: 12,
-        triangles: 300
-      },
+      render: { drawCalls: 12, triangles: 300, timestamp: 2.75 },
       memory: {
         geometries: 4,
         textures: 2,
@@ -44,86 +31,80 @@ function makeRenderer(): FakeRenderer {
       }
     }
   };
-}
+  const metrics = new RendererMetrics(renderer as unknown as THREE.WebGPURenderer, options);
 
-function readSample(
-  metrics: RendererMetrics,
-  id: string
-): number {
-  const metric = metrics.metrics.find((candidate) => candidate.id === id);
-  assert.ok(metric?.sample, `no sampled metric named ${id}`);
-
-  return metric.sample();
-}
-
-function createMetrics(
-  renderer: FakeRenderer
-): RendererMetrics {
-  return new RendererMetrics(renderer as unknown as THREE.WebGPURenderer);
+  return {
+    renderer,
+    metrics,
+    samples: () => Object.fromEntries(metrics.metrics.map(({ id, sample }) => [id, sample?.()]))
+  };
 }
 
 describe("RendererMetrics", () => {
-  it("reads the live counters until a frame is captured", () => {
-    const renderer = makeRenderer();
-    const metrics = createMetrics(renderer);
-
-    assert.equal(readSample(metrics, "calls"), 12);
-    assert.equal(readSample(metrics, "renderedTriangles"), 300);
+  it("files the metrics under Draw, Memory and Resources, only draw calls in the tile", () => {
+    assert.deepEqual(
+      setup().metrics.metrics.map(({ id, group, unit, tile }) => [id, group, unit, tile]),
+      [
+        ["calls", "Draw", "count", true],
+        ["renderedTriangles", "Draw", "count", false],
+        ["geometryMemory", "Memory", "bytes", false],
+        ["textureMemory", "Memory", "bytes", false],
+        ["geometries", "Resources", "count", false],
+        ["textures", "Resources", "count", false],
+        ["programs", "Resources", "count", false]
+      ]
+    );
+    for (const tile of [true, false]) {
+      assert.ok(setup({}, { tile }).metrics.metrics.every((metric) => metric.tile === tile));
+    }
   });
 
-  it("holds the captured frame after the renderer resets its counters", () => {
-    const renderer = makeRenderer();
-    const metrics = createMetrics(renderer);
+  it("holds the captured draws after the renderer resets them, and reads memory live", () => {
+    const { renderer: { info }, metrics, samples } = setup();
+    const live = {
+      calls: 12,
+      renderedTriangles: 300,
+      geometryMemory: 5120,
+      textureMemory: 2048,
+      geometries: 4,
+      textures: 2,
+      programs: 3
+    };
+    assert.deepEqual(samples(), live);
 
     metrics.captureFrame();
-    renderer.info.render.drawCalls = 0;
-    renderer.info.render.triangles = 0;
-    renderer.info.memory.textures = 5;
-
-    assert.equal(readSample(metrics, "calls"), 12);
-    assert.equal(readSample(metrics, "renderedTriangles"), 300);
+    Object.assign(info.render, { drawCalls: 0, triangles: 0 });
+    Object.assign(info.memory, { geometries: 9, textures: 5, programs: 7, attributesSize: 0 });
+    assert.deepEqual(samples(), {
+      ...live,
+      geometryMemory: 1024,
+      geometries: 9,
+      textures: 5,
+      programs: 7
+    });
     assert.deepEqual(metrics.frame, {
       drawCalls: 12,
       triangles: 300,
-      geometries: 4,
+      geometries: 9,
       textures: 5
     });
   });
 
-  it("reads memory counters live, which the renderer never resets", () => {
-    const renderer = makeRenderer();
-    const metrics = createMetrics(renderer);
+  it("adds no GPU time unless the backend keeps timestamps", () => {
+    for (const backend of [
+      {},
+      { trackTimestamp: false },
+      { trackTimestamp: true, hasTimestamp: false }
+    ]) {
+      const { metrics, samples } = setup(backend);
 
-    renderer.info.memory.geometries = 9;
-    assert.equal(readSample(metrics, "geometries"), 9);
-    assert.equal(readSample(metrics, "textures"), 2);
-  });
-
-  it("reads GPU memory in bytes, vertex and index buffers together", () => {
-    const renderer = makeRenderer();
-    const metrics = createMetrics(renderer);
-
-    assert.equal(readSample(metrics, "geometryMemory"), 5120);
-    assert.equal(readSample(metrics, "textureMemory"), 2048);
-
-    renderer.info.memory.attributesSize = 0;
-    assert.equal(readSample(metrics, "geometryMemory"), 1024);
-  });
-
-  it("adds no GPU time unless the backend kept timestamp tracking", () => {
-    const untracked = makeRenderer();
-    const unsupported = makeRenderer();
-    unsupported.backend.trackTimestamp = false;
-
-    for (const renderer of [untracked, unsupported]) {
-      const ids = createMetrics(renderer).metrics.map((metric) => metric.id);
-      assert.equal(ids.includes("gpuTime"), false);
+      assert.equal(metrics.gpuTime, null);
+      assert.equal("gpuTime" in samples(), false);
     }
   });
 
   it("samples the GPU time resolved after each drawn frame", async() => {
-    const renderer = makeRenderer();
-    renderer.backend.trackTimestamp = true;
+    const { renderer, metrics, samples } = setup({ trackTimestamp: true, hasTimestamp: true });
     const durations = [2.5, undefined];
     const resolved: string[] = [];
     renderer.resolveTimestampsAsync = (type) => {
@@ -131,82 +112,15 @@ describe("RendererMetrics", () => {
 
       return Promise.resolve(durations.shift());
     };
-    const metrics = createMetrics(renderer);
-
-    assert.equal(readSample(metrics, "gpuTime"), 0);
-
-    metrics.captureFrame();
-    await setImmediate();
-    assert.equal(readSample(metrics, "gpuTime"), 2.5);
-
-    metrics.captureFrame();
-    await setImmediate();
-    assert.equal(readSample(metrics, "gpuTime"), 2.5);
-    assert.deepEqual(resolved, ["render", "render"]);
-  });
-
-  it("reuses the pass timestamp and skips unsupported timer queries", () => {
-    const renderer = makeRenderer();
-    renderer.backend.trackTimestamp = true;
-    Object.assign(renderer.info.render, { timestamp: 2.75 });
-    renderer.resolveTimestampsAsync = () => assert.fail("duplicate timestamp query");
-
-    const metrics = createMetrics(renderer);
-    metrics.captureFrame(true);
-
-    assert.equal(metrics.gpuTime, 2.75);
-
-    Object.assign(renderer.backend, { hasTimestamp: false });
-    assert.equal(createMetrics(renderer).gpuTime, null);
-  });
-
-  it("reads the shader programs the renderer keeps", () => {
-    const renderer = makeRenderer();
-    const metrics = createMetrics(renderer);
-
-    renderer.info.memory.programs = 7;
-    assert.equal(readSample(metrics, "programs"), 7);
-  });
-
-  it("files the metrics under Draw, Memory and Resources, only draw calls in the tile", () => {
-    const metrics = createMetrics(makeRenderer());
-
-    assert.deepEqual(
-      metrics.metrics.map(({ id, group }) => [id, group]),
-      [
-        ["calls", "Draw"],
-        ["renderedTriangles", "Draw"],
-        ["geometryMemory", "Memory"],
-        ["textureMemory", "Memory"],
-        ["geometries", "Resources"],
-        ["textures", "Resources"],
-        ["programs", "Resources"]
-      ]
-    );
-    for (const metric of metrics.metrics) {
-      assert.equal(metric.tile, metric.id === "calls");
-      assert.equal(
-        metric.unit,
-        metric.id.endsWith("Memory") ? "bytes" : "count"
-      );
+    assert.equal(samples().gpuTime, 0);
+    for (let frame = 0; frame < 2; frame++) {
+      metrics.captureFrame();
+      await setImmediate();
+      assert.equal(samples().gpuTime, 2.5);
     }
-  });
 
-  it("puts every metric in the tile when told so", () => {
-    const metrics = new RendererMetrics(
-      makeRenderer() as unknown as THREE.WebGPURenderer,
-      { tile: true }
-    );
-
-    assert.ok(metrics.metrics.every((metric) => metric.tile === true));
-  });
-
-  it("keeps draw calls out of the tile when told so", () => {
-    const metrics = new RendererMetrics(
-      makeRenderer() as unknown as THREE.WebGPURenderer,
-      { tile: false }
-    );
-
-    assert.ok(metrics.metrics.every((metric) => metric.tile === false));
+    metrics.captureFrame(true);
+    assert.equal(metrics.gpuTime, 2.75, "the pass timestamp is reused");
+    assert.deepEqual(resolved, ["render", "render"]);
   });
 });

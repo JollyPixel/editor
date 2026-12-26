@@ -19,7 +19,7 @@ export function bootRuntime(
 ): Promise<void> {
   return page.evaluate(
     (bootOptions) => window.runtimeE2E.boot(bootOptions),
-    options
+    { ...options, load: { skipLoadingScreen: true, ...options.load } }
   );
 }
 
