@@ -184,9 +184,8 @@ settings:
 pnpmfileChecksum: sha256-9e8UaEknKRqjp4HWLRoBhhus2A0CGux+BGezeTrqThc=
 
 patchedDependencies:
-  '@types/three@0.187.0': 05db6170743d06b1842a7aef1a7c77cfdaa6d8f24f8ed6f01591a8252932b70e
+  '@types/three@0.188.0': 98719aed1e0d4a7c66c3eb1172fd78593e2253962e10afe4495edf336817544b
   c8@12.0.0: 5f13d5e6c4a585cf0b3e42a9a9e7b095887b30d0b00920ae6c4420509a541363
-  three@0.187.0: a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b
 
 importers:
 
@@ -217,8 +216,8 @@ importers:
         specifier: 26.6.6
         version: 26.6.6
       '@types/three':
-        specifier: ^0.187.0
-        version: 0.187.0(patch_hash=05db6170743d06b1842a7aef1a7c77cfdaa6d8f24f8ed6f01591a8252932b70e)
+        specifier: ^0.188.0
+        version: 0.188.0(patch_hash=98719aed1e0d4a7c66c3eb1172fd78593e2253962e10afe4495edf336817544b)
       c8:
         specifier: ^12.0.0
         version: 12.0.0(patch_hash=5f13d5e6c4a585cf0b3e42a9a9e7b095887b30d0b00920ae6c4420509a541363)
@@ -372,8 +371,8 @@ importers:
         specifier: workspace:*
         version: link:../../asset
       three:
-        specifier: 0.187.0
-        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+        specifier: 0.188.0
+        version: 0.188.0
 
   packages/assets/environment:
     dependencies:
@@ -489,8 +488,8 @@ importers:
         specifier: 1.1.1
         version: 1.1.1
       three:
-        specifier: 0.187.0
-        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+        specifier: 0.188.0
+        version: 0.188.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -660,8 +659,8 @@ importers:
         specifier: 1.1.1
         version: 1.1.1
       three:
-        specifier: 0.187.0
-        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+        specifier: 0.188.0
+        version: 0.188.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -726,8 +725,8 @@ importers:
         specifier: 1.1.1
         version: 1.1.1
       three:
-        specifier: 0.187.0
-        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+        specifier: 0.188.0
+        version: 0.188.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -778,8 +777,8 @@ importers:
         specifier: workspace:*
         version: link:../../utils
       three:
-        specifier: 0.187.0
-        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+        specifier: 0.188.0
+        version: 0.188.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -814,8 +813,8 @@ importers:
         specifier: 1.1.1
         version: 1.1.1
       three:
-        specifier: ^0.187.0
-        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+        specifier: ^0.188.0
+        version: 0.188.0
     devDependencies:
       '@jolly-pixel/bench':
         specifier: workspace:*
@@ -1101,8 +1100,8 @@ importers:
         specifier: 3.3.3
         version: 3.3.3
       three:
-        specifier: 0.187.0
-        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+        specifier: 0.188.0
+        version: 0.188.0
     devDependencies:
       '@jolly-pixel/e2e':
         specifier: workspace:*
@@ -1171,8 +1170,8 @@ importers:
         specifier: 3.3.3
         version: 3.3.3
       three:
-        specifier: 0.187.0
-        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+        specifier: 0.188.0
+        version: 0.188.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -1226,8 +1225,8 @@ importers:
         specifier: 3.3.3
         version: 3.3.3
       three:
-        specifier: 0.187.0
-        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+        specifier: 0.188.0
+        version: 0.188.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -1278,8 +1277,8 @@ importers:
         specifier: 3.3.3
         version: 3.3.3
       three:
-        specifier: 0.187.0
-        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+        specifier: 0.188.0
+        version: 0.188.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -1360,8 +1359,8 @@ importers:
         specifier: 3.3.3
         version: 3.3.3
       three:
-        specifier: 0.187.0
-        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+        specifier: 0.188.0
+        version: 0.188.0
     devDependencies:
       '@jolly-pixel/e2e':
         specifier: workspace:*
@@ -1418,8 +1417,8 @@ importers:
         specifier: 2.6.4
         version: 2.6.4
       three:
-        specifier: 0.187.0
-        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+        specifier: 0.188.0
+        version: 0.188.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -1525,8 +1524,8 @@ importers:
         specifier: 3.3.3
         version: 3.3.3
       three:
-        specifier: 0.187.0
-        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+        specifier: 0.188.0
+        version: 0.188.0
     devDependencies:
       '@jolly-pixel/e2e':
         specifier: workspace:*
@@ -1638,8 +1637,8 @@ importers:
         specifier: 3.3.3
         version: 3.3.3
       three:
-        specifier: 0.187.0
-        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+        specifier: 0.188.0
+        version: 0.188.0
     devDependencies:
       '@jolly-pixel/e2e':
         specifier: workspace:*
@@ -1714,8 +1713,8 @@ importers:
         specifier: 3.3.3
         version: 3.3.3
       three:
-        specifier: 0.187.0
-        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+        specifier: 0.188.0
+        version: 0.188.0
     devDependencies:
       '@jolly-pixel/e2e':
         specifier: workspace:*
@@ -1902,8 +1901,8 @@ importers:
         specifier: 4.10.2
         version: 4.10.2
       three:
-        specifier: 0.187.0
-        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+        specifier: 0.188.0
+        version: 0.188.0
 
   packages/network:
     dependencies:
@@ -2104,8 +2103,8 @@ importers:
         specifier: 1.93.0
         version: 1.93.0
       three:
-        specifier: 0.187.0
-        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+        specifier: 0.188.0
+        version: 0.188.0
       ts-morph:
         specifier: 28.0.0
         version: 28.0.0
@@ -2261,8 +2260,8 @@ importers:
         specifier: 3.3.3
         version: 3.3.3
       three:
-        specifier: 0.187.0
-        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+        specifier: 0.188.0
+        version: 0.188.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -2301,8 +2300,8 @@ importers:
         specifier: 1.1.1
         version: 1.1.1
       three:
-        specifier: 0.187.0
-        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+        specifier: 0.188.0
+        version: 0.188.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -2323,8 +2322,8 @@ importers:
   packages/three:
     dependencies:
       three:
-        specifier: ^0.187.0
-        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+        specifier: ^0.188.0
+        version: 0.188.0
     devDependencies:
       '@jolly-pixel/bench':
         specifier: workspace:*
@@ -2387,8 +2386,8 @@ importers:
         specifier: 1.1.1
         version: 1.1.1
       three:
-        specifier: ^0.187.0
-        version: 0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b)
+        specifier: ^0.188.0
+        version: 0.188.0
     devDependencies:
       '@jolly-pixel/asset':
         specifier: workspace:*
@@ -2633,9 +2632,6 @@ packages:
     engines: {node: '>=20.19.0'}
     peerDependencies:
       postcss-selector-parser: ^7.1.1
-
-  '@dimforge/rapier3d-compat@0.12.0':
-    resolution: {integrity: sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow==}
 
   '@dimforge/rapier3d-compat@0.21.0':
     resolution: {integrity: sha512-tCl1HPGwOhn5aCQbgqWbOH+Nx/5fnr3IPAnzQuR7zIhC/raqi2yxC6LhvZqjdI2El5hQgY5RDAwDrAjAi2FdPA==}
@@ -3685,8 +3681,8 @@ packages:
   '@types/stats.js@0.17.4':
     resolution: {integrity: sha512-jIBvWWShCvlBqBNIZt0KAshWpvSjhkwkEu4ZUcASoAvhmrgAUI2t1dXrjSL4xXVLB4FznPrIsX3nKXFl/Dt4vA==}
 
-  '@types/three@0.187.0':
-    resolution: {integrity: sha512-v+vKNarUtk4n2QRZ4+CN5ygMM0ARUjXjIQl0R/unMUfmStFeVqGbgqarbrpoGTXRZoulSH16ePrVJVxPJEbMUA==}
+  '@types/three@0.188.0':
+    resolution: {integrity: sha512-3X6QHg/isN1e9lCVKr2nrKGTSYQ20j2qRn1YMDOJi1RK2fIpGarD6X6T5+s+o4Tr7Dl6Y4GG6fLKzS70UQTJzw==}
 
   '@types/trusted-types@2.0.7':
     resolution: {integrity: sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==}
@@ -5243,8 +5239,8 @@ packages:
     resolution: {integrity: sha512-e2zZ96wSChazBsbENf/Pcm/4swHt2cEKQ92rhUjkL9GCKiTDJIaTBenjE/m9DXi0QBmTMDkFDdOomUy20A1tDQ==}
     engines: {node: '>=20'}
 
-  three@0.187.0:
-    resolution: {integrity: sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==}
+  three@0.188.0:
+    resolution: {integrity: sha512-GaivmqgAanchd5Jcw3qV2BY6HwWjkJsYDIuG7MHFNAiVFqrJJjgUtZR+wfCNNIfoWb7pFGcI5nywzfeyvCamYg==}
 
   tinybench@6.2.3:
     resolution: {integrity: sha512-Al01C2JIBnO2CXCAPbpAl6sUiOZHeThGtHYNTa51JRw9PyWOCdr+9Ong05R4qg/Sk3+H645E8ov1h2c58ityNw==}
@@ -5714,8 +5710,6 @@ snapshots:
   '@csstools/selector-specificity@6.0.1(postcss-selector-parser@7.1.8)':
     dependencies:
       postcss-selector-parser: 7.1.8
-
-  '@dimforge/rapier3d-compat@0.12.0': {}
 
   '@dimforge/rapier3d-compat@0.21.0': {}
 
@@ -6573,9 +6567,9 @@ snapshots:
 
   '@types/stats.js@0.17.4': {}
 
-  '@types/three@0.187.0(patch_hash=05db6170743d06b1842a7aef1a7c77cfdaa6d8f24f8ed6f01591a8252932b70e)':
+  '@types/three@0.188.0(patch_hash=98719aed1e0d4a7c66c3eb1172fd78593e2253962e10afe4495edf336817544b)':
     dependencies:
-      '@dimforge/rapier3d-compat': 0.12.0
+      '@dimforge/rapier3d-compat': 0.21.0
       '@tweenjs/tween.js': 23.1.3
       '@types/stats.js': 0.17.4
       '@types/webxr': 0.5.24
@@ -8132,7 +8126,7 @@ snapshots:
     dependencies:
       real-require: 1.0.0
 
-  three@0.187.0(patch_hash=a5b26bca6d5b834acc4a28cac3daf725e0d955aea26a1024bb96fe45c273e10b): {}
+  three@0.188.0: {}
 
   tinybench@6.2.3: {}
 

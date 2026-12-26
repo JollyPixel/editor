@@ -84,7 +84,7 @@ export class ModelBlock extends BlockBody {
       this.node.rotation.copy(rotation);
     }
     if (uuid !== undefined) {
-      this.node.uuid = uuid;
+      Object.assign(this.node, { uuid });
     }
     this.node.name = name ?? "";
 

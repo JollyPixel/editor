@@ -63,7 +63,7 @@
     "@jolly-pixel/backend.three": "workspace:*",
     "@jolly-pixel/ecs": "workspace:*",
     "@jolly-pixel/physics": "workspace:*",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "peerDependenciesMeta": {
     "@jolly-pixel/asset": {

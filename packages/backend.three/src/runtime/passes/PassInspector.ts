@@ -6,10 +6,10 @@ import {
   DrawStats,
   frameSettings
 } from "./DrawStats.ts";
+import { hasGpuTimer } from "../hasGpuTimer.ts";
 
 // CONSTANTS
 const kPendingFrames = 8;
-const kTimestampedUid = /:f\d+$/;
 
 export type RenderPassKind = "render" | "compute";
 
@@ -30,7 +30,7 @@ export interface RenderPass {
    */
   readonly selfTime: number;
   /**
-   * GPU milliseconds, `null` without timestamp queries.
+   * GPU milliseconds, nested passes excluded, `null` without timestamp queries.
    */
   readonly gpu: number | null;
 }
@@ -39,52 +39,62 @@ export interface RenderPassFrame {
   readonly passes: readonly RenderPass[];
 }
 
-export interface TimestampSource {
-  readonly tracksTimestamps: boolean;
-  resolve(): Promise<void>;
-  read(uid: string): number | null;
+export interface PassInspectorOptions {
+  /**
+   * Measures the GPU time of each pass when the device supports it.
+   * @default false
+   */
+  gpuTime?: boolean;
+  /**
+   * @default performance.now
+   */
+  now?: () => number;
 }
 
 interface OpenPass {
   draws?: DrawStats;
   stats?: Record<string, string | number>;
-  uid: string;
   name: string;
   kind: RenderPassKind;
   start: number;
   duration: number;
   childTime: number;
+  timer: THREE.GPUTimer | null;
+  gpuTimes: ReturnType<THREE.GPUTimer["end"]>[];
 }
 
 interface OpenFrame {
-  timestamped: boolean;
   passes: OpenPass[];
   stack: OpenPass[];
 }
 
 export class PassInspector extends THREE.InspectorBase {
-  #timestamps: TimestampSource;
+  readonly gpuTimed: boolean;
+
   #onFrame: (frame: RenderPassFrame) => void;
   #now: () => number;
   #frame: OpenFrame | null = null;
-  #pending: OpenFrame[] = [];
-  #resolving = false;
-  #source?: THREE.WebGPURenderer;
+  #pending = new Set<OpenFrame>();
+  #gpuRequested: boolean;
+  #source: THREE.WebGPURenderer;
+  #observesDraws = false;
   #restore?: () => void;
 
   constructor(
-    timestamps: TimestampSource,
+    source: THREE.WebGPURenderer,
     onFrame: (frame: RenderPassFrame) => void,
-    now: () => number = () => performance.now(),
-    source?: THREE.WebGPURenderer
+    options: PassInspectorOptions = {}
   ) {
     super();
-    this.#timestamps = timestamps;
+    const { gpuTime = false, now = () => performance.now() } = options;
+    this.#source = source;
     this.#onFrame = onFrame;
     this.#now = now;
+    this.#gpuRequested = gpuTime;
+    this.gpuTimed = gpuTime && hasGpuTimer(source);
 
-    if (source?.info) {
-      this.#source = source;
+    if (source.info) {
+      this.#observesDraws = true;
 
       const { info } = source;
       const original = info.update;
@@ -108,7 +118,7 @@ export class PassInspector extends THREE.InspectorBase {
 
   override begin(): void {
     super.begin();
-    this.#frame = { timestamped: false, passes: [], stack: [] };
+    this.#frame = { passes: [], stack: [] };
   }
 
   override finish(): void {
@@ -119,9 +129,9 @@ export class PassInspector extends THREE.InspectorBase {
       return;
     }
 
-    if (this.#source) {
+    if (this.#observesDraws) {
       const first = frame.passes[0];
-      const settings = frameSettings(this.#source);
+      const settings = frameSettings(this.#source, this.#gpuRequested);
       const attributed = frame.passes.reduce(
         (sum, pass) => sum + (pass.draws?.values.drawCalls ?? 0),
         0
@@ -143,32 +153,34 @@ export class PassInspector extends THREE.InspectorBase {
       }
     }
 
-    if (!this.#timestamps.tracksTimestamps || !frame.timestamped) {
-      this.#emit(frame, false);
+    if (!this.gpuTimed) {
+      this.#emit(frame);
 
       return;
     }
 
-    this.#pending.push(frame);
-    if (this.#pending.length > kPendingFrames) {
-      for (const stale of this.#pending.splice(0, this.#pending.length - kPendingFrames)) {
-        this.#emit(stale, false);
+    this.#pending.add(frame);
+    for (const stale of this.#pending) {
+      if (this.#pending.size <= kPendingFrames) {
+        break;
       }
+      this.#pending.delete(stale);
+      this.#emit(stale);
     }
-    void this.#resolve();
+    void this.#settle(frame);
   }
 
   override beginRender(
-    uid: string,
+    _uid: string,
     scene: THREE.Scene,
     camera: THREE.Camera,
     target?: THREE.RenderTarget | null
   ): void {
     const name = scene.name || scene.type;
-    this.#open(uid, camera.name === "" ? name : `${name} (${camera.name})`, "render");
+    this.#open(camera.name === "" ? name : `${name} (${camera.name})`, "render");
 
     const pass = this.#frame?.stack.at(-1);
-    if (pass && this.#source) {
+    if (pass && this.#observesDraws) {
       const material = scene.overrideMaterial;
       const shadow = material !== null &&
         material !== undefined &&
@@ -190,10 +202,10 @@ export class PassInspector extends THREE.InspectorBase {
   }
 
   override beginCompute(
-    uid: string,
+    _uid: string,
     computeNode: THREE.ComputeNode
   ): void {
-    this.#open(uid, computeNode.name || "Compute", "compute");
+    this.#open(computeNode.name || "Compute", "compute");
   }
 
   override finishCompute(): void {
@@ -201,14 +213,16 @@ export class PassInspector extends THREE.InspectorBase {
   }
 
   override dispose(): void {
-    this.#pending = [];
+    this.#pending.clear();
+    for (const pass of this.#frame?.stack ?? []) {
+      this.#pauseTimer(pass);
+    }
     this.#frame = null;
     this.#restore?.();
     super.dispose();
   }
 
   #open(
-    uid: string,
     name: string,
     kind: RenderPassKind
   ): void {
@@ -217,17 +231,19 @@ export class PassInspector extends THREE.InspectorBase {
       return;
     }
 
-    frame.timestamped ||= kTimestampedUid.test(uid);
+    this.#pauseTimer(frame.stack.at(-1));
     const pass: OpenPass = {
-      uid,
       name,
       kind,
       start: this.#now(),
       duration: 0,
-      childTime: 0
+      childTime: 0,
+      timer: null,
+      gpuTimes: []
     };
     frame.passes.push(pass);
     frame.stack.push(pass);
+    this.#startTimer(pass);
   }
 
   #close(): void {
@@ -236,55 +252,69 @@ export class PassInspector extends THREE.InspectorBase {
       return;
     }
 
+    this.#pauseTimer(pass);
     pass.duration = this.#now() - pass.start;
     const parent = this.#frame?.stack.at(-1);
     if (parent !== undefined) {
       parent.childTime += pass.duration;
+      this.#startTimer(parent);
     }
   }
 
-  async #resolve(): Promise<void> {
-    if (this.#resolving) {
+  #startTimer(
+    pass: OpenPass
+  ): void {
+    if (this.gpuTimed) {
+      pass.timer = new THREE.GPUTimer(this.#source);
+      pass.timer.begin();
+    }
+  }
+
+  #pauseTimer(
+    pass: OpenPass | undefined
+  ): void {
+    if (pass?.timer) {
+      pass.gpuTimes.push(pass.timer.end().catch(() => null));
+      pass.timer = null;
+    }
+  }
+
+  async #settle(
+    frame: OpenFrame
+  ): Promise<void> {
+    const gpuTimes = await Promise.all(
+      frame.passes.map(async(pass) => {
+        const segments = await Promise.all(pass.gpuTimes);
+
+        return segments.reduce<number | null>(
+          (sum, segment) => (sum === null || segment === null ? null : sum + segment.delta),
+          0
+        );
+      })
+    );
+    if (!this.#pending.delete(frame)) {
       return;
     }
 
-    this.#resolving = true;
-    try {
-      await this.#timestamps.resolve();
-      const pending = this.#pending;
-      this.#pending = [];
-      for (const frame of pending) {
-        if (frame.passes.every((pass) => this.#timestamps.read(pass.uid) !== null)) {
-          this.#emit(frame, true);
-        }
-        else {
-          this.#pending.push(frame);
-        }
-      }
-    }
-    catch {
-      for (const frame of this.#pending.splice(0)) {
-        this.#emit(frame, false);
-      }
-    }
-    finally {
-      this.#resolving = false;
-    }
+    this.#emit(
+      frame,
+      gpuTimes.every((time) => time !== null) ? gpuTimes : null
+    );
   }
 
   #emit(
     frame: OpenFrame,
-    timed: boolean
+    gpuTimes: readonly number[] | null = null
   ): void {
-    const missing = this.#timestamps.tracksTimestamps ? "missing" : "disabled";
+    const missing = this.gpuTimed ? "missing" : "disabled";
 
     this.#onFrame({
-      passes: frame.passes.map((pass) => {
+      passes: frame.passes.map((pass, index) => {
         return {
           ...(pass.stats && {
             stats: {
               ...pass.stats,
-              gpuStatus: timed ? "measured" : missing
+              gpuStatus: gpuTimes === null ? missing : "measured"
             }
           }),
           name: pass.name,
@@ -292,7 +322,7 @@ export class PassInspector extends THREE.InspectorBase {
           start: pass.start,
           duration: pass.duration,
           selfTime: Math.max(0, pass.duration - pass.childTime),
-          gpu: timed ? this.#timestamps.read(pass.uid) : null
+          gpu: gpuTimes?.[index] ?? null
         };
       })
     });

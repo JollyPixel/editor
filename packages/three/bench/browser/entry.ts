@@ -132,23 +132,19 @@ class ComponentProbe {
   async sampleGpu(
     shown: boolean
   ): Promise<number> {
-    const { renderer, backend } = this.#stage;
     this.show(shown);
     this.#stage.resetCamera();
-    await renderer.resolveTimestampsAsync("render");
+    const timer = new THREE.GPUTimer(this.#stage.renderer);
+    const timings: ReturnType<THREE.GPUTimer["end"]>[] = [];
     for (let index = 0; index < kRendersPerSample; index++) {
+      timer.begin();
       this.render();
+      timings.push(timer.end());
     }
-    await renderer.resolveTimestampsAsync("render");
+    const durations = (await Promise.all(timings))
+      .map((timing) => timing?.delta ?? 0);
 
-    const durations = new Map<string, number>();
-    const { timestamps } = backend.timestampQueryPool.render;
-    for (const [uid, duration] of timestamps) {
-      const frame = uid.slice(uid.lastIndexOf(":"));
-      durations.set(frame, (durations.get(frame) ?? 0) + duration);
-    }
-
-    return median([...durations.values()]) * 1000;
+    return median(durations) * 1000;
   }
 }
 
@@ -162,8 +158,6 @@ async function measure(
   const { backend } = stage;
   const component = COMPONENTS[task](stage);
   const probe = new ComponentProbe(stage, component);
-  const timestamps = backend.trackTimestamp;
-  backend.trackTimestamp = false;
   await probe.settle();
 
   const without = probe.count(false);
@@ -195,8 +189,7 @@ async function measure(
     still.push(await added(shownFirst, (shown) => probe.sample(shown, false)));
     orbit.push(await added(shownFirst, (shown) => probe.sample(shown, true)));
   }
-  backend.trackTimestamp = timestamps;
-  const gpuSamples = timestamps ? samples : 0;
+  const gpuSamples = backend.hasTimestamp ? samples : 0;
   for (let index = 0; index < gpuSamples; index++) {
     gpu.push(await added(index % 2 === 0, (shown) => probe.sampleGpu(shown)));
   }
@@ -210,7 +203,7 @@ async function measure(
     geometries: geometries.size,
     "still (µs)": rounded(median(still)),
     "orbit (µs)": rounded(median(orbit)),
-    "gpu (µs)": timestamps ? rounded(median(gpu)) : null
+    "gpu (µs)": backend.hasTimestamp ? rounded(median(gpu)) : null
   };
 }
 

@@ -74,8 +74,9 @@ export class ThreeRuntimeBackend<
   ) {
     this.renderer = renderer;
     this.frameSource = new AnimationLoopFrameSource(renderer.source);
-    this.metrics = new RendererMetrics(renderer.source);
-    this.passes = new RenderPasses(renderer.source);
+    const gpuTime = renderer.gpuTimeRequested;
+    this.metrics = new RendererMetrics(renderer.source, { gpuTime });
+    this.passes = new RenderPasses(renderer.source, { gpuTime });
 
     const ktx2 = options.assets?.ktx2;
     this.#ktx2 = ktx2 === undefined ?
@@ -110,6 +111,7 @@ export class ThreeRuntimeBackend<
         () => world.invalidate()
       );
 
+    renderer.on("frameStart", this.#beginFrame);
     renderer.on("presented", this.#captureFrame);
     renderer.on("compiled", () => world.invalidate());
     renderer.on("deviceLost", (info) => {
@@ -176,6 +178,7 @@ export class ThreeRuntimeBackend<
   }
 
   dispose(): void {
+    this.renderer.off("frameStart", this.#beginFrame);
     this.renderer.off("presented", this.#captureFrame);
     this.passes.dispose();
     this.world.dispose();
@@ -184,7 +187,11 @@ export class ThreeRuntimeBackend<
     this.#ktx2 = undefined;
   }
 
+  readonly #beginFrame = (): void => {
+    this.metrics.beginFrame();
+  };
+
   readonly #captureFrame = (): void => {
-    this.metrics.captureFrame(this.passes.active);
+    this.metrics.captureFrame();
   };
 }

@@ -26,7 +26,6 @@ export type BlockLightUniforms = ReturnType<typeof createBlockLightUniforms>;
 interface LightingContext {
   irradiance: Node<"vec3">;
   radiance: Node<"vec3">;
-  iblIrradiance: Node<"vec3">;
 }
 
 interface PhysicalMaterial {
@@ -55,14 +54,10 @@ export class BlockLightIrradianceNode extends LightingNode {
   ): null {
     const context = builder.context as unknown as LightingContext;
     const radiance = this.received.mul(this.uniforms.strength);
-    const irradiance = radiance.mul(Math.PI);
+    context.irradiance.addAssign(radiance.mul(Math.PI));
     const material = builder.material as PhysicalMaterial | null;
     if (material?.isMeshStandardMaterial === true) {
       context.radiance.addAssign(radiance);
-      context.iblIrradiance.addAssign(irradiance);
-    }
-    else {
-      context.irradiance.addAssign(irradiance);
     }
 
     return null;

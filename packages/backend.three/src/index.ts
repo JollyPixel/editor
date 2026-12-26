@@ -29,8 +29,7 @@ export * from "./runtime/passes/RenderPasses.ts";
 export type {
   RenderPass,
   RenderPassFrame,
-  RenderPassKind,
-  TimestampSource
+  RenderPassKind
 } from "./runtime/passes/PassInspector.ts";
 export { PASS_TRACK } from "./runtime/passes/recordPassSpans.ts";
 export * from "./runtime/RuntimeAssetOptions.ts";

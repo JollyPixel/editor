@@ -65,6 +65,6 @@
     "@jolly-pixel/utils": "workspace:*",
     "@openally/emitt": "1.1.1",
     "lit": "3.3.3",
-    "three": "0.187.0"
+    "three": "0.188.0"
   }
 }

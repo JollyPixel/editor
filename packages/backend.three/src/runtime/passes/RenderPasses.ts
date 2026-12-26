@@ -5,13 +5,13 @@ import * as THREE from "three/webgpu";
 import {
   PassInspector,
   type RenderPassFrame,
-  type RenderPassKind,
-  type TimestampSource
+  type RenderPassKind
 } from "./PassInspector.ts";
 import {
   passCost,
   passKey
 } from "./passCost.ts";
+import { hasGpuTimer } from "../hasGpuTimer.ts";
 
 // CONSTANTS
 const kDefaultWindow = 60;
@@ -39,7 +39,11 @@ export interface RenderPassesOptions {
    * @default 60
    */
   window?: number;
-  timestamps?: TimestampSource;
+  /**
+   * Measures the GPU time of each pass when the device supports it.
+   * @default false
+   */
+  gpuTime?: boolean;
 }
 
 interface PassTotal {
@@ -60,7 +64,7 @@ export type RenderPassActiveListener = (
 
 export class RenderPasses {
   readonly #renderer: THREE.WebGPURenderer;
-  readonly #timestamps: TimestampSource;
+  readonly #gpuTime: boolean;
   readonly #window: number;
   readonly #listeners = new Set<RenderPassListener>();
   readonly #activeListeners = new Set<RenderPassActiveListener>();
@@ -74,7 +78,7 @@ export class RenderPasses {
     options: RenderPassesOptions = {}
   ) {
     this.#renderer = renderer;
-    this.#timestamps = options.timestamps ?? rendererTimestamps(renderer);
+    this.#gpuTime = options.gpuTime ?? false;
     this.#window = Math.max(1, Math.floor(options.window ?? kDefaultWindow));
   }
 
@@ -83,7 +87,7 @@ export class RenderPasses {
   }
 
   get gpuTimed(): boolean {
-    return this.#timestamps.tracksTimestamps;
+    return this.#gpuTime && hasGpuTimer(this.#renderer);
   }
 
   retain(): () => void {
@@ -91,10 +95,9 @@ export class RenderPasses {
     if (this.#inspector === null) {
       this.#previous = this.#renderer.inspector;
       this.#inspector = new PassInspector(
-        this.#timestamps,
+        this.#renderer,
         (frame) => this.#record(frame),
-        undefined,
-        this.#renderer
+        { gpuTime: this.#gpuTime }
       );
       this.#renderer.inspector = this.#inspector;
       this.#notifyActive(true);
@@ -209,36 +212,4 @@ export class RenderPasses {
       listener(frame);
     }
   }
-}
-
-export function rendererTimestamps(
-  renderer: THREE.WebGPURenderer
-): TimestampSource {
-  const backend: object = renderer.backend;
-
-  return {
-    get tracksTimestamps() {
-      return "trackTimestamp" in backend && backend.trackTimestamp === true &&
-        (!("hasTimestamp" in backend) || backend.hasTimestamp === true);
-    },
-    async resolve() {
-      await renderer.resolveTimestampsAsync(THREE.TimestampQuery.RENDER);
-      await renderer.resolveTimestampsAsync(THREE.TimestampQuery.COMPUTE);
-    },
-    read(uid) {
-      if (
-        !("hasTimestampQuery" in backend) ||
-        typeof backend.hasTimestampQuery !== "function" ||
-        !("getTimestamp" in backend) ||
-        typeof backend.getTimestamp !== "function" ||
-        backend.hasTimestampQuery(uid) !== true
-      ) {
-        return null;
-      }
-
-      const duration: unknown = backend.getTimestamp(uid);
-
-      return typeof duration === "number" ? duration : null;
-    }
-  };
 }

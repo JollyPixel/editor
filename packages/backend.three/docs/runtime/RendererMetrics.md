@@ -10,34 +10,32 @@ The runtime registers the `WebGPURenderer` counters in three groups:
   programs).
 
 Only `calls` joins the HUD cycle. `new RendererMetrics(renderer, { tile })`
-puts every metric in it with `true`, none with `false`.
+puts every metric in it with `true`, none with `false`. `gpuTime: true` adds
+the `gpuTime` metric.
 
 The runtime also registers `batches`, the number of `BatchedMesh` the scene
 graph draws for [batched actors](../systems/scene-graph.md#render-hints), and
 `batchedMeshes`, the meshes they replace, in the `Draw` group.
 
-A renderer created with timestamp tracking also gets `gpuTime`, the GPU
-milliseconds of the latest completed readback. Active pass inspection owns
-the timestamp queries so the frame metric can reuse the same result. It is
+A renderer created with `gpuTime: true` also gets `gpuTime`, the GPU
+milliseconds of the latest frame read back, from the start of its first pass
+to the end of its last one. It includes the time the GPU waits between passes,
+so it can exceed the sum of the [pass times](./RenderPasses.md#gpu-times). It is
 charted with the frame times in the `FRAME_METRIC_GROUP` group of
 `@jolly-pixel/profiler`:
 
 ```ts
 const runtime = await Runtime.create(canvas, {
   renderer: {
-    webgpu: {
-      trackTimestamp: true
-    }
+    gpuTime: true
   }
 });
 ```
 
-Three.js turns tracking off on a device without the `timestamp-query`
-feature, and the metric is then absent. `runtime.metrics.renderer.gpuTime`
-reads the same value, or `null` without tracking; `runtime.cadence` uses it
+The metric is absent on a device without the `timestamp-query` feature. `runtime.metrics.renderer.gpuTime`
+reads the same value, or `null` when it is not measured; `runtime.cadence` uses it
 as the frame's cost. Every read-back copies the queries
-out of the GPU, so keep tracking off outside measurements. A frame drawn while
-the previous read-back is still pending is added to the next value.
+out of the GPU, so leave the option off outside measurements.
 
 Three.js resets `renderer.info.render` on every animation-loop tick, including
 the ticks the `maxFps` cap skips, so a read outside a `"draw"` handler mostly

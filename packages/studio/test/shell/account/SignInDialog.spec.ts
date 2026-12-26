@@ -21,6 +21,9 @@ const kAda = {
   username: "ada",
   password: "correct horse battery"
 };
+const kPasswordHashWait = {
+  timeout: 15_000
+};
 
 async function signInDialog() {
   const mounted = await mount(new SignInDialog());
@@ -54,7 +57,10 @@ describe("SignInDialog", () => {
 
     const login = dialog.element.ask(backend.browser().client, "login");
     await dialog.submit({ ...kAda, password: "wrong password" });
-    await t.waitFor(() => assert.equal(dialog.text("[role=alert]"), "Wrong username or password."));
+    await t.waitFor(() => assert.equal(
+      dialog.text("[role=alert]"),
+      "Wrong username or password."
+    ), kPasswordHashWait);
     await dialog.submit(kAda);
     assert.partialDeepStrictEqual(await login, active);
   });
@@ -71,14 +77,14 @@ describe("SignInDialog", () => {
     await t.waitFor(() => assert.equal(
       dialog.text("[role=status]"),
       "Request sent. Sign in once an admin approves it."
-    ));
+    ), kPasswordHashWait);
     assert.equal(dialog.find("jolly-dialog").getAttribute("heading"), "Sign in");
 
     await dialog.submit(kAda);
     await t.waitFor(() => assert.equal(
       dialog.text("[role=status]"),
       "Your access request awaits an admin's approval."
-    ));
+    ), kPasswordHashWait);
   });
 
   test("asks for the master password when the studio has one", async(t) => {
@@ -90,7 +96,7 @@ describe("SignInDialog", () => {
     await t.waitFor(() => assert.equal(
       dialog.text("[role=alert]"),
       "This studio asks for its master password."
-    ));
+    ), kPasswordHashWait);
     await dialog.submit({ "master-password": "open sesame please" });
 
     assert.equal((await registration).status, "active");

@@ -32,7 +32,6 @@ import type {
 import type { MapMaterials } from "./MapMaterials.ts";
 
 // CONSTANTS
-const kMetalHint = "Turn on Reflections in View to see metal";
 const kSurfaceFields = [
   "roughness",
   "metalness",
@@ -104,8 +103,6 @@ export class MaterialFinish extends LitElement {
       <jolly-spin-slider
         label="Metalness"
         label-position="auto"
-        description=${this.#metalness.value > 0 ? kMetalHint : ""}
-        description-display="tooltip"
         min="0"
         max="1"
         step="0.05"

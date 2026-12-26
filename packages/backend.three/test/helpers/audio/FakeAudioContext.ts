@@ -133,7 +133,7 @@ export class FakeAudioContext {
 
 export function installFakeAudioContext(): FakeAudioContext {
   const context = new FakeAudioContext();
-  THREE.AudioContext.setContext(context as unknown as THREE.AudioContext);
+  THREE.AudioContext.setContext(context as unknown as AudioContext);
 
   return context;
 }

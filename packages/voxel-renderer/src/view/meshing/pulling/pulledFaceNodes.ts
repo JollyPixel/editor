@@ -17,6 +17,7 @@ import {
   positionGeometry,
   positionPrevious,
   round,
+  textureLoad,
   textureSize,
   uint,
   varying,
@@ -29,7 +30,6 @@ import {
 import type { TileInputs } from "../../shading/tileShading.ts";
 import { ChunkTextureNode } from "./ChunkTextureNode.ts";
 import { chunkLight } from "./ChunkLightNode.ts";
-import { texelLoad } from "../../shading/texelLoad.ts";
 import {
   FACE_TEMPLATE_LAYOUT,
   FACE_TEMPLATE_TEXELS,
@@ -139,7 +139,7 @@ export function pulledFaceNodes(
   const face = int(instanceIndex);
   const size = textureSize(faces, int(0));
   const width = int(size.x);
-  const data = texelLoad(faces, ivec2(face.mod(width), face.div(width)));
+  const data = textureLoad(faces, ivec2(face.mod(width), face.div(width)));
   const cell = uint(data.x);
   const packed = uint(data.y);
 
@@ -154,7 +154,7 @@ export function pulledFaceNodes(
   function texel(
     offset: Node<"int">
   ): Vec4Node {
-    return texelLoad(templates.node, ivec2(column.add(offset), row));
+    return textureLoad(templates.node, ivec2(column.add(offset), row));
   }
 
   const vertex = texel(int(corner));
@@ -173,7 +173,7 @@ export function pulledFaceNodes(
   );
   const worldCell = cellPosition.add(round(modelPosition));
   const regionId = int(texel(int(FACE_TEMPLATE_LAYOUT.region)).x);
-  const region = texelLoad(
+  const region = textureLoad(
     templates.regions.node,
     ivec2(
       regionId.mod(int(FACE_REGIONS_PER_ROW)),

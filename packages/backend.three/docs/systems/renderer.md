@@ -21,6 +21,8 @@ interface ThreeRendererOptions {
   webgpu?: THREE.WebGPURendererParameters;
   /** Mutable renderer state, applied after the GPU context exists. */
   output?: ThreeRendererOutputOptions;
+  /** Measures the GPU time of frames and passes. Default `false`. */
+  gpuTime?: boolean;
 }
 ```
 

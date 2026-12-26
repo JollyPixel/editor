@@ -11,15 +11,10 @@ const kStartAngle = 0.7;
 
 export interface BenchBackend {
   isWebGPUBackend?: boolean;
-  trackTimestamp: boolean;
+  hasTimestamp: boolean;
   device: {
     queue: {
       onSubmittedWorkDone(): Promise<void>;
-    };
-  };
-  timestampQueryPool: {
-    render: {
-      timestamps: Map<string, number>;
     };
   };
 }
@@ -31,8 +26,7 @@ export interface BenchRenderer {
 
 export async function createRenderer(): Promise<BenchRenderer> {
   const renderer = new THREE.WebGPURenderer({
-    antialias: true,
-    trackTimestamp: true
+    antialias: true
   });
   await renderer.init();
   const backend = renderer.backend as unknown as BenchBackend;
