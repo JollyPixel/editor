@@ -1,4 +1,5 @@
 // Import Node.js Dependencies
+import assert from "node:assert/strict";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
 
@@ -33,6 +34,7 @@ import { McpAgent } from "./McpAgent.ts";
 
 // CONSTANTS
 const kPackagesDir = path.join(import.meta.dirname, "..", "..", "..");
+const kUntilTimeoutMs = 15_000;
 
 export const STUDIO_SUITE = { timeout: 30_000 };
 
@@ -174,7 +176,12 @@ export class ServedStudio implements AsyncDisposable {
 export async function until(
   check: () => boolean
 ): Promise<void> {
+  const deadline = performance.now() + kUntilTimeoutMs;
   while (!check()) {
+    assert.ok(
+      performance.now() < deadline,
+      `Still false after ${kUntilTimeoutMs} ms: ${check}`
+    );
     await setTimeout(5);
   }
 }
