@@ -19,7 +19,7 @@ release();
 interface RenderPasses {
   /** Whether its inspector is installed. */
   readonly active: boolean;
-  /** Whether GPU times are measured: the renderer tracks timestamps. */
+  /** Whether GPU times are measured. */
   readonly gpuTimed: boolean;
 }
 ```
@@ -42,7 +42,7 @@ interface RenderPassTiming {
   readonly name: string;
   readonly kind: "render" | "compute";
   readonly cpu: number; // ms per frame, nested passes excluded
-  readonly gpu: number | null; // ms per frame, null without timestamps
+  readonly gpu: number | null; // ms per frame, nested passes excluded
   readonly count: number; // runs per frame
 }
 ```
@@ -62,7 +62,7 @@ interface RenderPass {
   readonly start: number; // performance.now() when it began
   readonly duration: number; // CPU ms, nested passes included
   readonly selfTime: number; // CPU ms, nested passes excluded
-  readonly gpu: number | null;
+  readonly gpu: number | null; // GPU ms, nested passes excluded
 }
 ```
 
@@ -80,9 +80,8 @@ The listener hears `true` when the first retain installs the inspector, and
 
 ## GPU times
 
-GPU times need timestamp queries: a renderer created with
-`webgpu.trackTimestamp` on a device with the `timestamp-query` feature.
-Without them, `gpu` is `null`. A frame waits for its GPU times; after eight
+GPU times need a renderer created with `gpuTime: true` on a device with the
+`timestamp-query` feature. Without them, `gpu` is `null`. A frame waits for its GPU times; after eight
 newer frames it is reported without them.
 
 ## Captures
@@ -106,7 +105,7 @@ sample each pass, and their summaries and comparisons cover it.
 Each pass exposes optional `stats` copied into the capture span. Group by
 renderer frame number (`frame`). The first pass carries the backend, drawing
 buffer width and height in pixels, effective pixel ratio, MSAA samples,
-cached pipeline count when available, and whether timestamps were requested
+cached pipeline count when available, and whether GPU times were requested
 (`gpuRequested` is 0 or 1). Each render pass identifies its camera, target
 dimensions in pixels and target samples. Zero samples means no MSAA.
 

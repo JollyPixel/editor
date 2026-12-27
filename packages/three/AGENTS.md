@@ -1,6 +1,6 @@
 # AGENTS.md
 
-## three.js WebGPU gotchas (r186)
+## three.js WebGPU gotchas (r188)
 
 These hold for every workspace that renders with `three/webgpu`.
 

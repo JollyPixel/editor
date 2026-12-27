@@ -53,7 +53,7 @@ const kShellModules = [
 ];
 const kCompileHintModules = [
   /\/packages\/ui\/dist\//,
-  /\/three\/build\/three\.(?:webgpu|tsl)\.js$/,
+  /\/three\/build\/three\.(?:webgpu|nodes)\.js$/,
   /\/packages\/editors\/[^/]+\/(?:src|dist)\//
 ];
 const kViteDefaultDeny = [

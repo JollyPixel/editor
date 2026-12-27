@@ -24,6 +24,7 @@ export interface RendererDeviceLost {
 }
 
 export type ThreeRendererEvents = Systems.RendererEvents<THREE.WebGPURenderer> & {
+  frameStart: () => void;
   presented: () => void;
   deviceLost: (
     info: RendererDeviceLost
@@ -76,6 +77,11 @@ export interface ThreeRendererOptions {
    */
   webgpu?: Omit<THREE.WebGPURendererParameters, "canvas" | "context">;
   output?: ThreeRendererOutputOptions;
+  /**
+   * Measures the GPU time of each frame and pass when the device supports it.
+   * @default false
+   */
+  gpuTime?: boolean;
 }
 
 export interface ThreeRendererConstructorOptions {
@@ -84,6 +90,10 @@ export interface ThreeRendererConstructorOptions {
    * @default false
    */
   adaptivePixelRatio?: boolean;
+  /**
+   * @default false
+   */
+  gpuTime?: boolean;
 }
 
 export interface ResolvedRendererSettings {
@@ -139,6 +149,8 @@ export function resolveRendererSettings(
 
 export class ThreeRenderer extends Emitter<ThreeRendererEvents>
   implements Systems.Renderer<THREE.WebGPURenderer> {
+  readonly gpuTimeRequested: boolean;
+
   #source: THREE.WebGPURenderer;
 
   #compositor: CameraCompositor;
@@ -154,6 +166,7 @@ export class ThreeRenderer extends Emitter<ThreeRendererEvents>
   ) {
     super();
     this.#source = webGPURenderer;
+    this.gpuTimeRequested = options.gpuTime ?? false;
     this.#adaptivePixelRatio = options.adaptivePixelRatio ?? false;
     this.#compositor = new CameraCompositor(webGPURenderer, {
       frame: new FrameTarget(webGPURenderer, () => this.emit("compiled")),
@@ -187,7 +200,8 @@ export class ThreeRenderer extends Emitter<ThreeRendererEvents>
     const webGPURenderer = await createWebGPURenderer(canvas, settings);
 
     return new ThreeRenderer(webGPURenderer, {
-      adaptivePixelRatio: settings.adaptivePixelRatio
+      adaptivePixelRatio: settings.adaptivePixelRatio,
+      gpuTime: options.gpuTime
     });
   }
 
@@ -308,6 +322,7 @@ export class ThreeRenderer extends Emitter<ThreeRendererEvents>
       return;
     }
 
+    this.emit("frameStart");
     graph.batches.sync();
     const layout = new SceneLayout(graph.scene, graph.postProcessing);
     this.#compositor.render(

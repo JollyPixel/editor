@@ -85,11 +85,11 @@ describe("EditorRuntime", () => {
     }
   });
 
-  test("the gpu-time param turns on timestamps and keeps the editor renderer options", async(t) => {
+  test("the gpu-time param measures GPU time and keeps the editor renderer options", async(t) => {
     const create = setup(t);
     for (const [search, expected] of [
-      ["?gpu-time", { antialias: false, trackTimestamp: true }],
-      ["", { antialias: false }]
+      ["?gpu-time", { webgpu: { antialias: false }, gpuTime: true }],
+      ["", { webgpu: { antialias: false } }]
     ] as const) {
       const { options } = await create(search, {
         renderer: {
@@ -98,7 +98,7 @@ describe("EditorRuntime", () => {
           }
         }
       });
-      assert.deepEqual(options?.renderer?.webgpu, expected);
+      assert.deepEqual(options?.renderer, expected);
     }
   });
 

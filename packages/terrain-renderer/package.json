@@ -40,7 +40,7 @@
     "@jolly-pixel/image": "workspace:*",
     "@jolly-pixel/math": "workspace:*",
     "@openally/emitt": "1.1.1",
-    "three": "0.187.0",
+    "three": "0.188.0",
     "zod": "4.6.7"
   },
   "peerDependencies": {

@@ -54,10 +54,7 @@ export class EditorRuntime {
         renderer: params.gpuTime ?
           {
             ...renderer,
-            webgpu: {
-              ...renderer.webgpu,
-              trackTimestamp: true
-            }
+            gpuTime: true
           } :
           renderer,
         bootCapture: params.bootCapture,

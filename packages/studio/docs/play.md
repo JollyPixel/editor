@@ -58,4 +58,4 @@ elsewhere, Play is hidden offline.
 
 ## GPU timings
 
-Play with profiler requests GPU timestamps when creating the renderer. The Play page also accepts `?gpu-time`. Regular Play leaves timing off by default. Unsupported devices retain CPU spans and draw counts.
+Play with profiler creates the renderer with `gpuTime: true`. The Play page also accepts `?gpu-time`. Regular Play leaves timing off by default. Unsupported devices retain CPU spans and draw counts.

@@ -60,6 +60,7 @@ async function openBridge(
     agent: agent.stream(),
     mcp: kMcp
   });
+  let lastAskedId: string | undefined;
   function state() {
     return parseAgentBridgeState(peerNamed(owner.room, "Builder")?.presence);
   }
@@ -72,9 +73,14 @@ async function openBridge(
     value,
     state,
     async asked(title: string) {
-      await until(() => state()?.permissions[0]?.title === title);
+      await until(() => {
+        const [pending] = state()?.permissions ?? [];
+
+        return pending?.title === title && pending.id !== lastAskedId;
+      });
       const { clientId } = peerNamed(owner.room, "Builder") ?? assert.fail("no bridge");
       const [request] = state()?.permissions ?? [];
+      lastAskedId = request.id;
 
       return {
         clientId,

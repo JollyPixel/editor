@@ -45,6 +45,6 @@
   "devDependencies": {
     "@jolly-pixel/bench": "workspace:*",
     "fast-check": "4.10.2",
-    "three": "0.187.0"
+    "three": "0.188.0"
   }
 }

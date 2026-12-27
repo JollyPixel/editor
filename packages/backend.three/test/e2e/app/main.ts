@@ -18,8 +18,8 @@ export interface BootOptions {
     renderer?: {
       webgpu?: {
         forceWebGL?: boolean;
-        trackTimestamp?: boolean;
       };
+      gpuTime?: boolean;
       output?: {
         pixelRatio?: number;
       };

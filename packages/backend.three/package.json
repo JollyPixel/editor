@@ -69,7 +69,7 @@
   },
   "peerDependencies": {
     "@jolly-pixel/physics": "workspace:*",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "peerDependenciesMeta": {
     "@jolly-pixel/physics": {

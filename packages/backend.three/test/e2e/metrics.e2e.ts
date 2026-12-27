@@ -45,7 +45,7 @@ test("records GPU pass times when the backend supports queries", async({ page })
   await bootRuntime(page, {
     runtime: {
       renderer: {
-        webgpu: { trackTimestamp: true }
+        gpuTime: true
       }
     }
   });

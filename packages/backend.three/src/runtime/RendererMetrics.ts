@@ -1,10 +1,13 @@
 // Import Third-party Dependencies
-import type * as THREE from "three/webgpu";
+import * as THREE from "three/webgpu";
 import {
   FRAME_METRIC_GROUP,
   type MetricDefinition,
   type MetricSource
 } from "@jolly-pixel/profiler";
+
+// Import Internal Dependencies
+import { hasGpuTimer } from "./hasGpuTimer.ts";
 
 // CONSTANTS
 const kDrawGroup = "Draw";
@@ -17,6 +20,11 @@ export interface RendererMetricsOptions {
    * @default only `calls`
    */
   tile?: boolean;
+  /**
+   * Adds the `gpuTime` metric when the device supports it.
+   * @default false
+   */
+  gpuTime?: boolean;
 }
 
 export interface RendererFrameStats {
@@ -40,15 +48,14 @@ export class RendererMetrics implements MetricSource {
   #capturedTriangles = 0;
   #tracksGpuTime: boolean;
   #gpuTime = 0;
+  #gpuTimer: THREE.GPUTimer | null = null;
 
   constructor(
     renderer: THREE.WebGPURenderer,
     options: RendererMetricsOptions = {}
   ) {
     this.#renderer = renderer;
-    const { backend } = renderer;
-    this.#tracksGpuTime = "trackTimestamp" in backend && backend.trackTimestamp === true &&
-      (!("hasTimestamp" in backend) || backend.hasTimestamp === true);
+    this.#tracksGpuTime = options.gpuTime === true && hasGpuTimer(renderer);
 
     const traits: MetricTraits = {
       unit: "count",
@@ -164,27 +171,36 @@ export class RendererMetrics implements MetricSource {
     return this.#tracksGpuTime ? this.#gpuTime : null;
   }
 
-  captureFrame(
-    passTiming = false
-  ): void {
+  beginFrame(): void {
+    if (!this.#tracksGpuTime) {
+      return;
+    }
+
+    void this.#gpuTimer?.end();
+    this.#gpuTimer = new THREE.GPUTimer(this.#renderer);
+    this.#gpuTimer.begin();
+  }
+
+  captureFrame(): void {
     const { render } = this.#renderer.info;
 
     this.#captured = true;
     this.#capturedDrawCalls = render.drawCalls;
     this.#capturedTriangles = render.triangles;
 
-    if (this.#tracksGpuTime && passTiming) {
-      this.#gpuTime = render.timestamp;
-    }
-    else if (this.#tracksGpuTime) {
-      void this.#resolveGpuTime();
+    const timer = this.#gpuTimer;
+    this.#gpuTimer = null;
+    if (timer !== null) {
+      void this.#readGpuTime(timer);
     }
   }
 
-  async #resolveGpuTime(): Promise<void> {
-    const duration = await this.#renderer.resolveTimestampsAsync("render");
-    if (duration !== undefined) {
-      this.#gpuTime = duration;
+  async #readGpuTime(
+    timer: THREE.GPUTimer
+  ): Promise<void> {
+    const time = await timer.end();
+    if (time !== null) {
+      this.#gpuTime = time.delta;
     }
   }
 }

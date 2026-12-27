@@ -13,14 +13,30 @@ import {
 } from "../../src/runtime/RendererMetrics.ts";
 
 function setup(
-  backend: { trackTimestamp?: boolean; hasTimestamp?: boolean; } = {},
-  options?: RendererMetricsOptions
+  options?: RendererMetricsOptions,
+  hasTimestamp = false
 ) {
+  const durations: (number | null)[] = [];
+  const active = new Set<symbol>();
+  const backend = {
+    hasTimestamp,
+    beginTimer: () => {
+      const timer = Symbol("timer");
+      active.add(timer);
+
+      return timer;
+    },
+    endTimer: (timer: symbol) => {
+      active.delete(timer);
+      const delta = durations.shift() ?? null;
+
+      return Promise.resolve(delta === null ? null : { delta });
+    }
+  };
   const renderer = {
     backend,
-    resolveTimestampsAsync: (_type: string): Promise<number | undefined> => Promise.resolve(undefined),
     info: {
-      render: { drawCalls: 12, triangles: 300, timestamp: 2.75 },
+      render: { drawCalls: 12, triangles: 300 },
       memory: {
         geometries: 4,
         textures: 2,
@@ -36,6 +52,8 @@ function setup(
   return {
     renderer,
     metrics,
+    durations,
+    active,
     samples: () => Object.fromEntries(metrics.metrics.map(({ id, sample }) => [id, sample?.()]))
   };
 }
@@ -55,7 +73,7 @@ describe("RendererMetrics", () => {
       ]
     );
     for (const tile of [true, false]) {
-      assert.ok(setup({}, { tile }).metrics.metrics.every((metric) => metric.tile === tile));
+      assert.ok(setup({ tile }).metrics.metrics.every((metric) => metric.tile === tile));
     }
   });
 
@@ -90,37 +108,36 @@ describe("RendererMetrics", () => {
     });
   });
 
-  it("adds no GPU time unless the backend keeps timestamps", () => {
-    for (const backend of [
-      {},
-      { trackTimestamp: false },
-      { trackTimestamp: true, hasTimestamp: false }
-    ]) {
-      const { metrics, samples } = setup(backend);
+  it("adds no GPU time unless it is requested and the device has timestamps", () => {
+    for (const [gpuTime, hasTimestamp] of [[false, true], [true, false]]) {
+      const { metrics, samples, active } = setup({ gpuTime }, hasTimestamp);
+      metrics.beginFrame();
 
       assert.equal(metrics.gpuTime, null);
       assert.equal("gpuTime" in samples(), false);
+      assert.equal(active.size, 0);
     }
   });
 
-  it("samples the GPU time resolved after each drawn frame", async() => {
-    const { renderer, metrics, samples } = setup({ trackTimestamp: true, hasTimestamp: true });
-    const durations = [2.5, undefined];
-    const resolved: string[] = [];
-    renderer.resolveTimestampsAsync = (type) => {
-      resolved.push(type);
-
-      return Promise.resolve(durations.shift());
-    };
+  it("samples the GPU time of each drawn frame, keeping the last one when a readback fails", async() => {
+    const { metrics, samples, durations } = setup({ gpuTime: true }, true);
+    durations.push(2.5, null);
     assert.equal(samples().gpuTime, 0);
     for (let frame = 0; frame < 2; frame++) {
+      metrics.beginFrame();
       metrics.captureFrame();
       await setImmediate();
       assert.equal(samples().gpuTime, 2.5);
     }
+  });
 
-    metrics.captureFrame(true);
-    assert.equal(metrics.gpuTime, 2.75, "the pass timestamp is reused");
-    assert.deepEqual(resolved, ["render", "render"]);
+  it("ends the timer of a frame that never presented", () => {
+    const { metrics, active } = setup({ gpuTime: true }, true);
+    metrics.beginFrame();
+    metrics.beginFrame();
+    assert.equal(active.size, 1);
+
+    metrics.captureFrame();
+    assert.equal(active.size, 0);
   });
 });

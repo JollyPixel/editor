@@ -19,7 +19,7 @@ export class MaterialTintNode extends Node<"vec3"> {
   override setup(
     builder: NodeBuilder
   ): Node<"color"> | Node<"vec3"> {
-    return "color" in builder.material ?
+    return builder.material !== null && "color" in builder.material ?
       this.color :
       this.colorless;
   }

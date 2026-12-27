@@ -49,8 +49,8 @@ The emission multiplies the block texture by `emissive × emissiveIntensity`,
 so a white emissive makes the texture glow in its own colours and ambient
 occlusion does not darken it.
 
-A metallic finish reflects `scene.environment`; without one, a metalness near
-`1` renders dark.
+A metallic finish reflects `scene.environment`; without one, it only reflects
+the hemisphere and ambient lights.
 
 ## MaterialGroup
 

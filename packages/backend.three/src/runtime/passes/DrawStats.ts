@@ -78,17 +78,12 @@ export class DrawStats {
 }
 
 export function frameSettings(
-  renderer: THREE.WebGPURenderer
+  renderer: THREE.WebGPURenderer,
+  gpuRequested: boolean
 ): Record<string, string | number> {
   const { backend, domElement, info } = renderer;
-  const parameters = "parameters" in backend ? backend.parameters : null;
   const settings: Record<string, string | number> = {
-    gpuRequested: Number(
-      parameters &&
-      typeof parameters === "object" &&
-      "trackTimestamp" in parameters &&
-      parameters.trackTimestamp === true
-    ),
+    gpuRequested: Number(gpuRequested),
     frame: info.frame,
     frameDrawCalls: info.render.drawCalls,
     backend: "isWebGPUBackend" in backend ? "WebGPU" : "WebGL",

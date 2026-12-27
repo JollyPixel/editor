@@ -25,7 +25,7 @@ describe("WorkspaceProject", () => {
         lit: "3.0.0",
         "happy-dom": "21.0.0"
       },
-      peerDependencies: { three: "^0.187.0" }
+      peerDependencies: { three: "^0.188.0" }
     });
 
     assert.deepEqual(project.dependencyNames, ["lit", "happy-dom"]);

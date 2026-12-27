@@ -41,6 +41,6 @@
   "license": "MIT",
   "devDependencies": {
     "@jolly-pixel/asset": "workspace:*",
-    "three": "0.187.0"
+    "three": "0.188.0"
   }
 }
