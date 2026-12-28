@@ -11,6 +11,13 @@ three.js WebGPU gotchas live in `packages/three/AGENTS.md`.
   imported by an example needs an entry in both, or `dist` and `src` classes
   clash.
 
+## Documentation
+
+- `docs/` covers only what a game developer calls directly. This replaces the
+  root rule to document every public API change: leave out exports that only the
+  editors or `assets/voxel-map` use.
+- Extend an existing guide or API page before adding one.
+
 ## Indirect chunk draws
 
 - They need `indirect-first-instance`. Without it, and on WebGL, chunks draw

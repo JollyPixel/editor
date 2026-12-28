@@ -1,38 +1,9 @@
 # Saving and loading worlds
 
-## Loading blocksets
-
-Fetch blockset images before constructing the view, so no asynchronous work
-runs inside ECS lifecycle methods:
-
-```ts
-import {
-  VoxelDocument,
-  VoxelView,
-  loadBlocksets
-} from "@jolly-pixel/voxel.renderer";
-
-const document = new VoxelDocument();
-const view = new VoxelView(document, {
-  blocksets: await loadBlocksets([
-    {
-      id: "default",
-      src: "blockset.png",
-      tileSize: 16
-    }
-  ])
-});
-```
-
-Tile references without a `blocksetId` use the first declared blockset.
-
 ## Saving
 
-`VoxelDocument.save()` returns plain JSON with the layers, object layers,
-templates and the declared blocksets. Blocks are not saved with the world:
-save them with the blockset they belong to (see
-[`BlocksetDocument`](../api/blocksets/BlocksetDocument.md)) or define them in
-code.
+`document.save()` returns plain JSON with the layers, objects, templates and
+blockset definitions.
 
 ```ts
 localStorage.setItem(
@@ -41,32 +12,42 @@ localStorage.setItem(
 );
 ```
 
+Blocks, material groups and blend groups are not saved. Define them in code, or
+save them with a `BlocksetDocument`, see
+[sync and undo](./sync-and-undo.md#shared-blocksets).
+
 ## Loading
 
-Fetch the snapshot's atlases, then load it through the view:
+Fetch the atlases first, then load through the view:
 
 ```ts
+import {
+  VoxelDocument,
+  VoxelView,
+  loadBlocksets,
+  parseVoxelWorld
+} from "@jolly-pixel/voxel.renderer";
+
 const snapshot = parseVoxelWorld(
   JSON.parse(localStorage.getItem("map")!)
 );
 
-const document = new VoxelDocument();
+const document = new VoxelDocument({ blocks });
 const view = new VoxelView(document, {
-  blocksets: await loadBlocksets(
-    snapshot.blocksets
-  )
+  blocksets: await loadBlocksets(snapshot.blocksets)
 });
 
 view.load(snapshot);
 ```
 
-The document takes the chunk size of the snapshot;
-[`world.rechunk()`](../api/world/VoxelWorld.md#chunk-size)
-changes it afterwards. `parseVoxelWorld()` validates an unknown value and throws
-`InvalidVoxelWorldError` on a malformed one.
+- `parseVoxelWorld()` throws `InvalidVoxelWorldError` on malformed data, or on a
+  `version` other than the current one.
+- `load()` replaces the world. Blocks stay as they are, and a voxel whose block is
+  unknown is not drawn until the block is defined.
+- The document takes the chunk size of the snapshot. Call `world.rechunk()` to
+  change it afterwards.
 
-When the view already exists, fetch only the atlases it lacks and pass them to
-`load()`:
+When the view already has some of the atlases, fetch only the others:
 
 ```ts
 const missing = snapshot.blocksets.filter(
@@ -78,14 +59,7 @@ view.load(snapshot, {
 });
 ```
 
-A blockset the snapshot declares without an atlas logs a warning, and its faces
-stay hidden until `view.loadBlockset()` registers it.
+## Bytes
 
-`load()` leaves the block registry alone. Define or project the blocks the
-voxels use; a voxel whose block is unknown is not drawn until its definition
-arrives.
-
-Use `encodeVoxelWorld()` and `decodeVoxelWorld()` when storage or the network
-works with bytes. See the
-[serialization reference](../api/serialization/serialization.md) for the
-format and its errors.
+`encodeVoxelWorld(snapshot)` returns UTF-8 JSON bytes, and
+`decodeVoxelWorld(bytes)` parses and validates them.
