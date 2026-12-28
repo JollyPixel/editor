@@ -1,0 +1,63 @@
+# Projects
+
+`ProjectHosting` decides which projects a server hosts and where the server
+keeps its own state, such as the accounts.
+
+## Hosting
+
+### `ProjectHosting.single(root)`
+
+Serves one project at `/`. The server's state shares the project's
+`.jollypixel/` folder.
+
+### `ProjectHosting.folder(directory)`
+
+Serves each subfolder holding a `.jollypixel/project.json` at
+`/p/<folder name>/`. A folder added while the server runs answers without a
+restart. The server's state lives in `<directory>/.jollypixel/`.
+
+### `ProjectHosting.list(state, folder)`
+
+Serves the folders listed in `<state>/projects.json` at `/p/<slug>/`, wherever
+they are on disk. Projects created through the API go to `folder`. Its
+`registry` is a `ProjectList`, which emits `changed` after each of its writes:
+
+- `add(root)` lists an existing project, under a slug made from its folder name.
+- `createAt(root, fill)` creates a project in an empty folder of your choice.
+
+A listed folder without a project file is hidden until the file is back.
+
+## Opening and closing
+
+A project opens on its first request or socket and closes after 10 minutes with
+neither. Set `idleMs` to change the delay, or to `null` to keep projects open.
+
+## Owner and visitors
+
+The first account to register owns the server and is an admin of every project.
+Only the owner creates, imports, renames, archives or deletes projects.
+
+`GET /api/projects/` answers everyone, with the projects each may know about:
+
+- a visitor sees the projects with `access.listed` set, except invite-only ones;
+- a signed-in account also sees the projects it belongs to or asked to join;
+- the owner sees every project, and the archived ones.
+
+## Archiving and deleting
+
+With `folder` hosting, both move the project to
+`<directory>/.jollypixel/archives/<id>/`. An archived project stays there until
+the owner restores or deletes it. A deleted one is removed for good after
+`ARCHIVE_RETENTION_DAYS` (30).
+
+With `list` hosting, deleting only takes the project off the list, nothing can
+be archived, and renaming changes the slug but not the folder.
+
+## Export and import
+
+The `.zip` holds the assets and the settings that move with a project: game,
+physics, loop, layers, links, kind options, kind filter and description. Roles,
+join mode, listing, snapshot delays and audit retention stay with the server.
+
+An import drops the settings of kinds the server lacks, and refuses an archive
+whose settings are invalid with 400 `invalid-settings`.
