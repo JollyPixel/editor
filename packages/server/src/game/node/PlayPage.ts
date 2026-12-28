@@ -1,15 +1,17 @@
 // Import Third-party Dependencies
 import type { Member } from "@jolly-pixel/accounts";
 import type { AccountsRealm } from "@jolly-pixel/accounts/node";
+import {
+  PLAY_PAGE_PATHNAMES,
+  PlayerPage,
+  type PlayerPageSource
+} from "@jolly-pixel/game";
 
 // Import Internal Dependencies
-import type { PlayerPageSource } from "../GamePlayer.ts";
 import type { ProjectGame } from "./ProjectGame.ts";
 import type { Middleware } from "../../http/node/Middleware.ts";
 import { readPathname } from "../../http/node/requestPathname.ts";
 import { sendHtml } from "../../http/node/sendHtml.ts";
-import { PLAY_PAGE_PATHNAMES } from "../../editors/EditorDescriptor.ts";
-import { PlayerPage } from "../PlayerPage.ts";
 
 // CONSTANTS
 const kFailedPage = "<!doctype html><html lang=\"en\"><head>" +

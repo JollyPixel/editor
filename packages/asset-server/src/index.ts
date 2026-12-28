@@ -9,6 +9,7 @@ export * from "./createAssetBackend.ts";
 export type { RecordedCommand } from "./live/AssetStateStore.ts";
 export * from "./live/SnapshotPolicy.ts";
 export * from "./launch.ts";
+export * from "./common/insertInHead.ts";
 export * from "./common/logger.ts";
 export * from "./storage/seedAssetSource.ts";
 export {

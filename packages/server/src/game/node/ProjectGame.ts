@@ -1,16 +1,14 @@
 // Import Third-party Dependencies
 import type { Member } from "@jolly-pixel/accounts";
 import { AssetRoom } from "@jolly-pixel/asset";
+import {
+  PlayableGame,
+  type GameBackend,
+  type GameSettings
+} from "@jolly-pixel/game";
 
 // Import Internal Dependencies
 import type { Project } from "../../project/node/Project.ts";
-import type { GameSettings } from "../GameManifest.ts";
-import {
-  PlayableGame,
-  REVALIDATED_ARTIFACT,
-  type GameArtifact,
-  type GameBackend
-} from "../PlayableGame.ts";
 
 export interface ProjectGameOptions {
   project: PlayedProject;
@@ -33,25 +31,16 @@ export class ProjectGame {
   playable(
     account: Member
   ): PlayableGame {
-    const { access } = this.#project;
+    const { access, physicsPackages } = this.#project;
 
     return new PlayableGame({
       backend: this.#backend,
       settings: this.#project,
+      physicsModules: physicsPackages,
       opens: (record) => access.opens(
         account.role,
         new AssetRoom(record.kind, record.id).toString()
       )
     });
-  }
-
-  async physicsModule(): Promise<GameArtifact> {
-    const { physics, physicsPackages } = this.#project;
-
-    return {
-      type: "text/javascript",
-      bytes: await physicsPackages.module(physics.engine),
-      cacheControl: REVALIDATED_ARTIFACT
-    };
   }
 }

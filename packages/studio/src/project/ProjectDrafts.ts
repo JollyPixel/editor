@@ -1,11 +1,13 @@
 // Import Third-party Dependencies
+import type {
+  GameSection,
+  LoopSection,
+  PhysicsSection
+} from "@jolly-pixel/game";
 import {
   KindFilter,
   type AuditSection,
-  type GameSection,
   type LayersSection,
-  type LoopSection,
-  type PhysicsSection,
   type ProjectSettingsReply,
   type SnapshotSection,
   type SettingsSectionBody,

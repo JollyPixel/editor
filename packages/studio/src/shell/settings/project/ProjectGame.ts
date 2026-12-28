@@ -15,7 +15,7 @@ import "@jolly-pixel/ui/elements/separator";
 import {
   SCENE_KIND,
   type GameSection
-} from "@jolly-pixel/server";
+} from "@jolly-pixel/game";
 
 // Import Internal Dependencies
 import { settingsStyles } from "../settingsStyles.ts";

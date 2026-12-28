@@ -1,0 +1,50 @@
+{
+  "extends": "../../tsconfig/lib.json",
+  "compilerOptions": {
+    "types": [
+      "node",
+      "vite/client"
+    ]
+  },
+  "references": [
+    {
+      "path": "../asset"
+    },
+    {
+      "path": "../asset-server"
+    },
+    {
+      "path": "../asset-source"
+    },
+    {
+      "path": "../backend.three"
+    },
+    {
+      "path": "../controls"
+    },
+    {
+      "path": "../ecs"
+    },
+    {
+      "path": "../event-store"
+    },
+    {
+      "path": "../physics"
+    },
+    {
+      "path": "../physics-box3d"
+    },
+    {
+      "path": "../physics-rapier"
+    },
+    {
+      "path": "../profiler"
+    },
+    {
+      "path": "../scripting"
+    },
+    {
+      "path": "../utils"
+    }
+  ]
+}

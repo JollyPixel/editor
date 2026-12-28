@@ -7,6 +7,10 @@ import {
   ACCOUNTS_URL_PATH,
   type JoinMode
 } from "@jolly-pixel/accounts";
+import type {
+  GamePlayer,
+  PlayerPageSource
+} from "@jolly-pixel/game";
 import { DEFAULT_WEBSOCKET_PATH } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
@@ -14,10 +18,6 @@ import {
   ServerBackend,
   type ServerBackendOptions
 } from "../server/node/ServerBackend.ts";
-import type {
-  GamePlayer,
-  PlayerPageSource
-} from "../game/GamePlayer.ts";
 import { NO_SHELL_PREFERENCES } from "../preferences/PreferenceScopes.ts";
 import type { Project } from "../project/node/Project.ts";
 import { ProjectHosting } from "../projects/node/ProjectHosting.ts";

@@ -154,8 +154,8 @@ The `play/` page that runs a game in its own window. The shell opens it,
 reuses it on the next Play, and lists what it reports in the Debug tab. It
 loads every asset from its **build**, found through the game manifest.
 
-*In code:* `StudioPlay`, `pages/play.html`. `GameManifest` and `PlayableGame`
-in `@jolly-pixel/server`.
+*In code:* `StudioPlay`. The page, `GameManifest` and `PlayableGame` in
+`@jolly-pixel/game`.
 
 ### Game export
 

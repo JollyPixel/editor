@@ -9,7 +9,7 @@ import type {
 } from "@playwright/test";
 import { CatalogClient } from "@jolly-pixel/asset-server/client";
 import type { Client } from "@jolly-pixel/network/client";
-import { PLAY_PAGE_DIR } from "@jolly-pixel/server";
+import { PLAY_PAGE_DIR } from "@jolly-pixel/game";
 
 // Import Internal Dependencies
 import { agentClient } from "./golem.ts";

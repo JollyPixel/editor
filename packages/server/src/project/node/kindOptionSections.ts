@@ -3,13 +3,13 @@ import * as z from "zod";
 import type { Schema } from "@jolly-pixel/network";
 import type { AssetKindDescriptor } from "@jolly-pixel/asset-server";
 import type { KindPackage } from "@jolly-pixel/asset-server/node";
+import type { RuntimeOptions } from "@jolly-pixel/game";
 
 // Import Internal Dependencies
 import {
   kindOptionVector2Schema,
   type KindOptionField,
-  type KindOptionSection,
-  type RuntimeOptions
+  type KindOptionSection
 } from "../KindOptions.ts";
 
 // CONSTANTS

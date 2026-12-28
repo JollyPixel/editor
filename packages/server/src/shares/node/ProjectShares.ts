@@ -9,13 +9,15 @@ import {
   AssetRoom,
   type AssetKind
 } from "@jolly-pixel/asset";
-import { CATALOG_VIEW_ROOM } from "@jolly-pixel/asset-server";
+import {
+  CATALOG_VIEW_ROOM,
+  UnknownAssetError
+} from "@jolly-pixel/asset-server";
 import type { PeerIdentity } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
 import type { ShareLifetime } from "../ShareLifetime.ts";
 import type { Project } from "../../project/node/Project.ts";
-import { UnknownAssetError } from "../../project/errors/UnknownAssetError.ts";
 
 export interface SharedCatalog {
   record(

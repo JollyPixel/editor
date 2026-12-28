@@ -21,8 +21,14 @@ import {
   PORTS,
   RunMode
 } from "@jolly-pixel/e2e";
+import { PLAY_PAGE_DIR } from "@jolly-pixel/game";
 import {
-  PLAY_PAGE_DIR,
+  PLAYER_PAGE_SOURCE,
+  PlayerBuild,
+  offlinePlay,
+  playerModules
+} from "@jolly-pixel/game/node";
+import {
   PREVIEW_PAGE_DIR,
   PROJECTS_PAGE_DIR
 } from "@jolly-pixel/server";
@@ -39,8 +45,6 @@ import { compileHints } from "./vite/compileHints.ts";
 import { scriptDocs } from "./vite/docs/scriptDocs.ts";
 import { EditorPageFiles } from "./vite/pages/EditorPageFiles.ts";
 import { editorPages } from "./vite/pages/editorPages.ts";
-import { offlinePlay } from "./vite/player/offlinePlay.ts";
-import { playerModules } from "./vite/player/modules.ts";
 import { projectContributions } from "./vite/project/contributions.ts";
 import { devEnvironment } from "./vite/project/devProjects.ts";
 import { projectManifest } from "./vite/project/manifest.ts";
@@ -83,19 +87,19 @@ export default defineConfig(async(env): Promise<UserConfig> => {
   const pages = editorPages(
     new EditorPageFiles(project.editors),
     {
-      shellPages: [
-        PREVIEW_PAGE_DIR,
-        PLAY_PAGE_DIR,
-        PROJECTS_PAGE_DIR
-      ]
+      shellPages: {
+        [PREVIEW_PAGE_DIR]: "pages/preview.html",
+        [PROJECTS_PAGE_DIR]: "pages/projects.html",
+        [PLAY_PAGE_DIR]: PLAYER_PAGE_SOURCE
+      }
     }
   );
+  const player = new PlayerBuild({
+    plugins: [projectContributions(project)]
+  });
 
   return {
     base: "./",
-    build: {
-      manifest: true
-    },
     optimizeDeps: {
       exclude: kLazyKindDependencies
     },
@@ -130,14 +134,15 @@ export default defineConfig(async(env): Promise<UserConfig> => {
       compileHints({
         modules: kCompileHintModules
       }),
-      offlinePlay(),
+      offlinePlay(player),
       mode.serve && backend({
         files: WORKSPACE_STUDIO,
         hosting,
         project,
         mode,
         settings,
-        pages: pages.api
+        pages: pages.api,
+        player
       }),
       pages
     ]

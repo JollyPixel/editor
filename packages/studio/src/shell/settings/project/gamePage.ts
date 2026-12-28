@@ -6,11 +6,11 @@ import {
 import type { CatalogClient } from "@jolly-pixel/asset-server/client";
 import type {
   GameSection,
-  LayersSection,
   LoopSection,
   PhysicsPackage,
   PhysicsSection
-} from "@jolly-pixel/server";
+} from "@jolly-pixel/game";
+import type { LayersSection } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import "../SettingsColumns.ts";

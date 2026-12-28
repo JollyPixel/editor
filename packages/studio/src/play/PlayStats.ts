@@ -8,9 +8,7 @@ import type {
   StatsListener,
   StatsSnapshot
 } from "@jolly-pixel/profiler";
-
-// Import Internal Dependencies
-import type { PlayStatsMessage } from "./protocol.ts";
+import type { PlayStatsMessage } from "@jolly-pixel/game";
 
 // CONSTANTS
 const kHistorySize = 60;

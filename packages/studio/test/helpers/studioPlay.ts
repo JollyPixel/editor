@@ -1,5 +1,5 @@
 // Import Third-party Dependencies
-import type { GameSection } from "@jolly-pixel/server";
+import type { GameSection } from "@jolly-pixel/game";
 
 // Import Internal Dependencies
 import {

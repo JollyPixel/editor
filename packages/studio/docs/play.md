@@ -41,9 +41,8 @@ scene is renamed or moved.
 `?assets=all` to build every asset whose kind has a build. It holds each
 artifact at the path Play serves it from, the built player as `index.html`
 with an import map of the exported scripts, and a game manifest starting from
-the default scene. From the hosted server, it ships only the
-project's physics engine. A `jolly-game` meta in the page tells the player to read
-`game.json` beside it instead of the studio API. The
+the default scene. It ships only the project's physics engine, and its player
+reads `game.json` beside the page instead of the studio API. The
 [export dialog](./shell.md#export) offers it as the Web target.
 
 ## Offline Play
@@ -57,10 +56,10 @@ it works; a request that hears nothing for five seconds answers
 
 The play worker, a service worker at `play/sw.js` scoped to `play/`, relays
 the requests of a play window opened with `?offline=<name>`; the shell
-registers it when it starts offline. A play window the worker does not
-control yet reloads once. Scripts build in that tab with TypeScript, loaded on
+registers it when it starts offline. A play window the worker did not
+serve reloads once. Scripts build in that tab with TypeScript, loaded on
 the first script build. The export ships the player from `play/player.zip`,
-which the static build writes. Service workers need https or localhost:
+which every studio build writes. Service workers need https or localhost:
 elsewhere, Play is hidden offline.
 
 ## GPU timings

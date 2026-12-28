@@ -55,12 +55,6 @@
       "path": "../physics"
     },
     {
-      "path": "../physics-box3d"
-    },
-    {
-      "path": "../physics-rapier"
-    },
-    {
       "path": "../ui"
     },
     {
@@ -77,6 +71,9 @@
     },
     {
       "path": "../backend.three"
+    },
+    {
+      "path": "../game"
     }
   ]
 }

@@ -5,14 +5,8 @@ import type {
   FastifyRequest
 } from "fastify";
 import { contentEtag } from "@openally/servo";
-
-// Import Internal Dependencies
-import { signedInAccount } from "../../http/node/authentication.ts";
-import type { RequestScoped } from "../../http/node/RequestScoped.ts";
-import { sendUnlessFresh } from "../../http/node/sendUnlessFresh.ts";
-import { domainFailures } from "../../http/node/apiFailure.ts";
-import { downloadRoute } from "../../http/node/downloadRoute.ts";
 import {
+  GAME_FAILURES,
   GAME_ROUTES,
   artifactParamsSchema,
   gameExportQuerySchema,
@@ -20,14 +14,20 @@ import {
   moduleParamsSchema,
   moduleQuerySchema,
   type ArtifactParams,
+  type GameArtifact,
   type GameExportQuery,
   type GameQuery,
   type ModuleParams,
   type ModuleQuery
-} from "../api.ts";
-import { GAME_FAILURES } from "../gameFailures.ts";
+} from "@jolly-pixel/game";
+
+// Import Internal Dependencies
+import { signedInAccount } from "../../http/node/authentication.ts";
+import type { RequestScoped } from "../../http/node/RequestScoped.ts";
+import { sendUnlessFresh } from "../../http/node/sendUnlessFresh.ts";
+import { domainFailures } from "../../http/node/apiFailure.ts";
+import { downloadRoute } from "../../http/node/downloadRoute.ts";
 import type { GameExport } from "./GameExport.ts";
-import type { GameArtifact } from "../PlayableGame.ts";
 import type { ProjectGame } from "./ProjectGame.ts";
 
 export const gameFailures = domainFailures(GAME_FAILURES);
@@ -116,7 +116,9 @@ export async function gameRoutes(
     handler: async(request, reply) => sendArtifact(
       request,
       reply,
-      await options.game(request).physicsModule()
+      await options.game(request)
+        .playable(signedInAccount(request))
+        .physicsModule()
     )
   });
   downloadRoute<GameExportQuery>(app, {

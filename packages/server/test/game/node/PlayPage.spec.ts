@@ -5,10 +5,14 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
+// Import Third-party Dependencies
+import {
+  PlayerPage,
+  physicsImport
+} from "@jolly-pixel/game";
+
 // Import Internal Dependencies
 import { PlayPage } from "#src/game/node/PlayPage.ts";
-import { physicsImport } from "#src/game/PhysicsImports.ts";
-import { PlayerPage } from "#src/game/PlayerPage.ts";
 import {
   PASSED_ON_STATUS,
   listen,
@@ -82,7 +86,9 @@ describe("PlayPage", () => {
     });
 
     const { imports } = PlayerPage.parse(await page.text());
-    const { type, bytes } = await project.game.physicsModule();
+    const { type, bytes } = await project.game
+      .playable(gameAccount("player"))
+      .physicsModule();
     assert.equal(imports[physicsImport(engine)], "../api/game/physics/backend.js");
     assert.equal(type, "text/javascript");
     assert.equal(new TextDecoder().decode(bytes), "jolt");

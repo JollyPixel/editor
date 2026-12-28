@@ -43,11 +43,9 @@
   "author": "GENTILHOMME Thomas <gentilhomme.thomas@gmail.com>",
   "license": "MIT",
   "devDependencies": {
-    "@jolly-pixel/asset-source": "workspace:*",
     "@jolly-pixel/asset.common": "workspace:*",
     "@jolly-pixel/cdp": "workspace:*",
     "@jolly-pixel/e2e": "workspace:*",
-    "@jolly-pixel/event-store": "workspace:*",
     "@jolly-pixel/scripting": "workspace:*",
     "@openally/servo": "1.2.1"
   },
@@ -65,10 +63,9 @@
     "@jolly-pixel/ecs": "workspace:*",
     "@jolly-pixel/editor.host": "workspace:*",
     "@jolly-pixel/editor.script": "workspace:*",
+    "@jolly-pixel/game": "workspace:*",
     "@jolly-pixel/network": "workspace:*",
     "@jolly-pixel/physics": "workspace:*",
-    "@jolly-pixel/physics.box3d": "workspace:*",
-    "@jolly-pixel/physics.rapier": "workspace:*",
     "@jolly-pixel/pixel-draw.renderer": "workspace:*",
     "@jolly-pixel/preferences": "workspace:*",
     "@jolly-pixel/profiler": "workspace:*",
@@ -77,7 +74,6 @@
     "@jolly-pixel/ui": "workspace:*",
     "@jolly-pixel/utils": "workspace:*",
     "@jolly-pixel/voxel.renderer": "workspace:*",
-    "@jridgewell/trace-mapping": "0.3.31",
     "lit": "3.3.3",
     "three": "0.188.0",
     "zod": "4.6.7"

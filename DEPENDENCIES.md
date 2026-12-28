@@ -18,15 +18,15 @@ Ships in exported games.
 | Package | License | Used by | Why |
 | --- | --- | --- | --- |
 | [@dimforge/rapier3d-compat](https://www.npmjs.com/package/@dimforge/rapier3d-compat) | Apache-2.0 | physics.rapier | Rapier physics engine |
-| [@jridgewell/trace-mapping](https://www.npmjs.com/package/@jridgewell/trace-mapping) | MIT | cdp, studio | Maps compiled positions back to source, for script errors and profiles |
+| [@jridgewell/trace-mapping](https://www.npmjs.com/package/@jridgewell/trace-mapping) | MIT | cdp, game | Maps compiled positions back to source, for script errors and profiles |
 | [@lit-labs/virtualizer](https://www.npmjs.com/package/@lit-labs/virtualizer) | BSD-3-Clause | ui | Renders only the visible rows of the tree |
 | [@swc/wasm-typescript-esm](https://www.npmjs.com/package/@swc/wasm-typescript-esm) | Apache-2.0 | scripting | Strips types from shaders in the browser |
 | [box3d.js](https://www.npmjs.com/package/box3d.js) | MIT | physics.box3d | Box3D physics engine |
 | [es-module-lexer](https://www.npmjs.com/package/es-module-lexer) | MIT | scripting | Finds the imports of a script |
 | [lit](https://www.npmjs.com/package/lit) | BSD-3-Clause | 16 workspaces | Web components for the editors and the in-game overlays |
-| [three](https://www.npmjs.com/package/three) | MIT | 19 workspaces | 3D rendering |
+| [three](https://www.npmjs.com/package/three) | MIT | 20 workspaces | 3D rendering |
 | [typescript](https://www.npmjs.com/package/typescript) | Apache-2.0 | scripting | Compiles scripts in the browser and powers completion in the script editor |
-| [zod](https://www.npmjs.com/package/zod) | MIT | 33 workspaces | Validates and types data at boundaries |
+| [zod](https://www.npmjs.com/package/zod) | MIT | 34 workspaces | Validates and types data at boundaries |
 
 ## Authoring
 
@@ -57,7 +57,7 @@ Used by the server, including the one that runs in the browser offline.
 | [chokidar](https://www.npmjs.com/package/chokidar) | MIT | asset-source | Watches asset files on disk |
 | [cookie](https://www.npmjs.com/package/cookie) | MIT | accounts, e2e, gate, server | Parses and writes session cookies |
 | [fastify](https://www.npmjs.com/package/fastify) | MIT | gate, server | HTTP server |
-| [fflate](https://www.npmjs.com/package/fflate) | MIT | asset-server, server | Reads and writes zip archives |
+| [fflate](https://www.npmjs.com/package/fflate) | MIT | asset-server, game | Reads and writes zip archives |
 | [hyperid](https://www.npmjs.com/package/hyperid) | MIT | network | Generates ids for pending worker calls |
 | [loglayer](https://www.npmjs.com/package/loglayer) | MIT | asset-server, network | Logging interface shared by client and server |
 | [lru-cache](https://www.npmjs.com/package/lru-cache) | BlueOak-1.0.0 | asset-server | Caches data derived from assets within a byte limit |
@@ -86,7 +86,7 @@ Used to develop, test or measure the project.
 | Package | License | Used by | Why |
 | --- | --- | --- | --- |
 | [@playwright/test](https://www.npmjs.com/package/@playwright/test) | Apache-2.0 | cdp, e2e | Drives the browser for e2e tests and performance captures |
-| [vite](https://www.npmjs.com/package/vite) | MIT | asset-server, network | Optional peer for the development server plugins |
+| [vite](https://www.npmjs.com/package/vite) | MIT | asset-server, game, network | Optional peer for the development server plugins |
 
 ## OpenAlly
 

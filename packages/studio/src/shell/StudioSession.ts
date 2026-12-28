@@ -124,7 +124,7 @@ export interface StudioSessionConsole {
 
 export type StudioSessionPlay = Pick<
   StudioPlayOptions,
-  "project" | "query"
+  "project" | "offline"
 >;
 
 export interface StudioSessionSlots {

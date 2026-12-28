@@ -17,8 +17,8 @@ import {
   type PeerIdentity
 } from "@jolly-pixel/ui";
 import { toPeerProfileMetadata } from "@jolly-pixel/ui/network";
+import type { GameExportAssets } from "@jolly-pixel/game";
 import type {
-  GameExportAssets,
   PackageAddition,
   ProjectSectionsReply,
   ProjectRights

@@ -1,8 +1,8 @@
-// Import Internal Dependencies
+// Import Third-party Dependencies
 import type {
   PlayLogEntry,
   PlayLogLevel
-} from "./protocol.ts";
+} from "@jolly-pixel/game";
 
 // CONSTANTS
 export const PLAY_LOG_CHANGE = "play-log-change";

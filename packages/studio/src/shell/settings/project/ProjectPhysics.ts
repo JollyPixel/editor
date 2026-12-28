@@ -18,7 +18,7 @@ import {
   type PhysicsEngine,
   type PhysicsPackage,
   type PhysicsSection
-} from "@jolly-pixel/server";
+} from "@jolly-pixel/game";
 
 // Import Internal Dependencies
 import { settingsStyles } from "../settingsStyles.ts";

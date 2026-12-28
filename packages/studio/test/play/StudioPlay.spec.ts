@@ -26,7 +26,7 @@ describe("StudioPlay", () => {
       [{ active: "menu" }, "game", "?start=arena"],
       [{ active: "menu" }, "scene", "?start=menu"],
       [{ active: "menu", start: null }, "game", "?start=menu"],
-      [{ query: { offline: "studio" } }, "game", "?start=arena&offline=studio"],
+      [{ offline: "studio" }, "game", "?start=arena&offline=studio"],
       [{ active: "grass" }, "scene", null],
       [{ start: "grass" }, "game", null]
     ] as const) {

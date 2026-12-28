@@ -1,6 +1,5 @@
 // Import Third-party Dependencies
 import type { Member } from "@jolly-pixel/accounts";
-import type { AssetReferenceData } from "@jolly-pixel/asset";
 import {
   binaryAssetKind,
   createAssetBackend,
@@ -11,11 +10,11 @@ import {
 } from "@jolly-pixel/asset-server";
 import { MemoryAssetSource } from "@jolly-pixel/asset-source";
 import * as EventStore from "@jolly-pixel/event-store";
+import type { GameSettings } from "@jolly-pixel/game";
+import { PhysicsPackages } from "@jolly-pixel/game/node";
 
 // Import Internal Dependencies
-import type { GameSettings } from "#src/game/GameManifest.ts";
 import { ProjectGame } from "#src/game/node/ProjectGame.ts";
-import { PhysicsPackages } from "#src/project/node/PhysicsPackages.ts";
 import {
   DEFAULT_ACCESS,
   ProjectAccess
@@ -42,6 +41,16 @@ export const GAME_SETTINGS: GameSettings = {
       regions: "xy"
     }
   }
+};
+const kSceneKind: AssetKindHandler<BinaryAssetState> = {
+  ...binaryAssetKind,
+  kind: "scene",
+  extensions: { ".scene.json": "application/json" }
+};
+const kScriptKind: AssetKindHandler<BinaryAssetState> = {
+  ...binaryAssetKind,
+  kind: "script",
+  extensions: { ".ts": "text/plain" }
 };
 
 export interface InstalledPhysics {
@@ -85,38 +94,6 @@ export function playedProject(
   };
 }
 
-function usingKind(
-  kind: string
-): AssetKindHandler<BinaryAssetState> {
-  return {
-    ...binaryAssetKind,
-    kind,
-    extensions: { [`.${kind}.json`]: "application/json" },
-    dependencies: (state) => (state.bytes.byteLength === 0 ?
-      [] :
-      JSON.parse(new TextDecoder().decode(state.bytes)).uses ?? [])
-  };
-}
-
-function scriptKind(): AssetKindHandler<BinaryAssetState> {
-  return {
-    ...binaryAssetKind,
-    kind: "script",
-    extensions: {
-      ".ts": "text/plain",
-      ".js": "text/javascript"
-    },
-    build: {
-      type: "text/javascript",
-      build: (state) => (
-        new TextDecoder().decode(state.bytes).includes("lodash") ?
-          Promise.reject(new Error("\"lodash\" cannot be imported")) :
-          Promise.resolve(state.bytes)
-      )
-    }
-  };
-}
-
 export function gameAccount(
   role: string
 ): Member {
@@ -136,28 +113,7 @@ export class GameProject implements AsyncDisposable {
     const backend = await createAssetBackend({
       source: new MemoryAssetSource(),
       eventStore,
-      handlers: [
-        textureAssetKind(),
-        usingKind("scene"),
-        usingKind("blockset"),
-        {
-          ...usingKind("figure"),
-          build: {
-            build: (_state, content) => Promise.resolve(content),
-            dependencies: () => []
-          }
-        },
-        {
-          ...usingKind("voxelmap"),
-          build: undefined
-        },
-        {
-          ...binaryAssetKind,
-          kind: "model",
-          extensions: { ".obj": "model/obj" }
-        },
-        scriptKind()
-      ],
+      handlers: [textureAssetKind(), kSceneKind, kScriptKind],
       reconcile: {
         watch: false
       }
@@ -200,13 +156,6 @@ export class GameProject implements AsyncDisposable {
     });
 
     return created.unwrap().assetId;
-  }
-
-  createUsing(
-    path: string,
-    ...uses: AssetReferenceData[]
-  ): Promise<string> {
-    return this.create(path, JSON.stringify({ uses }));
   }
 
   async [Symbol.asyncDispose](): Promise<void> {

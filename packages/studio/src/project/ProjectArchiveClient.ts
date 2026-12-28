@@ -1,9 +1,11 @@
 // Import Third-party Dependencies
 import {
   GAME_ROUTES,
-  PROJECT_ROUTES,
-  type ApiRoute,
   type GameExportAssets
+} from "@jolly-pixel/game";
+import {
+  PROJECT_ROUTES,
+  type ApiRoute
 } from "@jolly-pixel/server";
 
 // Import Internal Dependencies

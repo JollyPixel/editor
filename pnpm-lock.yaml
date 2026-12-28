@@ -1742,6 +1742,64 @@ importers:
         specifier: 6.2.8
         version: 6.2.8
 
+  packages/game:
+    dependencies:
+      '@jolly-pixel/asset':
+        specifier: workspace:*
+        version: link:../asset
+      '@jolly-pixel/asset-server':
+        specifier: workspace:*
+        version: link:../asset-server
+      '@jolly-pixel/backend.three':
+        specifier: workspace:*
+        version: link:../backend.three
+      '@jolly-pixel/controls':
+        specifier: workspace:*
+        version: link:../controls
+      '@jolly-pixel/ecs':
+        specifier: workspace:*
+        version: link:../ecs
+      '@jolly-pixel/physics':
+        specifier: workspace:*
+        version: link:../physics
+      '@jolly-pixel/physics.box3d':
+        specifier: workspace:*
+        version: link:../physics-box3d
+      '@jolly-pixel/physics.rapier':
+        specifier: workspace:*
+        version: link:../physics-rapier
+      '@jolly-pixel/profiler':
+        specifier: workspace:*
+        version: link:../profiler
+      '@jolly-pixel/scripting':
+        specifier: workspace:*
+        version: link:../scripting
+      '@jolly-pixel/utils':
+        specifier: workspace:*
+        version: link:../utils
+      '@jridgewell/trace-mapping':
+        specifier: 0.3.31
+        version: 0.3.31
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
+      three:
+        specifier: 0.188.0
+        version: 0.188.0
+      vite:
+        specifier: ^8.0.0
+        version: 8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@jolly-pixel/asset-source':
+        specifier: workspace:*
+        version: link:../asset-source
+      '@jolly-pixel/event-store':
+        specifier: workspace:*
+        version: link:../event-store
+
   packages/gate:
     dependencies:
       '@fastify/rate-limit':
@@ -2135,15 +2193,15 @@ importers:
       '@jolly-pixel/event-store':
         specifier: workspace:*
         version: link:../event-store
+      '@jolly-pixel/game':
+        specifier: workspace:*
+        version: link:../game
       '@jolly-pixel/network':
         specifier: workspace:*
         version: link:../network
       '@jolly-pixel/preferences':
         specifier: workspace:*
         version: link:../preferences
-      '@jolly-pixel/scripting':
-        specifier: workspace:*
-        version: link:../scripting
       '@openally/atomic-fs':
         specifier: 1.0.0
         version: 1.0.0
@@ -2159,9 +2217,6 @@ importers:
       fastify:
         specifier: 5.12.8
         version: 5.12.8
-      fflate:
-        specifier: 0.8.3
-        version: 0.8.3
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -2175,6 +2230,9 @@ importers:
       '@jolly-pixel/voxel.renderer':
         specifier: workspace:*
         version: link:../voxel-renderer
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
 
   packages/studio:
     dependencies:
@@ -2217,18 +2275,15 @@ importers:
       '@jolly-pixel/editor.script':
         specifier: workspace:*
         version: link:../editors/script
+      '@jolly-pixel/game':
+        specifier: workspace:*
+        version: link:../game
       '@jolly-pixel/network':
         specifier: workspace:*
         version: link:../network
       '@jolly-pixel/physics':
         specifier: workspace:*
         version: link:../physics
-      '@jolly-pixel/physics.box3d':
-        specifier: workspace:*
-        version: link:../physics-box3d
-      '@jolly-pixel/physics.rapier':
-        specifier: workspace:*
-        version: link:../physics-rapier
       '@jolly-pixel/pixel-draw.renderer':
         specifier: workspace:*
         version: link:../pixel-draw-renderer
@@ -2253,9 +2308,6 @@ importers:
       '@jolly-pixel/voxel.renderer':
         specifier: workspace:*
         version: link:../voxel-renderer
-      '@jridgewell/trace-mapping':
-        specifier: 0.3.31
-        version: 0.3.31
       lit:
         specifier: 3.3.3
         version: 3.3.3
@@ -2266,9 +2318,6 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@jolly-pixel/asset-source':
-        specifier: workspace:*
-        version: link:../asset-source
       '@jolly-pixel/asset.common':
         specifier: workspace:*
         version: link:../assets/common
@@ -2278,9 +2327,6 @@ importers:
       '@jolly-pixel/e2e':
         specifier: workspace:*
         version: link:../e2e
-      '@jolly-pixel/event-store':
-        specifier: workspace:*
-        version: link:../event-store
       '@jolly-pixel/scripting':
         specifier: workspace:*
         version: link:../scripting

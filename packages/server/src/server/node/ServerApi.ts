@@ -16,6 +16,7 @@ import {
   isCrossOrigin,
   type Accounts
 } from "@jolly-pixel/accounts/node";
+import { GAME_URL_PATH } from "@jolly-pixel/game";
 
 // Import Internal Dependencies
 import { accountsFailures } from "../../accounts/node/accountsFailures.ts";
@@ -57,7 +58,6 @@ import { sharesRoutes } from "../../shares/node/routes.ts";
 import type { ApiFailure } from "../../http/api.ts";
 import { PREFERENCES_URL_PATH } from "../../preferences/api.ts";
 import { AUDIT_URL_PATH } from "../../audit/api.ts";
-import { GAME_URL_PATH } from "../../game/api.ts";
 import { GOLEM_TOKENS_URL_PATH } from "../../golem/api.ts";
 import { PROJECT_URL_PATH } from "../../project/api.ts";
 import { SHARES_URL_PATH } from "../../shares/api.ts";

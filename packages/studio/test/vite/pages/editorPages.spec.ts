@@ -63,7 +63,11 @@ describe("editorPages", () => {
         outDir
       },
       plugins: [
-        editorPages(voxelMapPages(editor.dist, html), { shellPages: ["about"] })
+        editorPages(voxelMapPages(editor.dist, html), {
+          shellPages: {
+            about: "pages/about.html"
+          }
+        })
       ]
     });
   }

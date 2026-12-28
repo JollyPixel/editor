@@ -1,7 +1,7 @@
 // Import Third-party Dependencies
+import { GAME_URL_PATH } from "@jolly-pixel/game";
 import {
   AUDIT_URL_PATH,
-  GAME_URL_PATH,
   GOLEM_TOKENS_URL_PATH,
   INVITATIONS_URL_PATH,
   PREFERENCES_URL_PATH,

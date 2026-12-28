@@ -1,6 +1,6 @@
 // Import Third-party Dependencies
 import type { AssetRecordData } from "@jolly-pixel/asset";
-import type { GameExportAssets } from "@jolly-pixel/server";
+import type { GameExportAssets } from "@jolly-pixel/game";
 
 // Import Internal Dependencies
 import type { FileDownload } from "../../browser/FileDownload.ts";

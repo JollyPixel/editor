@@ -7,12 +7,12 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import type { PlayLogEntry } from "@jolly-pixel/game";
 import { Preferences } from "@jolly-pixel/preferences";
 import { MemoryStorageAdapter } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import { BrowserState } from "../../src/browser/BrowserState.ts";
-import type { PlayLogEntry } from "../../src/play/protocol.ts";
 import { DEBUG_TAB_ID } from "../../src/shell/studioPages.ts";
 import { tabItem } from "../helpers/editorTabs.ts";
 import {

@@ -48,6 +48,7 @@ const kWorkspaceCategories = new Map<string, CodeCategory>([
   ["packages/loop", "Engine"],
   ["packages/controls", "Engine"],
   ["packages/scripting", "Engine"],
+  ["packages/game", "Engine"],
   ["packages/physics", "Engine"],
   ["packages/physics-rapier", "Engine"],
   ["packages/physics-box3d", "Engine"],

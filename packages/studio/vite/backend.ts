@@ -4,7 +4,10 @@ import {
   type Plugin
 } from "vite";
 import type { RunMode } from "@jolly-pixel/e2e";
-import { PLAY_PAGE_DIR } from "@jolly-pixel/server";
+import {
+  PLAY_PAGE_DIR,
+  type GamePlayer
+} from "@jolly-pixel/game";
 import {
   ServerBackend,
   ShellPackages,
@@ -16,12 +19,8 @@ import {
 
 // Import Internal Dependencies
 import type { StudioFiles } from "../node/StudioFiles.ts";
-import { DevPlayer } from "./player/DevPlayer.ts";
 import { E2E_BACKEND_OPTIONS } from "./e2eBackend.ts";
 import type { EditorPagesApi } from "./pages/editorPages.ts";
-import { playerArchive } from "./player/offlinePlay.ts";
-import { playerModules } from "./player/modules.ts";
-import { projectContributions } from "./project/contributions.ts";
 
 export interface BackendPluginOptions {
   files: StudioFiles;
@@ -33,6 +32,10 @@ export interface BackendPluginOptions {
    * Serves the editor pages and renders the play page this back-end answers.
    */
   pages: EditorPagesApi;
+  /**
+   * The player a game export ships.
+   */
+  player: GamePlayer;
 }
 
 export function backend(
@@ -43,7 +46,8 @@ export function backend(
     hosting,
     project,
     mode,
-    settings
+    settings,
+    player
   } = options;
   let opened: ServerBackend | null = null;
 
@@ -51,16 +55,7 @@ export function backend(
     name: "studio-backend",
     apply: "serve",
     async configureServer(server) {
-      const { root } = server.config;
       const pages = options.pages.served(server);
-      const player = new DevPlayer({
-        root,
-        plugins: [
-          projectContributions(project),
-          playerModules()
-        ],
-        logger: server.config.logger
-      });
       opened = await ServerBackend.open(
         {
           hosting,
@@ -80,7 +75,6 @@ export function backend(
           allowedHosts: server.config.server.allowedHosts
         }
       );
-      server.middlewares.use(playerArchive(player));
       server.middlewares.use(opened.middleware);
 
       if (server.httpServer !== null) {

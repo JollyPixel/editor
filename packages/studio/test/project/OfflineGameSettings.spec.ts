@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_LOOP,
   DEFAULT_PHYSICS
-} from "@jolly-pixel/server";
+} from "@jolly-pixel/game";
 
 // Import Internal Dependencies
 import { OfflineGameSettings } from "../../src/project/OfflineGameSettings.ts";
