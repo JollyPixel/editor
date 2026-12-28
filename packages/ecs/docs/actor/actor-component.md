@@ -92,6 +92,38 @@ To destroy a component during gameplay, prefer
 `actor.removeComponent(component)`, which defers the destruction to
 the end of the frame.
 
+A teardown added after the destruction runs at once, so a resource that arrives
+after an `await` is still released.
+
+## Owning resources and components
+
+`own(resource)` disposes a resource when the component is destroyed, and returns
+it. It takes a `Disposable` or any object with a `dispose()` method, such as a
+three.js geometry or material. Resources and teardowns run in the reverse order
+they were added.
+
+`ownComponent(ComponentClass, options?)` adds a component to the actor and
+destroys that exact one with its owner. Without it, a component added in
+`awake()` outlives the behavior that added it.
+
+```ts
+class Flock extends Behavior {
+  awake() {
+    this.ownComponent(OrbitFlyCamera);
+
+    const geometry = this.own(new THREE.BoxGeometry());
+    const batch = this.own(new THREE.InstancedMesh(geometry, this.material, 100));
+    this.actor.node.object3D.add(batch);
+    this.addTeardown(() => batch.removeFromParent());
+  }
+}
+```
+
+- Own only what the component created: a shared material stays with its owner.
+- `own` calls `dispose()` and nothing else. Detach the object with a teardown.
+- Removing an owned component earlier is fine: it is not destroyed twice. It
+  keeps updating until the end of the frame its owner is removed in.
+
 ## Timers
 
 `schedule(seconds, callback, options?)` calls `callback` once the
@@ -217,8 +249,17 @@ interface ActorComponent {
   /** Returns `"$typeName:$id-$persistentId"`. */
   toString(): string;
 
-  /** Runs `teardown` when the component is destroyed. */
+  /** Runs `teardown` when the component is destroyed, or now if it already is. */
   addTeardown(teardown: () => void): void;
+
+  /** Disposes `resource` when the component is destroyed, and returns it. */
+  own<T extends Disposable | { dispose(): void; }>(resource: T): T;
+
+  /** Adds a component to the actor and destroys it with this one. */
+  ownComponent<T extends ComponentConstructor>(
+    componentClass: T,
+    options?: ConstructorParameters<T>[1]
+  ): InstanceType<T>;
 
   /** Connects `listener` until the component is destroyed. */
   listen<T extends unknown[]>(

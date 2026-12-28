@@ -110,6 +110,64 @@ describe("ActorComponent", () => {
   });
 });
 
+describe("ActorComponent ownership", () => {
+  test("releases what it owns in reverse order, once, when it is destroyed", () => {
+    const { component } = createHookless();
+    const log: string[] = [];
+    const geometry = { dispose: () => log.push("geometry") };
+    const batch = {
+      dispose: () => log.push("batch disposed twice"),
+      [Symbol.dispose]: () => log.push("batch")
+    };
+    assert.equal(component.own(geometry), geometry);
+    component.addTeardown(() => log.push("teardown"));
+    assert.equal(component.own(batch), batch);
+    assert.deepEqual(log, []);
+    component.destroy();
+    component.destroy();
+    assert.deepEqual(log, ["batch", "teardown", "geometry"]);
+  });
+
+  test("releases at once what it is given after its destruction", () => {
+    const { component } = createHookless();
+    const dispose = mock.fn();
+    component.destroy();
+    component.own({ dispose });
+    assert.equal(dispose.mock.callCount(), 1);
+    assert.equal(component.ownComponent(Probe).status, "destroyed");
+  });
+
+  test("takes the exact component it added with it, and leaves its twin", () => {
+    const { world, actor, component } = createHookless();
+    const twin = actor.addComponentAndGet(Probe);
+    const owned = component.ownComponent(Probe, { label: "owned" });
+    const cleanup = mock.fn();
+    owned.addTeardown(cleanup);
+    assert.deepEqual([...actor.components], [component, twin, owned]);
+    actor.removeComponent(component);
+    world.sceneManager.endFrame();
+    assert.deepEqual([...actor.components], [twin]);
+    assert.equal(cleanup.mock.callCount(), 1);
+  });
+
+  test("cleans an owned component up once when it goes first or with the whole actor", () => {
+    for (const remove of [
+      (actor: Actor, owned: Probe) => actor.removeComponent(owned),
+      (actor: Actor) => actor.markDestructionPending()
+    ]) {
+      const { world, actor, component } = createHookless();
+      const owned = component.ownComponent(Probe);
+      const cleanup = mock.fn();
+      owned.addTeardown(cleanup);
+      remove(actor, owned);
+      world.sceneManager.endFrame();
+      component.destroy();
+      assert.equal(owned.status, "destroyed");
+      assert.equal(cleanup.mock.callCount(), 1);
+    }
+  });
+});
+
 describe("ActorComponent.drive", () => {
   test("steps an object once per fixed step while the actor is active, without any hook", () => {
     const { actor, component, frame } = createHookless();

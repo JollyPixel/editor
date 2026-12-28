@@ -6,4 +6,4 @@
 "@jolly-pixel/desktop": minor
 ---
 
-Follow components that come and go with `componentRef()`, `bindTo()` and `listenTo()`, pause a behavior without its `@Requires` components, find actors with `findSibling()`, and look up typed components with `findComponent("RigidBody")`. Removed components stop receiving calls at once.
+Follow components that come and go with `componentRef()`, `bindTo()` and `listenTo()`, pause a behavior without its `@Requires` components, clean up with `own()` and `ownComponent()`, and look up typed components with `findComponent("RigidBody")`. Removed components stop receiving calls at once.

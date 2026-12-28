@@ -23,20 +23,12 @@ import type {
   ActorComponent,
   HookedComponent
 } from "./ActorComponent.ts";
-import type { ComponentClass } from "../components/types.ts";
+import type {
+  ComponentClass,
+  ComponentConstructor,
+  ComponentOptionsArgs
+} from "../components/types.ts";
 import type { ComponentTypes } from "../components/ComponentTypes.ts";
-
-type ComponentConstructor = new (actor: Actor<any>, ...args: any[]) => ActorComponent<any>;
-
-type RequiresOptions<T extends ComponentConstructor> =
-  T extends new (actor: Actor<any>, options: infer O, ...args: any[]) => any
-    ? undefined extends O ? false : true
-    : false;
-
-type ComponentOptionsArgs<T extends ComponentConstructor> =
-  RequiresOptions<T> extends true
-    ? [options: ConstructorParameters<T>[1]]
-    : [options?: ConstructorParameters<T>[1]];
 
 export type ActorStatus = "alive" | "pending" | "destroyed";
 

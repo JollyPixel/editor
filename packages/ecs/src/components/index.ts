@@ -29,4 +29,8 @@ export {
   type BehaviorPropertyType
 } from "./script/ScenePropertyValue.ts";
 
-export type { ComponentClass } from "./types.ts";
+export type {
+  ComponentClass,
+  ComponentConstructor,
+  ComponentOptionsArgs
+} from "./types.ts";

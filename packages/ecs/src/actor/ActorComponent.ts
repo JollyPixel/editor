@@ -6,6 +6,10 @@ import type {
   Actor,
   ActorStatus
 } from "./Actor.ts";
+import type {
+  ComponentConstructor,
+  ComponentOptionsArgs
+} from "../components/types.ts";
 import { randomPersistentId } from "../systems/generators/randomPersistentId.ts";
 import type {
   WorldDefaultContext
@@ -34,6 +38,8 @@ export interface ActorComponentOptions<
   typeName: string;
   needUpdate?: boolean;
 }
+
+export type OwnedResource = Disposable | { dispose(): void; };
 
 export interface ComponentHooks {
   bind?(): void;
@@ -117,7 +123,37 @@ export class ActorComponent<
   addTeardown(
     teardown: () => void
   ): void {
-    this.#teardowns.push(teardown);
+    if (this.#status === "destroyed") {
+      teardown();
+    }
+    else {
+      this.#teardowns.push(teardown);
+    }
+  }
+
+  own<T extends OwnedResource>(
+    resource: T
+  ): T {
+    this.addTeardown(() => {
+      if (Symbol.dispose in resource) {
+        resource[Symbol.dispose]();
+      }
+      else {
+        resource.dispose();
+      }
+    });
+
+    return resource;
+  }
+
+  ownComponent<T extends ComponentConstructor>(
+    componentClass: T,
+    ...args: ComponentOptionsArgs<T>
+  ): InstanceType<T> {
+    const component = this.actor.addComponentAndGet(componentClass, ...args);
+    this.addTeardown(() => component.destroy());
+
+    return component;
   }
 
   listen<T extends unknown[]>(
