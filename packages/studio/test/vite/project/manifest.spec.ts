@@ -1,4 +1,5 @@
 // Import Node.js Dependencies
+import { randomUUID } from "node:crypto";
 import {
   describe,
   test
@@ -7,6 +8,7 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import {
+  ASSET_KINDS,
   BLOCKSET_ASSET,
   VOXEL_MAP_ASSET
 } from "@jolly-pixel/asset.voxel-map";
@@ -14,11 +16,21 @@ import {
   DEFAULT_CATALOG_MAX_CONTENT_BYTES,
   TEXTURE_ASSET
 } from "@jolly-pixel/asset-server";
+import {
+  KindPackage,
+  ProjectFile,
+  ProjectKinds
+} from "@jolly-pixel/asset-server/node";
 import { PROJECT_MANIFEST_FILE } from "@jolly-pixel/server";
-import { voxelMapProject } from "@jolly-pixel/server/testing";
+import {
+  EditorPackages,
+  Project
+} from "@jolly-pixel/server/node";
+import { voxelMapEditor } from "@jolly-pixel/server/testing";
 import { build } from "vite";
 
 // Import Internal Dependencies
+import { WORKSPACE_STUDIO } from "../../../node/workspace.ts";
 import { projectManifest } from "../../../vite/project/manifest.ts";
 import { devServer } from "../../helpers/devServer.ts";
 import { TempDir } from "../../helpers/tempDir.ts";
@@ -82,7 +94,27 @@ describe("projectManifest", () => {
       "index.html": "<script type=\"module\" src=\"./main.ts\"></script>",
       "main.ts": "document.title = \"studio\";\n"
     });
-    const plugins = [projectManifest(voxelMapProject(dir.root, "/pkg/dist"))];
+    const project = new Project(
+      new ProjectFile(dir.root, {
+        id: randomUUID(),
+        version: 1
+      }, {
+        inMemory: true
+      }),
+      new EditorPackages([voxelMapEditor("/pkg/dist")]),
+      new ProjectKinds([
+        new KindPackage({
+          name: "@jolly-pixel/asset.voxel-map",
+          kinds: ASSET_KINDS,
+          options: {},
+          descriptors: ASSET_KINDS.descriptors,
+          handlers: ASSET_KINDS.handlers()
+        })
+      ], Project.resolver(dir.root, {
+        fallbacks: [WORKSPACE_STUDIO.root]
+      }))
+    );
+    const plugins = [projectManifest(project)];
     await using server = await devServer(dir.root, plugins);
 
     const response = await server.fetch(`/${PROJECT_MANIFEST_FILE}`);

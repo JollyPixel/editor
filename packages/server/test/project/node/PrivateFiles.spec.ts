@@ -13,8 +13,8 @@ import {
 } from "vite";
 
 // Import Internal Dependencies
-import { voxelMapProject } from "#src/testing.ts";
 import { TempFolder } from "../../helpers/tempFolder.ts";
+import { voxelMapProject } from "../../helpers/voxelMapProject.ts";
 
 // CONSTANTS
 const kFiles = {

@@ -24,8 +24,9 @@
 - The server never locates files relative to itself and ships no editor list.
   Its caller passes the shell folder, the project template, the seed, the
   game player, the shell's preference scopes and the package folders; the
-  studio does it from `node/StudioFiles.ts`. Only `src/testing/` resolves
-  `asset.voxel-map` from this package's own install, for its fixture project.
+  studio does it from `node/StudioFiles.ts`.
+- `src/` imports no asset kind or renderer package, `src/testing/` included:
+  they are `devDependencies` for the specs.
 - Only `ServerSettings` reads environment variables. Everything else
   takes typed options, such as the accounts' `masterPassword`.
 - A new API surface is a route table in `src/<concern>/api.ts` plus a Fastify

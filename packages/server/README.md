@@ -325,9 +325,7 @@ const response = await page.fetch(new URL(`.${PROJECT_URL_PATH}`, backend.url));
 - `browser(accountsUrl)` returns an `AccountsClient` and a `fetch` that share a
   cookie jar. `signedInSocket(socketUrl, browser)` opens a WebSocket with that
   jar's cookies.
-- `voxelMapProject`, `voxelMapEditor`, `createDist` and `listen` build editor
-  page fixtures, resolving `@jolly-pixel/asset.voxel-map` from this package's
-  install.
+- `voxelMapEditor`, `createDist` and `listen` build editor page fixtures.
 
 ## ✨ Contributors guide
 

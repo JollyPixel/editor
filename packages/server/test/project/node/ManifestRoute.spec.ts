@@ -13,9 +13,9 @@ import {
 } from "#src/project/ProjectManifest.ts";
 import {
   listen,
-  PASSED_ON_STATUS,
-  voxelMapProject
+  PASSED_ON_STATUS
 } from "#src/testing.ts";
+import { voxelMapProject } from "../../helpers/voxelMapProject.ts";
 
 // CONSTANTS
 const kRoute = new ManifestRoute(voxelMapProject(import.meta.dirname, "/pkg/dist", {
