@@ -14,7 +14,7 @@ import type {
   SceneComponentView,
   SceneTemplateReferenceJSON
 } from "@jolly-pixel/asset.scene/client";
-import type { SceneComponentKind } from "@jolly-pixel/editor.host/scene";
+import type { SceneComponentKind } from "@jolly-pixel/asset.scene/contract";
 import { Systems } from "@jolly-pixel/ecs";
 import {
   SubscriptionController,

@@ -18,7 +18,7 @@ import {
   type ListItemAction,
   type ListRow,
   type SceneComponentKind
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 import { Systems } from "@jolly-pixel/ecs";
 import { is } from "@jolly-pixel/utils";
 

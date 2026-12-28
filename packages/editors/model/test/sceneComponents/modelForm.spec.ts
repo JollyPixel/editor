@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import { MODEL_DEFAULTS } from "@jolly-pixel/backend.three";
-import type { ChoiceRow } from "@jolly-pixel/editor.host/scene";
+import type { ChoiceRow } from "@jolly-pixel/asset.scene/contract";
 import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies

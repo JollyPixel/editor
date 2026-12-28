@@ -5,7 +5,7 @@ import type {
   ComponentSignals,
   DeclaredProperty,
   FormRow
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 import {
   ASSET_PROPERTY_TYPES,
   SCENE_PROPERTY_TYPES,

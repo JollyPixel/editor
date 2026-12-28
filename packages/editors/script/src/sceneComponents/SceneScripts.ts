@@ -7,12 +7,12 @@ import {
   type ScriptDocument
 } from "@jolly-pixel/asset.script/client";
 import type { ScriptModule } from "@jolly-pixel/ecs";
-import type { AssetLease } from "@jolly-pixel/editor.host";
+import type { AssetLease } from "@jolly-pixel/asset-server/client";
 import type {
   SceneAssetContext,
   SceneAssetResolver,
   SceneAssetUpdates
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 import type { ScriptOutline } from "@jolly-pixel/scripting";
 
 // Import Internal Dependencies

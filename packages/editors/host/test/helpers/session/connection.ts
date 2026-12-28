@@ -6,11 +6,13 @@ import {
   AssetId,
   type AssetReferenceData
 } from "@jolly-pixel/asset";
-import { CATALOG_ROOM } from "@jolly-pixel/asset-server/client";
+import {
+  CATALOG_ROOM,
+  type AssetDocumentKind
+} from "@jolly-pixel/asset-server/client";
 
 // Import Internal Dependencies
 import { EditorLaunch } from "#src/launch/EditorLaunch.ts";
-import type { AssetDocumentKind } from "#src/lease/AssetLease.ts";
 import type { EditorSession } from "#src/session/EditorSession.ts";
 import { SessionConnection } from "#src/session/SessionConnection.ts";
 import { silentLogger } from "../logs.ts";

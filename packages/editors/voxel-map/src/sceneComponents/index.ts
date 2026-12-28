@@ -6,7 +6,7 @@ import {
   SharedSceneViewers,
   type SceneComponentKind,
   type SceneComponentPackage
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 import type {
   VoxelMapSettings,
   VoxelMapSource

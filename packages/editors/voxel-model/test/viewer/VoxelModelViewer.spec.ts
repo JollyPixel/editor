@@ -8,9 +8,9 @@ import { PIXEL_ART_KIND } from "@jolly-pixel/asset.pixel-art/client";
 import { ModelDocument } from "@jolly-pixel/asset.voxel-model/client";
 import type { BlockMesh } from "@jolly-pixel/asset.voxel-model/runtime";
 import type {
-  AssetDocumentKind,
-  AssetLeases
-} from "@jolly-pixel/editor.host";
+  AssetOpener,
+  AssetDocumentKind
+} from "@jolly-pixel/asset-server/client";
 import { PixelDocument } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies
@@ -51,7 +51,7 @@ function setup(
     calls,
     loads,
     open: () => new VoxelModelViewer({
-      assets: assets as unknown as AssetLeases,
+      assets: assets as unknown as AssetOpener,
       dependencies: {
         listDependencies: (assetId) => (
           linked && assetId === "model-1" ? [{ id: "texture-1", kind: PIXEL_ART_KIND }] : []

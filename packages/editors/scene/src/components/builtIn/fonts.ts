@@ -4,7 +4,7 @@ import {
   fontDocumentKind,
   type Typeface
 } from "@jolly-pixel/asset.font/client";
-import type { SceneAssetSource } from "@jolly-pixel/editor.host/scene";
+import type { SceneAssetSource } from "@jolly-pixel/asset.scene/contract";
 import { Font } from "three/examples/jsm/loaders/FontLoader.js";
 
 // Import Internal Dependencies

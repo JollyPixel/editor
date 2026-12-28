@@ -4,7 +4,7 @@ import {
   shaderUniformRows,
   type SceneComponentKind,
   type SceneComponentPackage
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 import type {
   ModelAssets,
   ModelData

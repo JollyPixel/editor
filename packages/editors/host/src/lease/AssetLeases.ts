@@ -9,6 +9,12 @@ import {
   type AssetRecordData
 } from "@jolly-pixel/asset";
 import type {
+  AssetDocumentKind,
+  AssetLease,
+  AssetOpener,
+  AssetRoomLease
+} from "@jolly-pixel/asset-server/client";
+import type {
   ChangeOutbox,
   Room,
   SyncedDocument
@@ -19,11 +25,6 @@ import {
   AssetDocumentConflictError
 } from "./errors/AssetDocumentConflictError.ts";
 import { UnsettledChangesError } from "./errors/UnsettledChangesError.ts";
-import type {
-  AssetLease,
-  AssetDocumentKind,
-  AssetRoomLease
-} from "./AssetLease.ts";
 
 export interface RoomSource {
   room(
@@ -93,7 +94,7 @@ function hasDocumentKind<TDocument>(
   return entry.kind === kind;
 }
 
-export class AssetLeases extends Emitter<AssetLeasesEvents> {
+export class AssetLeases extends Emitter<AssetLeasesEvents> implements AssetOpener {
   readonly #rooms: RoomSource;
   readonly #records: AssetRecords;
   readonly #outboxes: OutboxSource | null;

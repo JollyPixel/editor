@@ -48,6 +48,7 @@
   },
   "dependencies": {
     "@jolly-pixel/asset-server": "workspace:*",
+    "@jolly-pixel/asset.scene": "workspace:*",
     "@jolly-pixel/asset.sound": "workspace:*",
     "@jolly-pixel/backend.three": "workspace:*",
     "@jolly-pixel/ecs": "workspace:*",

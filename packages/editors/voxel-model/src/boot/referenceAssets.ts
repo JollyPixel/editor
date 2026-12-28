@@ -10,7 +10,7 @@ import {
   type PixelArtDocumentKind
 } from "@jolly-pixel/asset.pixel-art/client";
 import type { EditorSession } from "@jolly-pixel/editor.host";
-import { TEXTURE_DOCUMENT_KIND } from "@jolly-pixel/editor.host/scene";
+import { TEXTURE_DOCUMENT_KIND } from "@jolly-pixel/asset.scene/contract";
 import { errorMessage } from "@jolly-pixel/utils";
 import { pickFiles } from "@jolly-pixel/utils/dom";
 

@@ -22,7 +22,9 @@ type AssetDocumentKind<TDocument, TCommand = unknown, TMessage = unknown> =
 
 A document kind pairs an asset kind with the factory of its synced document.
 Asset packages export them, such as `pixelArtDocumentKind()` from
-`@jolly-pixel/asset.pixel-art/client`.
+`@jolly-pixel/asset.pixel-art/client`. The type comes from
+`@jolly-pixel/asset-server/client`, as do the [lease](#leases) types and
+`AssetOpener`, the interface of `open()` for code that only opens assets.
 
 Create each kind object once and reuse it, for the editor's `kinds` and for
 every `open`. Opening one asset with two kind objects throws

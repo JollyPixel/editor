@@ -9,6 +9,7 @@ import {
 import { ColorPicker } from "@jolly-pixel/ui/elements/color-picker";
 import "@jolly-pixel/ui/elements/notifications";
 import { Teardown } from "@jolly-pixel/utils";
+import type { AssetRoomLease } from "@jolly-pixel/asset-server/client";
 
 // Import Internal Dependencies
 import { forwardConsole } from "../console/forwardConsole.ts";
@@ -36,7 +37,6 @@ import {
 import { PreferenceStorage } from "../preferences/adapters/PreferenceStorage.ts";
 import { followColorPickerPreferences } from "../preferences/adapters/followColorPickerPreferences.ts";
 import { LastOpenedLaunchSource } from "../launch/sources/LastOpenedLaunchSource.ts";
-import type { AssetRoomLease } from "../lease/AssetLease.ts";
 import { EditorAccess } from "../session/EditorAccess.ts";
 import type { AssetLeases } from "../lease/AssetLeases.ts";
 import type { ConnectionStatus } from "../connection/ConnectionStatus.ts";

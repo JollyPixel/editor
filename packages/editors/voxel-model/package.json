@@ -50,6 +50,7 @@
     "@jolly-pixel/asset-server": "workspace:*",
     "@jolly-pixel/asset.environment": "workspace:*",
     "@jolly-pixel/asset.pixel-art": "workspace:*",
+    "@jolly-pixel/asset.scene": "workspace:*",
     "@jolly-pixel/asset.voxel-animation": "workspace:*",
     "@jolly-pixel/asset.voxel-model": "workspace:*",
     "@jolly-pixel/backend.three": "workspace:*",

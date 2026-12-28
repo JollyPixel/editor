@@ -6,7 +6,7 @@ import {
 import type { SignalEvent } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
-import type { SignalKey } from "#src/scene/index.ts";
+import type { SignalKey } from "#src/contract/index.ts";
 
 interface Lever {
   readonly pulled: SignalEvent<[force: number]>;

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
 
 // Import Third-party Dependencies
-import { TextureDocument } from "@jolly-pixel/editor.host/scene";
+import { TextureDocument } from "@jolly-pixel/asset.scene/contract";
 import { TerrainDocument } from "@jolly-pixel/asset.terrain/client";
 import {
   MATERIAL_TECHNIQUES,

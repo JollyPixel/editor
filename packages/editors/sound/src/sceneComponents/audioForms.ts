@@ -9,7 +9,7 @@ import {
   FormRows,
   type ChoiceOption,
   type FormRow
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 
 // CONSTANTS
 const kVolume = { min: 0, max: 1, step: 0.05 } as const;

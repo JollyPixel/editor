@@ -5,10 +5,10 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import { TerrainDocument } from "@jolly-pixel/asset.terrain/client";
 import type {
-  AssetDocumentKind,
-  AssetLeases
-} from "@jolly-pixel/editor.host";
-import { TextureDocument } from "@jolly-pixel/editor.host/scene";
+  AssetOpener,
+  AssetDocumentKind
+} from "@jolly-pixel/asset-server/client";
+import { TextureDocument } from "@jolly-pixel/asset.scene/contract";
 import {
   CHUNK_SAMPLE_COUNT,
   ChunkContents,
@@ -61,7 +61,7 @@ function setup(
     }
   };
   const viewer = new TerrainViewer({
-    assets: assets as unknown as AssetLeases,
+    assets: assets as unknown as AssetOpener,
     terrainId: "island"
   });
   function show() {

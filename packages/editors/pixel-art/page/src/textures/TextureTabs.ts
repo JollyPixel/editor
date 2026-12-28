@@ -13,10 +13,8 @@ import {
   type PixelArtFile,
   type PixelDocument
 } from "@jolly-pixel/pixel-draw.renderer";
-import type {
-  AssetLease,
-  EditorSession
-} from "@jolly-pixel/editor.host";
+import type { EditorSession } from "@jolly-pixel/editor.host";
+import type { AssetLease } from "@jolly-pixel/asset-server/client";
 import { delay } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies

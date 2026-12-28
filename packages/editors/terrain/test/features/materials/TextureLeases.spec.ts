@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { TextureDocument } from "@jolly-pixel/editor.host/scene";
+import { TextureDocument } from "@jolly-pixel/asset.scene/contract";
 
 // Import Internal Dependencies
 import { TextureLeases } from "#src/features/materials/model/TextureLeases.ts";

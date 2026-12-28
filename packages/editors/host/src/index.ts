@@ -20,7 +20,7 @@ export {
   EDITOR_STATE_ATTRIBUTE,
   type EditorState
 } from "./shell/EditorState.ts";
-export * from "./lease/AssetLease.ts";
+export type * from "./lease/AssetDependency.ts";
 export {
   AssetLeases,
   type RoomSource,

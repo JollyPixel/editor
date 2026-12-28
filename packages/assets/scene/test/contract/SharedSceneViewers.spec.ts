@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { SharedSceneViewers } from "#src/scene/SharedSceneViewers.ts";
+import { SharedSceneViewers } from "#src/contract/SharedSceneViewers.ts";
 
 function createViewers() {
   const viewers: ReturnType<typeof open>[] = [];

@@ -8,8 +8,8 @@ import type {
   SceneComponentView,
   SceneDocument
 } from "@jolly-pixel/asset.scene/client";
+import type { ContentBounds } from "@jolly-pixel/asset.scene/contract";
 import type { ShortcutLabels } from "@jolly-pixel/controls";
-import type { ContentBounds } from "@jolly-pixel/editor.host/scene";
 import type { Systems } from "@jolly-pixel/ecs";
 import type { Preferences } from "@jolly-pixel/preferences";
 

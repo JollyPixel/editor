@@ -1,7 +1,7 @@
 // Import Third-party Dependencies
 import * as THREE from "three";
 import type { Preferences } from "@jolly-pixel/preferences";
-import type { SceneComponentOrigin } from "@jolly-pixel/editor.host/scene";
+import type { SceneComponentOrigin } from "@jolly-pixel/asset.scene/contract";
 
 // Import Internal Dependencies
 import type { SceneComponents } from "../../../components/SceneComponents.ts";

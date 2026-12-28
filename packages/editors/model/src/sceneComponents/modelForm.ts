@@ -3,7 +3,7 @@ import {
   FormRows,
   type ChoiceOption,
   type FormRow
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 import type {
   Model,
   ModelSettings

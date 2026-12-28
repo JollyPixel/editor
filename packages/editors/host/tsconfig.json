@@ -17,9 +17,6 @@
       "path": "../../event-store"
     },
     {
-      "path": "../../history"
-    },
-    {
       "path": "../../network"
     },
     {

@@ -22,7 +22,7 @@ import {
   type SceneEnvironmentJSON,
   type SceneTransformPatch
 } from "@jolly-pixel/asset.scene/client";
-import type { ContentBounds } from "@jolly-pixel/editor.host/scene";
+import type { ContentBounds } from "@jolly-pixel/asset.scene/contract";
 import { computeLocalBoundingBox } from "@jolly-pixel/three";
 import { Emitter } from "@openally/emitt";
 

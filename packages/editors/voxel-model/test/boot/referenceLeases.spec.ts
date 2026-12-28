@@ -8,7 +8,7 @@ import { setImmediate } from "node:timers/promises";
 
 // Import Third-party Dependencies
 import * as THREE from "three";
-import { TextureDocument } from "@jolly-pixel/editor.host/scene";
+import { TextureDocument } from "@jolly-pixel/asset.scene/contract";
 import { PixelDocument } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies

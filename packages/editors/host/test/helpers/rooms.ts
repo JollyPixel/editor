@@ -2,7 +2,8 @@
 import {
   CATALOG_CHANGED,
   CATALOG_SNAPSHOT,
-  type CatalogMessage
+  type CatalogMessage,
+  type AssetDocumentKind
 } from "@jolly-pixel/asset-server/client";
 import type {
   AssetRecordData,
@@ -16,9 +17,6 @@ import {
   type Room
 } from "@jolly-pixel/network/client";
 import { FakeRoom } from "@jolly-pixel/network/testing";
-
-// Import Internal Dependencies
-import type { AssetDocumentKind } from "#src/lease/AssetLease.ts";
 
 export class FakeClient {
   readonly rooms = new Map<string, FakeRoom>();

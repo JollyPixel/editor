@@ -1,5 +1,6 @@
 export * from "../catalog/protocol.ts";
 export * from "./CatalogClient.ts";
+export type * from "./AssetLease.ts";
 export * from "../catalog/DependencyIndex.ts";
 export * from "./errors/CatalogRejectedError.ts";
 export * from "./errors/CatalogUnavailableError.ts";

@@ -3,7 +3,7 @@ import type {
   JSONObject,
   JSONValue
 } from "@jolly-pixel/asset.scene/client";
-import type { DeclaredProperty } from "@jolly-pixel/editor.host/scene";
+import type { DeclaredProperty } from "@jolly-pixel/asset.scene/contract";
 import {
   Easing,
   inferScenePropertyType,

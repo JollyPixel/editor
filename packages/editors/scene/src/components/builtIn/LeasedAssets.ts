@@ -1,10 +1,10 @@
 // Import Third-party Dependencies
 import type { AssetReferenceData } from "@jolly-pixel/asset";
-import type { AssetLease } from "@jolly-pixel/editor.host";
+import type { AssetLease } from "@jolly-pixel/asset-server/client";
 import type {
   SceneAssetResolver,
   SceneAssetUpdates
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 
 export interface SnapshotSource<TContent> {
   readonly value: TContent | null;

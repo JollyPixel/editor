@@ -10,7 +10,7 @@ import type {
   SceneComponentView,
   SceneConnectionView
 } from "@jolly-pixel/asset.scene/client";
-import type { DeclaredMember } from "@jolly-pixel/editor.host/scene";
+import type { DeclaredMember } from "@jolly-pixel/asset.scene/contract";
 import {
   SubscriptionController,
   type JollyChangeDetail,

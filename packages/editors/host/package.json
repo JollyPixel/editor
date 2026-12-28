@@ -33,10 +33,6 @@
       "types": "./dist/preferences/hostPreferences.d.ts",
       "default": "./dist/preferences/hostPreferences.js"
     },
-    "./scene": {
-      "types": "./dist/scene/index.d.ts",
-      "default": "./dist/scene/index.js"
-    },
     "./ui": {
       "types": "./dist/ui/index.d.ts",
       "default": "./dist/ui/index.js"
@@ -53,8 +49,7 @@
     "prepublishOnly": "rimraf ./dist && tsrs -b",
     "build": "tsrs -b",
     "test-only": "node --import ./test/setup.ts --test --test-isolation=none \"test/**/*.spec.ts\"",
-    "test": "pnpm run typecheck && c8 -r html pnpm run test-only && pnpm run test-types",
-    "test-types": "tstyche --root ./test",
+    "test": "pnpm run typecheck && c8 -r html pnpm run test-only",
     "lint": "oxlint src test bench",
     "typecheck": "node ../../../scripts/typecheck/run.ts .",
     "bench": "jolly-bench"
@@ -84,7 +79,6 @@
     "@jolly-pixel/controls": "workspace:*",
     "@jolly-pixel/ecs": "workspace:*",
     "@jolly-pixel/event-store": "workspace:*",
-    "@jolly-pixel/history": "workspace:*",
     "@jolly-pixel/lantern": "workspace:*",
     "@jolly-pixel/network": "workspace:*",
     "@jolly-pixel/preferences": "workspace:*",

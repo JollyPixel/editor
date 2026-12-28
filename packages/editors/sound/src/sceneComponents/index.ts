@@ -5,7 +5,7 @@ import type {
   SceneComponentKind,
   SceneComponentPackage,
   SignalKey
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 import type {
   Systems
 } from "@jolly-pixel/ecs";

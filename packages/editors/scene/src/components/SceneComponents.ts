@@ -2,9 +2,7 @@
 import type { AssetReferenceData } from "@jolly-pixel/asset";
 import type { AssetKindDescriptor } from "@jolly-pixel/asset-server";
 import type { SceneComponentView } from "@jolly-pixel/asset.scene/client";
-import type { AssetDocumentKind } from "@jolly-pixel/editor.host";
 import {
-  registerKindIcon,
   requiredAssetSlots,
   type AssetSlots,
   type ComponentSignals,
@@ -13,7 +11,9 @@ import {
   type SceneComponentKind,
   type SceneComponentOrigin,
   type SceneComponentSummary
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
+import { registerKindIcon } from "@jolly-pixel/editor.host";
+import type { AssetDocumentKind } from "@jolly-pixel/asset-server/client";
 import { Systems } from "@jolly-pixel/ecs";
 
 // CONSTANTS

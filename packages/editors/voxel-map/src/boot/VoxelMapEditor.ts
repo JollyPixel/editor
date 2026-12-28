@@ -5,12 +5,12 @@ import { type Runtime, BakedRoomEnvironment } from "@jolly-pixel/backend.three";
 import {
   EditorRuntime,
   provideTourKeys,
-  type AssetLease,
   type EditorSession,
   type HostLogger,
   type RuntimeEditorContext,
   type ShellChannel
 } from "@jolly-pixel/editor.host";
+import type { AssetLease } from "@jolly-pixel/asset-server/client";
 import {
   VOXEL_MAP_KIND,
   type SyncedVoxelMap

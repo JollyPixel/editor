@@ -7,11 +7,11 @@ import {
 } from "@jolly-pixel/asset.terrain/client";
 import {
   EditorRuntime,
-  type AssetLease,
   type EditorSession,
   type HostLogger,
   type RuntimeEditorContext
 } from "@jolly-pixel/editor.host";
+import type { AssetLease } from "@jolly-pixel/asset-server/client";
 import { mirrorPanes } from "@jolly-pixel/ui/network";
 import {
   MAX_CHUNK_CAPACITY,

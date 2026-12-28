@@ -7,10 +7,10 @@ import {
   type ModelDocument
 } from "@jolly-pixel/asset.voxel-model/client";
 import type {
-  AssetLease,
-  AssetLeases
-} from "@jolly-pixel/editor.host";
-import type { SceneViewerHold } from "@jolly-pixel/editor.host/scene";
+  AssetOpener,
+  AssetLease
+} from "@jolly-pixel/asset-server/client";
+import type { SceneViewerHold } from "@jolly-pixel/asset.scene/contract";
 import type { PixelCanvasTexture } from "@jolly-pixel/asset.pixel-art/runtime";
 import type { PixelDocument } from "@jolly-pixel/pixel-draw.renderer";
 import {
@@ -29,7 +29,7 @@ export const VOXEL_MODEL_DOCUMENT_KIND = voxelModelDocumentKind();
 export const MODEL_TEXTURE_DOCUMENT_KIND = pixelArtDocumentKind();
 
 export interface VoxelModelViewerOptions {
-  assets: AssetLeases;
+  assets: AssetOpener;
   dependencies: ModelDependencies;
   modelId: string;
 }
