@@ -12,6 +12,7 @@ import {
   InvalidPasswordError,
   prehashPassword
 } from "#src/index.ts";
+import { setPasswordHashing } from "#src/node.ts";
 
 // CONSTANTS
 const kAlice = {
@@ -134,5 +135,15 @@ describe("prehashPassword", () => {
     assert.match(digest, /^[A-Za-z0-9_-]{43}$/);
     assert.equal(await prehashPassword("aLiCe", "correct horse"), digest);
     assert.notEqual(await prehashPassword("Bob", "correct horse"), digest);
+  });
+
+  test("keeps the production digest that registered accounts sign in with", async(t) => {
+    t.after(() => setPasswordHashing("weak"));
+    setPasswordHashing("production");
+
+    assert.equal(
+      await prehashPassword("Alice", "correct horse"),
+      "HH_7MI5nAywZFHmO7IxR7p-VewF8M3zD7L-nLpSQxIg"
+    );
   });
 });

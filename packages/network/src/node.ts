@@ -1,8 +1,10 @@
 export * from "./server/auth/providers/PasswordAuthentication.ts";
 export {
   hashPassword,
+  setPasswordHashing,
   verifyPassword,
-  type PasswordHash
+  type PasswordHash,
+  type PasswordHashing
 } from "./server/auth/password.ts";
 export * from "./server/extension/worker/WorkerExtensionDescriptor.ts";
 export * from "./server/extension/worker/WorkerExtensionProxy.ts";

@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import { setPasswordHashing } from "@jolly-pixel/accounts/node";
 import { Window } from "happy-dom";
 
 // Import Internal Dependencies
@@ -39,6 +40,7 @@ const kDomConstructors = Object.fromEntries(
     ])
 );
 
+setPasswordHashing("weak");
 Object.assign(globalThis, {
   ...kDomConstructors,
   window: kEmulatedBrowserWindow,

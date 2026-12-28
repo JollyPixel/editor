@@ -8,16 +8,29 @@ import {
 // CONSTANTS
 const kSaltLength = 16;
 const kDerivedKeyLength = 32;
+const kScryptCosts: Record<PasswordHashing, number> = {
+  production: 32_768,
+  weak: 16
+};
 const kScryptOptions = {
-  N: 32_768,
   r: 8,
   p: 1,
   maxmem: 64 * 1024 * 1024
 };
 
+export type PasswordHashing = "production" | "weak";
+
 export interface PasswordHash {
   digest: Buffer;
   salt: Buffer;
+}
+
+let hashing: PasswordHashing = "production";
+
+export function setPasswordHashing(
+  strength: PasswordHashing
+): void {
+  hashing = strength;
 }
 
 function computeDigest(
@@ -34,7 +47,10 @@ function computeDigest(
     value,
     salt,
     kDerivedKeyLength,
-    kScryptOptions,
+    {
+      ...kScryptOptions,
+      N: kScryptCosts[hashing]
+    },
     (error, digest) => {
       if (error) {
         reject(error);

@@ -60,6 +60,8 @@ Its methods are those of `AccountsClient`, resolving to that account instead, an
 
 PBKDF2-SHA-256 with `PREHASH_ITERATIONS` (600,000) iterations, salted with `jolly-pixel:v1:` followed by the username's `key`. It resolves to 32 bytes in base64url. `AccountsClient` sends this instead of the password, so the plaintext never reaches the server or its logs.
 
+In tests, `setPasswordHashing("weak")` from `@jolly-pixel/accounts/node` makes this pre-hash and the server's password hashes cheap for the whole process, until `setPasswordHashing("production")`. Call it before any account registers, and never outside tests.
+
 ## `credentialsBody(username, password)`
 
 Resolves to the `CredentialsBody` that `POST login` expects: the normalized username and the [pre-hashed](#prehashpasswordusername-password) password. Throws `InvalidUsernameError` for a username `Username.parse` refuses.

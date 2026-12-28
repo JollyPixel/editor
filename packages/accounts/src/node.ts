@@ -1,6 +1,7 @@
 export * from "./Accounts.ts";
 export * from "./AccountsRealm.ts";
 export * from "./auth/AccountRoles.ts";
+export * from "./auth/setPasswordHashing.ts";
 export * from "./store/AccountsDatabase.ts";
 export { SqliteDatabase } from "./store/SqliteDatabase.ts";
 export * from "./avatar/AvatarImage.ts";
