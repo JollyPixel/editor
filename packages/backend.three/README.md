@@ -18,186 +18,63 @@ $ npm i @jolly-pixel/ecs @jolly-pixel/backend.three three
 $ yarn add @jolly-pixel/ecs @jolly-pixel/backend.three three
 ```
 
-`three` is a peer dependency. Start with the [Hello World guide](./docs/guides/hello-world.md).
+`three` is a peer dependency.
 
 ## 👀 Usage example
-
-The runtime needs a `<canvas>` element to render into.
-
-Start by creating an **HTML** file with a canvas and an ECMAScript `module` script entry point:
-
-```html
-<!DOCTYPE html>
-<html lang="en">
-
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Game</title>
-  <link rel="stylesheet" href="./main.css">
-  <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-</head>
-
-<canvas tabindex="-1"></canvas>
-
-<script type="module" src="./src/main.ts"></script>
-
-</html>
-```
-
-> [!TIP]
-> The `tabindex="-1"` attribute on the canvas allows it to receive keyboard focus, which is required for capturing input events.
-
-Then in your main script, create and load a `Runtime`. `load()` detects the
-GPU, loads the startup assets and the initial scene, then starts the world and
-game loop:
 
 ```ts
 import { Runtime } from "@jolly-pixel/backend.three";
 
 const runtime = await Runtime.create("canvas", {
-  includePerformanceStats: true,
-  focusCanvas: true,
   assets: {
     catalog: new URL("assets.json", document.baseURI)
   }
 });
 
-runtime.load({
+await runtime.load({
   scene: new GameScene()
-}).catch(console.error);
+});
 ```
 
-Vite serves `public/assets.json` during development and copies it to the build
-output. `Runtime.create()` fetches and parses the catalog before it constructs
-the world. Resolving it from `document.baseURI` works on both platforms below.
-
-## 🖥️ Platforms
-
-The web and desktop builds share the same HTML file and application code. Only
-the build setup differs.
-
-- [Web](./docs/guides/platforms/web.md): serve and build the application with
-  Vite.
-- [Desktop](./docs/guides/platforms/desktop.md): a relative Vite base and an
-  Electron main process that loads `dist/index.html`.
-
-## 🔎 Guides
-
-- [Hello World](./docs/guides/hello-world.md): a new project from scratch.
-- [Scenes and assets](./docs/guides/scenes-and-assets.md): the catalog, the
-  initial scene, scene changes, and explicit load batches.
-- [Loading screen](./docs/guides/loading-screen.md): container, minimum delay,
-  theming, or starting without a screen.
-- [Custom asset loaders](./docs/guides/custom-asset-loaders.md): register a
-  loader for a project-specific asset kind.
-- [Frame scheduling and performance](./docs/guides/frame-scheduling-and-performance.md):
-  loop and device settings, performance statistics, metrics, and renderer
-  counters.
+The [Hello World guide](./docs/guides/hello-world.md) builds a first scene from
+scratch, then publishes it on the web and on desktop.
 
 ## 📚 API
 
-### 🚀 Runtime
-
-- [Runtime](./docs/runtime/Runtime.md): construction, renderer, view helper
-  and what the three.js runtime adds to `RuntimeCore`.
-  - [Runtime asset options](./docs/runtime/runtime-assets.md): catalogs,
-    platform loaders and `ThreeComponentPackage`.
-  - [RendererMetrics](./docs/runtime/RendererMetrics.md): renderer counters
-  - [RenderPasses](./docs/runtime/RenderPasses.md): CPU and GPU time per render pass
-    and GPU time.
-
-### ⚙️ Systems
-
-- [ThreeRenderer](./docs/systems/renderer.md): the `Renderer` port on a
-  `THREE.WebGPURenderer`: configuration, post-processing, cameras, compiles.
-  - [BakedRoomEnvironment](./docs/systems/baked-room-environment.md): prefiltered `RoomEnvironment` reflection map, loaded instead of generated at runtime.
-- [ThreeSceneGraph](./docs/systems/scene-graph.md): the scene graph port on a
-  `THREE.Scene`, and `ThreeSceneEnvironment`.
-- [Assets](./docs/assets.md): built-in asset types and loaders: models,
-  fonts, sounds, textures, scene and environment files, shaders.
+- [Runtime](./docs/runtime/Runtime.md): boots the game, with its loading
+  screen, frame rate and performance HUD.
+- [Assets](./docs/assets.md): catalog, built-in types and custom loaders.
+- [ThreeRenderer](./docs/rendering/renderer.md): graphics options, shadows,
+  post-processing and access to the three.js objects.
 
 ### 🧩 Components
 
-- [Renderers](./docs/components/renderers.md): sprites, models, text and meshes.
-- [Camera](./docs/components/camera.md)
-  - [Camera Controls](./docs/components/camera-3d-controls.md)
-  - [Orbit Fly Camera](./docs/components/orbit-fly-camera.md)
-- [Light](./docs/components/light.md)
-- [Audio components](./docs/components/audio.md): `AudioSource`,
-  `AudioListener` and `AudioZone`.
-- [Collider Outline](./docs/components/collider-outline.md): the
-  `@jolly-pixel/physics` colliders as lines, from
-  `@jolly-pixel/backend.three/physics`.
-- [Collider Fill](./docs/components/collider-fill.md): a translucent mesh
-  that shades one collider being edited.
-- [Scene file definitions](./docs/components/definitions.md): how a
-  `FileScene` builds these components.
-
-<details>
-<summary>Code Example</summary>
-
-```ts
-import { Actor } from "@jolly-pixel/ecs";
-import { ModelRenderer } from "@jolly-pixel/backend.three";
-
-new Actor(world, { name: "player" })
-  .addComponent(ModelRenderer, { asset: PlayerModel })
-  .addComponent(PlayerBehavior, { speed: 0.5 });
-```
-
-</details>
+- [MeshRenderer](./docs/components/mesh-renderer.md): primitive shapes and
+  shaders.
+- [ModelRenderer](./docs/components/model-renderer.md): animated 3D models.
+- [SpriteRenderer](./docs/components/sprite-renderer.md): 2D spritesheets.
+- [TextRenderer](./docs/components/text-renderer.md): extruded 3D text.
+- [LightComponent](./docs/components/light.md): every kind of light.
+- [CameraComponent](./docs/components/camera.md): cameras, split screen and
+  layers.
+  - [Camera3DControls](./docs/components/camera-3d-controls.md): first-person
+    controls.
+  - [OrbitFlyCamera](./docs/components/orbit-fly-camera.md): the editors'
+    free-fly camera.
 
 ### 🔊 Audio
 
-Manages sound playback. It provides a global volume controller, a factory for creating audio sources, and a playlist-based background music manager.
-
-- [Audio](./docs/audio/audio.md): plays sounds through a mixer of
-  categories, with voice limits, fades and positional sound.
-  - [AudioBackground](./docs/audio/audio-background.md):
-    playlist-based background music with sequential track playback,
-    pause/resume/stop, and playlist chaining.
-
-<details>
-<summary>Code Example</summary>
-
-```ts
-import { AudioBackground } from "@jolly-pixel/backend.three";
-
-const bg = new AudioBackground({
-  audio: world.audio,
-  autoPlay: true,
-  playlists: [{
-    name: "main",
-    onEnd: "loop",
-    tracks: [
-      { name: "theme", sound: themeSound }
-    ]
-  }]
-});
-
-world.audio.volume = 0.5;
-world.audio.mixer.category("sfx").muted = true;
-```
-
-</details>
+- [Audio](./docs/audio/audio.md): plays sounds, with categories and fades.
+- [AudioBackground](./docs/audio/audio-background.md): music playlists.
+- [Audio components](./docs/components/audio.md): sources, listener and zones
+  placed in a scene.
 
 ### 🖼️ UI
 
-An orthographic 2D overlay drawn on top of the 3D scene.
-UI elements are anchored to screen edges and support pointer interaction through signals.
-
-- [UIRenderer](./docs/ui/ui-renderer.md): orthographic camera and
-  CSS2D overlay that drives the UI layer.
-  - [UINode](./docs/ui/ui-node.md): base positioning component with
-    anchor, offset, and pivot.
-  - [UISprite](./docs/ui/ui-sprite.md): interactive sprite with
-    style, hover states, text labels, and pointer signals.
-
-### 🧰 Utils
-
-- [disposeObject3D](./docs/utils/dispose-object-3d.md): releases the GPU
-  resources owned by an Object3D subtree.
+- [UIRenderer](./docs/ui/ui-renderer.md): the HUD drawn over the scene, and its
+  text labels.
+- [UINode](./docs/ui/ui-node.md): places an element on the screen.
+- [UISprite](./docs/ui/ui-sprite.md): buttons, panels and icons.
 
 ## 🧪 Benchmarks
 
@@ -229,7 +106,6 @@ MIT
 
 <!-- Reference-style links for DRYness -->
 
-[electron]: https://www.electronjs.org/
 [npm]: https://docs.npmjs.com/getting-started/what-is-npm
 [yarn]: https://yarnpkg.com
 [contributing]: ../../CONTRIBUTING.md

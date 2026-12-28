@@ -1,14 +1,9 @@
+# Getting started: Hello World
 
-# Getting Started: Hello World with JollyPixel
+A first scene: one camera, two lights and a cube. You need
+Node.js 24 or later.
 
-## Prerequisites
-
-- Node.js v24 or higher
-- [Vite](https://vite.dev/)
-
-## 1. Project Setup
-
-Create a new directory and initialize your project:
+## 1. Create the project
 
 ```bash
 mkdir my-jolly-game
@@ -18,17 +13,22 @@ npm i @jolly-pixel/ecs @jolly-pixel/backend.three three
 npm i -D @types/three typescript vite
 ```
 
-Set `"type": "module"` in `package.json` and add a `"dev": "vite"` script.
+In `package.json`, set `"type": "module"` and add the scripts:
 
-## 2. Vite Configuration
+```json
+{
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  }
+}
+```
 
-The runtime needs no Vite plugin, so the project needs no `vite.config.ts`.
-The [web platform guide](./platforms/web.md#optional-source-plugins) lists the
-plugins to add for GLSL, WebAssembly or type checks in the dev server.
+The runtime needs no Vite plugin.
 
-## 3. HTML Entry Point
+## 2. Add the page
 
-Create `index.html` in your project root:
+Create `index.html`. The `tabindex` lets the canvas take keyboard focus.
 
 ```html
 <!DOCTYPE html>
@@ -36,9 +36,11 @@ Create `index.html` in your project root:
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>JollyPixel Hello World</title>
-  <link rel="stylesheet" href="./main.css">
-  <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+  <title>Hello World</title>
+  <style>
+    html, body { height: 100%; margin: 0; overflow: hidden; }
+    canvas { display: block; }
+  </style>
 </head>
 <body>
   <canvas tabindex="-1"></canvas>
@@ -47,36 +49,96 @@ Create `index.html` in your project root:
 </html>
 ```
 
-## 4. TypeScript Entry Point
+## 3. Write the scene
 
 Create `src/main.ts`:
 
 ```ts
-import { Runtime } from "@jolly-pixel/backend.three";
+import { Systems } from "@jolly-pixel/ecs";
+import {
+  Camera3DControls,
+  LightComponent,
+  MeshRenderer,
+  Runtime
+} from "@jolly-pixel/backend.three";
 
-const runtime = await Runtime.create("canvas", {
-  includePerformanceStats: true
+class HelloScene extends Systems.Scene {
+  constructor() {
+    super("hello");
+  }
+
+  override awake(): void {
+    const camera = this.world.createActor("camera")
+      .addComponent(Camera3DControls);
+    camera.transform.local.position = { x: 2, y: 2, z: 4 };
+    camera.transform.lookAt({ x: 0, y: 0, z: 0 });
+
+    const sun = this.world.createActor("sun")
+      .addComponent(LightComponent, { intensity: 2 });
+    sun.transform.lookAt({ x: -1, y: -2, z: -1 });
+
+    this.world.createActor("sky")
+      .addComponent(LightComponent, { kind: "ambient" });
+
+    this.world.createActor("cube")
+      .addComponent(MeshRenderer, {
+        material: { color: "#ff8800" }
+      });
+  }
+}
+
+const runtime = await Runtime.create("canvas");
+
+await runtime.load({
+  scene: new HelloScene()
 });
-
-// Add actors and components, for example:
-// runtime.world.createActor("Player").addComponent(...);
-
-runtime.load().catch(console.error);
 ```
 
-## 5. Run Your Game
-
-Start the dev server:
+## 4. Run it
 
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173): a blank canvas means the
-runtime is running.
+Open [http://localhost:5173](http://localhost:5173). You should see an orange
+cube. Move with WASD, and hold the middle mouse button to look around.
 
-## 6. Next Steps
+## Publish on the web
 
-- Add actors and components: see the [README](../../README.md).
-- Browse the [games](https://github.com/JollyPixel/games) repository for
-  complete examples.
+`npm run build` writes the game to `dist/`. Files in `public/`, such as the
+[asset catalog](../assets.md#catalog) and the models it lists, are copied as
+they are.
+
+## Publish on desktop
+
+The same build runs in Electron. Set a relative base in `vite.config.ts`, so
+URLs resolve from the built page:
+
+```ts
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  base: "./"
+});
+```
+
+Then load the page from the Electron main process:
+
+```js
+import path from "node:path";
+import { app, BrowserWindow } from "electron";
+
+await app.whenReady();
+
+const window = new BrowserWindow({ width: 1280, height: 720 });
+await window.loadFile(path.join(import.meta.dirname, "../dist/index.html"));
+```
+
+The runtime needs neither Node.js integration nor a preload script.
+
+## Next steps
+
+- [Assets](../assets.md): load models, sounds, textures and fonts.
+- [Mesh](../components/mesh-renderer.md), [model](../components/model-renderer.md)
+  and [sprite](../components/sprite-renderer.md) renderers.
+- [Audio](../audio/audio.md) and [in-game UI](../ui/ui-renderer.md).

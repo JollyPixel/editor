@@ -1,94 +1,50 @@
 # Camera3DControls
 
-A first-person [CameraComponent](camera.md): WASD moves the actor and the
-mouse rotates it. It attaches the audio listener, and moves by wall-clock
-time (`world.time.unscaledDelta`), so it keeps
-its speed in slow motion and while paused.
-
-## Usage
+A first-person [camera](./camera.md): keys move it and the mouse turns it. It
+keeps its speed in slow motion and while the game is paused.
 
 ```ts
-import { Actor } from "@jolly-pixel/ecs";
 import { Camera3DControls } from "@jolly-pixel/backend.three";
 
-const actor = new Actor(world, { name: "Camera" });
-actor.addComponent(Camera3DControls, {
-  speed: 15,
-  rotationSpeed: 0.003,
-  far: 4096,
-  bindings: {
-    forward: "KeyW",
-    backward: "KeyS",
-    left: "KeyA",
-    right: "KeyD",
-    up: "Space",
-    down: "ShiftLeft",
-    lookAround: "middle"
-  }
-});
-```
+const camera = world.createActor("camera")
+  .addComponent(Camera3DControls, {
+    speed: 15,
+    rotationSpeed: 0.5
+  });
 
-Place the camera through the actor:
-
-```ts
-actor.addComponent(Camera3DControls, {}, (component) => {
-  component.actor.transform.local.position = { x: 10, y: 10, z: 5 };
-  component.actor.transform.lookAt({ x: 0, y: 0, z: 0 });
-});
+camera.transform.local.position = { x: 10, y: 10, z: 5 };
+camera.transform.lookAt({ x: 0, y: 0, z: 0 });
 ```
 
 ## Options
 
-`Camera3DControlsOptions` extends
-[`CameraOptions`](camera.md#options), so `fov`, `near`, `far`,
-`projectionMode`, `orthographicScale`, `viewport` and `depth` all
-work here.
+Every [camera option](./camera.md#options), with `addAudioListener` on by
+default, plus:
 
 ```ts
 interface Camera3DControlsOptions extends CameraOptions {
-  speed?: number;
-  rotationSpeed?: number;
-  maxRollUp?: number;
-  maxRollDown?: number;
+  speed?: number; // 7.5, units per second
+  rotationSpeed?: number; // 1
+  maxRollUp?: number; // π / 2, highest pitch in radians
+  maxRollDown?: number; // -π / 2, lowest pitch in radians
   bindings?: {
-    forward?: InputKeyboardAction;
-    backward?: InputKeyboardAction;
-    left?: InputKeyboardAction;
-    right?: InputKeyboardAction;
-    up?: InputKeyboardAction;
-    down?: InputKeyboardAction;
-    lookAround?: MouseEventButton;
+    forward?: InputKeyboardAction; // "KeyW"
+    backward?: InputKeyboardAction; // "KeyS"
+    left?: InputKeyboardAction; // "KeyA"
+    right?: InputKeyboardAction; // "KeyD"
+    up?: InputKeyboardAction; // "Space"
+    down?: InputKeyboardAction; // "ShiftLeft"
+    lookAround?: "left" | "middle" | "right"; // "middle", held to look
   };
 }
 ```
 
-| Option | Default | Description |
-| ------ | ------- | ----------- |
-| `speed` | `7.5` | Movement speed in world units per second |
-| `rotationSpeed` | `1` | Mouse look sensitivity |
-| `maxRollUp` | `π / 2` | Maximum upward pitch (radians) |
-| `maxRollDown` | `-π / 2` | Maximum downward pitch (radians) |
-| `bindings` | WASD + Space/Shift + middle mouse | Key and mouse bindings |
-| `addAudioListener` | `true` | Unlike the base `CameraComponent`, which defaults to `false` |
-
-## Runtime properties
+## Properties
 
 ```ts
 interface Camera3DControls {
-  // The underlying Three.js camera. Read-only as far as the transform
-  // goes: see CameraComponent. Throws while the projectionMode is
-  // "orthographic": read threeCamera instead.
-  camera: THREE.PerspectiveCamera;
-
-  // Change movement speed at runtime
+  readonly camera: THREE.PerspectiveCamera; // throws when orthographic
   set speed(value: number);
-
-  // Change rotation speed at runtime
-  set rollSpeed(value: number);
+  set rollSpeed(value: number); // the rotationSpeed option
 }
 ```
-
-## See also
-
-- [Camera](camera.md)
-- [OrbitFlyCamera](orbit-fly-camera.md): alternative with an optional orbit/elastic pivot
