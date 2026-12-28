@@ -7,12 +7,12 @@ import {
 } from "@jolly-pixel/asset.terrain/client";
 import {
   EditorRuntime,
-  mirrorPanes,
   type AssetLease,
   type EditorSession,
   type HostLogger,
   type RuntimeEditorContext
 } from "@jolly-pixel/editor.host";
+import { mirrorPanes } from "@jolly-pixel/ui/network";
 import {
   MAX_CHUNK_CAPACITY,
   MAX_LOADED_CHUNKS,

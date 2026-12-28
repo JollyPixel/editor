@@ -3,12 +3,12 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import { PeerFollow } from "@jolly-pixel/ui/network";
 import type { Runtime } from "@jolly-pixel/backend.three";
 
 // Import Internal Dependencies
 import { StandaloneEditor } from "#src/boot/StandaloneEditor.ts";
 import { CAMERA_PREFERENCES } from "#src/preferences/hostPreferences.ts";
-import { PeerFollow } from "#src/shell/PeerFollow.ts";
 import { EditorVisibility } from "#src/viewport/EditorVisibility.ts";
 import { silentLogger } from "../helpers/logs.ts";
 import { fakeShell } from "../helpers/shell.ts";

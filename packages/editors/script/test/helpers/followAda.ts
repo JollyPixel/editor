@@ -2,7 +2,7 @@
 import type { TestContext } from "node:test";
 
 // Import Third-party Dependencies
-import { PeerFollow } from "@jolly-pixel/editor.host";
+import { PeerFollow } from "@jolly-pixel/ui/network";
 import type { PeerMetadata } from "@jolly-pixel/network/client";
 import type { FakeRoom } from "@jolly-pixel/network/testing";
 

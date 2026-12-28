@@ -16,13 +16,13 @@ import {
 import {
   EditorRuntime,
   followKeyBindings,
-  mirrorPanes,
   type AssetLease,
   type EditorSession,
   type HostLogger,
   type RuntimeEditorContext
 } from "@jolly-pixel/editor.host";
 import { contributedScenePackages } from "@jolly-pixel/editor.host/scene";
+import { mirrorPanes } from "@jolly-pixel/ui/network";
 import { type Runtime, BakedRoomEnvironment } from "@jolly-pixel/backend.three";
 import { Teardown } from "@jolly-pixel/utils";
 import contributions from "virtual:jolly-pixel/contributions/scene";

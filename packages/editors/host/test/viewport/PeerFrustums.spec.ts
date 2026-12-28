@@ -12,11 +12,11 @@ import { Systems } from "@jolly-pixel/ecs";
 import { ThreeSceneGraph } from "@jolly-pixel/backend.three";
 import { FakeRoom } from "@jolly-pixel/network/testing";
 import { PeerFrustum } from "@jolly-pixel/three";
+import { PeerFollow } from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
 import { PeerFrustums } from "#src/viewport/PeerFrustums.ts";
 import { EditorVisibility } from "#src/viewport/EditorVisibility.ts";
-import { PeerFollow } from "#src/shell/PeerFollow.ts";
 import { FakePage } from "../helpers/viewport/fakePage.ts";
 
 // CONSTANTS

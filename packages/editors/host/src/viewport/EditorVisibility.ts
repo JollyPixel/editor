@@ -1,6 +1,3 @@
-// Import Internal Dependencies
-import { listenUntil } from "../shell/listenUntil.ts";
-
 export interface VisibilityDocument extends EventTarget {
   readonly visibilityState: DocumentVisibilityState;
 }
@@ -48,9 +45,15 @@ export class EditorVisibility {
     listener: VisibilityListener,
     signal: AbortSignal
   ): void {
-    if (listenUntil(this.#listeners, listener, signal)) {
-      listener(this.#visible);
+    if (signal.aborted) {
+      return;
     }
+
+    this.#listeners.add(listener);
+    signal.addEventListener("abort", () => this.#listeners.delete(listener), {
+      once: true
+    });
+    listener(this.#visible);
   }
 
   #isVisible(): boolean {

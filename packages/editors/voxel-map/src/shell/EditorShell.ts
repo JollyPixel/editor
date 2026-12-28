@@ -1,11 +1,13 @@
 // Import Third-party Dependencies
 import {
   bindPeerStack,
-  mirrorPanes,
   type EditorRuntime,
-  type EditorToolbarSources,
-  type PaneMirrorOptions
+  type EditorToolbarSources
 } from "@jolly-pixel/editor.host";
+import {
+  mirrorPanes,
+  type PaneMirrorOptions
+} from "@jolly-pixel/ui/network";
 import { CANVAS_HOVER_CHANGE_EVENT } from "@jolly-pixel/editor.pixel-art";
 import type { PresenceStack } from "@jolly-pixel/ui";
 import "@jolly-pixel/editor.host/ui";

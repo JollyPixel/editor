@@ -6,9 +6,9 @@ import assert from "node:assert/strict";
 import { FakeRoom } from "@jolly-pixel/network/testing";
 
 // Import Internal Dependencies
-import { mirrorPanes } from "#src/shell/mirrorPanes.ts";
-import { PeerFollow } from "#src/shell/PeerFollow.ts";
-import { PeerMirror } from "#src/shell/PeerMirror.ts";
+import { mirrorPanes } from "../../../src/network/follow/mirrorPanes.ts";
+import { PeerFollow } from "../../../src/network/follow/PeerFollow.ts";
+import { PeerMirror } from "../../../src/network/follow/PeerMirror.ts";
 
 function mirroring(
   adoptable: (tool: string) => boolean = () => true

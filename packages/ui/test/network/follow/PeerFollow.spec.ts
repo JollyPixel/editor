@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { PeerFollow } from "#src/shell/PeerFollow.ts";
+import { PeerFollow } from "../../../src/network/follow/PeerFollow.ts";
 
 describe("PeerFollow", () => {
   test("tells its watchers who is followed, at once and on each change", () => {

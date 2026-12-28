@@ -4,12 +4,14 @@ import {
   type PeerListSource,
   type PresenceStack
 } from "@jolly-pixel/ui";
-import { personKey } from "@jolly-pixel/ui/network";
+import {
+  personKey,
+  PeerFollow
+} from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
 import { AwaitedArrival } from "./AwaitedArrival.ts";
 import { offerInEye } from "./offerInEye.ts";
-import { PeerFollow } from "./PeerFollow.ts";
 
 // CONSTANTS
 const kJoinPatienceMs = 30_000;

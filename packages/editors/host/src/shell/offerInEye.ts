@@ -4,10 +4,10 @@ import type {
   PresenceStack
 } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/context-menu";
-import { personKey } from "@jolly-pixel/ui/network";
-
-// Import Internal Dependencies
-import type { PeerFollow } from "./PeerFollow.ts";
+import {
+  personKey,
+  type PeerFollow
+} from "@jolly-pixel/ui/network";
 
 // CONSTANTS
 const kInEyeAction = "in-eye";

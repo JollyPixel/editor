@@ -1,15 +1,15 @@
 // Import Third-party Dependencies
 import {
-  FollowedPeer,
-  PeerFollow
-} from "@jolly-pixel/editor.host";
-import {
   PresenceChannel,
   type PresenceChange,
   type Room
 } from "@jolly-pixel/network/client";
 import type { PresencePeer } from "@jolly-pixel/ui";
-import { DriveSession } from "@jolly-pixel/ui/network";
+import {
+  DriveSession,
+  FollowedPeer,
+  PeerFollow
+} from "@jolly-pixel/ui/network";
 import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies

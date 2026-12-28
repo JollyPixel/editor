@@ -2,7 +2,7 @@
 import {
   PeerFollow,
   PeerMirror
-} from "@jolly-pixel/editor.host";
+} from "@jolly-pixel/ui/network";
 import type { Room } from "@jolly-pixel/network/client";
 import type { PixelArtCanvas } from "@jolly-pixel/pixel-draw.renderer";
 import * as z from "zod/mini";

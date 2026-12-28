@@ -3,12 +3,10 @@ import type {
   Room,
   RoomPeerPresenceEvent
 } from "@jolly-pixel/network/client";
-import {
-  personKey,
-  toPresencePeer
-} from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
+import { toPresencePeer } from "../peerProfile.ts";
+import { personKey } from "../personKey.ts";
 import { listenUntil } from "./listenUntil.ts";
 import { PeerFollow } from "./PeerFollow.ts";
 

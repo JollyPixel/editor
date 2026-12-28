@@ -1,6 +1,7 @@
 // Import Third-party Dependencies
 import type { Runtime } from "@jolly-pixel/backend.three";
 import type { RegistrationHandle } from "@jolly-pixel/console";
+import { PeerFollow } from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
 import { BootTrace } from "../mount/BootTrace.ts";
@@ -39,7 +40,6 @@ import { rememberQueryUsername } from "../session/rememberQueryUsername.ts";
 import { PageState } from "../mount/PageState.ts";
 import type { ShellChannel } from "../shell/ShellChannel.ts";
 import { EditorVisibility } from "../viewport/EditorVisibility.ts";
-import { PeerFollow } from "../shell/PeerFollow.ts";
 
 // CONSTANTS
 export const DEBUG_HANDLE = "jollyEditor";
