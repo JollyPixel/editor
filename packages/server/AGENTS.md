@@ -9,8 +9,8 @@
 - In a concern's `node/`, `routes.ts` is the HTTP edge: it calls the domain
   objects and exports the table mapping their errors to statuses. Page
   middlewares (`SharePage`, `PlayPage`, `ManifestRoute`) are the other edge.
-  A failure table another transport needs lives in the concern root, as
-  `game/gameFailures.ts` does for offline Play.
+- `src/game/node/` only adapts `@jolly-pixel/game` to HTTP, sessions and rights.
+  What a game is, how it builds and what an export holds belong to that package.
 - `src/http/` is the transport shared by every concern: the wire contract in
   `api.ts`, and in `node/` authentication, the error fallback, downloads,
   binary uploads and the middleware helpers. It imports no other concern.

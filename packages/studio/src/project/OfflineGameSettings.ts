@@ -1,18 +1,19 @@
 // Import Third-party Dependencies
 import * as z from "zod";
 import {
-  DEFAULT_PROJECT_SECTIONS,
   gameSectionSchema,
   isBuiltInPhysics,
-  layersSectionSchema,
   loopSectionSchema,
   physicsSectionSchema,
   type GameSection,
-  type GameSettings,
-  type LayersSection,
   type LoopSection,
   type PhysicsSection,
   type RuntimeOptions
+} from "@jolly-pixel/game";
+import {
+  DEFAULT_PROJECT_SECTIONS,
+  layersSectionSchema,
+  type LayersSection
 } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
@@ -34,10 +35,6 @@ const kSectionsSchema = z.object({
   loop: loopSectionSchema.catch(DEFAULT_PROJECT_SECTIONS.loop),
   layers: layersSectionSchema.catch(DEFAULT_PROJECT_SECTIONS.layers)
 });
-
-export interface OfflineGameSections extends GameSettings {
-  readonly game: GameSection;
-}
 
 type StoredOfflineSettings = Readonly<z.infer<typeof kSectionsSchema>>;
 

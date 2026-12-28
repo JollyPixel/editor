@@ -5,9 +5,13 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
+// Import Third-party Dependencies
+import {
+  GAME_URL_PATH,
+  GameBuildError
+} from "@jolly-pixel/game";
+
 // Import Internal Dependencies
-import { GAME_URL_PATH } from "#src/game/api.ts";
-import { GameBuildError } from "#src/game/errors/GameBuildError.ts";
 import { gameFailures } from "#src/game/node/routes.ts";
 import { assertFailure } from "../../helpers/requests.ts";
 import { serveBackend } from "../../helpers/serverBackend.ts";

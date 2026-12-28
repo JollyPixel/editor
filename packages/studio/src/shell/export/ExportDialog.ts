@@ -13,7 +13,7 @@ import {
   state
 } from "lit/decorators.js";
 import type { AssetRecordData } from "@jolly-pixel/asset";
-import type { GameExportAssets } from "@jolly-pixel/server";
+import type { GameExportAssets } from "@jolly-pixel/game";
 import type {
   Dialog,
   JollyChangeDetail

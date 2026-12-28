@@ -19,6 +19,7 @@
     "@jolly-pixel/bench",
     "@jolly-pixel/cdp",
     "@jolly-pixel/e2e",
+    "@jolly-pixel/game",
     "@jolly-pixel/gate",
     "@jolly-pixel/golem",
     "@jolly-pixel/golem.kit",

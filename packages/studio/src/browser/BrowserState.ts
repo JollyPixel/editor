@@ -3,7 +3,7 @@ import * as z from "zod";
 import {
   GAME_EXPORT_ASSETS,
   type GameExportAssets
-} from "@jolly-pixel/server";
+} from "@jolly-pixel/game";
 import {
   LocalStorageAdapter,
   type StorageAdapter

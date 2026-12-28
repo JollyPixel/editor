@@ -120,6 +120,9 @@
       "path": "./packages/editors/scene"
     },
     {
+      "path": "./packages/game"
+    },
+    {
       "path": "./packages/server"
     },
     {

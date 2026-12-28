@@ -1,16 +1,16 @@
 // Import Third-party Dependencies
 import type { Member } from "@jolly-pixel/accounts";
 import { AssetRoom } from "@jolly-pixel/asset";
-
-// Import Internal Dependencies
-import type { Project } from "../../project/node/Project.ts";
-import type { GameSettings } from "../GameManifest.ts";
 import {
   PlayableGame,
   REVALIDATED_ARTIFACT,
   type GameArtifact,
-  type GameBackend
-} from "../PlayableGame.ts";
+  type GameBackend,
+  type GameSettings
+} from "@jolly-pixel/game";
+
+// Import Internal Dependencies
+import type { Project } from "../../project/node/Project.ts";
 
 export interface ProjectGameOptions {
   project: PlayedProject;

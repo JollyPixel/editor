@@ -13,6 +13,7 @@ import {
   readAssetArchive,
   type AssetArchive
 } from "@jolly-pixel/asset-server";
+import { DEFAULT_PHYSICS } from "@jolly-pixel/game";
 import {
   strToU8,
   zipSync
@@ -21,7 +22,6 @@ import {
 // Import Internal Dependencies
 import { PROJECT_URL_PATH } from "#src/project/api.ts";
 import { PROJECT_MANIFEST_FILE } from "#src/project/ProjectManifest.ts";
-import { DEFAULT_PHYSICS } from "#src/project/ProjectSections.ts";
 import type { ProjectsReply } from "#src/projects/api.ts";
 import {
   HostedServer,

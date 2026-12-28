@@ -12,7 +12,8 @@ import type { EditorPageFiles } from "./EditorPageFiles.ts";
 import type { EditorPagesWatcher } from "./EditorPagesWatcher.ts";
 import {
   PageInput,
-  virtualPages
+  virtualPages,
+  type ShellPageSources
 } from "./PageInput.ts";
 import { ServedPages } from "./ServedPages.ts";
 
@@ -22,11 +23,11 @@ const kUiModule = /[\\/](?:packages|@jolly-pixel)[\\/]ui[\\/]dist[\\/]/;
 
 export interface EditorPagesPluginOptions {
   /**
-   * Routes of the studio pages bundled next to the shell and the editor
-   * pages. The page of route `play` is `pages/play.html`, served at `play/`.
-   * @default []
+   * Source HTML of the pages bundled next to the shell and the editor
+   * pages, by route. Relative paths start from the studio root.
+   * @default {}
    */
-  shellPages?: Iterable<string>;
+  shellPages?: ShellPageSources;
 }
 
 export interface EditorPagesApi {
@@ -43,7 +44,7 @@ export function editorPages(
   pages: EditorPageFiles,
   options: EditorPagesPluginOptions = {}
 ): EditorPagesPlugin {
-  const { shellPages = [] } = options;
+  const { shellPages = {} } = options;
   let outDir: string;
   let watcher: EditorPagesWatcher | null = null;
   const inputs = new Map<string, PageInput>();
@@ -68,7 +69,7 @@ export function editorPages(
       const root = path.resolve(config.root ?? "");
       const compiled = [
         ...PageInput.editors(root, pages.editors),
-        ...Array.from(shellPages, (route) => PageInput.shell(root, route))
+        ...PageInput.shell(root, shellPages)
       ];
       for (const input of compiled) {
         inputs.set(input.id, input);

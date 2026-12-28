@@ -57,7 +57,10 @@ describe("ServedPages", () => {
     await using dev = await devServer(dir.root);
     const pages = new ServedPages(
       dev.vite,
-      ["play", "share"].map((page) => PageInput.shell(dir.root, page))
+      PageInput.shell(dir.root, {
+        play: "pages/play.html",
+        share: "pages/share.html"
+      })
     );
     await using server = await listen(pages.middleware);
 

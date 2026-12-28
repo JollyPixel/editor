@@ -2,13 +2,15 @@
 import type { JoinMode } from "@jolly-pixel/accounts";
 import {
   BUILT_IN_PHYSICS_ENGINES,
-  LAYER_NAME_MAX_LENGTH,
-  type AuditSection,
   type BuiltInPhysicsEngine,
   type FrameRateMode,
-  type LayersSection,
   type PhysicsEngine,
-  type PhysicsPackage,
+  type PhysicsPackage
+} from "@jolly-pixel/game";
+import {
+  LAYER_NAME_MAX_LENGTH,
+  type AuditSection,
+  type LayersSection,
   type SnapshotSection
 } from "@jolly-pixel/server";
 import type { JollyOption } from "@jolly-pixel/ui";

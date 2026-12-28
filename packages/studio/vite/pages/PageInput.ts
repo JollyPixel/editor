@@ -12,12 +12,12 @@ import { EDITOR_PAGE_FILE, EDITOR_PAGES_DIR } from "@jolly-pixel/server";
 import type { EditorPackage } from "@jolly-pixel/server/node";
 
 // CONSTANTS
-export const SHELL_PAGES_DIR = "pages";
-
 const kHtmlFile = /\.html$/;
 const kPageUrl = /(<(?:script|link)\b[^>]*?\b(?:src|href)=)(["'])([^"']+)\2/g;
 const kExternalUrl = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
 const kServedFilePrefix = "/@fs";
+
+export type ShellPageSources = Readonly<Record<string, string>>;
 
 export class PageInput {
   static editors(
@@ -33,13 +33,10 @@ export class PageInput {
 
   static shell(
     root: string,
-    route: string
-  ): PageInput {
-    return new PageInput(
-      root,
-      route,
-      path.join(root, SHELL_PAGES_DIR, `${route}.html`),
-      route
+    pages: ShellPageSources
+  ): PageInput[] {
+    return Object.entries(pages).map(
+      ([route, source]) => new PageInput(root, route, path.resolve(root, source), route)
     );
   }
 

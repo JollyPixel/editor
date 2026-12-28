@@ -15,6 +15,10 @@ import type {
   Accounts,
   AccountsRealm
 } from "@jolly-pixel/accounts/node";
+import type {
+  GamePlayer,
+  PlayerPageSource
+} from "@jolly-pixel/game";
 import type { Server } from "@jolly-pixel/network";
 import { WebsocketTransport } from "@jolly-pixel/network/node";
 
@@ -36,10 +40,6 @@ import {
   EditorPageFolders,
   type EditorPageSource
 } from "../../editors/node/EditorPageFolders.ts";
-import type {
-  GamePlayer,
-  PlayerPageSource
-} from "../../game/GamePlayer.ts";
 import { GameExport } from "../../game/node/GameExport.ts";
 import { PlayPage } from "../../game/node/PlayPage.ts";
 import { ProjectGame } from "../../game/node/ProjectGame.ts";

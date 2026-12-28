@@ -6,19 +6,17 @@ import {
 } from "@jolly-pixel/editor.host";
 import { openOfflineBackend } from "@jolly-pixel/editor.host/offline";
 import {
+  OfflinePlayHost,
   PLAYER_ARCHIVE_PATH,
   PLAY_PAGE_PATH,
+  registerPlayWorker,
+  supportsOfflinePlay,
   unzipPlayer
-} from "@jolly-pixel/server";
+} from "@jolly-pixel/game";
 import createHandlers from "virtual:jolly-pixel/handlers";
 
 // Import Internal Dependencies
 import { OfflineUser } from "../accounts/OfflineUser.ts";
-import { OfflinePlayHost } from "../play/offline/OfflinePlayHost.ts";
-import {
-  registerPlayWorker,
-  supportsOfflinePlay
-} from "../play/offline/registerPlayWorker.ts";
 import { OfflineGameSettings } from "../project/OfflineGameSettings.ts";
 import type { StudioConnection } from "./StudioConnection.ts";
 

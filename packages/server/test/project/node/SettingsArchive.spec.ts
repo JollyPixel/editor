@@ -5,16 +5,18 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
+// Import Third-party Dependencies
+import {
+  DEFAULT_LOOP,
+  DEFAULT_PHYSICS
+} from "@jolly-pixel/game";
+
 // Import Internal Dependencies
 import {
   archivedSettings,
   readArchivedSettings
 } from "#src/project/node/SettingsArchive.ts";
-import {
-  DEFAULT_LOOP,
-  DEFAULT_PHYSICS,
-  DEFAULT_PROJECT_SECTIONS
-} from "#src/project/ProjectSections.ts";
+import { DEFAULT_PROJECT_SECTIONS } from "#src/project/ProjectSections.ts";
 import {
   CHANGED_SECTIONS,
   SettingsHarness,

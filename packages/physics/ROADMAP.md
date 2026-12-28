@@ -98,8 +98,6 @@ The contract and scene data have `groups`, but nothing edits them.
 - [ ] Play BallGame on Box3D in the studio and in an exported game, in a
       real browser. Only Node.js tests and the production build have run so
       far.
-- [ ] Export from the dev player (`studio/vite/player/DevPlayer.ts`) still
-      ships every backend; only the built player prunes.
 - [ ] A bench comparing both backends on a stacking scene and a voxel map:
       step time, contact drain, queries.
 - [ ] Track box3d.js releases: the binding lags upstream Box3D, and both are

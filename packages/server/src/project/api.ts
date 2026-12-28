@@ -1,12 +1,15 @@
 // Import Third-party Dependencies
 import * as z from "zod";
+import {
+  physicsPackageSchema,
+  runtimeOptionsSchema
+} from "@jolly-pixel/game";
 
 // Import Internal Dependencies
 import type { ApiRoute } from "../http/api.ts";
 import {
   kindOptionSectionSchema,
-  kindOptionsSchema,
-  runtimeOptionsSchema
+  kindOptionsSchema
 } from "./KindOptions.ts";
 import {
   accessSectionSchema,
@@ -59,11 +62,6 @@ export const availablePackageSchema = z.object({
   kinds: z.array(z.string())
 });
 
-export const physicsPackageSchema = z.object({
-  name: z.string(),
-  label: z.string()
-});
-
 export const packageAdditionSchema = z.object({
   revision: z.string(),
   name: z.string().min(1)
@@ -106,7 +104,6 @@ export const settingsUpdateSchema = z.object({
 export type ProjectReply = z.infer<typeof projectReplySchema>;
 export type KindPackageSettings = z.infer<typeof kindPackageSchema>;
 export type AvailablePackage = z.infer<typeof availablePackageSchema>;
-export type PhysicsPackage = z.infer<typeof physicsPackageSchema>;
 export type PackageAddition = z.infer<typeof packageAdditionSchema>;
 export type AccessChange = z.infer<typeof accessChangeSchema>;
 export type ProjectSectionsReply = z.infer<typeof projectSectionsReplySchema>;

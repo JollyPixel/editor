@@ -9,23 +9,24 @@ import {
   CaptureRecorder,
   type CaptureJSON
 } from "@jolly-pixel/profiler";
-import { PLAY_PAGE_DIR, SCENE_KIND } from "@jolly-pixel/server";
-import { withTimeout } from "@jolly-pixel/utils";
-
-// Import Internal Dependencies
-import type { PlayLog } from "./PlayLog.ts";
-import { PlayStats } from "./PlayStats.ts";
 import {
   PLAY_LOGS,
+  PLAY_PAGE_DIR,
   PLAY_PROFILE_PARAM,
   PLAY_RECORDING,
   PLAY_START,
   PLAY_STATS,
   PLAY_STATS_PARAM,
   PLAY_WINDOW,
+  SCENE_KIND,
   parsePlayMessage,
   type PlayControl
-} from "./protocol.ts";
+} from "@jolly-pixel/game";
+import { withTimeout } from "@jolly-pixel/utils";
+
+// Import Internal Dependencies
+import type { PlayLog } from "./PlayLog.ts";
+import { PlayStats } from "./PlayStats.ts";
 import {
   GAME_CHANGE,
   type StudioProjectSettings

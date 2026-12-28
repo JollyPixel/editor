@@ -7,6 +7,7 @@ import voxelRenderer from "./packages/voxel-renderer/oxlint.overrides.ts";
 import assetServer from "./packages/asset-server/oxlint.overrides.ts";
 import ui, { UI_ELEMENTS } from "./packages/ui/oxlint.overrides.ts";
 import physics from "./packages/physics/oxlint.overrides.ts";
+import game from "./packages/game/oxlint.overrides.ts";
 import server from "./packages/server/oxlint.overrides.ts";
 import studio from "./packages/studio/oxlint.overrides.ts";
 import desktop from "./packages/desktop/oxlint.overrides.ts";
@@ -115,6 +116,7 @@ export default defineConfig(typescriptConfig({
     ...assetServer,
     ...ui,
     ...physics,
+    ...game,
     ...server,
     ...studio,
     ...desktop,

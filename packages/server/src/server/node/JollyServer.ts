@@ -5,10 +5,10 @@ import path from "node:path";
 
 // Import Third-party Dependencies
 import type { Accounts } from "@jolly-pixel/accounts/node";
+import { BuiltPlayer } from "@jolly-pixel/game/node";
 
 // Import Internal Dependencies
 import { EditorPageFolders } from "../../editors/node/EditorPageFolders.ts";
-import { BuiltPlayer } from "../../game/node/BuiltPlayer.ts";
 import type { Project } from "../../project/node/Project.ts";
 import { ShellPackages } from "../../project/node/ShellPackages.ts";
 import type { ProjectHost } from "../../projects/node/HostedProjects.ts";

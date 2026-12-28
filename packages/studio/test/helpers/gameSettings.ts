@@ -1,9 +1,9 @@
 // Import Third-party Dependencies
+import type { GameSettings } from "@jolly-pixel/game";
 import {
   DEFAULT_LAYERS,
   DEFAULT_PROJECT_SECTIONS,
   type ProjectSectionsReply,
-  type GameSettings,
   type LayersSection
 } from "@jolly-pixel/server";
 

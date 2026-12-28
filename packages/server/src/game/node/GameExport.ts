@@ -3,26 +3,22 @@ import { Readable } from "node:stream";
 
 // Import Third-party Dependencies
 import type { Member } from "@jolly-pixel/accounts";
-
-// Import Internal Dependencies
-import { GameArchive } from "../GameArchive.ts";
-import type {
-  GamePlayer,
-  PlayerBundle
-} from "../GamePlayer.ts";
-import type { GameBackend } from "../PlayableGame.ts";
-import type { GameSettings } from "../GameManifest.ts";
-import type { Project } from "../../project/node/Project.ts";
-import { PhysicsPackageError } from "../../project/errors/PhysicsPackageError.ts";
-import {
-  isBuiltInPhysics,
-  type PhysicsEngine
-} from "../../project/ProjectSections.ts";
 import {
   GAME_ROUTES,
-  type GameExportAssets
-} from "../api.ts";
-import { GameExportError } from "../errors/GameExportError.ts";
+  GameArchive,
+  GameExportError,
+  PhysicsPackageError,
+  isBuiltInPhysics,
+  type GameBackend,
+  type GameExportAssets,
+  type GamePlayer,
+  type PhysicsEngine,
+  type PlayerBundle,
+  type ProjectGameSettings
+} from "@jolly-pixel/game";
+
+// Import Internal Dependencies
+import type { Project } from "../../project/node/Project.ts";
 
 // CONSTANTS
 const kFileNameSuffix = "-game.zip";
@@ -33,9 +29,9 @@ export interface GameExportOptions {
   player: GamePlayer;
 }
 
-type ExportedProject = GameSettings & Pick<
+type ExportedProject = ProjectGameSettings & Pick<
   Project,
-  "access" | "game" | "name" | "physicsPackages"
+  "access" | "name" | "physicsPackages"
 >;
 
 export class GameExport {
@@ -61,7 +57,6 @@ export class GameExport {
     this.#project.access.projectRights(account.role).require("export");
     const archive = new GameArchive({
       backend: this.#backend,
-      start: this.#project.game.start,
       settings: this.#project
     });
 
@@ -74,19 +69,13 @@ export class GameExport {
   async #bundledPlayer(): Promise<PlayerBundle> {
     const { engine } = this.#project.physics;
     if (isBuiltInPhysics(engine)) {
-      return this.#player.bundle([engine]);
+      return this.#player.bundle();
     }
 
     const module = await this.#physicsModule(engine);
-    const { page, files } = await this.#player.bundle([engine]);
+    const player = await this.#player.bundle();
 
-    return {
-      page,
-      files: new Map([
-        ...files,
-        [GAME_ROUTES.physics.path, module]
-      ])
-    };
+    return player.withFile(GAME_ROUTES.physics.path, module);
   }
 
   async #physicsModule(

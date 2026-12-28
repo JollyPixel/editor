@@ -3,19 +3,17 @@ import type { Preferences } from "@jolly-pixel/preferences";
 import {
   GAME_ROUTES,
   GAME_URL_PATH,
-  ProjectRights,
+  OFFLINE_PARAM,
+  OfflinePlayClient,
+  PLAY_ROOT,
+  supportsOfflinePlay,
   type GameExportAssets
-} from "@jolly-pixel/server";
+} from "@jolly-pixel/game";
+import { ProjectRights } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import { ApiEndpoint } from "../api/ApiEndpoint.ts";
 import { FileDownload } from "../browser/FileDownload.ts";
-import { OfflinePlayClient } from "../play/offline/OfflinePlayClient.ts";
-import {
-  OFFLINE_PARAM,
-  PLAY_ROOT
-} from "../play/offline/protocol.ts";
-import { supportsOfflinePlay } from "../play/offline/registerPlayWorker.ts";
 import type { PlayTarget } from "../play/StudioPlay.ts";
 import type { OfflineGameSettings } from "../project/OfflineGameSettings.ts";
 import type { SharedSections } from "../project/StudioProjectSettings.ts";

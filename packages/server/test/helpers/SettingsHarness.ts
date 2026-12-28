@@ -12,6 +12,10 @@ import {
   VOXEL_MAP_KIND,
   VoxelMapState
 } from "@jolly-pixel/asset.voxel-map";
+import {
+  DEFAULT_LOOP,
+  DEFAULT_PHYSICS
+} from "@jolly-pixel/game";
 
 // Import Internal Dependencies
 import type { SettingsEntry } from "#src/audit/node/AuditEntry.ts";
@@ -23,11 +27,7 @@ import type {
 import type { KindOptions } from "#src/project/KindOptions.ts";
 import type { Project } from "#src/project/node/Project.ts";
 import { ProjectSettings } from "#src/project/node/ProjectSettings.ts";
-import {
-  DEFAULT_LOOP,
-  DEFAULT_PHYSICS,
-  type ProjectSections
-} from "#src/project/ProjectSections.ts";
+import type { ProjectSections } from "#src/project/ProjectSections.ts";
 import { openTestProject } from "./testProject.ts";
 
 // CONSTANTS

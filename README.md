@@ -80,7 +80,7 @@ Each `asset.<name>` workspace owns the asset kinds that its editor reads and wri
 
 ### 🏗️ Build
 
-Planned. It will turn a project's assets into the catalog manifest the runtime loads.
+- [game](./packages/game) - Builds a project's game, plays it and exports it
 
 ### 🎮 Runtime
 

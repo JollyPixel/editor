@@ -6,8 +6,6 @@ export const kindOptionsSchema = z.record(
   z.record(z.string(), z.unknown())
 );
 
-export const runtimeOptionsSchema = z.record(z.string(), z.unknown());
-
 export const kindOptionVector2Schema = z.object({
   x: z.number(),
   y: z.number()
@@ -60,7 +58,6 @@ export const kindOptionSectionSchema = z.object({
 });
 
 export type KindOptions = z.infer<typeof kindOptionsSchema>;
-export type RuntimeOptions = z.infer<typeof runtimeOptionsSchema>;
 export type KindOptionField = z.infer<typeof kindOptionFieldSchema>;
 export type KindOptionVector2 = z.infer<typeof kindOptionVector2Schema>;
 export type KindOptionValue<

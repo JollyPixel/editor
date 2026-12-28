@@ -29,10 +29,10 @@
       "path": "../preferences"
     },
     {
-      "path": "../scripting"
+      "path": "../voxel-renderer"
     },
     {
-      "path": "../voxel-renderer"
+      "path": "../game"
     }
   ]
 }

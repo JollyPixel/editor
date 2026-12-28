@@ -21,7 +21,7 @@ import {
   BUILT_IN_PHYSICS_ENGINES,
   PlayerPage,
   physicsImport
-} from "@jolly-pixel/server";
+} from "@jolly-pixel/game";
 import { ServerSettings } from "@jolly-pixel/server/node";
 import { SCRIPT_IMPORTS } from "@jolly-pixel/scripting";
 
@@ -35,7 +35,7 @@ import {
 const kStudioRoot = WORKSPACE_STUDIO.root;
 const kThreeCore = /[\\/]three[\\/]build[\\/]three\.core\.js$/;
 const kUiModule = /[\\/]packages[\\/]ui[\\/]dist[\\/]/;
-const kPlayerModule = /[\\/]src[\\/]play[\\/]modules[\\/]/;
+const kPlayerModule = /[\\/]src[\\/]player[\\/]modules[\\/]/;
 const kPageTag = /<(jolly-[a-z0-9-]+)/g;
 const kDefinedTag = /(?:customElement|customElements\.define)\("(jolly-[a-z0-9-]+)"/g;
 const kHiddenAtStart = [

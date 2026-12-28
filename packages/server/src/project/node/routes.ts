@@ -1,5 +1,6 @@
 // Import Third-party Dependencies
 import type { FastifyInstance } from "fastify";
+import { UnknownAssetError } from "@jolly-pixel/asset-server";
 
 // Import Internal Dependencies
 import { signedInAccount } from "../../http/node/authentication.ts";
@@ -18,7 +19,6 @@ import { ProjectRightRefusedError } from "../errors/ProjectRightRefusedError.ts"
 import { InvalidSettingsError } from "./errors/InvalidSettingsError.ts";
 import { RoleInUseError } from "./errors/RoleInUseError.ts";
 import { StaleSettingsError } from "./errors/StaleSettingsError.ts";
-import { UnknownAssetError } from "../errors/UnknownAssetError.ts";
 import type { ProjectArchive } from "./ProjectArchive.ts";
 import type { ProjectSettings } from "./ProjectSettings.ts";
 

@@ -95,12 +95,11 @@ flowchart TB
     Game["play window<br/>?offline=studio"] -->|"fetch"| Worker["play worker<br/>play/sw.js"]
     Worker -->|"jolly-play:studio channel"| Owner["tab owning the<br/>offline back-end"]
     Export["Export, any tab"] -->|"jolly-play:studio channel"| Owner
-    Owner --> Domain["PlayableGame, GameArchive<br/>from @jolly-pixel/server"]
+    Owner --> Domain["PlayableGame, GameArchive<br/>from @jolly-pixel/game"]
 ```
 
-- The owner answers the routes the server answers online, so the player has one code path. It reads them with `parseGameRequest` and maps their errors with `GAME_FAILURES`, both from `@jolly-pixel/server`. `OfflinePlayHost` runs from the `serve` hook of the offline back-end, only in the tab that holds its lock.
-- The worker is built on its own as one classic script: in the main build, the `ui` chunk group takes zod, and a worker sharing that graph would load lit.
-- Code: `src/play/offline/`, `vite/player/offlinePlay.ts`.
+- The owner answers the routes the server answers online, so the player has one code path. It reads them with `parseGameRequest` and maps their errors with `GAME_FAILURES`, all from `@jolly-pixel/game`. `OfflinePlayHost` runs from the `serve` hook of the offline back-end, only in the tab that holds its lock.
+- Code: `src/connection/offline.ts`. The host, the worker and its Vite plugin come from `@jolly-pixel/game`.
 
 ## Play reports
 
@@ -115,7 +114,7 @@ flowchart LR
 - The engine logger writes to the console methods `captureConsole` hands back, so a logger entry is reported once.
 - A flood past 500 reports per batch is cut and reported as one warning.
 - "Play with profiler" adds `?profile` to the play URL. The play window then posts each stats flush with its frames, and the metric definitions when they change. `PlayStats` mirrors them as a `StatsFeed`, so the Debug tab's board and `CaptureRecorder` read it like a local runtime. While the studio records, it tells the play window, whose own recorder then records too; each flush carries the spans it kept (render passes, long frames, measures). Frame and span starts move onto the studio's clock through each window's `timeOrigin`. Exported games leave the stream's chunk out.
-- Code: `src/play/report/`, `src/play/PlayLog.ts`, `src/shell/debug/`.
+- Code: `src/play/`, `src/shell/debug/`. The play window's side is the player in `@jolly-pixel/game`.
 
 ## Golem requests
 

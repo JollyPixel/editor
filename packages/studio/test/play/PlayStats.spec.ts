@@ -6,11 +6,11 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import type { PlayStatsMessage } from "@jolly-pixel/game";
 import { CaptureRecorder } from "@jolly-pixel/profiler";
 
 // Import Internal Dependencies
 import { PlayStats } from "../../src/play/PlayStats.ts";
-import type { PlayStatsMessage } from "../../src/play/protocol.ts";
 
 // CONSTANTS
 const kFps = {

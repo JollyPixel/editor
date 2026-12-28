@@ -12,6 +12,10 @@ import {
   state
 } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
+import type {
+  PlayFrame,
+  PlayLogLevel
+} from "@jolly-pixel/game";
 import {
   SearchQuery,
   SubscriptionController,
@@ -33,10 +37,6 @@ import {
   type PlayLogRow,
   type PlayRunRow
 } from "../../play/PlayLog.ts";
-import type {
-  PlayFrame,
-  PlayLogLevel
-} from "../../play/protocol.ts";
 
 // CONSTANTS
 const kTime = new Intl.DateTimeFormat(undefined, {

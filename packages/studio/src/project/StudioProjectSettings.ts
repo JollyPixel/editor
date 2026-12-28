@@ -1,11 +1,13 @@
 // Import Third-party Dependencies
+import type {
+  GameSection,
+  RuntimeOptions
+} from "@jolly-pixel/game";
 import {
   type ApiFailureCode,
-  type GameSection,
   type LayersSection,
   type ProjectSectionsReply,
   type ProjectSettingsReply,
-  type RuntimeOptions,
   KindFilter,
   type ProjectRights
 } from "@jolly-pixel/server";

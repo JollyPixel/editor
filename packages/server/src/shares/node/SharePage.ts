@@ -2,12 +2,14 @@
 import type { IncomingMessage } from "node:http";
 
 // Import Third-party Dependencies
-import { launchElement } from "@jolly-pixel/asset-server";
+import {
+  insertInHead,
+  launchElement
+} from "@jolly-pixel/asset-server";
 import { DEFAULT_WEBSOCKET_PATH } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
 import { EDITOR_PAGES_PATH } from "../../editors/EditorDescriptor.ts";
-import { insertInHead } from "../../http/insertInHead.ts";
 import type { Middleware } from "../../http/node/Middleware.ts";
 import { VIEW_PAGES_PREFIX } from "../api.ts";
 import type { EditorPageSource } from "../../editors/node/EditorPageFolders.ts";

@@ -5,15 +5,17 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
+// Import Third-party Dependencies
+import type {
+  PlayLogEntry,
+  PlayLogLevel
+} from "@jolly-pixel/game";
+
 // Import Internal Dependencies
 import {
   PLAY_LOG_CHANGE,
   PlayLog
 } from "../../src/play/PlayLog.ts";
-import type {
-  PlayLogEntry,
-  PlayLogLevel
-} from "../../src/play/protocol.ts";
 import { describeRow } from "../helpers/studioPlay.ts";
 
 function entry(

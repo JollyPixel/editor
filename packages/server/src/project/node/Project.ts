@@ -12,10 +12,16 @@ import {
   type ProjectFileData,
   type ProjectFileOpenOptions
 } from "@jolly-pixel/asset-server/node";
+import type {
+  GameSection,
+  LoopSection,
+  PhysicsSection,
+  RuntimeOptions
+} from "@jolly-pixel/game";
+import { PhysicsPackages } from "@jolly-pixel/game/node";
 
 // Import Internal Dependencies
 import { EditorPackages } from "../../editors/node/EditorPackages.ts";
-import { PhysicsPackages } from "./PhysicsPackages.ts";
 import { PrivateFiles } from "./PrivateFiles.ts";
 import {
   DEFAULT_ACCESS,
@@ -25,17 +31,11 @@ import {
   DEFAULT_PROJECT_SECTIONS,
   projectSectionsSchema,
   type AuditSection,
-  type GameSection,
-  type LoopSection,
-  type PhysicsSection,
   type ProjectSections,
   type SnapshotSection
 } from "../ProjectSections.ts";
 import { KindFilter } from "../KindFilter.ts";
-import type {
-  KindOptions,
-  RuntimeOptions
-} from "../KindOptions.ts";
+import type { KindOptions } from "../KindOptions.ts";
 import { kindRuntimeOptions } from "./kindOptionSections.ts";
 
 // CONSTANTS

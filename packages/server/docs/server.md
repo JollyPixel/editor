@@ -59,9 +59,9 @@ Mount `middleware`, which calls `next()` for a request it does not answer, and
 
 ```ts
 import http from "node:http";
+import { BuiltPlayer } from "@jolly-pixel/game/node";
 import { NO_SHELL_PREFERENCES } from "@jolly-pixel/server";
 import {
-  BuiltPlayer,
   Project,
   ProjectHosting,
   ServerBackend
