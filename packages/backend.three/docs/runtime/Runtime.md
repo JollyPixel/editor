@@ -1,10 +1,7 @@
 # Runtime
 
-`Runtime` creates the renderer, world, and game loop for one canvas, then
-drives them. It extends `RuntimeCore` of `@jolly-pixel/runtime`, which owns
-the loop, session, overlay, loading screen, metrics, `load()`, `start()`,
-`stop()` and rendering on demand. This page lists what the three.js runtime
-adds.
+`Runtime` boots a game on a canvas: it creates the renderer and the world,
+shows a loading screen, then runs the game loop.
 
 ```ts
 import { Runtime } from "@jolly-pixel/backend.three";
@@ -20,107 +17,133 @@ await runtime.load({
 });
 ```
 
-## Runtime.create(target, options?)
+## Runtime.create(target, options?): Promise\<Runtime\>
 
-`target` is an `HTMLCanvasElement` or a CSS selector. The promise rejects when
-the selector matches nothing or a non-canvas element, when the
-[asset catalog](./runtime-assets.md) cannot be resolved, or when the renderer
-fails to initialize. The catalog resolves first, so a failed request rejects
-before any renderer exists.
-
-`options` takes every `RuntimeCoreOptions` field, plus:
+`target` is a canvas or a CSS selector. The promise rejects when no canvas
+matches, the catalog cannot be loaded, or the renderer cannot start.
 
 ```ts
-interface RuntimeOptions<TContext> {
-  /** Typed application context of the world. */
-  context?: TContext;
-  /** Catalog and extra loaders. @default empty catalog */
-  assets?: RuntimeAssetOptions;
-  /** Global audio service of the world. @default a new GlobalAudio */
-  audio?: GlobalAudio;
-  /**
-   * Forwarded to `ThreeRenderer.create()`. An explicit `output.pixelRatio`
-   * or `output.maxPixelRatio` survives `load()`.
-   */
+interface RuntimeOptions {
+  assets?: RuntimeAssetOptions; // empty catalog
   renderer?: ThreeRendererOptions;
-  /** Startup steps, a lost GPU device, and `world.logger`. @default a logger that writes warnings and errors */
-  logger?: Systems.Logger;
-  /** `true` or an object mounts the corner HUD. @default false */
-  includePerformanceStats?: false | PerformanceStatsOption;
-  /**
-   * `true` or an object draws a 128 px axis gizmo for the camera with the
-   * lowest `depth`. Display only.
-   * @default false
-   */
-  viewHelper?: boolean | {
-    position?: "top-left" | "top-right" | "bottom-left" | "bottom-right"; // "bottom-right"
-    inset?: number; // 0, pixels from the canvas edges
-  };
+  frameRate?: FrameRate; // FrameRate.adaptive()
+  loop?: { fixedFps?: number; };
+  focusCanvas?: boolean | "viewport"; // true, refocuses the canvas after a click
+  includePerformanceStats?: boolean | PerformanceStatsOption; // false
+  viewHelper?: boolean; // false, draws an axis gizmo in a corner
+  context?: TContext; // your own data, read from world.context
+  logger?: Systems.Logger; // writes warnings and errors
 }
 ```
 
-See [`ThreeRenderer`](../systems/renderer.md) for the renderer options and
-[asset options](./runtime-assets.md) for `assets`.
+See [Assets](../assets.md) and [ThreeRenderer](../rendering/renderer.md) for
+the `assets` and `renderer` options. The other options come from
+`RuntimeCore` of `@jolly-pixel/runtime`.
 
 ## Properties
 
 ```ts
-interface Runtime<TContext> {
-  readonly world: Systems.World<THREE.WebGPURenderer, TContext>;
-  /** Same object as `world.renderer`, with its concrete type. */
+interface Runtime {
+  readonly world: Systems.World;
   readonly renderer: ThreeRenderer;
-  /** Shared by every asset loader. */
-  readonly manager: THREE.LoadingManager;
-  /**
-   * The axis gizmo's resolved `position` and `inset`, or `null` without the
-   * `viewHelper` option. Setting its `hidden` requests a frame and lasts
-   * across `stop()` and `start()`.
-   */
-  readonly viewHelper: ViewHelperSettings | null;
-  /** CPU and GPU time of each render and compute pass. */
-  readonly passes: RenderPasses;
+  readonly loop: GameLoop;
+  readonly canvas: HTMLCanvasElement;
+  readonly overlay: OverlayLayer; // HTML layer above the canvas
+  readonly stats: StatsRecorder;
+  readonly running: boolean;
 }
 ```
 
-`runtime.metrics.renderer` holds the [renderer counters](./RendererMetrics.md),
-and `runtime.passes` the [render pass timings](./RenderPasses.md).
+## Methods
 
-## Loading and startup
+### load(options?): Promise\<void\>
 
-`load()` and `compiledFrame()` come from `RuntimeCore`; the latter waits for
-the renderer's [pipeline compiles](../systems/renderer.md#pipeline-compiles).
-`load()` takes a `Systems.Scene` as its `scene`; the
-runtime awaits its `SceneLoad.done` and shows its progress on the loading
-screen. A ready scene becomes active on the next frame. With the loading
-screen, `load()` then awaits `compiledFrame()` behind it (3 s at most), so the
-scene has awoken and drawn by the time `load()` resolves. With
-`skipLoadingScreen`, `load()` resolves before the scene's `awake()` runs. The
-screen is covered by the [loading screen guide](../guides/loading-screen.md).
+Loads the assets and the scene behind the loading screen, then starts the
+game. A failure rejects, and shows on the screen.
 
-`start()` also mounts the view helper, then connects and starts the world;
-`stop()` reverses it.
+```ts
+interface RuntimeLoadOptions {
+  scene?: Systems.Scene;
+  assets?: Iterable<AssetReference<unknown>>; // loaded before the scene
+  skipLoadingScreen?: boolean; // false
+  loadingDelay?: number; // 850, minimum ms on screen
+  loadingContainer?: HTMLElement; // document.body
+}
+```
 
-## Rendering on demand
+The screen stays up while shaders compile, for 3 seconds at most. The scene's
+`awake()`, `start()` and first updates run behind it.
 
-On top of the `RuntimeCore` wake-ups, the renderer's `compiled` event requests
-a frame, so objects skipped while their pipelines compiled get drawn. A
-`world.keepAlive()` predicate that returns `true` keeps the loop awake, and
-any other change to what is drawn must call `world.invalidate()`.
+### start(): void
 
-## Startup tracing
+Starts the world and the loop. `load()` calls it.
 
-`logger` records each step as a `Logger.step`: `<step> started`, then
-`<step> done` with `ms` or `<step> failed` with `error`, on the logger's own
-namespace. `create()` adds the `catalog` and `renderer` steps, and `stats`
-with `includePerformanceStats`, before the `RuntimeCore` steps of `load()`.
+### stop(): void
 
-When the renderer emits [`deviceLost`](../systems/renderer.md#events), the
-logger writes an error with `api`, `message` and `reason`. The canvas stays
-blank until the page reloads. On
-[`cameraCovered`](../systems/renderer.md#events), it writes a warning with
-`camera` and `coveredBy`, the `label` of each camera.
+Stops them. `start()` resumes.
 
-The world logs through the same logger, so one `listener` or one set of
-`namespaces` covers the startup steps, the world, its scenes and their
-components. The backend adds `three.scene-environment` (an unavailable room
-environment) and `three.sprite-renderer` (a missing sprite animation).
+### dispose(): void
+
+Stops the game and frees its resources. Do not reuse the runtime.
+
+## Changing scene
+
+```ts
+const load = runtime.world.sceneManager.loadScene(new BattleScene());
+
+await load.done;
+```
+
+The new scene replaces the current one once its assets are loaded.
+
+## Theming the loading screen
+
+Set CSS variables on the loading container or one of its ancestors:
+
+```css
+body {
+  --jolly-loading-color: #f5f7ff;
+  --jolly-loading-background: #121621;
+  --jolly-loading-asset-color: #bac4dc;
+  --jolly-loading-progress-start: #4e8cff;
+  --jolly-loading-progress-middle: #60c7ff;
+  --jolly-loading-progress-end: #87f0d0;
+}
+```
+
+## Frame rate and time
+
+```ts
+import { FrameRate, Runtime } from "@jolly-pixel/backend.three";
+
+const runtime = await Runtime.create("canvas", {
+  frameRate: FrameRate.capped(60),
+  loop: { fixedFps: 60 }
+});
+
+runtime.loop.timeScale = 0.5;
+```
+
+- `FrameRate.adaptive()` renders at the display rate, and at half of it while
+  the machine cannot keep up.
+- `FrameRate.display()` always renders at the display rate.
+- `FrameRate.capped(maxFps)` renders at most `maxFps` frames per second.
+- `fixedFps` is the rate of `fixedUpdate()`, whatever the render rate.
+- `timeScale` slows the game down; `0` pauses it. Read
+  `world.time.unscaledDelta` in what must keep moving, such as a pause menu.
+
+## Performance HUD
+
+`includePerformanceStats: true` shows the frame rate and draw calls in a
+corner. Add the profiler to graph every metric:
+
+```ts
+import { Runtime } from "@jolly-pixel/backend.three";
+
+const runtime = await Runtime.create("canvas", {
+  includePerformanceStats: {
+    position: "top-right",
+    profiler: { toggleKey: "F3", hidden: true }
+  }
+});
+```

@@ -1,121 +1,87 @@
 # Audio components
 
-Scene components that play [sounds](../audio/audio.md) through
-`world.audio`. In a scene file their types are `AudioSource`, `AudioListener`
-and `AudioZone`, each with an optional `sound` asset slot except the listener.
+Components that play [sounds](../audio/audio.md) from the actors of a scene.
 
 ## AudioSourceComponent
 
-Plays one sound, by default from the actor position. A new `play()` stops the
+Plays one sound from the position of its actor. A new `play()` stops the
 previous one.
 
 ```ts
-const speaker = actor.addComponentAndGet(AudioSourceComponent, {
-  sound: jukebox,
+import { AudioSourceComponent } from "@jolly-pixel/backend.three";
+
+const jukebox = actor.addComponentAndGet(AudioSourceComponent, {
+  sound: music,
   playOnStart: true
 });
-speaker.play({ fadeIn: 2 });
+
+jukebox.stop({ fade: 2 });
 ```
 
 ```ts
 interface AudioSourceOptions {
-  sound?: Sound | null;
-  // play from the actor position, default true
-  spatial?: boolean;
-  // play when the component starts, default false
-  playOnStart?: boolean;
-  // multiplies the sound volume, in [0, 1], default 1
-  volume?: number;
-  // hex color editors draw the source with, default "#38bdf8"
-  color?: string;
+  sound?: Sound | null; // null
+  spatial?: boolean; // true, false plays it everywhere
+  playOnStart?: boolean; // false
+  volume?: number; // 1, multiplies the sound's volume
 }
 
-class AudioSourceComponent {
+interface AudioSourceComponent {
   sound: Sound | null;
-  readonly settings: Readonly<AudioSourceSettings>;
-  readonly instance: SoundInstance | null;
   readonly playing: boolean;
 
-  configure(options: Omit<AudioSourceOptions, "sound">): this;
+  configure(options: AudioSourceOptions): this; // all but sound
   play(options?: SoundPlayOptions): SoundInstance | null;
-  stop(options?: { fade?: number }): void;
+  stop(options?: { fade?: number }): void; // seconds
   pause(): void;
   resume(): void;
 }
 ```
 
-`AudioSourceDefinition` never plays on start in edit mode. Playback ignores
-`color`.
-
 ## AudioListenerComponent
 
-Moves the world listener onto the actor, so positional sounds are heard from
-there. It takes no options. Destroying the component detaches the listener.
-`CameraComponent` attaches the listener to its camera when
-`addAudioListener` is set.
+Hears positional sounds from its actor, such as the player in a third-person
+game. To hear from the camera, set its `addAudioListener` option instead.
 
 ## AudioZoneComponent
 
-A box or sphere around the actor, in its local units, that reacts to a
-target: the audio listener, or the actor named by `target`.
+A box or sphere around the actor that reacts to the listener, or to the actor
+named by `target`.
 
-- `"ambient"` loops the sound while the target is inside, and fades it out
-  over `falloff` world units outside the zone.
-- `"trigger"` plays the sound when the target enters, and stops it when the
-  target leaves if `stopOnExit` is set.
-
-Both modes emit `entered` and `exited` with the target actor, or `null` for
-the listener, so a zone without a sound works as a plain trigger for scripts.
+- `"ambient"` loops the sound inside the zone, and fades it out over `falloff`
+  units outside.
+- `"trigger"` plays the sound on entry.
 
 ```ts
-const zone = actor.getComponent(AudioZoneComponent);
-zone.entered.connect((target) => {
-  console.log(`${target?.name ?? "listener"} entered`);
+import { AudioZoneComponent } from "@jolly-pixel/backend.three";
+
+const cave = actor.addComponentAndGet(AudioZoneComponent, {
+  sound: dripping,
+  size: { x: 10, y: 4, z: 10 }
 });
+
+cave.entered.connect(() => console.log("In the cave"));
 ```
 
 ```ts
 interface AudioZoneOptions {
-  sound?: Sound | null;
-  // default "ambient"
-  mode?: "ambient" | "trigger";
-  // default "box"
-  shape?: "box" | "sphere";
-  // full box size, default { x: 4, y: 4, z: 4 }
-  size?: Vector3Like;
-  // sphere radius, default 2
-  radius?: number;
-  // ambient fade distance, default 2
-  falloff?: number;
-  // actor name or path, "" for the listener, default ""
-  target?: string;
-  // default true
-  stopOnExit?: boolean;
-  // multiplies the sound volume, in [0, 1], default 1
-  volume?: number;
-  // hex color of the edit-mode outline, default "#38bdf8"
-  color?: string;
+  sound?: Sound | null; // null, the signals still fire
+  mode?: "ambient" | "trigger"; // "ambient"
+  shape?: "box" | "sphere"; // "box"
+  size?: Vector3Like; // { x: 4, y: 4, z: 4 }, box
+  radius?: number; // 2, sphere
+  falloff?: number; // 2, ambient
+  target?: string; // "" for the listener, or an actor name or path
+  stopOnExit?: boolean; // true, trigger
+  volume?: number; // 1, multiplies the sound's volume
 }
 
-class AudioZoneComponent {
-  readonly entered: SignalEvent<[target: Actor | null]>;
+interface AudioZoneComponent {
+  readonly entered: SignalEvent<[target: Actor | null]>; // null for the listener
   readonly exited: SignalEvent<[target: Actor | null]>;
-  sound: Sound | null;
-  readonly settings: Readonly<AudioZoneSettings>;
-  readonly shape: AudioZoneShape;
   readonly inside: boolean;
-  readonly instance: SoundInstance | null;
+  sound: Sound | null;
 
-  configure(options: Partial<AudioZoneSettings>): this;
-}
-
-class AudioZoneShape {
-  constructor(settings: AudioZoneShapeSettings);
-  // world distance from the point to the zone, 0 inside
-  distanceTo(point: THREE.Vector3, matrixWorld: THREE.Matrix4): number;
-  outline(): THREE.BufferGeometry;
+  configure(options: AudioZoneOptions): this; // all but sound
 }
 ```
-
-In edit mode, `AudioZoneDefinition` creates an `AudioZoneOutline` that draws
-the zone in its `color` instead of a live zone.

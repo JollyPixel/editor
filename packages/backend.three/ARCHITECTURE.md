@@ -50,8 +50,12 @@ flowchart TB
   pipelines compile, capped at one second. `FrameOutput` compiles a new
   tone-mapping output before swapping it in.
 - The scene graph's `postProcessing` applies to cameras that have none.
+- `RenderBatches` draws the meshes of actors with the `batch` hint as
+  `THREE.BatchedMesh`, one per shared material.
+- `pnpm run bake:environment` regenerates `roomEnvironment.bin`, the
+  reflection map `BakedRoomEnvironment` loads.
 
-Code: `src/rendering/compositing/`.
+Code: `src/rendering/`.
 
 ## Components and assets
 
@@ -83,6 +87,8 @@ flowchart TB
 
 - `RuntimeCore` owns the loop, loading screen, overlay and metrics.
 - The backend adds the renderer counters, the view helper and the KTX2 loader.
+- `RenderPasses` times each pass only while something retains it, and its GPU
+  times need a renderer created with `gpuTime: true`.
 
 Code: `src/runtime/`.
 

@@ -1,21 +1,17 @@
 # LightComponent
 
-Adds a three.js light to an actor. The light sits at the actor's origin;
-directional and spot lights aim along the actor's forward axis (local `-Z`),
-so rotating the actor aims the light.
+Adds a light to an actor. Directional and spot lights shine along the actor's
+forward axis (`-Z`), so rotate the actor to aim them.
 
 ```ts
-import * as THREE from "three";
-import { Actor } from "@jolly-pixel/ecs";
 import { LightComponent } from "@jolly-pixel/backend.three";
 
-const sun = new Actor(world, { name: "Sun" });
-sun.transform.lookAt(new THREE.Vector3(0, -1, -1));
-sun.addComponent(LightComponent, {
-  kind: "directional",
-  intensity: 2,
-  castShadow: true
-});
+const sun = world.createActor("sun")
+  .addComponent(LightComponent, {
+    intensity: 2,
+    castShadow: true
+  });
+sun.transform.lookAt({ x: -1, y: -2, z: -1 });
 ```
 
 ## Options
@@ -23,26 +19,27 @@ sun.addComponent(LightComponent, {
 ```ts
 interface LightOptions {
   kind?: "ambient" | "hemisphere" | "directional" | "point" | "spot"; // "directional"
-  color?: THREE.ColorRepresentation; // "#ffffff", sky color of a hemisphere light
-  groundColor?: THREE.ColorRepresentation; // "#444444", hemisphere only
+  color?: THREE.ColorRepresentation; // "#ffffff"
+  groundColor?: THREE.ColorRepresentation; // "#444444", hemisphere
   intensity?: number; // 1
   distance?: number; // 0 (no limit), point and spot
   decay?: number; // 2, point and spot
-  angle?: number; // 60, spot cone angle in degrees
+  angle?: number; // 60 degrees, spot
   penumbra?: number; // 0, in [0, 1], spot
-  castShadow?: boolean; // false, ignored by ambient and hemisphere
-  shadowMapSize?: number; // 1024 texels per side
+  castShadow?: boolean; // false, not for ambient and hemisphere
+  shadowMapSize?: number; // 1024 texels
   shadowBias?: number; // 0
 }
 ```
 
-`LIGHT_DEFAULTS` holds these defaults. Shadows also need the renderer's
-shadow map enabled.
+Shadows also need the renderer's
+[`shadows` option](../rendering/renderer.md#options), and meshes that cast and
+receive them.
 
 ## Properties
 
 ```ts
-class LightComponent {
+interface LightComponent {
   readonly threeLight: THREE.Light;
   readonly kind: LightKind;
 }
@@ -52,12 +49,4 @@ class LightComponent {
 
 ### configure(options): this
 
-Merges `options` into the current settings and writes them to the live light.
-A new `kind` replaces `threeLight` with a light of that kind and disposes the
-previous one. A new `shadowMapSize` releases the shadow map so it is
-reallocated at the new size.
-
-## See also
-
-- [Scene files](definitions.md): the `Light`
-  definition
+Changes the options it is given. A new `kind` replaces `threeLight`.
