@@ -2,14 +2,14 @@
 import { TaskChain } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
+import type { StudioWindow } from "../../window/StudioWindow.ts";
 import {
   PLAY_LOGS,
   PLAY_START,
   type PlayFrame,
   type PlayLogEntry,
   type PlayLogLevel,
-  type PlayLogSource,
-  type PlayMessage
+  type PlayLogSource
 } from "../../window/protocol.ts";
 import {
   parseStack,
@@ -39,7 +39,7 @@ export interface FrameSources {
 }
 
 export interface PlayReporterOptions {
-  post: (message: PlayMessage) => void;
+  studio: StudioWindow;
   sources: FrameSources;
   /**
    * @default Date.now
@@ -57,7 +57,7 @@ interface PendingReport extends PlayReport {
 }
 
 export class PlayReporter {
-  #post: PlayReporterOptions["post"];
+  #studio: StudioWindow;
   #sources: FrameSources;
   #now: () => number;
   #delay: number;
@@ -69,7 +69,7 @@ export class PlayReporter {
   constructor(
     options: PlayReporterOptions
   ) {
-    this.#post = options.post;
+    this.#studio = options.studio;
     this.#sources = options.sources;
     this.#now = options.now ?? Date.now;
     this.#delay = options.delay ?? kFlushDelay;
@@ -78,11 +78,11 @@ export class PlayReporter {
   started(
     scene: string
   ): void {
-    this.#post({
+    this.#studio.postMessage({
       type: PLAY_START,
       scene,
       time: this.#now()
-    });
+    }, location.origin);
   }
 
   report(
@@ -130,10 +130,10 @@ export class PlayReporter {
           frames: []
         });
       }
-      this.#post({
+      this.#studio.postMessage({
         type: PLAY_LOGS,
         entries
-      });
+      }, location.origin);
     });
   }
 

@@ -7,11 +7,18 @@ export function routeParams(
   path: string
 ): Record<string, string> | null {
   const expected = pattern.split("/");
-  const actual = path.split("/");
   const params: Record<string, string> = {};
+  let actual: string[];
+  try {
+    actual = path.split("/").map((segment) => decodeURIComponent(segment));
+  }
+  catch {
+    return null;
+  }
+
   for (const [index, segment] of expected.entries()) {
     if (segment === kWildcard) {
-      params[kWildcard] = decodeURIComponent(actual.slice(index).join("/"));
+      params[kWildcard] = actual.slice(index).join("/");
 
       return params;
     }
@@ -21,7 +28,7 @@ export function routeParams(
       return null;
     }
     if (segment.startsWith(kParamPrefix)) {
-      params[segment.slice(kParamPrefix.length)] = decodeURIComponent(value);
+      params[segment.slice(kParamPrefix.length)] = value;
     }
     else if (segment !== value) {
       return null;

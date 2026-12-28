@@ -18,6 +18,7 @@ import {
 } from "../manifest/GameManifest.ts";
 import { GameModule } from "../manifest/GameModule.ts";
 import type { GameSettings } from "../settings/GameSettings.ts";
+import type { PhysicsModules } from "./PhysicsModules.ts";
 import { PlayerPage } from "./PlayerPage.ts";
 
 // CONSTANTS
@@ -39,6 +40,7 @@ export interface GameArtifact {
 export interface PlayableGameOptions {
   backend: GameBackend;
   settings: GameSettings;
+  physicsModules: PhysicsModules;
   /**
    * Whether the player may load the asset.
    */
@@ -48,6 +50,7 @@ export interface PlayableGameOptions {
 export class PlayableGame {
   #backend: GameBackend;
   #settings: GameSettings;
+  #physicsModules: PhysicsModules;
   #opens: (record: AssetRecord) => boolean;
 
   constructor(
@@ -55,6 +58,7 @@ export class PlayableGame {
   ) {
     this.#backend = options.backend;
     this.#settings = options.settings;
+    this.#physicsModules = options.physicsModules;
     this.#opens = options.opens;
   }
 
@@ -107,6 +111,14 @@ export class PlayableGame {
     }
 
     return this.artifact(record.id.value, revision);
+  }
+
+  async physicsModule(): Promise<GameArtifact> {
+    return {
+      type: "text/javascript",
+      bytes: await this.#physicsModules.module(this.#settings.physics.engine),
+      cacheControl: REVALIDATED_ARTIFACT
+    };
   }
 
   #records(): AssetRecord[] {

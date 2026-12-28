@@ -3,12 +3,11 @@ import { Systems } from "@jolly-pixel/ecs";
 import { errorMessage } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
-import type { PlayLogLevel } from "../window/protocol.ts";
-import type { PlayReport } from "./report/PlayReporter.ts";
-import { errorTrace } from "./report/PlayTrace.ts";
+import type { PlayLogLevel } from "../../window/protocol.ts";
+import type { PlayReport } from "./PlayReporter.ts";
+import { errorTrace } from "./PlayTrace.ts";
 
 // CONSTANTS
-const kDebugParam = "debug";
 const kAllNamespaces = "*";
 const kPlayLevels: Record<Exclude<Systems.Logger["level"], "void">, PlayLogLevel> = {
   trace: "debug",
@@ -20,7 +19,11 @@ const kPlayLevels: Record<Exclude<Systems.Logger["level"], "void">, PlayLogLevel
 };
 
 export interface PlayLoggerOptions {
-  search: string;
+  /**
+   * Namespaces to show at every level, separated by commas; empty for all,
+   * `null` for warnings only.
+   */
+  debug: string | null;
   /**
    * @default console
    */
@@ -31,12 +34,11 @@ export interface PlayLoggerOptions {
 export function playLogger(
   options: PlayLoggerOptions
 ): Systems.Logger {
-  const { search, adapter, logged } = options;
-  const patterns = new URLSearchParams(search).get(kDebugParam);
+  const { debug, adapter, logged } = options;
 
   return new Systems.Logger({
-    level: patterns === null ? "warn" : "trace",
-    namespaces: patterns === null ? [] : debugPatterns(patterns),
+    level: debug === null ? "warn" : "trace",
+    namespaces: debug === null ? [] : debugPatterns(debug),
     adapter,
     listener: ({ level, namespace, message, meta }) => {
       const cause = meta?.error;

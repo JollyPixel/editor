@@ -14,8 +14,6 @@ import {
   PLAY_TIMEOUT_MS,
   playChannelName
 } from "#src/offline/protocol.ts";
-import { PlayerPage } from "#src/play/PlayerPage.ts";
-import { MOON_SETTINGS } from "../helpers/gameSettings.ts";
 import { offlineGame } from "../helpers/offlineGame.ts";
 
 async function assertRefused(
@@ -30,73 +28,17 @@ async function assertRefused(
 }
 
 describe("offline Play", () => {
-  test("serves the play page with an import map of the project's scripts", async() => {
+  test("relays the status, headers and body the tab answers", async() => {
     await using game = await offlineGame();
-    const script = await game.create("scripts/Player.ts", "export {};");
+    await game.create("scripts/Player.ts", "export const speed = 1;");
 
-    const response = await game.request("play/?start=arena&offline=studio");
+    const response = await game.request("api/game/modules/scripts/Player.ts.js?revision=older");
 
     assert.equal(response.status, 200);
-    assert.equal(
-      PlayerPage.parse(await response.text()).imports["../api/game/modules/scripts/Player"],
-      `../api/game/modules/scripts/Player.ts.js?revision=${game.revision(script)}`
-    );
-  });
-
-  test("serves the played scene's manifest with the offline settings, and each build at its URL", async() => {
-    await using game = await offlineGame();
-    const scene = await game.create("levels/arena.scene.json");
-    const texture = await game.create("textures/grass.png", "png");
-    await game.create("scripts/my player.ts", "export const speed = 1;");
-
-    const manifest = await (await game.request(`api/game/?start=${scene}`)).json();
-
-    assert.equal(manifest.start, scene);
-    assert.partialDeepStrictEqual(manifest, {
-      physics: MOON_SETTINGS.physics,
-      loop: MOON_SETTINGS.loop
-    });
-    for (const [path, type, cacheControl, body] of [
-      [manifest.artifacts[texture], "image/png", "private, max-age=31536000, immutable", "png"],
-      [
-        "modules/scripts/my%20player.ts.js?revision=older",
-        "text/javascript",
-        "private, no-cache",
-        "export const speed = 1;"
-      ]
-    ]) {
-      const build = await game.request(`api/game/${path}`);
-
-      assert.equal(build.status, 200);
-      assert.equal(build.headers.get("content-type"), type);
-      assert.equal(build.headers.get("cache-control"), cacheControl);
-      assert.equal(await build.text(), body);
-    }
-  });
-
-  test("answers a refused build as build-failed, and a missing asset or route as not-found", async() => {
-    await using game = await offlineGame();
-    await game.create("scripts/Bad.ts", "import \"lodash\";");
-
-    for (const [path, status, code] of [
-      ["api/game/modules/scripts/Bad.ts.js", 422, "build-failed"],
-      ["api/game/?start=missing", 404, "not-found"],
-      ["assets/play.js", 404, "not-found"]
-    ] as const) {
-      await assertRefused(game.request(path), status, code);
-    }
-  });
-
-  test("exports the game only once a default scene is set", async() => {
-    await using game = await offlineGame();
-    const scene = await game.create("levels/arena.scene.json");
-
-    await assertRefused(game.request("api/game/export"), 409, "not-exportable");
-    game.game.start = scene;
-    const response = await game.request("api/game/export");
-
-    assert.equal(response.headers.get("content-type"), "application/zip");
-    assert.equal((await response.text()).slice(0, 2), "PK");
+    assert.equal(response.headers.get("content-type"), "text/javascript");
+    assert.equal(response.headers.get("cache-control"), "private, no-cache");
+    assert.equal(await response.text(), "export const speed = 1;");
+    await assertRefused(game.request("api/game/?start=missing"), 404, "not-found");
   });
 
   test("answers project-unavailable when no studio tab serves the project", async(context) => {

@@ -17,6 +17,11 @@ import { GameBuildError } from "#src/errors/GameBuildError.ts";
 import { GameExportError } from "#src/errors/GameExportError.ts";
 import { GameArchive } from "#src/export/GameArchive.ts";
 import { PlayerBundle } from "#src/export/PlayerBundle.ts";
+import { physicsImport } from "#src/manifest/PhysicsImports.ts";
+import {
+  BUILT_IN_PHYSICS_ONLY,
+  type PhysicsModules
+} from "#src/play/PhysicsModules.ts";
 import { PlayerPage } from "#src/play/PlayerPage.ts";
 import type { GameExportAssets } from "#src/routes/gameRoutes.ts";
 import { GameProject } from "../helpers/gameProject.ts";
@@ -39,6 +44,8 @@ const kPlayer = new PlayerBundle({
 
 interface ExportOptions {
   assets?: GameExportAssets;
+  engine?: string;
+  physicsModules?: PhysicsModules;
 }
 
 interface ExportedGame {
@@ -52,15 +59,21 @@ async function exportGame(
   start: string | null,
   options: ExportOptions = {}
 ): Promise<ExportedGame> {
+  const { physics } = MOON_SETTINGS;
   const archive = new GameArchive({
     backend: project.backend,
     settings: {
       ...MOON_SETTINGS,
+      physics: {
+        ...physics,
+        engine: options.engine ?? physics.engine
+      },
       game: { start }
-    }
+    },
+    physicsModules: options.physicsModules ?? BUILT_IN_PHYSICS_ONLY
   });
   const chunks: Uint8Array[] = [];
-  for await (const chunk of archive.zip(kPlayer, options.assets ?? "reachable")) {
+  for await (const chunk of await archive.zip(async() => kPlayer, options.assets ?? "reachable")) {
     chunks.push(chunk);
   }
   const files = Object.fromEntries(
@@ -181,6 +194,40 @@ describe("GameArchive", () => {
       (await exportGame(project, scene, { assets: "all" })).paths,
       ["levels/arena.scene.json", "textures/unused.png"]
     );
+  });
+
+  test("ships an installed physics engine, refuses a missing one before the player is built", async(t) => {
+    await using project = await GameProject.open();
+    const scene = await project.create("levels/arena.scene.json");
+    const engine = "@acme/physics.jolt";
+
+    const { files } = await exportGame(project, scene, {
+      engine,
+      physicsModules: {
+        module: async(name) => strToU8(name)
+      }
+    });
+    const refused = new GameArchive({
+      backend: project.backend,
+      settings: {
+        ...MOON_SETTINGS,
+        physics: { ...MOON_SETTINGS.physics, engine },
+        game: { start: scene }
+      },
+      physicsModules: BUILT_IN_PHYSICS_ONLY
+    });
+
+    assert.equal(files["physics/backend.js"], engine);
+    assert.deepEqual(PlayerPage.parse(files["index.html"]).imports, {
+      three: "./assets/three.js",
+      [physicsImport(engine)]: "./physics/backend.js"
+    });
+    const player = t.mock.fn(async() => kPlayer);
+    await assert.rejects(refused.zip(player, "reachable"), {
+      name: "GameExportError",
+      message: `the project has no physics engine "${engine}" installed`
+    });
+    assert.equal(player.mock.callCount(), 0);
   });
 
   test("refuses a start that is no scene", async() => {

@@ -14,6 +14,29 @@ export class GameModule {
       null;
   }
 
+  static fromUrl(
+    url: string,
+    game: URL
+  ): GameModule | null {
+    const { origin, pathname } = new URL(url);
+    const modules = new URL(`${GAME_MODULES_DIR}/`, game);
+    if (
+      origin !== modules.origin ||
+      !pathname.startsWith(modules.pathname)
+    ) {
+      return null;
+    }
+
+    try {
+      return GameModule.parse(
+        decodeURIComponent(pathname.slice(modules.pathname.length))
+      );
+    }
+    catch {
+      return null;
+    }
+  }
+
   readonly script: string;
 
   #file: string;

@@ -13,12 +13,16 @@ flowchart LR
 - `src/play/`, `src/routes/`: the game a peer may open, and the routes serving it.
 - `src/export/`: the player bundle and the zip.
 - `src/offline/`: the routes answered by a tab, through the play worker.
-- `src/window/`: the messages between the studio and the play window.
-- `src/player/`: the page itself. No other folder imports it.
+- `src/window/`: the play page's URL (`PlayLaunch`) and the messages between
+  the studio and the play window.
+- `src/player/`: the page itself. No other folder imports it. `PlayReports`
+  owns what it tells the studio.
 - `src/node/`: file access and the Vite plugins.
 
 This package owns no session or access right. `PlayableGame` takes an `opens`
-predicate, and the server checks who may export.
+predicate, and the server checks who may export. `PlayableGame` and
+`GameArchive` read an installed physics engine through `PhysicsModules`:
+`PhysicsPackages` in Node.js, `BUILT_IN_PHYSICS_ONLY` offline.
 
 ## Two player builds
 
@@ -37,6 +41,9 @@ each physics engine adds to the player, so `PlayerBundle.withPhysics` can leave
 out those the project's engine does not load.
 
 ## Offline Play
+
+`OfflineGame` answers a request; `OfflinePlayHost` and `OfflinePlayClient` relay
+it over the `BroadcastChannel`.
 
 The play worker is built as one classic script: in the studio's build, the `ui`
 chunk group takes zod, and a worker sharing that graph would load lit.

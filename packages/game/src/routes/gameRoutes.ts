@@ -3,6 +3,7 @@ import * as z from "zod";
 
 // CONSTANTS
 export const GAME_URL_PATH = "/api/game/";
+export const GAME_BUILDS_DIR = "builds";
 export const GAME_MODULES_DIR = "modules";
 export const GAME_ROUTES = {
   manifest: {
@@ -11,7 +12,7 @@ export const GAME_ROUTES = {
   },
   artifact: {
     method: "GET",
-    path: "builds/:assetId/:revision/:name"
+    path: `${GAME_BUILDS_DIR}/:assetId/:revision/:name`
   },
   module: {
     method: "GET",

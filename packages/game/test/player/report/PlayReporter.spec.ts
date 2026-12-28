@@ -34,7 +34,9 @@ const kReport: PlayReport = {
 function reporter() {
   const posted: PlayMessage[] = [];
   const reports = new PlayReporter({
-    post: (message) => posted.push(message),
+    studio: {
+      postMessage: (message) => posted.push(message)
+    },
     sources: {
       resolve: async(frame) => {
         if (frame.url !== kScriptUrl) {

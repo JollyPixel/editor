@@ -13,7 +13,11 @@ import {
 } from "@jolly-pixel/profiler";
 
 // Import Internal Dependencies
-import type { PlayStatsMessage } from "#src/window/protocol.ts";
+import type { StudioWindow } from "#src/window/StudioWindow.ts";
+import {
+  parsePlayMessage,
+  type PlayStatsMessage
+} from "#src/window/protocol.ts";
 import { PlayStatsStream } from "#src/player/report/PlayStatsStream.ts";
 import { postFromGame } from "../../helpers/gameWindow.ts";
 
@@ -38,15 +42,23 @@ function streamHarness(
   });
   const captures = new CaptureRecorder(stats, { clock });
   const posted: PlayStatsMessage[] = [];
+  const studio: StudioWindow = {
+    postMessage(data, targetOrigin) {
+      const message = parsePlayMessage(data);
+      assert.ok(message?.type === "jolly-play-stats");
+      assert.equal(targetOrigin, location.origin);
+      posted.push(message);
+    }
+  };
 
   return {
     captures,
     posted,
+    studio,
     stream: new PlayStatsStream({
       stats,
       captures,
-      studio: window,
-      post: (message) => posted.push(message)
+      studio
     }),
     flush: () => {
       stats.begin();
@@ -81,11 +93,11 @@ describe("PlayStatsStream", () => {
   });
 
   test("records while the studio does and posts the spans it keeps", () => {
-    const { captures, posted, stream, flush } = streamHarness();
+    const { captures, posted, studio, stream, flush } = streamHarness();
     const stranger = new MessageChannel().port1;
     function control(
       recording?: boolean,
-      source?: MessageEventSource,
+      source: unknown = studio,
       origin?: string
     ): void {
       postFromGame({ type: "jolly-play-recording", recording }, source, origin);
@@ -99,7 +111,7 @@ describe("PlayStatsStream", () => {
     captures.span({ name: "After", start: 300, duration: 1 });
     control();
     control(true, stranger);
-    control(true, window, "http://elsewhere");
+    control(true, studio, "http://elsewhere");
     stranger.close();
     assert.equal(captures.recording, false);
     flush();

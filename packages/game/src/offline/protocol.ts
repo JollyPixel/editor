@@ -5,7 +5,6 @@ import * as z from "zod/mini";
 export const PLAY_REQUEST = "jolly-play-request";
 export const PLAY_ACCEPTED = "jolly-play-accepted";
 export const PLAY_RESPONSE = "jolly-play-response";
-export const OFFLINE_PARAM = "offline";
 export const PLAY_ROOT = "http://play.invalid/";
 export const PLAY_TIMEOUT_MS = 5_000;
 export const PLAY_HEARTBEAT_MS = 1_000;

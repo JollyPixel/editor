@@ -1,6 +1,3 @@
-// Import Node.js Dependencies
-import assert from "node:assert/strict";
-
 // Import Internal Dependencies
 import { PlayerBundle } from "#src/export/PlayerBundle.ts";
 import { OfflinePlayClient } from "#src/offline/OfflinePlayClient.ts";
@@ -11,7 +8,7 @@ import { MOON_SETTINGS } from "./gameSettings.ts";
 
 let sessions = 0;
 
-async function builtPlayer(): Promise<PlayerBundle> {
+export async function builtPlayer(): Promise<PlayerBundle> {
   return new PlayerBundle({
     page: "<script type=\"module\" src=\"./assets/play.js\"></script>",
     files: [
@@ -41,14 +38,6 @@ export async function offlineGame(
     stop,
     request: (path: string) => client.request(path),
     create: (path: string, content?: string) => project.create(path, content),
-    revision(
-      assetId: string
-    ): string {
-      const revision = backend.catalog.record(assetId)?.revision;
-      assert.ok(revision);
-
-      return revision;
-    },
     async [Symbol.asyncDispose]() {
       client.close();
       stop();

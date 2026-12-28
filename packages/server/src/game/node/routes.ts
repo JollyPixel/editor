@@ -116,7 +116,9 @@ export async function gameRoutes(
     handler: async(request, reply) => sendArtifact(
       request,
       reply,
-      await options.game(request).physicsModule()
+      await options.game(request)
+        .playable(signedInAccount(request))
+        .physicsModule()
     )
   });
   downloadRoute<GameExportQuery>(app, {

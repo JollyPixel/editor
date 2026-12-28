@@ -3,6 +3,8 @@ import { importedPhysics } from "../manifest/PhysicsImports.ts";
 import { PlayerPage } from "../play/PlayerPage.ts";
 import type { PhysicsEngine } from "../settings/GameSettings.ts";
 
+export type PlayerFile = readonly [path: string, bytes: Uint8Array];
+
 export interface PlayerBundleOptions {
   /**
    * The player's `index.html`, which loads its files from `./`.
@@ -11,7 +13,7 @@ export interface PlayerBundleOptions {
   /**
    * Every file the page may load, by path from the page.
    */
-  files: Iterable<readonly [path: string, bytes: Uint8Array]>;
+  files: Iterable<PlayerFile>;
   /**
    * The files each physics engine loads and the rest of the player does
    * not, by engine. Engines may share some.
@@ -53,17 +55,6 @@ export class PlayerBundle {
       physics: Object.fromEntries(
         Object.entries(this.physics).filter(([name]) => name === engine)
       )
-    });
-  }
-
-  withFile(
-    path: string,
-    bytes: Uint8Array
-  ): PlayerBundle {
-    return new PlayerBundle({
-      page: this.page,
-      files: [...this.files, [path, bytes]],
-      physics: this.physics
     });
   }
 }

@@ -27,11 +27,13 @@ describe("parseGameRequest", () => {
           query: { revision: "r2" }
         }
       ],
+      ["physics/backend.js", { route: "physics" }],
       ["export", { route: "export", query: { assets: "reachable" } }],
       ["", null],
       ["builds//r1/grass.png", null],
       ["builds/grass/r1", null],
       ["builds/grass/r1/grass.png/more", null],
+      ["modules/%E0%A4%A.js", null],
       ["scores", null]
     ] as const) {
       const { pathname, searchParams } = new URL(url, "http://game.invalid/");

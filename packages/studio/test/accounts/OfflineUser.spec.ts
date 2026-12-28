@@ -47,7 +47,7 @@ describe("OfflineUser", () => {
     const user = offlineUser("game-1");
     assert.deepEqual(user.playTarget, {
       project: user.game,
-      query: { offline: "game-1" }
+      offline: "game-1"
     });
   });
 

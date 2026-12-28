@@ -13,7 +13,8 @@ import { ScriptSources } from "#src/player/report/ScriptSources.ts";
 import { parseStack } from "#src/player/report/StackFrames.ts";
 
 // CONSTANTS
-const kModules = "http://localhost/studio/api/game/modules/";
+const kGame = "http://localhost/studio/api/game/";
+const kModules = `${kGame}modules/`;
 const kHitUrl = `${kModules}scripts/My%20Hit.ts.js?revision=3`;
 const kSource = `interface Hit {
   damage: number;
@@ -33,7 +34,7 @@ function scriptSources(
   return {
     fetched,
     sources: new ScriptSources({
-      modules: new URL(kModules),
+      game: new URL(kGame),
       scriptId: (path) => (path === "scripts/My Hit.ts" ? "hit-1" : undefined),
       fetch: async(url) => {
         fetched.push(url);

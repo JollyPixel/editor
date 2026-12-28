@@ -8,6 +8,7 @@ import * as z from "zod";
 
 // Import Internal Dependencies
 import { PhysicsPackageError } from "../errors/PhysicsPackageError.ts";
+import type { PhysicsModules } from "../play/PhysicsModules.ts";
 import {
   isBuiltInPhysics,
   type PhysicsPackage
@@ -32,7 +33,7 @@ interface InstalledPackage extends PhysicsPackage {
   module: string;
 }
 
-export class PhysicsPackages {
+export class PhysicsPackages implements PhysicsModules {
   #resolver: PackageResolver;
 
   constructor(

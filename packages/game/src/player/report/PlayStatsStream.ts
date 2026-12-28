@@ -6,19 +6,18 @@ import {
 } from "@jolly-pixel/profiler";
 
 // Import Internal Dependencies
+import type { StudioWindow } from "../../window/StudioWindow.ts";
 import {
   PLAY_STATS,
   parsePlayControl,
   type PlayStatsFrame,
-  type PlayStatsMessage,
   type PlayStatsSpan
 } from "../../window/protocol.ts";
 
 export interface PlayStatsStreamOptions {
   stats: StatsFeed;
   captures: CaptureRecorder;
-  studio: MessageEventSource;
-  post: (message: PlayStatsMessage) => void;
+  studio: StudioWindow;
   /**
    * @default performance.timeOrigin
    */
@@ -28,7 +27,7 @@ export interface PlayStatsStreamOptions {
 export class PlayStatsStream {
   #stats: StatsFeed;
   #captures: CaptureRecorder;
-  #post: (message: PlayStatsMessage) => void;
+  #studio: StudioWindow;
   #timeOrigin: number;
   #revision = -1;
   #frames: PlayStatsFrame[] = [];
@@ -41,7 +40,7 @@ export class PlayStatsStream {
   ) {
     this.#stats = options.stats;
     this.#captures = options.captures;
-    this.#post = options.post;
+    this.#studio = options.studio;
     this.#timeOrigin = options.timeOrigin ?? performance.timeOrigin;
     this.#release = [
       options.stats.subscribeFrames((frame) => {
@@ -93,13 +92,13 @@ export class PlayStatsStream {
     const spans = this.#spans;
     this.#frames = [];
     this.#spans = [];
-    this.#post({
+    this.#studio.postMessage({
       type: PLAY_STATS,
       timeOrigin: this.#timeOrigin,
       metrics: changed ? this.#stats.definitions.map(describeMetric) : null,
       snapshot: { ...snapshot },
       frames,
       spans
-    });
+    }, location.origin);
   }
 }

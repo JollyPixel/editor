@@ -3,7 +3,6 @@ import type { Preferences } from "@jolly-pixel/preferences";
 import {
   GAME_ROUTES,
   GAME_URL_PATH,
-  OFFLINE_PARAM,
   OfflinePlayClient,
   PLAY_ROOT,
   supportsOfflinePlay,
@@ -51,9 +50,7 @@ export class OfflineUser extends EventTarget {
     this.playTarget = supportsOfflinePlay() ?
       {
         project: game,
-        query: {
-          [OFFLINE_PARAM]: game.name
-        }
+        offline: game.name
       } :
       null;
   }

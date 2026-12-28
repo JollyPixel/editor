@@ -3,7 +3,7 @@ import {
   PLAY_PAGE_DIR,
   PLAY_WORKER_FILE
 } from "../play/playPage.ts";
-import { offlineName } from "./offlineRequest.ts";
+import { PlayLaunch } from "../window/PlayLaunch.ts";
 
 // CONSTANTS
 const kReloadedParam = "worker";
@@ -34,7 +34,7 @@ function servedByWorker(): boolean {
 export async function awaitPlayWorker(
   page: Location
 ): Promise<void> {
-  if (offlineName(page.href) === null) {
+  if (PlayLaunch.parse(page.href).offline === null) {
     return;
   }
   if (!supportsOfflinePlay()) {

@@ -6,10 +6,7 @@ import {
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import {
-  offlineName,
-  playRoute
-} from "#src/offline/offlineRequest.ts";
+import { playRoute } from "#src/offline/offlineRequest.ts";
 
 // CONSTANTS
 const kRoot = "https://games.example/studio/";
@@ -30,19 +27,6 @@ describe("playRoute", () => {
       const { href } = new URL(path, kRoot);
 
       assert.equal(playRoute({ url: href, mode }, new URL(kRoot)), served ? path : null, `${mode} ${path}`);
-    }
-  });
-});
-
-describe("offlineName", () => {
-  test("names the offline project of a play page opened offline only", () => {
-    for (const [page, name] of [
-      [`${kRoot}play/?offline=studio`, "studio"],
-      [`${kRoot}play/?start=a`, null],
-      [`${kRoot}play/?offline=`, null],
-      [undefined, null]
-    ] as const) {
-      assert.equal(offlineName(page), name, String(page));
     }
   });
 });

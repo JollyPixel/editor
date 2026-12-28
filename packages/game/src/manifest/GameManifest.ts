@@ -17,6 +17,7 @@ import {
 } from "./GameModule.ts";
 import { packagedPhysicsImports } from "./PhysicsImports.ts";
 import type { ModuleImports } from "./ModuleImports.ts";
+import { GAME_BUILDS_DIR } from "../routes/gameRoutes.ts";
 import {
   gameSettingsSchema,
   type GameSettings
@@ -27,7 +28,6 @@ export const GAME_MANIFEST_VERSION = 1;
 export const SCENE_KIND = "scene";
 export const CURRENT_REVISION = "current";
 export const GAME_MANIFEST_FILE = "game.json";
-const kBuildsDir = "builds";
 
 export interface ArtifactPath {
   /**
@@ -119,7 +119,7 @@ export function artifactPath(
 
   const { name, extension } = record.path;
   const segments = [
-    kBuildsDir,
+    GAME_BUILDS_DIR,
     record.id.value,
     revision,
     `${name}${extension}`

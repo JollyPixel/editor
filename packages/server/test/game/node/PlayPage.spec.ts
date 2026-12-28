@@ -86,7 +86,9 @@ describe("PlayPage", () => {
     });
 
     const { imports } = PlayerPage.parse(await page.text());
-    const { type, bytes } = await project.game.physicsModule();
+    const { type, bytes } = await project.game
+      .playable(gameAccount("player"))
+      .physicsModule();
     assert.equal(imports[physicsImport(engine)], "../api/game/physics/backend.js");
     assert.equal(type, "text/javascript");
     assert.equal(new TextDecoder().decode(bytes), "jolt");

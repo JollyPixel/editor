@@ -6,10 +6,10 @@ import {
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { playLogger } from "#src/player/playLogger.ts";
+import { playLogger } from "#src/player/report/playLogger.ts";
 
 function createPlayLogger(
-  search = ""
+  debug: string | null = null
 ) {
   const written: unknown[] = [];
   const logged: unknown[][] = [];
@@ -19,7 +19,7 @@ function createPlayLogger(
     written.push(values);
   }
   const logger = playLogger({
-    search,
+    debug,
     adapter: {
       log: write,
       warn: write,
@@ -87,8 +87,8 @@ describe("playLogger", () => {
     ]);
   });
 
-  test("enables every level for the namespaces of ?debug= and reports them as debug", () => {
-    const { logger, logged } = createPlayLogger("?debug=ecs.*");
+  test("enables every level for the debugged namespaces and reports them as debug", () => {
+    const { logger, logged } = createPlayLogger("ecs.*");
 
     logger.child({ namespace: "ecs.world" }).trace("Tick");
     logger.child({ namespace: "three" }).debug("Hidden");

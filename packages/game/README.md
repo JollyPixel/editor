@@ -32,6 +32,7 @@ import { createWriteStream } from "node:fs";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import {
+  BUILT_IN_PHYSICS_ONLY,
   DEFAULT_LOOP,
   DEFAULT_PHYSICS,
   GameArchive
@@ -46,17 +47,19 @@ const archive = new GameArchive({
     physics: DEFAULT_PHYSICS,
     loop: DEFAULT_LOOP,
     runtimeOptions: {}
-  }
+  },
+  physicsModules: BUILT_IN_PHYSICS_ONLY
 });
 
 await pipeline(
-  Readable.from(archive.zip(await player.bundle(), "reachable")),
+  Readable.from(await archive.zip(() => player.bundle(), "reachable")),
   createWriteStream("game.zip")
 );
 ```
 
 `backend` is the project's `AssetBackend` and `game.start` the id of its
-first scene. Any static HTTP server can serve the unzipped game.
+first scene. Pass `new PhysicsPackages(root)` as `physicsModules` to ship an
+engine the project installs. Any static HTTP server can serve the unzipped game.
 
 ## 📚 Documentation
 

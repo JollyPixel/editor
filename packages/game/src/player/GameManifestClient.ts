@@ -15,7 +15,7 @@ import type { GameSettings } from "../settings/GameSettings.ts";
 import { GameLoadError } from "../errors/GameLoadError.ts";
 
 // CONSTANTS
-const kManifestPath = new AssetPath("game.json");
+const kManifestPath = new AssetPath(GAME_MANIFEST_FILE);
 const kFailureSchema = z.object({
   message: z.string()
 });

@@ -1,20 +1,14 @@
 // Import Third-party Dependencies
 import contributions from "virtual:jolly-pixel/contributions/runtime";
-import type { AssetCatalog } from "@jolly-pixel/asset";
 import { Systems } from "@jolly-pixel/ecs";
 import { Runtime } from "@jolly-pixel/backend.three";
 import { errorMessage } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
 import { awaitPlayWorker } from "../offline/registerPlayWorker.ts";
-import {
-  GAME_MODULES_DIR,
-  GAME_URL_PATH
-} from "../routes/gameRoutes.ts";
-import {
-  PLAY_PROFILE_PARAM,
-  PLAY_STATS_PARAM
-} from "../window/protocol.ts";
+import { GAME_URL_PATH } from "../routes/gameRoutes.ts";
+import { PlayLaunch } from "../window/PlayLaunch.ts";
+import type { StudioWindow } from "../window/StudioWindow.ts";
 import {
   GameManifestClient,
   type Game
@@ -25,93 +19,33 @@ import {
 } from "./gameLoop.ts";
 import { attachPhysics } from "./gamePhysics.ts";
 import { PlayerScenes } from "./PlayerScenes.ts";
-import { playLogger } from "./playLogger.ts";
-import {
-  captureConsole,
-  type CapturedConsole
-} from "./report/consoleCapture.ts";
-import { PlayReporter } from "./report/PlayReporter.ts";
-import { errorTrace } from "./report/PlayTrace.ts";
-import { ScriptSources } from "./report/ScriptSources.ts";
+import { PlayReports } from "./report/PlayReports.ts";
 import { contributedRuntimePackages } from "./runtimeContributions.ts";
 
 // CONSTANTS
 const kCanvas = "#game-canvas";
-const kStartParam = "start";
-const kLoggedErrors = new WeakSet<object>();
-const kStudioRoot = new URL("../", document.baseURI);
-const kParams = new URLSearchParams(location.search);
-const kStart = kParams.get(kStartParam) ?? "";
+const kGameUrl = new URL(`..${GAME_URL_PATH}`, document.baseURI);
+const kLaunch = PlayLaunch.parse(location.href);
+const kStudio: StudioWindow | null = import.meta.env.JOLLY_EXPORT === true ?
+  null :
+  window.opener;
 
-let catalog: AssetCatalog | null = null;
-
-function postToStudio(
-  message: unknown
-): void {
-  const opener: WindowProxy | null = window.opener;
-  opener?.postMessage(message, location.origin);
-}
-
-const reporter = new PlayReporter({
-  post: postToStudio,
-  sources: new ScriptSources({
-    modules: new URL(`.${GAME_URL_PATH}${GAME_MODULES_DIR}/`, kStudioRoot),
-    scriptId: (path) => catalog?.findByPath(path)?.id.value
-  })
+const reports = new PlayReports({
+  launch: kLaunch,
+  studio: kStudio,
+  console,
+  game: kGameUrl
 });
 
-const engineConsole = reportToStudio();
-
-const logger = playLogger({
-  search: location.search,
-  adapter: engineConsole,
-  logged: (report, cause) => {
-    if (isObject(cause)) {
-      kLoggedErrors.add(cause);
-    }
-    reporter.report(report);
-  }
-});
-
-function report(
+function fail(
   error: unknown
 ): void {
-  const message = errorMessage(error);
   const failure = document.querySelector<HTMLElement>("#play-error");
   if (failure !== null) {
-    failure.textContent = message;
+    failure.textContent = errorMessage(error);
     failure.hidden = false;
   }
-  if (isObject(error) && kLoggedErrors.has(error)) {
-    return;
-  }
-
-  engineConsole.error("[play]", error);
-  reporter.report({
-    level: "error",
-    source: "uncaught",
-    message,
-    trace: errorTrace(error)
-  });
-}
-
-function reportToStudio(): CapturedConsole {
-  if (window.opener === null) {
-    return console;
-  }
-
-  reporter.started(kStart);
-
-  return captureConsole(console, (call) => reporter.report({
-    ...call,
-    source: "console"
-  })).original;
-}
-
-function isObject(
-  value: unknown
-): value is object {
-  return typeof value === "object" && value !== null;
+  reports.failed(error);
 }
 
 async function loadGame(): Promise<Game> {
@@ -122,18 +56,19 @@ async function loadGame(): Promise<Game> {
   }
 
   await awaitPlayWorker(location);
-  if (kStart === "") {
+  if (kLaunch.start === null) {
     throw new Error("No scene to play: press Play in the studio.");
   }
 
   return new GameManifestClient({
-    url: new URL(`.${GAME_URL_PATH}`, kStudioRoot)
-  }).load(kStart);
+    url: kGameUrl
+  }).load(kLaunch.start);
 }
 
 async function play(): Promise<void> {
+  const { logger } = reports;
   const game = await loadGame();
-  catalog = game.catalog;
+  reports.loaded(game.catalog);
   const { components, loaders, usesPhysics } = Systems.contributedComponents(
     contributedRuntimePackages(contributions)
   );
@@ -147,20 +82,18 @@ async function play(): Promise<void> {
     },
     ...gameLoopOptions(game.loop),
     renderer: {
-      gpuTime: kParams.has(PLAY_PROFILE_PARAM) || kParams.has("gpu-time")
+      gpuTime: kLaunch.gpuTime
     },
-    includePerformanceStats: kParams.has(PLAY_STATS_PARAM),
+    includePerformanceStats: kLaunch.stats,
     logger
   });
   warnOnceHalved(runtime.governor, (message) => logger.warn(message));
-  const profiled = kParams.has(PLAY_PROFILE_PARAM) && window.opener !== null;
-  if (import.meta.env.JOLLY_EXPORT !== true && profiled) {
+  if (import.meta.env.JOLLY_EXPORT !== true && kLaunch.profile && kStudio !== null) {
     const { PlayStatsStream } = await import("./report/PlayStatsStream.ts");
     new PlayStatsStream({
       stats: runtime.stats,
       captures: runtime.captures,
-      studio: window.opener,
-      post: postToStudio
+      studio: kStudio
     });
   }
   runtime.manager.setURLModifier(game.resolveURL);
@@ -180,6 +113,6 @@ async function play(): Promise<void> {
   });
 }
 
-window.addEventListener("error", (event) => report(event.error ?? event.message));
-window.addEventListener("unhandledrejection", (event) => report(event.reason));
-play().catch(report);
+window.addEventListener("error", (event) => fail(event.error ?? event.message));
+window.addEventListener("unhandledrejection", (event) => fail(event.reason));
+play().catch(fail);

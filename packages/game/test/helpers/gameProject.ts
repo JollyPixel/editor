@@ -15,6 +15,7 @@ import { MemoryAssetSource } from "@jolly-pixel/asset-source";
 import * as EventStore from "@jolly-pixel/event-store";
 
 // Import Internal Dependencies
+import { BUILT_IN_PHYSICS_ONLY } from "#src/play/PhysicsModules.ts";
 import { PlayableGame } from "#src/play/PlayableGame.ts";
 import { MOON_SETTINGS } from "./gameSettings.ts";
 
@@ -103,6 +104,7 @@ export class GameProject implements AsyncDisposable {
     return new PlayableGame({
       backend: this.backend,
       settings: MOON_SETTINGS,
+      physicsModules: BUILT_IN_PHYSICS_ONLY,
       opens
     });
   }

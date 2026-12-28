@@ -28,6 +28,9 @@ const kGameRequestSchema = z.discriminatedUnion("route", [
     query: moduleQuerySchema
   }),
   z.object({
+    route: z.literal("physics")
+  }),
+  z.object({
     route: z.literal("export"),
     query: gameExportQuerySchema
   })

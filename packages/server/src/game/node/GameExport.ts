@@ -4,16 +4,10 @@ import { Readable } from "node:stream";
 // Import Third-party Dependencies
 import type { Member } from "@jolly-pixel/accounts";
 import {
-  GAME_ROUTES,
   GameArchive,
-  GameExportError,
-  PhysicsPackageError,
-  isBuiltInPhysics,
   type GameBackend,
   type GameExportAssets,
   type GamePlayer,
-  type PhysicsEngine,
-  type PlayerBundle,
   type ProjectGameSettings
 } from "@jolly-pixel/game";
 
@@ -57,37 +51,13 @@ export class GameExport {
     this.#project.access.projectRights(account.role).require("export");
     const archive = new GameArchive({
       backend: this.#backend,
-      settings: this.#project
+      settings: this.#project,
+      physicsModules: this.#project.physicsPackages
     });
 
     return Readable.from(
-      archive.zip(await this.#bundledPlayer(), assets),
+      await archive.zip(() => this.#player.bundle(), assets),
       { objectMode: false }
     );
-  }
-
-  async #bundledPlayer(): Promise<PlayerBundle> {
-    const { engine } = this.#project.physics;
-    if (isBuiltInPhysics(engine)) {
-      return this.#player.bundle();
-    }
-
-    const module = await this.#physicsModule(engine);
-    const player = await this.#player.bundle();
-
-    return player.withFile(GAME_ROUTES.physics.path, module);
-  }
-
-  async #physicsModule(
-    engine: PhysicsEngine
-  ): Promise<Uint8Array> {
-    try {
-      return await this.#project.physicsPackages.module(engine);
-    }
-    catch (error) {
-      throw error instanceof PhysicsPackageError ?
-        new GameExportError(error.message, { cause: error }) :
-        error;
-    }
   }
 }

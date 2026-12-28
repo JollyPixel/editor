@@ -11,16 +11,15 @@ import {
 } from "@jolly-pixel/profiler";
 import {
   PLAY_LOGS,
-  PLAY_PAGE_DIR,
-  PLAY_PROFILE_PARAM,
   PLAY_RECORDING,
   PLAY_START,
   PLAY_STATS,
-  PLAY_STATS_PARAM,
   PLAY_WINDOW,
+  PlayLaunch,
   SCENE_KIND,
   parsePlayMessage,
-  type PlayControl
+  type PlayControl,
+  type PlayLaunchOptions
 } from "@jolly-pixel/game";
 import { withTimeout } from "@jolly-pixel/utils";
 
@@ -42,15 +41,7 @@ export type PlayProject = Pick<
   "game" | "addEventListener"
 >;
 
-export type PlayTarget = Pick<StudioPlayOptions, "project" | "query">;
-
-export interface PlayLaunchOptions {
-  /**
-   * Streams the metrics of the game's runtime to `stats`.
-   * @default false
-   */
-  profile?: boolean;
-}
+export type PlayTarget = Pick<StudioPlayOptions, "project" | "offline">;
 
 export interface StudioPlayOptions {
   catalog: Pick<StudioCatalog, "record">;
@@ -64,9 +55,9 @@ export interface StudioPlayOptions {
    */
   log: PlayLog;
   /**
-   * Parameters added to the play page URL.
+   * Name of the offline project the game plays from.
    */
-  query?: Readonly<Record<string, string>>;
+  offline?: string;
   /**
    * Read on each Play: `true` shows the performance HUD in the game window.
    * @default never
@@ -144,7 +135,7 @@ export class StudioPlay extends EventTarget {
 
   play(
     scope: PlayScope,
-    options: PlayLaunchOptions = {}
+    options: Pick<PlayLaunchOptions, "profile"> = {}
   ): boolean {
     const scene = scope === "game" ?
       this.defaultScene ?? this.currentScene :
@@ -153,20 +144,12 @@ export class StudioPlay extends EventTarget {
       return false;
     }
 
-    const url = new URL(
-      `${PLAY_PAGE_DIR}/`,
-      this.#options.baseUrl ?? document.baseURI
-    );
-    url.searchParams.set("start", scene.id);
-    for (const [name, value] of Object.entries(this.#options.query ?? {})) {
-      url.searchParams.set(name, value);
-    }
-    if (this.#options.stats?.() === true) {
-      url.searchParams.set(PLAY_STATS_PARAM, "");
-    }
-    if (options.profile === true) {
-      url.searchParams.set(PLAY_PROFILE_PARAM, "");
-    }
+    const url = new PlayLaunch({
+      start: scene.id,
+      offline: this.#options.offline,
+      stats: this.#options.stats?.(),
+      profile: options.profile
+    }).url(this.#options.baseUrl ?? document.baseURI);
     const open = this.#options.open ?? ((target, name) => window.open(target, name));
     this.#window = open(url, PLAY_WINDOW);
     if (this.#window !== null) {

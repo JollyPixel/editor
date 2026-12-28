@@ -1,9 +1,7 @@
 // Import Internal Dependencies
+import { PlayLaunch } from "../window/PlayLaunch.ts";
 import { OfflinePlayClient } from "./OfflinePlayClient.ts";
-import {
-  offlineName,
-  playRoute
-} from "./offlineRequest.ts";
+import { playRoute } from "./offlineRequest.ts";
 
 interface WorkerClient {
   readonly url: string;
@@ -55,7 +53,9 @@ async function respond(
   const page = request.mode === "navigate" ?
     request.url :
     (await kScope.clients.get(event.clientId))?.url;
-  const offline = offlineName(page);
+  const offline = page === undefined ?
+    null :
+    PlayLaunch.parse(page).offline;
 
   return offline === null ?
     fetch(request) :

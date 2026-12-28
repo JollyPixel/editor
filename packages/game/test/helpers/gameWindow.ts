@@ -1,11 +1,11 @@
 export function postFromGame(
   data: unknown,
-  source: MessageEventSource | null = window,
+  source: unknown,
   origin = location.origin
 ): void {
   window.dispatchEvent(new MessageEvent("message", {
     data,
     origin,
-    source
+    source: source as MessageEventSource
   }));
 }

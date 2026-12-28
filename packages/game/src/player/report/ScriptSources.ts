@@ -2,11 +2,11 @@
 import { decodeBase64 } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
+import { GameModule } from "../../manifest/GameModule.ts";
 import type { PlayFrame } from "../../window/protocol.ts";
 import type { StackFrame } from "./StackFrames.ts";
 
 // CONSTANTS
-const kModuleExtension = ".js";
 const kInlineSourceMap = "//# sourceMappingURL=data:application/json;base64,";
 
 type SourcePosition = Pick<PlayFrame, "line" | "column">;
@@ -14,9 +14,9 @@ type PositionMap = (position: SourcePosition) => SourcePosition;
 
 export interface ScriptSourcesOptions {
   /**
-   * Where the game's script modules are served, ending with a slash.
+   * Base URL of the game, with a trailing slash.
    */
-  modules: URL;
+  game: URL;
   /**
    * The asset id of the script at a project path.
    */
@@ -28,7 +28,7 @@ export interface ScriptSourcesOptions {
 }
 
 export class ScriptSources {
-  #modules: URL;
+  #game: URL;
   #scriptId: ScriptSourcesOptions["scriptId"];
   #fetch: NonNullable<ScriptSourcesOptions["fetch"]>;
   #maps = new Map<string, Promise<PositionMap | null>>();
@@ -36,7 +36,7 @@ export class ScriptSources {
   constructor(
     options: ScriptSourcesOptions
   ) {
-    this.#modules = new URL(options.modules);
+    this.#game = new URL(options.game);
     this.#scriptId = options.scriptId;
     this.#fetch = options.fetch ?? ((url) => fetch(url));
   }
@@ -44,13 +44,13 @@ export class ScriptSources {
   async resolve(
     frame: StackFrame
   ): Promise<PlayFrame> {
-    const path = this.#scriptPath(frame.url);
-    const script = path === null ? undefined : this.#scriptId(path);
+    const path = GameModule.fromUrl(frame.url, this.#game)?.script;
+    const script = path === undefined ? undefined : this.#scriptId(path);
     const generated = {
       line: frame.line,
       column: frame.column
     };
-    if (path === null || script === undefined) {
+    if (path === undefined || script === undefined) {
       return {
         call: frame.call,
         file: frame.url,
@@ -67,29 +67,6 @@ export class ScriptSources {
       ...map?.(generated) ?? generated,
       script
     };
-  }
-
-  #scriptPath(
-    url: string
-  ): string | null {
-    const { origin, pathname } = new URL(url);
-    const modules = this.#modules.pathname;
-    if (
-      origin !== this.#modules.origin ||
-      !pathname.startsWith(modules) ||
-      !pathname.endsWith(kModuleExtension)
-    ) {
-      return null;
-    }
-
-    try {
-      return decodeURIComponent(
-        pathname.slice(modules.length, -kModuleExtension.length)
-      );
-    }
-    catch {
-      return null;
-    }
   }
 
   #map(
