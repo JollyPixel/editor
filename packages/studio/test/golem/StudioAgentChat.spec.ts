@@ -16,12 +16,14 @@ import {
   type AgentChatEntry
 } from "@jolly-pixel/server";
 import { AgentChatClient } from "@jolly-pixel/server/client";
-import { NotificationQueue } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import { StudioAgentChat } from "../../src/golem/StudioAgentChat.ts";
 import { ChatRoom } from "../helpers/chatRoom.ts";
-import { readChips } from "../helpers/notifications.ts";
+import {
+  notificationQueue,
+  readChips
+} from "../helpers/notifications.ts";
 
 // CONSTANTS
 const kBuilder = {
@@ -48,7 +50,7 @@ const kRunningBridge: AgentBridgeState = {
 
 function chatIn(
   room: ChatRoom,
-  notifications = new NotificationQueue(),
+  notifications = notificationQueue(),
   disconnected: string[] = []
 ): StudioAgentChat {
   return new StudioAgentChat(new AgentChatClient(room), notifications, {
@@ -142,7 +144,7 @@ describe("StudioAgentChat", () => {
 
   test("notifies an agent's message only while the pane is hidden", () => {
     const room = new ChatRoom();
-    const notifications = new NotificationQueue();
+    const notifications = notificationQueue();
     using chat = chatIn(room, notifications);
     function said(
       message: AgentChatEntry

@@ -14,7 +14,6 @@ import {
   type AgentBridgeState
 } from "@jolly-pixel/server";
 import { AgentChatClient } from "@jolly-pixel/server/client";
-import { NotificationQueue } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import { StudioAgentChat } from "../../../src/golem/StudioAgentChat.ts";
@@ -28,6 +27,7 @@ import {
   readText,
   settle
 } from "../../helpers/elements.ts";
+import { notificationQueue } from "../../helpers/notifications.ts";
 
 // CONSTANTS
 const kBridge: AgentBridgeState = {
@@ -46,7 +46,7 @@ const kBridge: AgentBridgeState = {
 async function chatPane(
   room: ChatRoom
 ) {
-  const chat = new StudioAgentChat(new AgentChatClient(room), new NotificationQueue(), {
+  const chat = new StudioAgentChat(new AgentChatClient(room), notificationQueue(), {
     disconnect: async() => undefined
   });
   chat.show();

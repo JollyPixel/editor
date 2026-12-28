@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import { Preferences } from "@jolly-pixel/preferences";
-import { NotificationQueue } from "@jolly-pixel/ui";
 import { PreferenceScopes } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
@@ -13,6 +12,7 @@ import {
   type EditorFramesOptions
 } from "../../src/tabs/EditorFrames.ts";
 import { sharedSections } from "./gameSettings.ts";
+import { notificationQueue } from "./notifications.ts";
 
 // CONSTANTS
 export const FRAME_ORIGIN = "http://localhost";
@@ -25,7 +25,7 @@ export function frameDefaults() {
     share: {
       serve: (connector: MessagePort) => () => connector.close()
     },
-    notifications: new NotificationQueue(),
+    notifications: notificationQueue(),
     preferences: new Preferences(),
     sharedSections: sharedSections(),
     scopes: new PreferenceScopes(SHELL_PREFERENCES, [])

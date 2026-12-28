@@ -5,14 +5,16 @@ import type {
   ImportFailure,
   ImportPlan
 } from "@jolly-pixel/asset-server/client";
-import { NotificationQueue } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import {
   AssetCommands,
   type AssetCommandCatalog
 } from "../../src/shell/assets/AssetCommands.ts";
-import { recordErrors } from "./notifications.ts";
+import {
+  notificationQueue,
+  recordErrors
+} from "./notifications.ts";
 
 export interface ArchiveFixture {
   plan: ImportPlan | Error;
@@ -30,7 +32,7 @@ export function commandsFailingAt(
   const lists: string[] = [];
   const created: Parameters<AssetCommandCatalog["create"]>[] = [];
   const errors: string[] = [];
-  const notifications = new NotificationQueue();
+  const notifications = notificationQueue();
 
   async function call(
     name: string,

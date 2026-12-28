@@ -8,10 +8,7 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import {
-  MemoryStorageAdapter,
-  NotificationQueue
-} from "@jolly-pixel/ui";
+import { MemoryStorageAdapter } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import { BrowserState } from "../../src/browser/BrowserState.ts";
@@ -24,6 +21,7 @@ import {
   frameTargets,
   session
 } from "../helpers/studioSession.ts";
+import { notificationQueue } from "../helpers/notifications.ts";
 
 afterEach(disposeSession);
 
@@ -98,7 +96,7 @@ describe("StudioSession editor windows", () => {
 
   test("tells why an editor stays in its tab", async(t) => {
     t.mock.method(window, "open", () => null);
-    const notifications = new NotificationQueue();
+    const notifications = notificationQueue();
     const studio = session({ notifications });
     await studio.openAsset("map-1");
 

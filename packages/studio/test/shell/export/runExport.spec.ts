@@ -5,13 +5,13 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import { NotificationQueue } from "@jolly-pixel/ui";
-
 // Import Internal Dependencies
 import { FileDownload } from "../../../src/browser/FileDownload.ts";
 import { runExport } from "../../../src/shell/export/runExport.ts";
-import { readChips } from "../../helpers/notifications.ts";
+import {
+  notificationQueue,
+  readChips
+} from "../../helpers/notifications.ts";
 
 describe("runExport", () => {
   test("shows a loading notification until the download is saved or fails", async() => {
@@ -29,7 +29,7 @@ describe("runExport", () => {
         "error Could not export the web game: the game player is not built"
       ]
     ] as const) {
-      const notifications = new NotificationQueue();
+      const notifications = notificationQueue();
       const download = Promise.withResolvers<FileDownload>();
 
       const running = runExport(notifications, {

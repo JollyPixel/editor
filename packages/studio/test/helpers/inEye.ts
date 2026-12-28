@@ -1,11 +1,9 @@
-// Import Third-party Dependencies
-import { NotificationQueue } from "@jolly-pixel/ui";
-
 // Import Internal Dependencies
 import { CatalogPresence } from "../../src/catalog/CatalogPresence.ts";
 import { InEye } from "../../src/shell/following/InEye.ts";
 import type { EditorTabOpenOptions } from "../../src/tabs/EditorTabs.ts";
 import { ChatRoom } from "./chatRoom.ts";
+import { notificationQueue } from "./notifications.ts";
 
 export class InEyeFixture implements Disposable {
   readonly room = new ChatRoom();
@@ -19,7 +17,7 @@ export class InEyeFixture implements Disposable {
 
   constructor() {
     const { open, unsynced, log } = this;
-    const notifications = new NotificationQueue();
+    const notifications = notificationQueue();
     this.presence.showTabs([], this.#active);
     this.inEye = new InEye(
       this.presence,

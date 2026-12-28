@@ -1,8 +1,27 @@
+// Import Node.js Dependencies
+import { after } from "node:test";
+
 // Import Third-party Dependencies
-import type {
+import {
   NotificationQueue,
-  Notifier
+  type Notifier
 } from "@jolly-pixel/ui";
+
+// CONSTANTS
+const kQueues: NotificationQueue[] = [];
+
+after(() => {
+  for (const queue of kQueues) {
+    queue.dispose();
+  }
+});
+
+export function notificationQueue(): NotificationQueue {
+  const queue = new NotificationQueue();
+  kQueues.push(queue);
+
+  return queue;
+}
 
 export function readChips(
   notifications: NotificationQueue
