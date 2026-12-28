@@ -5,6 +5,7 @@ import {
 } from "../../actor/index.ts";
 import type { WorldDefaultContext } from "../World.ts";
 import type { HookedComponent } from "../../actor/ActorComponent.ts";
+import type { RefBinding } from "../../actor/RefBinding.ts";
 import { IntegerIncrement } from "../generators/IntegerIncrement.ts";
 import { randomPersistentId } from "../generators/randomPersistentId.ts";
 import type { SceneGraph } from "./SceneGraph.ts";
@@ -27,6 +28,7 @@ export class ActorRegistry<
   #componentsToStart = new Set<HookedComponent>();
   #componentsToDestroy: HookedComponent[] = [];
   #actorsToDestroy = new Set<Actor<TContext>>();
+  #bindings = new Set<RefBinding<any>>();
 
   constructor(
     graph: SceneGraph
@@ -196,6 +198,24 @@ export class ActorRegistry<
     this.#componentsToStart.delete(component);
   }
 
+  addBinding(
+    binding: RefBinding<any>
+  ): void {
+    this.#bindings.add(binding);
+  }
+
+  removeBinding(
+    binding: RefBinding<any>
+  ): void {
+    this.#bindings.delete(binding);
+  }
+
+  hasStarted(
+    component: HookedComponent
+  ): boolean {
+    return !this.#componentsToStart.has(component);
+  }
+
   awake(): void {
     while (this.#actorsToAwake.length > 0) {
       const actors = this.#actorsToAwake;
@@ -211,6 +231,9 @@ export class ActorRegistry<
   beginFrame(): void {
     this.awake();
     this.#startComponents();
+    for (const binding of this.#bindings) {
+      binding.sync();
+    }
     this.#frameActors = this.#updatingActors;
   }
 
@@ -233,6 +256,10 @@ export class ActorRegistry<
   }
 
   endFrame(): void {
+    for (const binding of this.#bindings) {
+      binding.releaseStale();
+    }
+
     const components = this.#componentsToDestroy;
     if (components.length > 0) {
       this.#componentsToDestroy = [];

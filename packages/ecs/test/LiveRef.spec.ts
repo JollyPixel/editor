@@ -12,7 +12,8 @@ import {
   ActorComponent,
   Behavior,
   type ComponentRef,
-  type LiveRef
+  type LiveRef,
+  type RefTarget
 } from "../src/index.ts";
 import { HeadlessWorld } from "../src/systems/HeadlessWorld.ts";
 
@@ -157,7 +158,7 @@ test("Live references always agree with a fresh lookup, whatever happened to the
   const world = new HeadlessWorld();
   const { sceneManager } = world;
   const anchor = world.createActor("anchor", { parent: world.createActor("Player") });
-  const lookups: (() => LiveRef<unknown>)[] = [
+  const lookups: (() => LiveRef<RefTarget>)[] = [
     () => anchor.componentRef(Body),
     () => anchor.componentRef(Body, { scope: "descendants" }),
     () => anchor.componentRef(HeavyBody, { scope: "ancestors" }),

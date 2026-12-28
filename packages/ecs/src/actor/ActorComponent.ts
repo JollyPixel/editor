@@ -20,6 +20,11 @@ import type {
   SignalEvent
 } from "./Signal.ts";
 import type { Steppable } from "./Steppable.ts";
+import type { LiveRef, RefTarget } from "./LiveRef.ts";
+import {
+  RefBinding,
+  type BindingSetup
+} from "./RefBinding.ts";
 import { whileLive } from "./whileLive.ts";
 
 export interface ActorComponentOptions<
@@ -120,6 +125,41 @@ export class ActorComponent<
     this.addTeardown(() => connection.disconnect());
 
     return connection;
+  }
+
+  bindTo<T extends RefTarget>(
+    ref: LiveRef<T>,
+    setup: BindingSetup<T>
+  ): void {
+    if (this.pendingForDestruction) {
+      return;
+    }
+
+    const { actors } = this.actor.world.sceneManager;
+    const binding = new RefBinding(this, ref, setup);
+    actors.addBinding(binding);
+    this.addTeardown(() => {
+      actors.removeBinding(binding);
+      binding.release();
+    });
+  }
+
+  listenTo<T extends RefTarget, TArgs extends unknown[]>(
+    ref: LiveRef<T>,
+    selectSignal: (target: T) => SignalEvent<TArgs>,
+    listener: (this: this, ...args: TArgs) => void
+  ): void {
+    this.bindTo(ref, (target) => {
+      const connection = selectSignal(target).connect(
+        whileLive(this, (...args) => {
+          if (ref.current === target) {
+            listener.apply(this, args);
+          }
+        })
+      );
+
+      return () => connection.disconnect();
+    });
   }
 
   schedule(

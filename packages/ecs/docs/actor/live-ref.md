@@ -61,6 +61,46 @@ create the reference from it. It then reads `null` once that actor is removed:
 const body = target.componentRef(RigidBody);
 ```
 
+## Reacting to a new target
+
+`component.bindTo(ref, setup)` runs `setup` with the target each time the
+reference finds a new one, and the cleanup it returns when that target goes:
+
+```ts
+export class OrbitCamera extends Behavior {
+  readonly player = this.actor.componentRef(Player, {
+    scope: "scene",
+    actor: "Player"
+  });
+
+  start() {
+    this.bindTo(this.player, (player) => {
+      this.resetCamera();
+      player.outline.show();
+
+      return () => player.outline.hide();
+    });
+    this.listenTo(this.player, (player) => player.respawned, this.resetCamera);
+  }
+}
+```
+
+- `setup` runs at the start of a frame, once the target has started: after the
+  `start()` hooks and before the first `fixedUpdate()` and `update()`. Called
+  from `start()`, it binds in the same frame.
+- The cleanup runs once per `setup`, always before the next one: when the target
+  is removed or no longer matches, at the end of the frame at the latest, or
+  when the component is destroyed. A target removed by the usual
+  `removeComponent()` or `markDestructionPending()` is not destroyed yet; one
+  removed by `destroy()` or a scene change is.
+- A target or component that is inactive stays bound.
+
+`listenTo(ref, selectSignal, listener)` listens to a
+[signal](../components/signal.md) of the current target, with `this` bound to the
+component. It goes quiet as soon as `ref` stops matching the target, or the
+component is no longer [live](actor-component.md#destruction). It hears nothing
+emitted before it was bound: use `bindTo` to start from the target's state.
+
 ## What `current` guarantees
 
 - The match and its actor are not pending destruction. It may be inactive, or
@@ -74,13 +114,17 @@ const body = target.componentRef(RigidBody);
   the `"scene"` and `"descendants"` scopes, a glob, a path, a shared name or no
   name walks the actors: name the actor when a game spawns some every frame.
 
+`started` is `current` once its `start()` ran, or its `awake()` for an actor, and
+`null` until then.
+
 ## API
 
 ```ts
 type ActorSearchScope = "descendants" | "ancestors" | "scene";
 
-interface LiveRef<T> {
+interface LiveRef<T extends Actor | ActorComponent> {
   readonly current: T | null;
+  readonly started: T | null;
 }
 type ComponentRef<T extends ActorComponent = ActorComponent> = LiveRef<T>;
 type ActorRef = LiveRef<Actor>;
@@ -97,6 +141,19 @@ interface Actor {
     pattern: string,
     options?: { scope?: ActorSearchScope; }
   ): ActorRef;
+}
+
+interface ActorComponent {
+  bindTo<T extends Actor | ActorComponent>(
+    ref: LiveRef<T>,
+    setup: (target: T) => (() => void) | void
+  ): void;
+
+  listenTo<T extends Actor | ActorComponent, TArgs extends unknown[]>(
+    ref: LiveRef<T>,
+    selectSignal: (target: T) => SignalEvent<TArgs>,
+    listener: (this: this, ...args: TArgs) => void
+  ): void;
 }
 ```
 

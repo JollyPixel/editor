@@ -332,12 +332,13 @@ export class Actor<
     options: ComponentRefOptions = {}
   ): ComponentRef<T> {
     const { scope = "self", actor: pattern } = options;
+    const { actors } = this.world.sceneManager;
     const search = new ActorSearch(this, scope, pattern);
 
-    return new LiveRef(
-      this.world.sceneManager.actors,
-      () => search.findComponent(typeNameOrClass)
-    );
+    return new LiveRef(actors, {
+      find: () => search.findComponent(typeNameOrClass),
+      hasStarted: (component) => actors.hasStarted(component)
+    });
   }
 
   actorRef(
@@ -347,10 +348,10 @@ export class Actor<
     const { scope = "scene" } = options;
     const search = new ActorSearch(this, scope, pattern);
 
-    return new LiveRef(
-      this.world.sceneManager.actors,
-      () => search.first()
-    );
+    return new LiveRef(this.world.sceneManager.actors, {
+      find: () => search.first(),
+      hasStarted: (actor) => actor.awoken
+    });
   }
 
   awake() {

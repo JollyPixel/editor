@@ -165,6 +165,9 @@ class Door extends Behavior {
 }
 ```
 
+When the emitter may be removed or replaced, use
+[`listenTo`](live-ref.md#reacting-to-a-new-target) with a live reference.
+
 ## API
 
 ```ts
@@ -214,6 +217,19 @@ interface ActorComponent {
     listener: (this: this, ...args: T) => void,
     options?: SignalConnectOptions
   ): SignalConnection;
+
+  /** Runs `setup` for each target `ref` finds, see Live references. */
+  bindTo<T extends Actor | ActorComponent>(
+    ref: LiveRef<T>,
+    setup: (target: T) => (() => void) | void
+  ): void;
+
+  /** Listens to a signal of the current target of `ref`. */
+  listenTo<T extends Actor | ActorComponent, TArgs extends unknown[]>(
+    ref: LiveRef<T>,
+    selectSignal: (target: T) => SignalEvent<TArgs>,
+    listener: (this: this, ...args: TArgs) => void
+  ): void;
 
   /** Calls `callback` after `seconds` of game time. */
   schedule(
@@ -271,5 +287,6 @@ class PlayerBehavior extends Behavior {
 ## See also
 
 - [Behavior](../components/behavior.md)
+- [Live references](live-ref.md)
 - [Signal](../components/signal.md)
 - [Tween](../motion/tween.md)

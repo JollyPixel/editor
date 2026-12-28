@@ -33,28 +33,43 @@ export type ComponentRefOptions =
   | OwnComponentRefOptions
   | SearchedComponentRefOptions;
 
-export class LiveRef<T> {
+export type RefTarget = Actor<any> | ActorComponent<any>;
+
+export interface RefSource<T extends RefTarget> {
+  find(): T | null;
+  hasStarted(
+    target: T
+  ): boolean;
+}
+
+export class LiveRef<T extends RefTarget> {
   #actors: ActorRegistry<any>;
-  #find: () => T | null;
+  #source: RefSource<T>;
   #current: T | null = null;
   #revision = -1;
 
   constructor(
     actors: ActorRegistry<any>,
-    find: () => T | null
+    source: RefSource<T>
   ) {
     this.#actors = actors;
-    this.#find = find;
+    this.#source = source;
   }
 
   get current(): T | null {
     const { revision } = this.#actors;
     if (this.#revision !== revision) {
-      this.#current = this.#find();
+      this.#current = this.#source.find();
       this.#revision = revision;
     }
 
     return this.#current;
+  }
+
+  get started(): T | null {
+    const { current } = this;
+
+    return current !== null && this.#source.hasStarted(current) ? current : null;
   }
 }
 

@@ -49,10 +49,10 @@ Code: `src/actor/`, `src/components/script/`.
 
 ```mermaid
 flowchart TB
-    Begin["sceneManager.beginFrame()<br/>activate loads, awake and start"] --> Fixed["fixedUpdate × schedule.steps"]
+    Begin["sceneManager.beginFrame()<br/>activate loads, awake, start and bind"] --> Fixed["fixedUpdate × schedule.steps"]
     Fixed --> Update["update(deltaTime, alpha)<br/>drawn frames only"]
     Update --> Draw["renderer.draw(graph)"]
-    Draw --> End["sceneManager.endFrame()<br/>destroy pending"]
+    Draw --> End["sceneManager.endFrame()<br/>release stale bindings, destroy pending"]
 ```
 
 - The world has no accumulator: a runtime's `GameLoop` hands it the schedule.
