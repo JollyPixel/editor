@@ -10,6 +10,7 @@ import {
   EditorPreview,
   InputListener,
   isEditorPreview,
+  Requires,
   SceneActorComponent,
   SceneProperty,
   type ComponentClass
@@ -26,7 +27,7 @@ type Declare = (
 // CONSTANTS
 const kSource = `
 export default function declare(decorators, Sibling) {
-  const { SceneProperty, SceneActorComponent, InputListener, EditorPreview } = decorators;
+  const { SceneProperty, SceneActorComponent, InputListener, EditorPreview, Requires } = decorators;
 
   class Base {
     @SceneProperty({ type: "number" })
@@ -45,8 +46,10 @@ export default function declare(decorators, Sibling) {
   }
 
   @EditorPreview()
+  @Requires(Sibling)
   class Platform extends Base {}
 
+  @Requires(Base, Sibling)
   class FastPlatform extends Platform {}
 
   return { Base, Player, Platform, FastPlatform };
@@ -67,12 +70,18 @@ async function declareBehaviors(
   const module = await import(`data:text/javascript,${encodeURIComponent(code)}`);
   const declare: Declare = module.default;
 
-  return declare({ SceneProperty, SceneActorComponent, InputListener, EditorPreview }, Sibling);
+  return declare({
+    SceneProperty,
+    SceneActorComponent,
+    InputListener,
+    EditorPreview,
+    Requires
+  }, Sibling);
 }
 
 describe("behavior decorators", () => {
   for (const mode of ["legacy", "standard"]) {
-    test(`declare the members and preview of a ${mode} class without leaking into its base`, async() => {
+    test(`declare what decorates a ${mode} class without leaking into its base`, async() => {
       const declared = await declareBehaviors(mode === "legacy");
       const { Base, Player, Platform, FastPlatform } = declared;
       const player = getBehaviorMetadata(Player.prototype);
@@ -94,6 +103,12 @@ describe("behavior decorators", () => {
         [true, true, false, false]
       );
       assert.equal(getBehaviorMetadata(Platform.prototype)?.properties.has("speed"), true);
+      assert.deepEqual(
+        [Base, Platform, FastPlatform].map(
+          (behavior) => [...getBehaviorMetadata(behavior.prototype)?.requirements ?? []]
+        ),
+        [[], [Sibling], [Sibling, Base]]
+      );
     });
   }
 

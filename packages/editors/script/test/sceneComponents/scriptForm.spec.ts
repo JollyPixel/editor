@@ -8,6 +8,7 @@ import type { ScriptOutline } from "@jolly-pixel/scripting";
 // Import Internal Dependencies
 import {
   scriptForm,
+  scriptRequirements,
   scriptSignals
 } from "#src/sceneComponents/scriptForm.ts";
 
@@ -20,6 +21,7 @@ const kOutline: ScriptOutline = {
   behaviors: [
     {
       name: "Player",
+      requires: ["RigidBody"],
       properties: [
         { key: "speed", type: "number", label: "Speed", description: "", default: 2 },
         { key: "target", type: "Actor", label: "target", description: "", default: null },
@@ -29,6 +31,7 @@ const kOutline: ScriptOutline = {
     },
     {
       name: "Idle",
+      requires: [],
       properties: [],
       signals: [],
       methods: []
@@ -79,4 +82,10 @@ describe("scriptSignals", () => {
     assert.deepEqual(scriptSignals(picked("Removed"), kOutline), { signals: [], methods: [] });
     assert.equal(scriptSignals(picked("Player"), null), null);
   });
+});
+
+test("scriptRequirements lists what the picked behavior requires, and nothing it does not know", () => {
+  assert.deepEqual(scriptRequirements(picked("Player"), kOutline), ["RigidBody"]);
+  assert.deepEqual(scriptRequirements(picked("Removed"), kOutline), []);
+  assert.deepEqual(scriptRequirements(picked("Player"), null), []);
 });

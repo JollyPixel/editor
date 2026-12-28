@@ -29,6 +29,7 @@ export class CameraDefinition extends ConfigurableDefinition<
   CameraComponent<any>
 > {
   readonly type = "Camera";
+  readonly className = "CameraComponent";
   protected readonly component = CameraComponent;
 
   parse(

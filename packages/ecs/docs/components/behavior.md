@@ -59,12 +59,7 @@ export class PlayerBehavior extends Behavior {
 
 Decorators are resolved right before `awake()`, so a component referenced
 with `@SceneActorComponent` may be added to the actor in any order before it
-awakes. Input listeners are removed when the behavior is destroyed.
-
-The decorators work with standard decorators and with TypeScript's
-`experimentalDecorators`. Standard decorators store their declarations in
-`Symbol.metadata`, which ECS defines as `Symbol.for("Symbol.metadata")`
-when the runtime lacks it.
+awakes. Both standard decorators and TypeScript's `experimentalDecorators` work.
 
 ### `@SceneProperty`
 
@@ -80,9 +75,7 @@ three.js `Vector3`, is saved by its components.
 speed = 0.05;
 ```
 
-An `Easing` field holds an `Easing`, exported by this package from
-`@jolly-pixel/math`. A scene file stores its `toJSON()` object, such as
-`{ "type": "quad", "direction": "out" }`.
+An `Easing` field holds an `Easing`, exported by this package:
 
 ```ts
 @SceneProperty({ type: "Easing", label: "Ease" })
@@ -99,9 +92,8 @@ heightAt(progress: number): number {
 A field left `undefined` gets the type default: `""`, `0`, `false`, an empty
 array, a zero vector, `"#000000"` or `Easing.linear`.
 
-The `Actor` type references another actor, stored by `persistentId` in a
-scene file. An id no live actor holds logs a warning and leaves `null`. The
-reference is not cleared when the target is destroyed: check
+The `Actor` type references another actor. It is `null` when that actor does not
+exist. It is not cleared when the target is destroyed: check
 `pendingForDestruction` before using it.
 
 ```ts
@@ -109,11 +101,8 @@ reference is not cleared when the target is destroyed: check
 target: Actor | null = null;
 ```
 
-The `Sound` type references a sound asset. A
-scene file stores it in the component's asset slot named
-`scriptPropertySlot(field)` (`property:<field>`), not in `properties`, so
-the scene loads the sound before the behavior starts. An empty slot, or one
-holding another asset kind, leaves `null`.
+The `Sound` type references a sound asset, loaded before the behavior awakes. It
+is `null` when no sound is picked.
 
 ```ts
 @SceneProperty({ type: "Sound" })
@@ -128,12 +117,42 @@ jumpNow() {
 
 ### `@SceneActorComponent`
 
-Binds a field to a sibling component on the same actor.
+Binds a field to a sibling component on the same actor, once, before `awake()`.
+For a component that is added, removed or replaced later, use a
+[live reference](../actor/live-ref.md).
 
 ```ts
 @SceneActorComponent(ModelRenderer)
 model: ModelRenderer;
 ```
+
+### `@Requires`
+
+Names the components a behavior needs on its actor. The behavior starts once they
+are all there, and pauses while one is missing:
+
+```ts
+@Requires(RigidBody)
+export class Player extends Behavior {
+  @SceneActorComponent(RigidBody)
+  rigidBody!: RigidBody;
+
+  fixedUpdate(deltaTime: number) {
+    this.move(this.rigidBody.body, deltaTime);
+  }
+}
+```
+
+- `start()`, `update()`, `fixedUpdate()` and
+  [driven objects](../actor/actor-component.md#driving-objects) wait for the
+  required components. `awake()`, timers, signals and `@InputListener` methods do
+  not: read a [live reference](../actor/live-ref.md) there.
+- A `@SceneActorComponent` field of a required class follows a replaced
+  component. `start()` never runs twice: set up the new one with
+  [`bindTo`](../actor/live-ref.md#reacting-to-a-new-target).
+- `@Requires(RigidBody, ModelRenderer)` takes several classes. A subclass adds
+  its own to those of its parent.
+- A missing component logs a warning, and the scene editor shows one.
 
 ### `@InputListener`
 
@@ -152,7 +171,7 @@ onKeyDown(event: KeyboardEvent) {
 Lets the scene editor run the behavior in its viewport, with its
 `awake`, `start`, `update` and `fixedUpdate` hooks, so a scene shows
 moving platforms or animated props without playing the game. Subclasses
-inherit the mark. `isEditorPreview(BehaviorClass)` reads it.
+inherit it.
 
 ```ts
 @EditorPreview()
@@ -165,19 +184,17 @@ export class MovingPlatform extends Behavior {
 
 A previewed behavior runs in the editor's world, and `previewing` is `true`:
 
+- A behavior that [requires](#requires) a component the editor does not build,
+  such as a `RigidBody`, never starts.
 - `@InputListener` methods are not bound. Check `previewing` before reading
   `world.input`, playing a sound, loading a scene or creating actors.
-- What it writes to its actor, such as the transform, never reaches the
-  scene file. The editor writes the saved values back when the preview
-  stops, restarts, or the actor is selected.
-- A hook or a [driven object](../actor/actor-component.md#driving-objects)
-  that throws stops that behavior only and logs an `error` in the
-  `ecs.behavior` namespace.
+- What it writes to its actor, such as the transform, is never saved.
+- A hook that throws stops that behavior only and logs an error.
 
 ## Properties
 
-`properties` passed as an option are assigned to the behavior's fields after
-its field initializers, before `@SceneProperty` defaults resolve:
+Set fields from code with the `properties` option. They are assigned right before
+`awake()`:
 
 ```ts
 actor.addComponent(PlayerBehavior, {
@@ -188,8 +205,8 @@ actor.addComponent(PlayerBehavior, {
 ## Scene files
 
 A [scene file](../systems/scene-file.md) names a behavior by a string,
-because minified builds rename classes. Give `ScriptDefinition` a record
-from each name to its behavior class:
+because minified builds rename classes. `ScriptDefinition` maps each name to its
+class:
 
 ```ts
 const script = new ScriptDefinition({
@@ -199,40 +216,21 @@ const script = new ScriptDefinition({
 });
 ```
 
-`assetTypes` gives the asset type each asset property type loads.
-`SCRIPT_ASSET_TYPES` maps `Sound` to `SoundAssetType`. Without it, `Sound`
-properties stay `null`.
+`SCRIPT_ASSET_TYPES` comes from `@jolly-pixel/backend.three`. Without it,
+`Sound` properties stay `null`.
 
-```ts
-interface ScriptData {
-  behavior: string;
-  properties: JSONObject;
+The component's data gives the name and the `@SceneProperty` values:
+
+```json
+{
+  "behavior": "Player",
+  "properties": { "speed": 0.1, "offset": [0, 1, 0], "tint": "#ff0000" }
 }
 ```
 
-- Each value in `properties` is converted through the field's
-  `@SceneProperty` type: `[0, 1, 0]` becomes `{ x: 0, y: 1, z: 0 }` and
-  `"#ff0000"` stays a `Color` string. A value that does not fit the type is dropped, so the field keeps
-  its initializer. A key without a `@SceneProperty` field is ignored.
-- The `script` asset slot holds a loaded script module, `ScriptModule`, the
-  record of its exports (`SCRIPT_MODULE_ASSET`, kind `script`). When a component
-  references one, the behavior is the module's export named `behavior`, and
-  the record given to the constructor is not read. The constructor record
-  defaults to `{}`.
-- An unregistered name, or a module export that is not a `Behavior` subclass,
-  logs a warning and builds no behavior. Edit mode builds none either.
-- `createPreview(actor, data, module, assets)` builds the behavior for an
-  editor preview, from a script module the caller loaded itself. It returns
-  `null`, without a warning, when the module has no such behavior or the
-  behavior is not marked `@EditorPreview`.
-- `capture(behavior)` writes each `@SceneProperty` field back in its stored
-  form. `owns(component)` accepts instances of a registered class, not of a
-  subclass.
-- `SCENE_PROPERTY_TYPES` lists the value types (`Actor` and `Sound` excluded;
-  `BehaviorPropertyType` includes them). `ASSET_PROPERTY_TYPES` lists the
-  asset types, and `isScriptPropertySlot(slot)` tells a property slot apart.
-  `inferScenePropertyType(value)` guesses one from a stored value, or returns
-  `null`.
+- A value of the wrong type is dropped, and the field keeps its initializer. A
+  key without a `@SceneProperty` field is ignored.
+- An unknown name logs a warning and builds no behavior.
 
 ## See also
 

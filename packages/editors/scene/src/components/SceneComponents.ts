@@ -99,6 +99,21 @@ export class SceneComponents {
     return EMPTY_ACTOR_ICON;
   }
 
+  static #read(
+    { definition }: SceneComponentKind,
+    component: DescribedComponent,
+    resolver: Systems.ComponentAssetResolver
+  ): [data: any, assets: Systems.ComponentAssets<any>] {
+    return [
+      definition.parse(component.data),
+      new Systems.ComponentAssets(
+        definition.assets ?? {},
+        component.assets,
+        resolver
+      )
+    ];
+  }
+
   readonly kinds: readonly SceneComponentKind[];
 
   #kinds = new Map<string, SceneComponentKind>();
@@ -210,14 +225,27 @@ export class SceneComponents {
       return kNoSignals;
     }
 
-    return kind.signals(
-      kind.definition.parse(component.data),
-      new Systems.ComponentAssets(
-        kind.definition.assets ?? {},
-        component.assets,
-        resolver
-      )
+    return kind.signals(...SceneComponents.#read(kind, component, resolver));
+  }
+
+  missingRequirements(
+    component: DescribedComponent,
+    actorTypes: Iterable<string>,
+    resolver: Systems.ComponentAssetResolver
+  ): SceneComponentKind[] {
+    const kind = this.find(component.type);
+    if (kind?.requires === undefined) {
+      return [];
+    }
+
+    const present = new Set(
+      Array.from(actorTypes, (type) => this.find(type)?.definition.className)
     );
+
+    return kind
+      .requires(...SceneComponents.#read(kind, component, resolver))
+      .filter((name) => !present.has(name))
+      .flatMap((name) => this.kinds.find(({ definition }) => definition.className === name) ?? []);
   }
 
   missingAsset(

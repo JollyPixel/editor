@@ -13,6 +13,12 @@ import {
   type SpriteFlip
 } from "./SpriteSheet.ts";
 
+declare module "@jolly-pixel/ecs" {
+  interface ComponentTypes {
+    SpriteRenderer: SpriteRenderer;
+  }
+}
+
 export interface SpriteRendererOptions {
   texture: AssetReference<THREE.Texture>;
   tileHorizontal: number;

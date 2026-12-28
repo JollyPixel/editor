@@ -47,6 +47,19 @@ describe("ActorTree", () => {
     assert.equal(tree.findActor("RightHand/Weapon"), null);
   });
 
+  test("finds a direct child by its exact name, whatever sits deeper", () => {
+    const { tree, player, body, hand } = createTree();
+    const nested = body.world.createActor("Weapon", { parent: hand });
+    const direct = body.world.createActor("Weapon", { parent: body });
+    assert.equal(body.findChild("Weapon"), direct);
+    assert.equal(player.findChild("Weapon"), null);
+    assert.equal(tree.findChild("Player"), player);
+    assert.equal(tree.findChild("Player/Body"), null);
+    direct.markDestructionPending();
+    assert.equal(body.findChild("Weapon"), null);
+    assert.equal(nested.pendingForDestruction, false);
+  });
+
   test("skips pending actors, and never resolves a path through one", () => {
     const { tree, player, body, enemy, names } = createTree();
     body.markDestructionPending();

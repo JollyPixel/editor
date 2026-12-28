@@ -65,6 +65,7 @@ export class RigidBodyDefinition implements Systems.ComponentDefinition<
   SceneRigidBody
 > {
   readonly type = "RigidBody";
+  readonly className = "RigidBody";
   readonly #editView: RigidBodyEditViewClass;
 
   constructor(

@@ -131,7 +131,13 @@ interface SceneComponentKind<TData extends object = any, TAssets = any> {
   anchorAsset?: string;
   origin?: "center" | "corner";
   signals?: ComponentSignalsDescriber<TData, TAssets>;
+  requires?: ComponentRequirementsDescriber<TData, TAssets>;
 }
+
+type ComponentRequirementsDescriber<TData, TAssets> = (
+  data: TData,
+  assets: Systems.ComponentAssets<TAssets>
+) => readonly string[];
 
 type ComponentSignalsDescriber<TData, TAssets> = (
   data: TData,
@@ -279,6 +285,14 @@ field breaks the build:
 ```ts
 { key: "contactStarted" satisfies SignalKey<RigidBody>, params: [] }
 ```
+
+`requires` lists the class names of the components a component of this kind needs
+on its actor. A kind provides the class its definition gives as `className`. The
+scene inspector warns above the component's fields for each required class that a
+kind builds and that no component of the actor provides. It says nothing about a
+class no kind builds, such as another script's behavior. The script kind reads
+its requirements from the `@Requires` of the picked behavior, and returns none
+while its outline is loading.
 
 ## FormRows
 

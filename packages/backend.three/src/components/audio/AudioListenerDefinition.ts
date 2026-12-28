@@ -13,6 +13,7 @@ export class AudioListenerDefinition implements Systems.ComponentDefinition<
   AudioListenerComponent<any>
 > {
   readonly type = "AudioListener";
+  readonly className = "AudioListenerComponent";
 
   parse(): Systems.JSONObject {
     return {};

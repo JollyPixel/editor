@@ -52,6 +52,11 @@ export interface SceneComponentKind<
    */
   signals?: ComponentSignalsDescriber<TData, TAssets>;
   /**
+   * Class names of the components a component of this kind needs on its actor,
+   * matched against the `className` of each kind's definition.
+   */
+  requires?: ComponentRequirementsDescriber<TData, TAssets>;
+  /**
    * Where the actor origin sits on the rendered content. `"corner"` when the
    * content grows from the origin toward the positive axes.
    * @default "center"
@@ -95,6 +100,14 @@ export type ComponentSignalsDescriber<
   data: TData,
   assets: Systems.ComponentAssets<TAssets>
 ) => ComponentSignals | null;
+
+export type ComponentRequirementsDescriber<
+  TData extends object = any,
+  TAssets extends Systems.ComponentAssetValues = any
+> = (
+  data: TData,
+  assets: Systems.ComponentAssets<TAssets>
+) => readonly string[];
 
 export interface SceneComponentSummary {
   label: string;

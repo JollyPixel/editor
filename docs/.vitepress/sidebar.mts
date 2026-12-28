@@ -26,6 +26,7 @@ const kSectionWeight = new Map([
   ["guides", 0],
   ["concepts", 10],
   ["api", 20],
+  ["internals", 80],
   ["adr", 90]
 ]);
 

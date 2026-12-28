@@ -30,6 +30,7 @@ describe("readScriptOutline", () => {
       behaviors: [
         {
           name: "Player",
+          requires: [],
           properties: [
             {
               key: "speed",
@@ -51,6 +52,7 @@ describe("readScriptOutline", () => {
         },
         {
           name: "Idle",
+          requires: [],
           properties: [],
           signals: [],
           methods: []
@@ -124,6 +126,26 @@ describe("readScriptOutline", () => {
         params: [{ name: "amount", type: "number" }, { name: "quiet", type: "" }]
       }
     ]);
+  });
+
+  test("lists the classes a behavior requires under their exported names, once each", async() => {
+    const outline = await readScriptOutline(`
+      import { RigidBody as Body, type Collider } from "@jolly-pixel/physics/ecs";
+      import * as three from "@jolly-pixel/backend.three";
+      import { Health } from "./Health.ts";
+
+      @Requires(Body, three.ModelRenderer)
+      @ecs.Requires(Health, Body, pick())
+      export class Player extends Behavior {}
+
+      @Other(Body)
+      export class Idle extends Behavior {}
+    `);
+
+    assert.deepEqual(
+      outline?.behaviors.map(({ name, requires }) => [name, requires]),
+      [["Player", ["RigidBody", "ModelRenderer", "Health"]], ["Idle", []]]
+    );
   });
 
   test("still reads the valid part of a script with syntax errors", async() => {

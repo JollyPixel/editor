@@ -135,6 +135,8 @@ describe("RigidBodyDefinition", () => {
     const component = create(data);
 
     assert.ok(component instanceof RigidBody);
+    assert.equal(definition.className, RigidBody.name);
+    assert.ok(component.actor.findComponent("RigidBody") === component);
     assert.equal(definition.owns(component), true);
     assert.equal(definition.apply(component, definition.parse({})), false);
     assert.deepEqual(definition.capture(component), data);

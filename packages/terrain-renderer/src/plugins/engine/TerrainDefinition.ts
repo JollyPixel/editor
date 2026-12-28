@@ -43,6 +43,7 @@ export class TerrainDefinition implements Systems.ComponentDefinition<
   TerrainAssets
 > {
   readonly type = "Terrain";
+  readonly className = "TerrainRenderer";
   readonly assets = {
     terrain: TERRAIN_SOURCE
   };

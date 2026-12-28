@@ -12,21 +12,16 @@ Components are added to an actor with `addComponent` or
 `addComponentAndGet`:
 
 ```ts
-const actor = new Actor(world, { name: "Player" });
-
-actor.addComponent(PlayerBehavior, {
-  speed: 0.5
-});
+world.createActor("Player")
+  .addComponent(ModelRenderer, { asset: KnightModel })
+  .addComponent(PlayerBehavior, { properties: { speed: 0.5 } });
 ```
-
-A new component registers itself on the actor and is queued for `start()`.
 
 ## Lifecycle
 
-
 | Hook | When it runs |
 | ---- | ------------ |
-| `awake()` | Once, when the scene starts or when the actor is added |
+| `awake()` | Once. For a new actor, when the scene starts or at the next frame. For a component added to an awake actor, at once |
 | `start()` | Once, on the first frame after the component is created, after its actor's `awake()` |
 | `fixedUpdate(deltaTime, stepIndex)` | From the frame of `start()` on, every fixed step, at a constant rate (default 60 Hz). Use for physics and deterministic logic. `stepIndex` counts the steps within the current frame |
 | `update(deltaTime, alpha)` | From the frame of `start()` on, every drawn frame, with the elapsed game time in seconds. `alpha` is how far the frame sits between the last fixed step and the next one, in `[0, 1)` |
@@ -36,6 +31,9 @@ The `update` delta follows the loop time scale and is `0` while paused, when
 no fixed step runs either. Read [`world.time`](../systems/world.md#time) for
 wall-clock time.
 
+A behavior marked [`@Requires`](../components/behavior.md#requires) starts and
+updates only while its actor has the components it needs.
+
 A component that defines `update()` or `fixedUpdate()` gets `needUpdate`.
 Pass `needUpdate: false` to `super()` to start without updates:
 
@@ -44,16 +42,24 @@ super({ actor, typeName: "Sprite", needUpdate: false });
 ```
 
 Setting the property later adds the component to the update loop
-or removes it without destroying it. A component that has not started
-yet joins the loop when it starts.
+or removes it without destroying it.
 
 ## Destruction
 
-`destroy()` runs once; later calls do nothing. It calls the
-protected `onDestroy()` hook, then every teardown registered with
-`addTeardown()` in reverse order, then removes the component from
-its actor and from the start queue. Override `onDestroy()` rather
-than `destroy()` so the bookkeeping cannot be skipped:
+A component is `live` until it or its actor is
+[pending destruction](actor.md#destruction). From then on nothing calls it
+except its destruction: no hook, driven step, timer, input listener or
+[`listen`](#listen) callback.
+
+```ts
+if (!this.target?.live) {
+  this.target = null;
+}
+```
+
+To destroy a component, call `actor.removeComponent(component)`: it is destroyed
+at the end of the frame. To clean up, override `onDestroy()` or register a
+teardown. `onDestroy()` runs first, then the teardowns in reverse order.
 
 ```ts
 class Spinner extends ActorComponent {
@@ -69,17 +75,42 @@ class Spinner extends ActorComponent {
 }
 ```
 
-To destroy a component during gameplay, prefer
-`actor.removeComponent(component)`, which defers the destruction to
-the end of the frame.
+A teardown added after the destruction runs at once, so a resource that arrives
+after an `await` is still released.
+
+## Owning resources and components
+
+`own(resource)` disposes a resource when the component is destroyed, and returns
+it. It takes a `Disposable` or any object with a `dispose()` method, such as a
+three.js geometry or material.
+
+`ownComponent(ComponentClass, options?)` adds a component to the actor and
+destroys that exact one with its owner. Without it, a component added in
+`awake()` outlives the behavior that added it.
+
+```ts
+class Flock extends Behavior {
+  awake() {
+    this.ownComponent(OrbitFlyCamera);
+
+    const geometry = this.own(new THREE.BoxGeometry());
+    const batch = this.own(new THREE.InstancedMesh(geometry, this.material, 100));
+    this.actor.node.object3D.add(batch);
+    this.addTeardown(() => batch.removeFromParent());
+  }
+}
+```
+
+- Own only what the component created: a shared material stays with its owner.
+- `own` calls `dispose()` and nothing else. Detach the object with a teardown.
+- An owned component can be removed earlier.
 
 ## Timers
 
 `schedule(seconds, callback, options?)` calls `callback` once the
 delay has passed in game time, so the timer follows the loop time
 scale and waits while paused. Pass `{ repeat: true }` to call it
-every `seconds` instead. A repeating timer that falls behind fires
-once and catches up on the next interval, never in a burst.
+every `seconds` instead. A repeating timer fires at most once per frame.
 
 ```ts
 class Spawner extends Behavior {
@@ -89,10 +120,8 @@ class Spawner extends Behavior {
 }
 ```
 
-The returned `Timer` has `cancel()` and an `active` getter. Timers of
-a component stop when it is destroyed, and skip their callback while
-the component waits for removal. They run on `world.timers`, described
-in [World](../systems/world.md#timers).
+The returned `Timer` has `cancel()` and an `active` getter. It stops with the
+component.
 
 ## Driving objects
 
@@ -118,20 +147,18 @@ class Turret extends Behavior {
 }
 ```
 
-- On each step, they run in the order they were added, just before the
-  `fixedUpdate()` of their component.
-- `drive()` sets `needUpdate` to `true`. Driven objects pause while it is
-  `false` or the actor is inactive.
-- They stay driven until the component is removed or destroyed, so keep one
-  object and reuse it rather than driving a new one each time. Driving the same
-  object twice has no effect.
+- They run just before the `fixedUpdate()` of their component, in the order
+  they were added.
+- They pause while `needUpdate` is `false` or the actor is inactive.
+- They stay driven until the component is removed. Keep one object and reuse it
+  rather than driving a new one each time.
 
 ## Listen
 
 `listen(signal, listener, options?)` connects `listener` to a
 [signal](../components/signal.md) with `this` bound to the component, and
-disconnects it when the component is destroyed. A plain `signal.connect()`
-keeps calling a destroyed component.
+disconnects it with the component. A plain `signal.connect()` keeps calling a
+destroyed component.
 
 ```ts
 class Door extends Behavior {
@@ -148,7 +175,12 @@ class Door extends Behavior {
 }
 ```
 
+When the emitter may be removed or replaced, use
+[`listenTo`](live-ref.md#reacting-to-a-new-target) with a live reference.
+
 ## API
+
+[Live references](live-ref.md#api) documents `bindTo` and `listenTo`.
 
 ```ts
 interface ActorComponent {
@@ -159,12 +191,7 @@ interface ActorComponent {
   actor: Actor;
   typeName: string;
 
-  /**
-   * When true, the component receives update() and fixedUpdate()
-   * calls and steps its driven objects. Automatically set when the
-   * component defines either method or calls drive(). Set to false
-   * to pause updates without destroying.
-   */
+  /** Set to false to pause updates without destroying. */
   needUpdate: boolean;
 
   /** Shortcut to `actor.world.context`. */
@@ -179,15 +206,22 @@ interface ActorComponent {
   readonly status: ActorStatus;
   /** True while pending and once destroyed. */
   readonly pendingForDestruction: boolean;
-
-  /** Queues the component for removal at the end of the frame. */
-  markDestructionPending(): void;
-
+  /** False once the component or its actor is pending or destroyed. */
+  readonly live: boolean;
   /** Returns `"$typeName:$id-$persistentId"`. */
   toString(): string;
 
-  /** Runs `teardown` when the component is destroyed. */
+  /** Runs `teardown` when the component is destroyed, or now if it already is. */
   addTeardown(teardown: () => void): void;
+
+  /** Disposes `resource` when the component is destroyed, and returns it. */
+  own<T extends Disposable | { dispose(): void; }>(resource: T): T;
+
+  /** Adds a component to the actor and destroys it with this one. */
+  ownComponent<T extends ComponentConstructor>(
+    componentClass: T,
+    options?: ConstructorParameters<T>[1]
+  ): InstanceType<T>;
 
   /** Connects `listener` until the component is destroyed. */
   listen<T extends unknown[]>(
@@ -206,10 +240,7 @@ interface ActorComponent {
   /** Steps `steppable` on every fixed step, and returns it. */
   drive<T extends Steppable>(steppable: T): T;
 
-  /** Steps the driven objects, then calls fixedUpdate(). The world calls it. */
-  fixedStep(deltaTime: number, stepIndex: number): void;
-
-  /** Remove the component from its actor. Idempotent. */
+  /** Destroys the component at once. Prefer actor.removeComponent(). */
   destroy(): void;
 
   /** Override for component-specific cleanup. */
@@ -252,5 +283,6 @@ class PlayerBehavior extends Behavior {
 ## See also
 
 - [Behavior](../components/behavior.md)
+- [Live references](live-ref.md)
 - [Signal](../components/signal.md)
 - [Tween](../motion/tween.md)

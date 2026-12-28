@@ -1,34 +1,21 @@
 # Transform
 
 `actor.transform` reads and writes the actor's position, orientation and
-scale, in local (parent) or global (world) space. ECS owns these
-values: every change is pushed to the actor's
-[scene graph node](../systems/scene-graph.md), and world matrices are
-computed by the transform itself.
+scale, in local (parent) or global (world) space.
 
 Values are plain objects: `Vector3Like` (`{ x, y, z }`), `QuaternionLike`
 (`{ x, y, z, w }`) and `EulerLike` (`{ x, y, z }`, radians, XYZ order). A
 three.js `Vector3` or `Quaternion` is accepted wherever one is expected. A
-three.js `Euler` is read in XYZ order whatever its `order` says. Matrices are
-`Mat4`: 16 numbers in column-major order, the layout of three.js
-`Matrix4.elements`. The package exports these types.
-
-Code that computes with `@jolly-pixel/math` tuples converts at the edge with
-`vec3.load(out, value)` and `quat.load(out, value)`, which fill a tuple, and
-`vec3.write(out, value)` and `quat.write(out, value)`, which fill a plain
-object. `mat4.decompose(matrix, position, quaternion, scale)` splits a `Mat4`
-into tuples.
+three.js `Euler` is read in XYZ order whatever its `order` says. A `Mat4` is 16
+numbers in column-major order, the layout of three.js `Matrix4.elements`.
 
 `transform.local` and `transform.global` expose the pose in each space
-as properties. Reading one returns a read-only copy owned by the transform:
-it is overwritten by the next read of the same property, and mutating it never
-moves the transform. Assign to write, or call the space's `move` and `rotate`.
+as properties. Assign one to move the actor: mutating the value you read does
+nothing. That value is overwritten by the next read, so copy it to keep it.
 Mutating methods return `this`.
 
 ```ts
-import { Actor } from "@jolly-pixel/ecs";
-
-const actor = new Actor(world, { name: "Player" });
+const actor = world.createActor("Player");
 
 const { x, y, z } = actor.transform.global.position;
 
@@ -71,56 +58,15 @@ player.transform.lookAt(enemy);                   // Actor works
 player.transform.lookAt({ x: 10, y: 0, z: 5 });  // Vector3Like also works
 ```
 
-### `Transform.resolveTransform(value): Transform` (static)
-
-Returns the `Transform` behind a `TransformLike`.
-
 ## Visibility
 
 ### `visible: boolean`
 
-The transform's own visibility. Assigning pushes it to the node.
+The actor's own visibility.
 
 ### `visibleInHierarchy: boolean`
 
-`false` when the transform or one of its ancestors is hidden.
-
-## Hierarchy
-
-The actor registry keeps the transform hierarchy in step with the actor
-tree. These members serve standalone transforms and tests.
-
-### `parent: Transform | null`
-
-The transform this one is attached to.
-
-### `attach(parent, keepWorld?): Transform`
-
-Attaches to `parent`, or to the root with `null`, and drops the socket.
-`keepWorld` keeps the global pose instead of the local one.
-@default `false`
-
-### `socket: TransformSocket | null`
-
-### `seat(socket): Transform`
-
-A socket is an extra matrix between the parent and the local pose: the global
-matrix is `parent × socket × local`. [Scene anchors](../systems/scene-file.md#anchors)
-seat anchored actors on one. The node receives the socket and the local
-pose separately, so a node's own pose is always the local one.
-
-```ts
-interface TransformSocket {
-  readonly matrix: Mat4;
-}
-```
-
-The transform reads `matrix` and never writes it.
-
-### `detach(): void`
-
-Forgets the parent and socket without touching the node, and marks the
-global matrix stale. Destruction calls it.
+`false` when the actor or one of its ancestors is hidden.
 
 ## Local Space
 
@@ -153,9 +99,7 @@ Converts `eulerAngles` to a quaternion and applies a local rotation.
 
 ## Global Space
 
-`transform.global` is a `GlobalSpace`: the pose in world space. Assigning
-converts the value into the parent's space (parent and socket) and stores the
-local result.
+`transform.global` is a `GlobalSpace`: the pose in world space.
 
 ```ts
 interface GlobalSpace {
@@ -175,8 +119,7 @@ Translates the object by `offset` in world space.
 
 ### `global.rotate(quaternion): GlobalSpace`
 
-Applies a rotation in world space. The current global orientation is
-pre-multiplied by `quaternion`.
+Applies a rotation in world space.
 
 ### `global.rotateEulerAngles(eulerAngles): GlobalSpace`
 

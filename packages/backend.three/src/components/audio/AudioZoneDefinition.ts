@@ -39,6 +39,7 @@ export class AudioZoneDefinition implements Systems.ComponentDefinition<
   AudioZoneAssets
 > {
   readonly type = "AudioZone";
+  readonly className = "AudioZoneComponent";
   readonly assets = {
     sound: SoundAssetType
   };

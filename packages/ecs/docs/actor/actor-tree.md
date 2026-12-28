@@ -47,7 +47,8 @@ type ActorTreeNode = {
 
 ### `children: readonly Actor[]`
 
-The direct child actors, in the order they joined, pending ones included.
+The direct child actors, in the order they joined, those pending destruction
+included.
 
 ### `findActor(name): Actor | null`
 
@@ -56,6 +57,12 @@ whole tree depth-first. A name containing `/` is a path anchored at
 the root actors (e.g. `"Player/RightHand/Weapon"`), matched segment
 by segment with exact names. Returns `null` if no match is found.
 Actors pending for destruction are excluded.
+
+### `findChild(name): Actor | null`
+
+Returns the first direct child whose `name` matches exactly, or `null`.
+It never looks deeper and does not read `/` as a path. Actors pending for
+destruction are excluded.
 
 ### `findActors(pattern): IterableIterator<Actor>`
 

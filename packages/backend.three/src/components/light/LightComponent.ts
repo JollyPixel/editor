@@ -9,6 +9,12 @@ import {
 // Import Internal Dependencies
 import { mergeDefined } from "../../utils/mergeDefined.ts";
 
+declare module "@jolly-pixel/ecs" {
+  interface ComponentTypes {
+    Light: LightComponent<any>;
+  }
+}
+
 export type LightKind =
   | "ambient"
   | "hemisphere"

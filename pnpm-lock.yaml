@@ -2172,6 +2172,13 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@jolly-pixel/terrain.renderer':
+        specifier: workspace:*
+        version: link:../terrain-renderer
+      '@jolly-pixel/voxel.renderer':
+        specifier: workspace:*
+        version: link:../voxel-renderer
 
   packages/server:
     dependencies:

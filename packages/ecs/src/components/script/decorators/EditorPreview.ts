@@ -2,13 +2,9 @@
 import type { ComponentClass } from "../../types.ts";
 import {
   getBehaviorMetadata,
-  getOrCreateBehaviorMetadata
+  getOrCreateBehaviorMetadata,
+  type BehaviorClassDecorator
 } from "./BehaviorMetadata.ts";
-
-export interface BehaviorClassDecorator {
-  (target: ComponentClass): void;
-  (value: ComponentClass, context: ClassDecoratorContext): void;
-}
 
 export function EditorPreview(): BehaviorClassDecorator {
   return function fn(

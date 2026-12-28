@@ -25,6 +25,12 @@ import {
   type ResourceLease
 } from "../../../rendering/resources/SharedResources.ts";
 
+declare module "@jolly-pixel/ecs" {
+  interface ComponentTypes {
+    TextRenderer: TextRenderer<any>;
+  }
+}
+
 export type TextAlign = "left" | "center" | "right";
 
 export interface TextShapeOptions {

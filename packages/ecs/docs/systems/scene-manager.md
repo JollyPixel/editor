@@ -1,11 +1,7 @@
 # SceneManager
 
-`SceneManager` owns the current scene and the load that replaces it, and swaps
-scenes at frame boundaries. Any component can request a scene synchronously.
-
-The world builds it on the [scene graph](scene-graph.md) passed as the
-`graph` option, which receives a node for every actor. It is reached as
-`world.sceneManager`.
+`world.sceneManager` loads [scenes](scene.md) and replaces the current one. The
+swap happens between two frames, so any component can request it.
 
 ## Loading a scene
 
@@ -15,37 +11,32 @@ const load = this.actor.world.sceneManager.loadScene(
 );
 ```
 
-`loadScene()` returns a `SceneLoad` at once and loads
-`scene.assetsToLoad(world.assetCoordinator)` as one batch of that
-coordinator. `assetsToLoad` returns `scene.assets` unless a subclass
-overrides it, as [`FileScene`](scene-file.md#filescene) does to skip what the
-coordinator cannot load. A scene with nothing left to load is
-`ready` before `loadScene()` returns. A ready scene replaces the current one
-at the next frame boundary.
+`loadScene()` returns a `SceneLoad` at once and loads the assets of the scene.
+Once they are ready, the scene replaces the current one at the next frame.
+Loading another scene cancels a load that is not active yet.
 
-A scene that must fetch something before it knows its assets does it in
-`prepare()`. When `prepare()` returns a promise, the load stays `requested`
-until the promise settles, then loads the assets, or fails with the
-rejection. A load cancelled meanwhile loads no asset. The default `prepare()`
-returns nothing, and the assets load at once.
+Replacing or unloading a scene destroys its actors except
+[persistent roots](../actor/actor.md#persistent-actors).
 
 ```ts
-load.status;
-load.completed;
-load.total;
-load.currentAsset;
-load.error;
+interface SceneLoad<TContext> {
+  readonly scene: Scene<TContext>;
+  readonly status:
+    | "requested" | "loading" | "ready" | "active" | "failed" | "cancelled";
+  readonly completed: number; // assets loaded so far
+  readonly total: number;
+  readonly currentAsset: AssetRecord | null;
+  readonly error: Error | null;
+  readonly done: Promise<void>;
+  readonly activationAllowed: boolean; // see Holding activation
 
-await load.done;
+  allowActivation(): void;
+  cancel(): void;
+}
 ```
 
-The status is one of `requested`, `loading`, `ready`, `failed`, `cancelled`, or
-`active`. Starting another replacement cancels an unfinished replacement.
-
-`done` resolves when the load becomes `ready`. It rejects with `error` when the
-load fails, for example with `AssetNotFoundError` for an asset missing from the
-catalog or `AssetBatchLoadError` when a loader fails, and with an `Error` when
-the load is cancelled. An unobserved rejection is not reported as unhandled.
+`done` resolves when the load is `ready`, before the scene awakes. It rejects
+when an asset fails to load or the load is cancelled.
 
 ## Holding activation for a transition
 
@@ -69,8 +60,7 @@ if (fade.isOpaque) {
 }
 ```
 
-`allowActivation()` may come before or after loading finishes. The scene is
-replaced at the next `beginFrame()` once both are done.
+`allowActivation()` may come before or after loading finishes.
 
 ## Loading a scene asset
 
@@ -81,14 +71,8 @@ source the game set:
 const load = this.actor.world.sceneManager.loadSceneAsset("levels/level-2");
 ```
 
-`sceneSource` turns the ref into a `Scene`; what a ref may be is up to the
-source. `loadSceneAsset()` then calls `loadScene()` with it and the same
-options, so the returned `SceneLoad` behaves like any other. It throws when no
-source is set or when the source throws. ECS sets no source: the game
-does.
-
-The source returns at once. A scene whose file is not loaded yet fetches it
-in `prepare()`, as a `FileScene` given a loader does:
+It takes the options of `loadScene()` and throws when no source is set. The
+source turns the ref into a `Scene`:
 
 ```ts
 sceneManager.sceneSource = {
@@ -102,29 +86,29 @@ sceneManager.sceneSource = {
 
 ## Unloading the current scene
 
-`unloadScene(scene)` tears `scene` down at once when it is the current scene:
-`scene` is destroyed, then every actor, and `currentScene` becomes `null`. A
-pending load of `scene` is cancelled. Any other scene is left untouched.
-
-Prefer calling it outside a frame. During `update()` or `fixedUpdate()`, the
-rest of that frame skips the torn-down actors.
+`unloadScene(scene)` destroys the scene and its actors at once when it is the
+current one, and cancels its load otherwise. Prefer calling it outside a frame.
 
 ```ts
 sceneManager.unloadScene(editorScene);
 ```
 
-## Observing loads
+## Events
 
-`sceneLoad` is the latest request. `sceneLoadRequested` fires for each one, and
-`sceneLoadChanged` when its status, progress or activation changes:
+```ts
+type SceneEvents = {
+  sceneLoadRequested: (load: SceneLoad) => void;
+  sceneLoadChanged: (load: SceneLoad) => void; // status, progress or activation
+  sceneChanged: (scene: Scene) => void; // the new scene is awake
+  sceneDestroyed: (scene: Scene) => void; // right before it is destroyed
+};
+```
 
 ```ts
 sceneManager.on("sceneLoadChanged", (load) => {
   loadingBar.set(load.completed, load.total);
 });
 ```
-
-Components may also poll the returned `SceneLoad`.
 
 ## API
 
@@ -137,37 +121,17 @@ interface SceneSource<TContext> {
   scene(ref: string): Scene<TContext>;
 }
 
-interface SceneLoad<TContext> {
-  readonly scene: Scene<TContext>;
-  readonly status: SceneLoadStatus;
-  readonly activationAllowed: boolean;
-  readonly completed: number;
-  readonly total: number;
-  readonly currentAsset: AssetRecord | null;
-  readonly error: Error | null;
-  readonly done: Promise<void>;
-
-  allowActivation(): void;
-  cancel(): void;
-}
-
 class SceneManager<TContext> {
-  /** Called by `World`, which passes itself and its `graph` option. */
-  constructor(world: World<any, TContext>, graph: SceneGraph);
-
-  /** Typed as the registered backend graph, such as `ThreeSceneGraph`. */
-  readonly graph: SceneGraph;
-  readonly actors: {
-    readonly tree: ActorTree<TContext>;
-    has(actor: Actor<TContext>): boolean;
-    /** The actor holding this persistent id, pending destruction or not. */
-    find(persistentId: string): Actor<TContext> | null;
-    /** `true` while an actor holds a started component with `needUpdate`. */
-    readonly updating: boolean;
-  };
+  /** The root actors, see ActorTree. */
   readonly tree: ActorTree<TContext>;
   readonly currentScene: Scene<TContext> | null;
+  /** The latest load. */
   readonly sceneLoad: SceneLoad<TContext> | null;
+  readonly actors: {
+    find(persistentId: string): Actor<TContext> | null;
+    /** `true` while a component receives updates. */
+    readonly updating: boolean;
+  };
   sceneSource: SceneSource<TContext> | null;
 
   loadScene(
@@ -182,27 +146,20 @@ class SceneManager<TContext> {
 
   unloadScene(scene: Scene<TContext>): void;
 
-  /** First non-pending actor with this name, or at this root-anchored path. */
+  /** First actor with this name, or at this path from the root. */
   findActor(name: string): Actor<TContext> | null;
 }
 ```
 
-Replacing or unloading a scene destroys its actors except
-[persistent roots](../actor/actor.md#persistent-actors).
+## Frame order
 
-## Frame lifecycle
+1. A ready scene replaces the current one.
+2. New actors awake, then new components start.
+3. `fixedUpdate()` runs for each fixed step, then `update()`. Actors come before
+   the scene.
+4. The frame is drawn.
+5. Components and actors removed during the frame are destroyed, children first.
 
-`beginFrame()` activates a ready scene load, starts the new scene, awakes
-every actor created since the last frame, along with the actors those awakes
-create, then starts the pending components of awoken actors. An actor created
-by a component's `start()` awakes and starts on the next frame, so a component
-never starts before its actor awakes.
-
-`fixedUpdate()` and `update()` only visit active actors holding a started
-component with `needUpdate`, in creation order, so static actors cost nothing
-per frame. A component joins its actor's pass when it starts: one added during
-a frame starts at the next `beginFrame()` and is updated from that frame on.
-Within an actor, a pass runs the components it started with.
-`endFrame()` destroys the components passed to `destroyLater()`, then
-every actor marked for destruction. Destroying an actor destroys its
-children first, so each actor is destroyed once.
+An actor or component created during a frame is updated from the next one on. An
+actor whose components have no `update()` nor `fixedUpdate()` costs nothing per
+frame.

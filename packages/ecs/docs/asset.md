@@ -1,9 +1,8 @@
 # Assets
 
-Scenes declare the assets they need, `SceneManager` loads them through the
-world's `AssetCoordinator` before the scene starts, and components read them
-synchronously. The asset types and loaders come from the backend; ECS only
-owns `ENVIRONMENT_ASSET` and `SCRIPT_MODULE_ASSET`.
+A [scene](systems/scene.md) declares the assets it needs. They are loaded before
+it starts, and components read them synchronously. The asset types, such as
+models and textures, come from the backend.
 
 ## Declaring scene assets
 
@@ -43,10 +42,7 @@ class BattleScene extends Systems.Scene {
 }
 ```
 
-`SceneOptions.assets` accepts references and reference groups, flattened
-into the scene's `assets`. [SceneManager](systems/scene-manager.md) loads
-them before activating the scene. The coordinator needs a loader registered
-for each kind.
+`assets` accepts references and groups of references.
 
 ## Reading a loaded asset
 

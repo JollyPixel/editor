@@ -50,6 +50,48 @@ describe("ScriptLanguageService", () => {
     assert.deepEqual(service.diagnostics(kScript), []);
   });
 
+  test("types a component looked up by name, without importing its package", () => {
+    const text = `import { Behavior } from "@jolly-pixel/ecs";
+
+export class Map extends Behavior {
+  readonly terrain = this.actor.componentRef("TerrainRenderer", { scope: "scene" });
+
+  start() {
+    this.actor.findComponent("VoxelRenderer")?.document.world;
+    this.actor.findComponent("RigidBody")?.body.applyImpulse({ x: 0, y: 1, z: 0 });
+    this.terrain.current?.view.root;
+    this.actor.findComponent("Light")?.missing;
+  }
+}
+`;
+
+    assert.deepEqual(
+      service.diagnostics(text).map(({ start, length }) => text.slice(start, start + length)),
+      ["missing"]
+    );
+  });
+
+  test("checks what a behavior owns can be disposed", () => {
+    const text = `import { Behavior } from "@jolly-pixel/ecs";
+import { OrbitFlyCamera } from "@jolly-pixel/backend.three";
+import { BoxGeometry, Vector3 } from "three";
+
+export class Flock extends Behavior {
+  awake() {
+    this.ownComponent(OrbitFlyCamera).actor;
+    this.own(new BoxGeometry()).computeVertexNormals();
+    this.own({ [Symbol.dispose]() {} });
+    this.own(new Vector3());
+  }
+}
+`;
+
+    assert.deepEqual(
+      service.diagnostics(text).map(({ start, length }) => text.slice(start, start + length)),
+      ["new Vector3()"]
+    );
+  });
+
   test("reports type errors, unresolved imports and syntax errors at their offset", () => {
     const text = [
       "const slow: number = null;",

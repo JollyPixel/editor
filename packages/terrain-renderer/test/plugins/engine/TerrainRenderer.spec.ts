@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 
 // Import Internal Dependencies
+import { TerrainDefinition } from "#src/plugins/engine/TerrainDefinition.ts";
 import { TerrainRenderer } from "#src/plugins/engine/TerrainRenderer.ts";
 import { makeActor } from "../../helpers/engineActor.ts";
 import { hills } from "../../helpers/hills.ts";
@@ -37,5 +38,12 @@ describe("TerrainRenderer", () => {
     renderer.update();
 
     assert.deepEqual(followed, ["2,1", "1,1"]);
+  });
+
+  test("goes by the names its package registers", () => {
+    const actor = makeActor([]);
+    const renderer = new TerrainRenderer(actor, { terrain: hills() });
+    assert.ok(actor.findComponent("TerrainRenderer") === renderer);
+    assert.equal(new TerrainDefinition().className, TerrainRenderer.name);
   });
 });

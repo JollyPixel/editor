@@ -18,8 +18,10 @@ const completions = service.completions(text, offset);
 `SCRIPT_TYPE_FILES` holds the declaration files a script type-checks
 against, keyed by their path in a virtual file system: the
 TypeScript `es2023` and `dom` libraries, and the types of every module
-[`SCRIPT_IMPORTS`](./ScriptImportPolicy.md) and `SHADER_IMPORTS` allow. The
-build collects them, about 4.8 MB of text.
+[`SCRIPT_IMPORTS`](./ScriptImportPolicy.md) and `SHADER_IMPORTS` allow. It also
+holds the components of the physics, voxel and terrain packages, so
+`actor.findComponent("VoxelRenderer")` is typed in a script that cannot import
+its class. The build collects them, about 5.5 MB of text.
 
 ## Constructor
 

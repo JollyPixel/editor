@@ -28,6 +28,7 @@ export class LightDefinition extends ConfigurableDefinition<
   LightComponent<any>
 > {
   readonly type = "Light";
+  readonly className = "LightComponent";
   protected readonly component = LightComponent;
 
   parse(

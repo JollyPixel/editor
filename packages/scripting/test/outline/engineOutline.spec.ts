@@ -8,10 +8,12 @@ import { loadScript } from "@jolly-pixel/scripting/three";
 
 // CONSTANTS
 const kScript = `
-import { Behavior, SceneProperty } from "@jolly-pixel/ecs";
+import { CameraComponent as View } from "@jolly-pixel/backend.three";
+import { Behavior, Requires, SceneProperty } from "@jolly-pixel/ecs";
 
 export class Idle extends Behavior {}
 
+@Requires(View)
 export class Player extends Behavior {
   @SceneProperty({ type: "number", label: "Speed", description: "Units per second" })
   speed = 1;
@@ -23,10 +25,10 @@ export class Player extends Behavior {
 }
 `;
 
-test("the outline lists the behaviors and scene properties the engine registers", async() => {
+test("the outline lists the behaviors, scene properties and requirements the engine registers", async() => {
   const { Idle, Player } = await loadScript(kScript, "scripts/Player.ts");
   const decorated = Reflect.get(Object(Player), Reflect.get(Symbol, "metadata"));
-  const { properties } = decorated[Symbol.for("BehaviorMetadata")];
+  const { properties, requirements } = decorated[Symbol.for("BehaviorMetadata")];
 
   const outline = await readScriptOutline(kScript);
 
@@ -46,4 +48,9 @@ test("the outline lists the behaviors and scene properties the engine registers"
       ]
     ]
   );
+  assert.deepEqual(
+    outline?.behaviors.map(({ requires }) => requires),
+    [[], Array.from(requirements, (required) => Object(required).name)]
+  );
+  assert.equal(requirements.size, 1);
 });

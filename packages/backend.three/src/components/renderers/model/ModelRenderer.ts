@@ -16,6 +16,12 @@ import {
   type ModelAnimationClipNameRewriter
 } from "./ModelAnimation.ts";
 
+declare module "@jolly-pixel/ecs" {
+  interface ComponentTypes {
+    ModelRenderer: ModelRenderer;
+  }
+}
+
 export interface ModelRendererAnimationOptions<
   TClipName extends string = string
 > {

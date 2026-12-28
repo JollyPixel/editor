@@ -16,6 +16,12 @@ import type {
 } from "../../audio/SoundInstance.ts";
 import { mergeDefined } from "../../utils/mergeDefined.ts";
 
+declare module "@jolly-pixel/ecs" {
+  interface ComponentTypes {
+    AudioSource: AudioSourceComponent<any>;
+  }
+}
+
 export interface AudioSourceOptions {
   sound?: Sound | null;
   /**

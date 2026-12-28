@@ -18,6 +18,12 @@ import {
   createCameraProjection
 } from "./CameraProjection.ts";
 
+declare module "@jolly-pixel/ecs" {
+  interface ComponentTypes {
+    Camera: CameraComponent<any>;
+  }
+}
+
 export interface CameraOptions {
   projectionMode?: CameraProjectionMode;
   /**

@@ -39,6 +39,9 @@ flowchart TB
 
 - Math runs on `@jolly-pixel/math` tuples; the API takes `{ x, y, z }` objects.
 - A pose written on the node is overwritten by the next transform change.
+- A `LiveRef` caches its last lookup, hit or miss, against
+  `ActorRegistry.revision`. The registry is told of each actor or component
+  added, removed, renamed or moved, and is the only one to bump it.
 
 Code: `src/actor/`, `src/components/script/`.
 
@@ -46,10 +49,10 @@ Code: `src/actor/`, `src/components/script/`.
 
 ```mermaid
 flowchart TB
-    Begin["sceneManager.beginFrame()<br/>activate loads, awake and start"] --> Fixed["fixedUpdate × schedule.steps"]
+    Begin["sceneManager.beginFrame()<br/>activate loads, awake, start and bind"] --> Fixed["fixedUpdate × schedule.steps"]
     Fixed --> Update["update(deltaTime, alpha)<br/>drawn frames only"]
     Update --> Draw["renderer.draw(graph)"]
-    Draw --> End["sceneManager.endFrame()<br/>destroy pending"]
+    Draw --> End["sceneManager.endFrame()<br/>release stale bindings, destroy pending"]
 ```
 
 - The world has no accumulator: a runtime's `GameLoop` hands it the schedule.

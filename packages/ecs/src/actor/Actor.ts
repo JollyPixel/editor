@@ -8,25 +8,27 @@ import { Transform } from "./transform/Transform.ts";
 import { ActorComponents } from "./ActorComponents.ts";
 import { RenderHints } from "./RenderHints.ts";
 import { LayerMask } from "./LayerMask.ts";
+import {
+  LiveRef,
+  type ActorRef,
+  type ActorRefOptions,
+  type ComponentRef,
+  type ComponentRefOptions
+} from "./LiveRef.ts";
+import { ActorSearch } from "./ActorSearch.ts";
+import { liveAncestors } from "./liveAncestors.ts";
 import type { World, WorldDefaultContext } from "../systems/World.ts";
 import type { BackendActorNode } from "../systems/SceneBackend.ts";
 import type {
   ActorComponent,
   HookedComponent
 } from "./ActorComponent.ts";
-import type { ComponentClass } from "../components/types.ts";
-
-type ComponentConstructor = new (actor: Actor<any>, ...args: any[]) => ActorComponent<any>;
-
-type RequiresOptions<T extends ComponentConstructor> =
-  T extends new (actor: Actor<any>, options: infer O, ...args: any[]) => any
-    ? undefined extends O ? false : true
-    : false;
-
-type ComponentOptionsArgs<T extends ComponentConstructor> =
-  RequiresOptions<T> extends true
-    ? [options: ConstructorParameters<T>[1]]
-    : [options?: ConstructorParameters<T>[1]];
+import type {
+  ComponentClass,
+  ComponentConstructor,
+  ComponentOptionsArgs
+} from "../components/types.ts";
+import type { ComponentTypes } from "../components/ComponentTypes.ts";
 
 export type ActorStatus = "alive" | "pending" | "destroyed";
 
@@ -124,8 +126,12 @@ export class Actor<
   set name(
     name: string
   ) {
-    this.#name = name;
-    this.node.rename(name);
+    if (this.#name !== name) {
+      const previousName = this.#name;
+      this.#name = name;
+      this.node.rename(name);
+      this.world.sceneManager.actors.renamed(this, previousName);
+    }
   }
 
   get layers(): LayerMask {
@@ -202,7 +208,7 @@ export class Actor<
     ...args: ComponentOptionsArgs<T>
   ): InstanceType<T> {
     const component: HookedComponent = new componentClass(this, args[0]);
-    if (this.#awoken) {
+    if (this.#awoken && component.live) {
       component.bind?.();
       component.awake?.();
     }
@@ -210,9 +216,15 @@ export class Actor<
     return component as InstanceType<T>;
   }
 
+  findComponent<TName extends keyof ComponentTypes>(
+    typeName: TName
+  ): ComponentTypes[TName] | null;
   findComponent<T extends ActorComponent<any>>(
     typeNameOrClass: string | ComponentClass<T>
-  ): T | null {
+  ): T | null;
+  findComponent(
+    typeNameOrClass: string | ComponentClass
+  ): ActorComponent<any> | null {
     return this.components.find(typeNameOrClass);
   }
 
@@ -263,33 +275,90 @@ export class Actor<
   findComponentInChildren<T extends ActorComponent<any>>(
     componentClass: ComponentClass<T>
   ): T | null {
+    return this.findComponentsInChildren(componentClass).next().value ?? null;
+  }
+
+  * findComponentsInChildren<T extends ActorComponent<any>>(
+    componentClass: ComponentClass<T>
+  ): IterableIterator<T> {
     for (const { actor } of this.walk()) {
-      const component = actor.pendingForDestruction ?
-        null :
-        actor.components.find(componentClass);
-      if (component !== null) {
-        return component;
+      if (!actor.pendingForDestruction) {
+        yield* actor.components.matching(componentClass);
+      }
+    }
+  }
+
+  findComponentInParent<T extends ActorComponent<any>>(
+    componentClass: ComponentClass<T>
+  ): T | null {
+    return this.findComponentsInParent(componentClass).next().value ?? null;
+  }
+
+  * findComponentsInParent<T extends ActorComponent<any>>(
+    componentClass: ComponentClass<T>
+  ): IterableIterator<T> {
+    for (const ancestor of liveAncestors(this)) {
+      yield* ancestor.components.matching(componentClass);
+    }
+  }
+
+  findAncestor(
+    name: string
+  ): Actor<TContext> | null {
+    for (const ancestor of liveAncestors(this)) {
+      if (ancestor.name === name) {
+        return ancestor;
       }
     }
 
     return null;
   }
 
-  findComponentInParent<T extends ActorComponent<any>>(
-    componentClass: ComponentClass<T>
-  ): T | null {
-    let ancestor = this.parent;
-    while (ancestor !== null) {
-      const component = ancestor.pendingForDestruction ?
-        null :
-        ancestor.components.find(componentClass);
-      if (component !== null) {
-        return component;
+  findSibling(
+    name: string
+  ): Actor<TContext> | null {
+    for (const sibling of this.parent ?? this.world.sceneManager.tree) {
+      if (sibling !== this && sibling.name === name) {
+        return sibling;
       }
-      ancestor = ancestor.parent;
     }
 
     return null;
+  }
+
+  componentRef<TName extends keyof ComponentTypes>(
+    typeName: TName,
+    options?: ComponentRefOptions
+  ): ComponentRef<ComponentTypes[TName]>;
+  componentRef<T extends ActorComponent<any>>(
+    typeNameOrClass: string | ComponentClass<T>,
+    options?: ComponentRefOptions
+  ): ComponentRef<T>;
+  componentRef(
+    typeNameOrClass: string | ComponentClass,
+    options: ComponentRefOptions = {}
+  ): ComponentRef {
+    const { scope = "self", actor: pattern } = options;
+    const { actors } = this.world.sceneManager;
+    const search = new ActorSearch(this, scope, pattern);
+
+    return new LiveRef(actors, {
+      find: () => search.findComponent(typeNameOrClass),
+      hasStarted: (component) => actors.hasStarted(component)
+    });
+  }
+
+  actorRef(
+    pattern: string,
+    options: ActorRefOptions = {}
+  ): ActorRef<TContext> {
+    const { scope = "scene" } = options;
+    const search = new ActorSearch(this, scope, pattern);
+
+    return new LiveRef(this.world.sceneManager.actors, {
+      find: () => search.first(),
+      hasStarted: (actor) => actor.awoken
+    });
   }
 
   awake() {
@@ -325,13 +394,13 @@ export class Actor<
     }
     this.#status = "destroyed";
 
+    const { actors } = this.world.sceneManager;
+    actors.detach(this);
     for (const child of [...this.children]) {
       child.destroy();
     }
     this.components.destroy();
 
-    const { actors } = this.world.sceneManager;
-    actors.detach(this);
     unlinkActor(this.#parent ?? actors.tree, this);
     this.transform.detach();
     this.node.dispose();
@@ -366,7 +435,7 @@ export class Actor<
     this.#parent = newParent;
     linkActor(newParent ?? actors.tree, this);
 
-    actors.reschedule(this);
+    actors.moved(this);
   }
 }
 

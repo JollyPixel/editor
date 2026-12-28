@@ -6,6 +6,10 @@ import type {
   Actor,
   ActorStatus
 } from "./Actor.ts";
+import type {
+  ComponentConstructor,
+  ComponentOptionsArgs
+} from "../components/types.ts";
 import { randomPersistentId } from "../systems/generators/randomPersistentId.ts";
 import type {
   WorldDefaultContext
@@ -20,6 +24,12 @@ import type {
   SignalEvent
 } from "./Signal.ts";
 import type { Steppable } from "./Steppable.ts";
+import type { LiveRef, RefTarget } from "./LiveRef.ts";
+import {
+  RefBinding,
+  type BindingSetup
+} from "./RefBinding.ts";
+import { whileLive } from "./whileLive.ts";
 
 export interface ActorComponentOptions<
   TContext = WorldDefaultContext
@@ -28,6 +38,8 @@ export interface ActorComponentOptions<
   typeName: string;
   needUpdate?: boolean;
 }
+
+export type OwnedResource = Disposable | { dispose(): void; };
 
 export interface ComponentHooks {
   bind?(): void;
@@ -90,6 +102,14 @@ export class ActorComponent<
     return this.#status !== "alive";
   }
 
+  get live(): boolean {
+    return !this.pendingForDestruction && !this.actor.pendingForDestruction;
+  }
+
+  prepareHooks(): boolean {
+    return this.live;
+  }
+
   get context(): TContext {
     return this.actor.world.context;
   }
@@ -103,7 +123,37 @@ export class ActorComponent<
   addTeardown(
     teardown: () => void
   ): void {
-    this.#teardowns.push(teardown);
+    if (this.#status === "destroyed") {
+      teardown();
+    }
+    else {
+      this.#teardowns.push(teardown);
+    }
+  }
+
+  own<T extends OwnedResource>(
+    resource: T
+  ): T {
+    this.addTeardown(() => {
+      if (Symbol.dispose in resource) {
+        resource[Symbol.dispose]();
+      }
+      else {
+        resource.dispose();
+      }
+    });
+
+    return resource;
+  }
+
+  ownComponent<T extends ComponentConstructor>(
+    componentClass: T,
+    ...args: ComponentOptionsArgs<T>
+  ): InstanceType<T> {
+    const component = this.actor.addComponentAndGet(componentClass, ...args);
+    this.addTeardown(() => component.destroy());
+
+    return component;
   }
 
   listen<T extends unknown[]>(
@@ -111,13 +161,45 @@ export class ActorComponent<
     listener: (this: this, ...args: T) => void,
     options: SignalConnectOptions = {}
   ): SignalConnection {
-    const connection = signal.connect(
-      (...args) => listener.apply(this, args),
-      options
-    );
+    const connection = signal.connect(whileLive(this, listener), options);
     this.addTeardown(() => connection.disconnect());
 
     return connection;
+  }
+
+  bindTo<T extends RefTarget>(
+    ref: LiveRef<T>,
+    setup: BindingSetup<T>
+  ): void {
+    if (this.pendingForDestruction) {
+      return;
+    }
+
+    const { actors } = this.actor.world.sceneManager;
+    const binding = new RefBinding(this, ref, setup);
+    actors.addBinding(binding);
+    this.addTeardown(() => {
+      actors.removeBinding(binding);
+      binding.release();
+    });
+  }
+
+  listenTo<T extends RefTarget, TArgs extends unknown[]>(
+    ref: LiveRef<T>,
+    selectSignal: (target: T) => SignalEvent<TArgs>,
+    listener: (this: this, ...args: TArgs) => void
+  ): void {
+    this.bindTo(ref, (target) => {
+      const connection = selectSignal(target).connect(
+        whileLive(this, (...args) => {
+          if (ref.current === target) {
+            listener.apply(this, args);
+          }
+        })
+      );
+
+      return () => connection.disconnect();
+    });
   }
 
   schedule(
@@ -125,13 +207,12 @@ export class ActorComponent<
     callback: () => void,
     options: TimerOptions = {}
   ): Timer {
+    const run = whileLive(this, () => callback());
     const timer = this.actor.world.timers.schedule(seconds, () => {
       if (!timer.active) {
         this.#timers.delete(timer);
       }
-      if (!this.pendingForDestruction) {
-        callback();
-      }
+      run();
     }, options);
     this.#timers.add(timer);
 
@@ -157,12 +238,12 @@ export class ActorComponent<
     stepIndex: number
   ): void {
     for (const steppable of this.#driven) {
-      if (this.pendingForDestruction) {
+      if (!this.prepareHooks()) {
         return;
       }
       steppable.step(deltaTime);
     }
-    if (!this.pendingForDestruction) {
+    if (this.prepareHooks()) {
       this.fixedUpdate?.(deltaTime, stepIndex);
     }
   }
@@ -185,6 +266,7 @@ export class ActorComponent<
       return;
     }
     this.#status = "destroyed";
+    this.actor.world.sceneManager.actors.detachComponent(this);
 
     this.onDestroy();
     for (const timer of this.#timers) {
@@ -197,7 +279,6 @@ export class ActorComponent<
     }
 
     this.needUpdate = false;
-    this.actor.world.sceneManager.actors.detachComponent(this);
   }
 
   protected onDestroy(): void {

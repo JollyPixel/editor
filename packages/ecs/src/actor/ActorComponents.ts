@@ -84,8 +84,10 @@ export class ActorComponents implements Iterable<HookedComponent> {
   awake(): void {
     for (let i = 0; i < this.#all.length; i++) {
       const component = this.#all[i];
-      component.bind?.();
-      component.awake?.();
+      if (component.live) {
+        component.bind?.();
+        component.awake?.();
+      }
     }
   }
 
@@ -94,7 +96,9 @@ export class ActorComponents implements Iterable<HookedComponent> {
     alpha: number
   ): void {
     for (const component of this.#updating) {
-      component.update?.(deltaTime, alpha);
+      if (component.prepareHooks()) {
+        component.update?.(deltaTime, alpha);
+      }
     }
   }
 

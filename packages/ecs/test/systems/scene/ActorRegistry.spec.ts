@@ -113,13 +113,13 @@ describe("ActorRegistry frames", () => {
 });
 
 describe("ActorRegistry destruction", () => {
-  test("destroys a component at the end of the frame, without starting it", () => {
+  test("destroys a component at the end of the frame, without awaking or starting it", () => {
     const { createProbe, frame } = createRegistry();
     const probe = createProbe("owner");
     probe.markDestructionPending();
     probe.markDestructionPending();
     assert.equal(probe.status, "pending");
-    assert.deepEqual(frame(), ["owner.awake"]);
+    assert.deepEqual(frame(), []);
     assert.equal(probe.status, "destroyed");
     assert.deepEqual(frame(), []);
   });
@@ -146,6 +146,50 @@ describe("ActorRegistry destruction", () => {
     door.destroy();
     assert.equal(registry.find("door-1"), null);
     assert.equal(world.createActor("door", options).persistentId, "door-1");
+  });
+});
+
+describe("ActorRegistry pending removals", () => {
+  for (const hook of ["awake", "start", "fixedUpdate", "update"] as const) {
+    test(`skips the ${hook} of a component and of an actor removed earlier in the pass`, () => {
+      const { world, log, createProbe, frame } = createRegistry();
+      const remover = createProbe("remover", {
+        [hook]: () => {
+          remover.actor.removeComponent(sibling);
+          doomed.markDestructionPending();
+        }
+      });
+      const sibling = remover.actor.addComponentAndGet(Probe, { log, label: "sibling" });
+      const doomed = world.createActor("doomed").addComponent(Probe, { log });
+      createProbe("child", {}, doomed);
+      const calls = frame();
+      assert.deepEqual(
+        calls.slice(calls.indexOf(`remover.${hook}`) + 1).filter((call) => !call.startsWith("remover.")),
+        []
+      );
+      assert.deepEqual([sibling.status, doomed.status], ["destroyed", "destroyed"]);
+    });
+  }
+
+  test("stops the remaining components of an actor that removes itself", () => {
+    const { log, createProbe, frame } = createRegistry();
+    const first = createProbe("first", {
+      update: () => first.actor.markDestructionPending()
+    });
+    const last = first.actor.addComponentAndGet(Probe, { log, label: "last" });
+    assert.equal(last.live, true);
+    assert.deepEqual(frame().slice(-1), ["first.update"]);
+    assert.equal(last.live, false);
+  });
+
+  test("leaves a component added to a pending actor asleep until both are destroyed", () => {
+    const { log, createProbe, frame } = createRegistry();
+    const { actor } = createProbe("owner");
+    frame();
+    actor.markDestructionPending();
+    const late = actor.addComponentAndGet(Probe, { log, label: "late" });
+    assert.deepEqual(frame(), []);
+    assert.equal(late.status, "destroyed");
   });
 });
 

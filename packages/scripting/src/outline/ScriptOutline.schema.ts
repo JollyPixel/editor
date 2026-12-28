@@ -31,6 +31,7 @@ export const scriptMemberSchema = z.object({
 
 export const scriptBehaviorSchema = z.object({
   name: z.string(),
+  requires: z.array(z.string()),
   properties: z.array(scriptPropertySchema),
   signals: z.array(scriptMemberSchema),
   methods: z.array(scriptMemberSchema)

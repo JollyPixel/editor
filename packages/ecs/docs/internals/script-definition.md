@@ -1,0 +1,36 @@
+# Script definition
+
+`ScriptDefinition` is the `Script`
+[component definition](../systems/component-definition.md): it builds the
+[behaviors](../components/behavior.md) of a scene file.
+
+```ts
+interface ScriptData {
+  behavior: string;
+  properties: JSONObject;
+}
+```
+
+- The `script` asset slot holds a `ScriptModule`, the record of a script's
+  exports (`SCRIPT_MODULE_ASSET`, kind `script`). The behavior is the export
+  named `behavior`. Without the slot, the name is looked up in the record given
+  to the constructor.
+- A `Sound` property is stored in the asset slot `scriptPropertySlot(field)`,
+  which is `property:<field>`, not in `properties`.
+  `isScriptPropertySlot(slot)` recognizes one.
+- `owns(component)` accepts instances of a known class, not of a subclass.
+
+### createPreview(actor, data, module, assets): Behavior | null
+
+Builds the behavior for an editor preview, from a script module the caller
+loaded. `null` when the module has no such behavior or it is not marked
+`@EditorPreview`. A hook that throws removes the behavior and logs an error.
+`isEditorPreview(BehaviorClass)` reads the mark.
+
+## Property types
+
+- `SCENE_PROPERTY_TYPES`: the types stored as values.
+- `ASSET_PROPERTY_TYPES`: the types stored in an asset slot.
+- `BehaviorPropertyType`: both, and `Actor`.
+- `inferScenePropertyType(value)` guesses the type of a stored value, or returns
+  `null`.

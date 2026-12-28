@@ -12,6 +12,12 @@ import {
   type UINodeOptions
 } from "./UILayout.ts";
 
+declare module "@jolly-pixel/ecs" {
+  interface ComponentTypes {
+    UINode: UINode<any>;
+  }
+}
+
 export class UINode<TContext = Systems.WorldDefaultContext> extends ActorComponent<TContext> {
   readonly layout: UILayout;
 

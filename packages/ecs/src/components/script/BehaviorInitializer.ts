@@ -1,15 +1,20 @@
 // Import Internal Dependencies
 import type { Actor } from "../../actor/Actor.ts";
+import { whileLive } from "../../actor/whileLive.ts";
+import type { ComponentClass } from "../types.ts";
 import {
   getBehaviorMetadata,
+  type BehaviorInputListenerMetadata,
   type BehaviorMetadata
 } from "./decorators/BehaviorMetadata.ts";
 import { INPUT_LISTENER_TARGETS } from "./decorators/InputListener.ts";
+import { BehaviorRequirements } from "./BehaviorRequirements.ts";
 import { bindScenePropertyValue } from "./ScenePropertyValue.ts";
 
 export interface InitializableBehavior {
   actor: Actor<any>;
   readonly previewing: boolean;
+  readonly live: boolean;
   addTeardown(teardown: () => void): void;
 }
 
@@ -51,6 +56,19 @@ export class BehaviorInitializer {
     }
   }
 
+  createRequirements(): BehaviorRequirements | null {
+    const { requirements } = this.#metadata;
+    if (requirements.size === 0) {
+      return null;
+    }
+
+    return new BehaviorRequirements(this.#behavior.actor, {
+      types: requirements,
+      onChange: (type) => this.#refreshFields(type),
+      onMissing: (type) => this.#warnMissing("requirement", type.name)
+    });
+  }
+
   #warnMissing(
     kind: string,
     name: PropertyKey
@@ -65,20 +83,25 @@ export class BehaviorInitializer {
   }
 
   #resolveInputListeners(): void {
-    const { input } = this.#behavior.actor.world;
-
-    for (const { device, event, methodName } of this.#metadata.inputListeners) {
-      if (!(methodName in this.#behavior)) {
-        this.#warnMissing("method", methodName);
-        continue;
+    for (const listener of this.#metadata.inputListeners) {
+      if (listener.methodName in this.#behavior) {
+        this.#listenToInput(listener);
       }
-
-      const target = INPUT_LISTENER_TARGETS[device](input);
-      const listener = this.#behavior[methodName].bind(this.#behavior);
-
-      target.on(event, listener);
-      this.#behavior.addTeardown(() => target.off(event, listener));
+      else {
+        this.#warnMissing("method", listener.methodName);
+      }
     }
+  }
+
+  #listenToInput(
+    { device, event, methodName }: BehaviorInputListenerMetadata
+  ): void {
+    const behavior = this.#behavior;
+    const target = INPUT_LISTENER_TARGETS[device](behavior.actor.world.input);
+    const listener = whileLive(behavior, behavior[methodName]);
+
+    target.on(event, listener);
+    behavior.addTeardown(() => target.off(event, listener));
   }
 
   #resolveProperties(): void {
@@ -108,6 +131,17 @@ export class BehaviorInitializer {
     }
 
     return actor;
+  }
+
+  #refreshFields(
+    required: ComponentClass
+  ): void {
+    for (const [name, type] of this.#metadata.components) {
+      const guaranteed = required === type || required.prototype instanceof type;
+      if (guaranteed && name in this.#behavior) {
+        this.#behavior[name] = this.#behavior.actor.components.find(type);
+      }
+    }
   }
 
   #resolveActorComponents(): void {

@@ -5,6 +5,12 @@ import {
   type Systems
 } from "@jolly-pixel/ecs";
 
+declare module "@jolly-pixel/ecs" {
+  interface ComponentTypes {
+    AudioListener: AudioListenerComponent<any>;
+  }
+}
+
 export class AudioListenerComponent<
   TContext = Systems.WorldDefaultContext
 > extends ActorComponent<TContext> {

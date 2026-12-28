@@ -38,7 +38,7 @@ connection.disconnect();
 ```
 
 A component listens with [`listen`](../actor/actor-component.md#listen), which
-binds `this` and disconnects when the component is destroyed:
+binds `this` and disconnects with the component:
 
 ```ts
 export class Scoreboard extends Behavior {

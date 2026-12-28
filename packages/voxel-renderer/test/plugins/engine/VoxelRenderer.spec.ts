@@ -15,6 +15,7 @@ import {
   VoxelRenderer,
   type VoxelRendererOptions
 } from "../../../src/plugins/engine/VoxelRenderer.ts";
+import { VoxelMapDefinition } from "../../../src/plugins/engine/VoxelMapDefinition.ts";
 import { VoxelDocument } from "../../../src/document/VoxelDocument.ts";
 import { placeCube } from "../../helpers/view.ts";
 import { makeActor } from "../../helpers/engineActor.ts";
@@ -42,6 +43,12 @@ function makeRenderer(
 }
 
 describe("VoxelRenderer", () => {
+  it("goes by the names its package registers", (context) => {
+    const { actor, renderer } = makeRenderer(context);
+    assert.ok(actor.findComponent("VoxelRenderer") === renderer);
+    assert.equal(new VoxelMapDefinition().className, VoxelRenderer.name);
+  });
+
   it("offers the occupancy of its visible layers as a field", (context) => {
     const { renderer, view } = makeRenderer(context, { document: { layers: ["Banks"] } });
     placeCube(view, "Banks", { x: -3, y: -1, z: 5 });

@@ -19,6 +19,12 @@ import {
   type AudioZoneShapeSettings
 } from "./AudioZoneShape.ts";
 
+declare module "@jolly-pixel/ecs" {
+  interface ComponentTypes {
+    AudioZone: AudioZoneComponent<any>;
+  }
+}
+
 export type AudioZoneMode = "ambient" | "trigger";
 
 export interface AudioZoneSettings extends AudioZoneShapeSettings {

@@ -44,26 +44,21 @@ A message is written when its level is at least `level`. A `trace`, `debug`
 or `info` message also needs its logger's namespace to match one of
 `namespaces`; `warn`, `error` and `fatal` are written whatever the namespace.
 With no namespaces, only warnings and errors are written; `"void"` silences
-every level. Patterns use dots and match case: `"boot.*"` matches `boot` and
-everything below it, `"*"` matches every namespace. Elsewhere a `*` segment
-matches one level (`"boot.*.assets"`), `**` any number of levels, and `*` or
-`?` inside a segment any characters or one.
+every level.
 
-`adapter` is described in [Adapters](../internals/adapters.md#console).
-`listener` receives each written message after the adapter, unformatted, with
-the namespace of the logger that wrote it. A listener that throws does not
-reach the code that logged: the logger writes `log listener failed` with the
-`error` to `adapter.error` instead.
+- `"boot.*"` matches `boot` and everything below it, and `"*"` every namespace.
+  In the middle of a pattern, `*` matches one level and `**` any number.
+- `adapter` is where messages go: any object with the `log`, `warn` and `error`
+  methods of `console`.
+- `listener` receives each written message, unformatted.
 
 The engine logs on children of `world.logger`:
 
 - `ecs.world`: connect, start, stop and dispose.
-- `ecs.scene-manager`: scene changes and teardown.
-- `ecs.file-scene` and `ecs.scene-instance`: skipped actors, components,
-  assets, prefabs and signal connections of a scene file.
-- `ecs.behavior`: unregistered behaviors and missing behavior members.
-- `scene.<name>`: `scene.logger` of the scene named `<name>`, with each `.`
-  of the name replaced by `-`.
+- `ecs.scene-manager`: scene changes.
+- `ecs.file-scene` and `ecs.scene-instance`: what a scene file could not build.
+- `ecs.behavior`: unknown behaviors and missing components.
+- `scene.<name>`: the `logger` of the scene named `<name>`.
 
 ## Children
 
@@ -72,9 +67,8 @@ child(options: { namespace: string }): Logger;
 ```
 
 A child appends its namespace to its parent's (`boot` then `scene` gives
-`boot.scene`) and shares the parent's level, patterns and adapter, so
-assigning `level`, `enableNamespace` and `disableNamespace` on any logger of the tree
-apply to all of them.
+`boot.scene`). Loggers of one tree share their settings: assigning `level`, or
+calling `enableNamespace` or `disableNamespace`, on one applies to all.
 
 ## Writing
 
@@ -100,17 +94,12 @@ step<T>(
 ): Promise<T>;
 ```
 
-Runs `run` and returns its result. It writes `<name> started` at debug level
-before awaiting, `<name> done` with `ms` once `run` resolves, and
-`<name> failed` with `error` at error level when it rejects, then rethrows.
-`meta` is added to all three. A step that never settles leaves its
-`started` line as the last one, which names the operation a hang is waiting
-on.
+Runs `run` and returns its result. It writes `<name> started`, then
+`<name> done` with its duration, at debug level. When `run` rejects, it writes
+`<name> failed` at error level and rethrows.
 
-A step that resolves also records a `performance.measure()` named
-`<namespace>:<name>` (`root:<name>` on the root logger), whatever the level
-and namespaces. The measures show in the DevTools Performance panel and can
-be read with `performance.getEntriesByType("measure")`.
+A step that resolves also shows in the DevTools Performance panel, as
+`<namespace>:<name>`.
 
 ```ts
 const workspace = await logger.step("scene", () => scene.ready);

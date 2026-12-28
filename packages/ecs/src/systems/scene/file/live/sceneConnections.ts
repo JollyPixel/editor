@@ -49,11 +49,11 @@ function connectSignal(
     return "method not found";
   }
 
-  target.listen(signal, (...args: unknown[]) => {
-    if (!target.pendingForDestruction) {
-      Reflect.apply(method, target, args);
-    }
-  }, { once: connection.once ?? false });
+  target.listen(
+    signal,
+    (...args: unknown[]) => Reflect.apply(method, target, args),
+    { once: connection.once ?? false }
+  );
 
   return null;
 }
