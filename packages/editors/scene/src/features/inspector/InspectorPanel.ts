@@ -14,6 +14,7 @@ import type {
   SceneComponentView,
   SceneTemplateReferenceJSON
 } from "@jolly-pixel/asset.scene/client";
+import type { SceneComponentKind } from "@jolly-pixel/editor.host/scene";
 import { Systems } from "@jolly-pixel/ecs";
 import {
   SubscriptionController,
@@ -350,19 +351,44 @@ export class InspectorPanel extends LitElement {
     ownerId: string,
     component: SceneComponentView
   ): TemplateResult {
+    const { label } = editing.components.summary(component, editing.assetSlots);
+
     return html`
       <jolly-folder
         key="component"
-        label=${editing.components.summary(component, editing.assetSlots).label}
+        label=${label}
         storage-key="scene-inspector:component"
         flush
       >
         ${this.#renderComponentAction(editing, component.id)}
+        ${this.#missingRequirements(editing, ownerId, component).map((missing) => html`
+          <jolly-message
+            tone="warning"
+            flush
+          >${label} requires the ${missing.label} component on this actor.</jolly-message>
+        `)}
         <jolly-show-more storage-key=${`scene-inspector:more:${component.type}`}>
           ${renderComponentBody(component, ownerId, editing)}
         </jolly-show-more>
       </jolly-folder>
     `;
+  }
+
+  #missingRequirements(
+    { assets, components, live }: SceneEditing,
+    ownerId: string,
+    component: SceneComponentView
+  ): SceneComponentKind[] {
+    const actorComponents = [
+      ...live.actorEntry(ownerId)?.components ?? [],
+      ...live.instanceComponents(ownerId)
+    ];
+
+    return components.missingRequirements(
+      component,
+      actorComponents.map(({ type }) => type),
+      assets
+    );
   }
 
   #renderComponentAction(

@@ -170,6 +170,8 @@ export class Player extends Behavior {
   component, in the `ecs.behavior` namespace.
 - `@Requires(RigidBody, ModelRenderer)` takes several classes. A subclass adds
   its own to those of its parent.
+- The scene editor's inspector warns about a missing component it can add
+  itself. It reads the decorator of the behavior only, not of its parent.
 
 ### `@InputListener`
 

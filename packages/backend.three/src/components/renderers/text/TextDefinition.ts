@@ -38,6 +38,7 @@ export class TextDefinition extends ConfigurableDefinition<
   TextAssets
 > {
   readonly type = "Text";
+  readonly className = "TextRenderer";
   protected readonly component = TextRenderer;
   readonly assets = {
     font: FontAssetType

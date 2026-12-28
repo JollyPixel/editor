@@ -24,6 +24,7 @@ export class AudioSourceDefinition extends ConfigurableDefinition<
   AudioSourceAssets
 > {
   readonly type = "AudioSource";
+  readonly className = "AudioSourceComponent";
   protected readonly component = AudioSourceComponent;
   readonly assets = {
     sound: SoundAssetType

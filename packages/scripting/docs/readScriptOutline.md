@@ -1,7 +1,7 @@
 # readScriptOutline
 
-Lists the behaviors of a script with their scene properties, signals and
-methods, for the scene inspector and Signals pane.
+Lists the behaviors of a script with the components they require and their
+scene properties, signals and methods, for the scene inspector and Signals pane.
 
 ```ts
 import { readScriptOutline } from "@jolly-pixel/scripting";
@@ -14,7 +14,7 @@ export class Player extends Behavior {
   tags = ["hero"];
 }
 `);
-// { behaviors: [{ name: "Player", properties: [{ key: "tags", type: "string[]", label: "tags", description: "", default: ["hero"] }], signals: [], methods: [] }] }
+// { behaviors: [{ name: "Player", requires: [], properties: [{ key: "tags", type: "string[]", label: "tags", description: "", default: ["hero"] }], signals: [], methods: [] }] }
 ```
 
 ## readScriptOutline(text: string): Promise\<ScriptOutline | null\>
@@ -48,6 +48,17 @@ A `new` expression or a call is read from its arguments: a single object
 literal of literal values gives that object, a single string gives that
 string, and other literal arguments give an array. Any other argument makes
 the default `null`.
+
+`requires` lists the classes given to `@Requires`, under the name they are
+exported with. Requirements of a parent class are left out.
+
+```ts
+import { RigidBody as Body } from "@jolly-pixel/physics/ecs";
+
+@Requires(Body)
+export class Player extends Behavior {}
+// requires: ["RigidBody"]
+```
 
 A signal is an instance field typed or initialized as `SignalEvent`. Its
 parameters come from the tuple type argument; an unlabeled element is named
@@ -97,6 +108,7 @@ interface ScriptMember {
 
 interface ScriptBehavior {
   name: string;
+  requires: string[];
   properties: ScriptProperty[];
   signals: ScriptMember[];
   methods: ScriptMember[];
@@ -115,5 +127,5 @@ interface ScriptOutline {
 - `scriptOutlineSchema`
 
 `test/outline/engineOutline.spec.ts` builds a script, runs it against the real
-engine and compares the properties it registers with the outline, so a rename
+engine and compares the properties and requirements it registers with the outline, so a rename
 on either side fails there.

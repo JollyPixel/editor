@@ -11,8 +11,10 @@ import type {
 } from "@jolly-pixel/editor.host/scene";
 import {
   ScriptDefinition,
-  type ScriptData
+  type ScriptData,
+  type Systems
 } from "@jolly-pixel/ecs";
+import type { ScriptOutline } from "@jolly-pixel/scripting";
 import {
   SCRIPT_ASSET_TYPES
 } from "@jolly-pixel/backend.three";
@@ -29,6 +31,7 @@ import {
 } from "./SceneShaders.ts";
 import {
   scriptForm,
+  scriptRequirements,
   scriptSignals
 } from "./scriptForm.ts";
 
@@ -66,12 +69,19 @@ const kScript: SceneComponentKind<ScriptData, ScriptAssets> = {
   },
   label: "Script",
   category: "logic",
-  form: (data, assets) => scriptForm(data, assets.resolve("script")?.outline ?? null),
-  signals: (data, assets) => scriptSignals(data, assets.resolve("script")?.outline ?? null),
+  form: (data, assets) => scriptForm(data, readOutline(assets)),
+  signals: (data, assets) => scriptSignals(data, readOutline(assets)),
+  requires: (data, assets) => scriptRequirements(data, readOutline(assets)),
   describe: (_data, assets) => {
     return { label: assets.script ?? "Script" };
   }
 };
+
+function readOutline(
+  assets: Systems.ComponentAssets<ScriptAssets>
+): ScriptOutline | null {
+  return assets.resolve("script")?.outline ?? null;
+}
 
 export const SCENE_COMPONENTS: SceneComponentPackage = {
   components: [kScript],

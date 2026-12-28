@@ -18,13 +18,21 @@ import { Emitter } from "@openally/emitt";
 // Import Internal Dependencies
 import {
   AudioListenerComponent,
+  AudioListenerDefinition,
   AudioSourceComponent,
+  AudioSourceDefinition,
   AudioZoneComponent,
+  AudioZoneDefinition,
   CameraComponent,
+  CameraDefinition,
   LightComponent,
+  LightDefinition,
+  MeshDefinition,
   MeshRenderer,
+  ModelDefinition,
   ModelRenderer,
   SpriteRenderer,
+  TextDefinition,
   TextRenderer,
   UINode,
   UIRenderer
@@ -84,6 +92,21 @@ describe("Component names", () => {
       const actor = createActor();
       const component = build(actor);
       assert.ok(actor.findComponent(name) === component, name);
+    }
+  });
+
+  test("each definition names the class it builds", () => {
+    for (const [definition, component] of [
+      [new AudioListenerDefinition(), AudioListenerComponent],
+      [new AudioSourceDefinition(), AudioSourceComponent],
+      [new AudioZoneDefinition(), AudioZoneComponent],
+      [new CameraDefinition(), CameraComponent],
+      [new LightDefinition(), LightComponent],
+      [new MeshDefinition(), MeshRenderer],
+      [new ModelDefinition(), ModelRenderer],
+      [new TextDefinition(), TextRenderer]
+    ] as const) {
+      assert.equal(definition.className, component.name);
     }
   });
 });

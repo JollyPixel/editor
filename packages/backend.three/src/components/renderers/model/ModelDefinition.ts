@@ -55,6 +55,7 @@ export class ModelDefinition implements Systems.ComponentDefinition<
   ModelAssets
 > {
   readonly type = "Model";
+  readonly className = "ModelRenderer";
   readonly assets = {
     model: ModelAssetType,
     shader: ShaderAssetType

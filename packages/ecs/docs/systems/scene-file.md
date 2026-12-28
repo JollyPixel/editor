@@ -377,6 +377,7 @@ One definition per component `type`:
 ```ts
 interface ComponentDefinition<TData, TComponent extends ActorComponent, TAssets> {
   readonly type: string;
+  readonly className?: string;
   readonly assets?: { [TSlot in keyof TAssets]: AssetType<TAssets[TSlot]> };
   readonly previewable?: boolean;
 
@@ -401,6 +402,9 @@ interface ComponentContext<TAssets> {
 }
 ```
 
+- `className` is the name of the class `create` builds in play mode, as a script
+  imports it. The scene editor matches it with the classes a behavior lists in
+  [`@Requires`](../components/behavior.md#requires).
 - `parse` turns the stored `data` into the definition's data, with a default
   for each missing or mistyped field. `ComponentData` wraps a `JSONObject`
   with `number`, `string`, `boolean`, `color`, `choice` and `object` readers

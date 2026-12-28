@@ -15,7 +15,10 @@ import {
 import {
   SCRIPT_ASSET_TYPES
 } from "@jolly-pixel/backend.three";
-import type { ScriptOutline } from "@jolly-pixel/scripting";
+import type {
+  ScriptBehavior,
+  ScriptOutline
+} from "@jolly-pixel/scripting";
 
 // CONSTANTS
 const kNoBehavior: ChoiceOption = {
@@ -23,12 +26,19 @@ const kNoBehavior: ChoiceOption = {
   label: "None"
 };
 
+function pickedBehavior(
+  data: ScriptData,
+  outline: ScriptOutline | null
+): ScriptBehavior | null {
+  return outline?.behaviors.find(({ name }) => name === data.behavior) ?? null;
+}
+
 export function scriptForm(
   data: ScriptData,
   outline: ScriptOutline | null
 ): FormRow<ScriptData>[] {
   const behaviors = outline?.behaviors ?? [];
-  const behavior = behaviors.find(({ name }) => name === data.behavior);
+  const behavior = pickedBehavior(data, outline);
   const declared: DeclaredProperty[] = [];
   const assets: AssetRow[] = [];
   for (const property of behavior?.properties ?? []) {
@@ -100,10 +110,17 @@ export function scriptSignals(
   if (outline === null) {
     return null;
   }
-  const behavior = outline.behaviors.find(({ name }) => name === data.behavior);
+  const behavior = pickedBehavior(data, outline);
 
   return {
     signals: behavior?.signals ?? [],
     methods: behavior?.methods ?? []
   };
+}
+
+export function scriptRequirements(
+  data: ScriptData,
+  outline: ScriptOutline | null
+): readonly string[] {
+  return pickedBehavior(data, outline)?.requires ?? [];
 }

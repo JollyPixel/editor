@@ -147,6 +147,32 @@ describe("SceneComponents", () => {
     assert.deepEqual(light, { signals: [], methods: [] });
   });
 
+  test("names the kinds an actor lacks for a component, and stays silent on a class no kind builds", () => {
+    const components = createSceneComponents(["notes", {
+      components: [{
+        ...kNoteKind,
+        requires: () => ["RigidBody", "Health", "CameraComponent"]
+      }]
+    }]);
+    const resolver = { resolve: () => null };
+    const note = { type: "Note", data: {}, assets: {} };
+    function missing(
+      ...types: string[]
+    ): string[] {
+      return components
+        .missingRequirements(note, types, resolver)
+        .map(({ label }) => label);
+    }
+
+    assert.deepEqual(missing("Note", "Unknown"), ["Rigid body", "Camera"]);
+    assert.deepEqual(missing("Note", "Camera"), ["Rigid body"]);
+    assert.deepEqual(missing("Note", "Camera", "RigidBody"), []);
+    assert.deepEqual(
+      components.missingRequirements({ ...note, type: "Light" }, [], resolver),
+      []
+    );
+  });
+
   test("places the actor origin on a corner when any of its kinds grows from it", () => {
     const components = createSceneComponents(["maps", {
       components: [{ ...kMapKind, origin: "corner" }]

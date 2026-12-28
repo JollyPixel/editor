@@ -53,6 +53,7 @@ export class VoxelMapDefinition implements Systems.ComponentDefinition<
   VoxelMapAssets
 > {
   readonly type = "VoxelMap";
+  readonly className = "VoxelRenderer";
   readonly assets = {
     map: VOXEL_MAP_ASSET
   };

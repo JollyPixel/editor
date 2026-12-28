@@ -29,6 +29,7 @@ interface Outliner {
 // CONSTANTS
 const kSourceFileName = "script.ts";
 const kPropertyDecorator = "SceneProperty";
+const kRequiresDecorator = "Requires";
 const kBehaviorBase = /(?:^|\.)Behavior$/;
 const kSignalClass = /(?:^|\.)SignalEvent$/;
 const kLifecycleMethods = new Set([
@@ -100,12 +101,47 @@ function readBehavior(
 
   return {
     name,
+    requires: readRequirements(morph, declaration),
     properties,
     signals,
     methods: declaration.getMethods().flatMap(
       (method) => readMethod(morph, method) ?? []
     )
   };
+}
+
+function readRequirements(
+  morph: TsMorph,
+  declaration: ClassDeclaration
+): string[] {
+  const is = morph.Node;
+  const importedNames = new Map<string, string>();
+  for (const imported of declaration.getSourceFile().getImportDeclarations()) {
+    for (const specifier of imported.getNamedImports()) {
+      const alias = specifier.getAliasNode();
+      if (alias !== undefined) {
+        importedNames.set(alias.getText(), specifier.getName());
+      }
+    }
+  }
+
+  const names = new Set<string>();
+  for (const decorator of declaration.getDecorators()) {
+    if (decorator.getName() !== kRequiresDecorator) {
+      continue;
+    }
+    for (const argument of decorator.getArguments()) {
+      if (is.isIdentifier(argument)) {
+        const name = argument.getText();
+        names.add(importedNames.get(name) ?? name);
+      }
+      else if (is.isPropertyAccessExpression(argument)) {
+        names.add(argument.getName());
+      }
+    }
+  }
+
+  return [...names];
 }
 
 function readSignal(

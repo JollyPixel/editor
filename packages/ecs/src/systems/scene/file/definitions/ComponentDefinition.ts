@@ -80,6 +80,10 @@ export interface ComponentDefinition<
   TAssets extends ComponentAssetValues = ComponentAssetValues
 > {
   readonly type: string;
+  /**
+   * Name of the class `create` builds in play mode, as a script imports it.
+   */
+  readonly className?: string;
   readonly assets?: ComponentAssetTypes<TAssets>;
   readonly previewable?: boolean;
 

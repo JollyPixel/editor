@@ -42,6 +42,7 @@ export class MeshDefinition extends ConfigurableDefinition<
   MeshAssets
 > {
   readonly type = "Mesh";
+  readonly className = "MeshRenderer";
   protected readonly component = MeshRenderer;
   readonly assets = {
     shader: ShaderAssetType
