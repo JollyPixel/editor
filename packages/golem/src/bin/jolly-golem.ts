@@ -3,17 +3,8 @@ import { once } from "node:events";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-// Import Third-party Dependencies
-import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
-
 // Import Internal Dependencies
-import { AgentProcess } from "../bridge/AgentProcess.ts";
-import { GolemBridge } from "../bridge/GolemBridge.ts";
-import { Golem } from "../peer/Golem.ts";
-import {
-  GOLEM_CHAT_MODES,
-  GolemMcpServer
-} from "../mcp/GolemMcpServer.ts";
+import { GOLEM_CHAT_MODES } from "../mcp/chatModes.ts";
 import { golemLauncher } from "./golemLauncher.ts";
 
 // CONSTANTS
@@ -91,6 +82,10 @@ else {
       if (chat === undefined) {
         throw new TypeError(`Unknown chat mode: ${values.chat}`);
       }
+      const [{ StdioServerTransport }, { GolemMcpServer }] = await Promise.all([
+        import("@modelcontextprotocol/server/stdio"),
+        import("../mcp/GolemMcpServer.ts")
+      ]);
       const server = new GolemMcpServer({
         ...options,
         chat,
@@ -99,6 +94,10 @@ else {
       await server.connect(new StdioServerTransport());
     }
     else if (command === "bridge") {
+      const [{ AgentProcess }, { GolemBridge }] = await Promise.all([
+        import("../bridge/AgentProcess.ts"),
+        import("../bridge/GolemBridge.ts")
+      ]);
       const agentName = values.agent ?? "claude";
       const cwd = values.cwd ?? process.cwd();
       const launcher = golemLauncher(import.meta.filename, folders, process.env);
@@ -126,6 +125,7 @@ else {
       ]).finally(() => interrupted.abort());
     }
     else {
+      const { Golem } = await import("../peer/Golem.ts");
       using golem = await Golem.connect(options);
       console.log(JSON.stringify(golem.status(), null, 2));
     }

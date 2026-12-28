@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import { setPasswordHashing } from "@jolly-pixel/accounts/node";
 import { Window } from "happy-dom";
 
 // Import Internal Dependencies
@@ -39,6 +40,7 @@ const kDomConstructors = Object.fromEntries(
     ])
 );
 
+setPasswordHashing("weak");
 Object.assign(globalThis, {
   ...kDomConstructors,
   window: kEmulatedBrowserWindow,
@@ -58,4 +60,13 @@ Object.assign(globalThis, {
 Object.assign(kEmulatedBrowserWindow.HTMLElement.prototype, {
   showPopover: () => undefined,
   hidePopover: () => undefined
+});
+Object.assign(kEmulatedBrowserWindow.HTMLAnchorElement.prototype, {
+  click(
+    this: HTMLAnchorElement
+  ): void {
+    if (!this.hasAttribute("download")) {
+      HTMLElement.prototype.click.call(this);
+    }
+  }
 });

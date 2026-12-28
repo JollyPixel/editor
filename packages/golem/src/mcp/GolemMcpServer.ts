@@ -16,6 +16,7 @@ import {
   golemTarget,
   type GolemConnectOptions
 } from "../peer/GolemConnectOptions.ts";
+import type { GolemChatMode } from "./chatModes.ts";
 import { GolemSession } from "./GolemSession.ts";
 import {
   CLAUDE_CHANNEL_CAPABILITIES,
@@ -33,10 +34,10 @@ import { registerScriptTools } from "./tools/script.ts";
 import { registerSnapshotTools } from "./tools/snapshot.ts";
 import { registerStudioTools } from "./tools/studio.ts";
 
+export * from "./chatModes.ts";
+
 // CONSTANTS
 export const GOLEM_MCP_SERVER_NAME = "jollypixel";
-
-export const GOLEM_CHAT_MODES = ["standalone", "channel", "bridged"] as const;
 
 const kManifest = path.join(PACKAGE_ROOT, "package.json");
 const kChatModes: Record<GolemChatMode, ChatModeSetup> = {
@@ -65,8 +66,6 @@ const kChatModes: Record<GolemChatMode, ChatModeSetup> = {
     connected: () => undefined
   }
 };
-
-export type GolemChatMode = typeof GOLEM_CHAT_MODES[number];
 
 interface ChatModeSetup {
   instructions: string;

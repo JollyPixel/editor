@@ -14,6 +14,7 @@ const kToeK3 = (1 + kToeK1) / (1 + kToeK2);
 const kRed = [4.0767416621, -3.3077115913, 0.2309699292] as const;
 const kGreen = [-1.2684380046, 2.6097574011, -0.3413193965] as const;
 const kBlue = [-0.0041960863, -0.7034186147, 1.7076147010] as const;
+const kSaturationSteps = 3;
 
 export interface Cusp {
   l: number;
@@ -143,26 +144,30 @@ function maxSaturation(
   }
 
   const [k0, k1, k2, k3, k4] = coefficients;
-  const saturation = k0 + (k1 * a) + (k2 * b) + (k3 * a * a) + (k4 * a * b);
+  let saturation = k0 + (k1 * a) + (k2 * b) + (k3 * a * a) + (k4 * a * b);
   const slope = lmsSlope(a, b);
-  const l = 1 + (saturation * slope.l);
-  const m = 1 + (saturation * slope.m);
-  const s = 1 + (saturation * slope.s);
-  const f = weigh(weights, cube(l), cube(m), cube(s));
-  const f1 = weigh(
-    weights,
-    3 * slope.l * l * l,
-    3 * slope.m * m * m,
-    3 * slope.s * s * s
-  );
-  const f2 = weigh(
-    weights,
-    6 * slope.l * slope.l * l,
-    6 * slope.m * slope.m * m,
-    6 * slope.s * slope.s * s
-  );
+  for (let step = 0; step < kSaturationSteps; step++) {
+    const l = 1 + (saturation * slope.l);
+    const m = 1 + (saturation * slope.m);
+    const s = 1 + (saturation * slope.s);
+    const f = weigh(weights, cube(l), cube(m), cube(s));
+    const f1 = weigh(
+      weights,
+      3 * slope.l * l * l,
+      3 * slope.m * m * m,
+      3 * slope.s * s * s
+    );
+    const f2 = weigh(
+      weights,
+      6 * slope.l * slope.l * l,
+      6 * slope.m * slope.m * m,
+      6 * slope.s * slope.s * s
+    );
 
-  return saturation - ((f * f1) / ((f1 * f1) - (0.5 * f * f2)));
+    saturation -= (f * f1) / ((f1 * f1) - (0.5 * f * f2));
+  }
+
+  return saturation;
 }
 
 function maxChroma(

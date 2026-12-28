@@ -14,7 +14,6 @@ import {
   Preferences
 } from "@jolly-pixel/preferences";
 import { PreferenceScopes } from "@jolly-pixel/server";
-import { NotificationQueue } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import { SHELL_PREFERENCES } from "../../shared/preferences.ts";
@@ -36,6 +35,7 @@ import {
   MODEL_TAB
 } from "../helpers/editorTabs.ts";
 import { sharedSections } from "../helpers/gameSettings.ts";
+import { notificationQueue } from "../helpers/notifications.ts";
 
 // CONSTANTS
 const kMapScope = flagScope("voxel-map");
@@ -243,7 +243,7 @@ describe("EditorFrames preference scopes", () => {
 
 describe("EditorFrames notifications", () => {
   test("names a frame's notifications by its tab, and keeps only its errors once removed", () => {
-    const notifications = new NotificationQueue();
+    const notifications = notificationQueue();
     const routed: unknown[] = [];
     const frames = editorFrames({
       notifications,
@@ -279,7 +279,7 @@ describe("EditorFrames notifications", () => {
   });
 
   test("dismisses a loading notification when its frame asks, or when the frames close", () => {
-    const notifications = new NotificationQueue();
+    const notifications = notificationQueue();
     const frames = editorFrames({ notifications });
     frames.show(MAP_TAB);
     for (const id of ["1", "2"]) {

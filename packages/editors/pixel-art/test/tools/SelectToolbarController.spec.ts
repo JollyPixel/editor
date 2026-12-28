@@ -126,8 +126,9 @@ describe("SelectToolbarController", () => {
     assert.deepEqual(calls, ["copy", "paste", "rotate", "horizontal", "vertical", "delete"]);
   });
 
-  test("announces clipboard results, except a plain paste", () => {
-    const { events, status } = open();
+  test("announces clipboard results, except a plain paste", (t) => {
+    const { host, events, status } = open();
+    t.after(() => host.disconnect());
     const results: [ClipboardOperationResult["code"], string][] = [
       ["pasted", ""],
       ["copied", "Copied"],

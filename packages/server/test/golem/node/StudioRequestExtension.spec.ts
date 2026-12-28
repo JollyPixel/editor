@@ -1,7 +1,8 @@
 // Import Node.js Dependencies
 import {
   describe,
-  test
+  test,
+  type TestContext
 } from "node:test";
 import assert from "node:assert/strict";
 
@@ -61,9 +62,11 @@ class RequestRoom {
   readonly extension: StudioRequestExtension;
 
   constructor(
+    t: TestContext,
     timeoutMs?: number
   ) {
     this.extension = new StudioRequestExtension({ timeoutMs });
+    t.after(() => this.extension.dispose());
   }
 
   get answers(): [clientId: string, error: string | null | undefined][] {
@@ -125,8 +128,8 @@ class RequestRoom {
 }
 
 describe("StudioRequestExtension", () => {
-  test("asks the owner's latest studio holding the target, and relays its answer once", () => {
-    const room = new RequestRoom();
+  test("asks the owner's latest studio holding the target, and relays its answer once", (t) => {
+    const room = new RequestRoom(t);
     room.targets("alice-2", ["map"]);
     room.targets("alice-1", ["map"]);
     room.targets("bob-1", ["map"]);
@@ -149,8 +152,8 @@ describe("StudioRequestExtension", () => {
     ]);
   });
 
-  test("captures only a studio holding the target, but snapshots the owner's latest one", () => {
-    const room = new RequestRoom();
+  test("captures only a studio holding the target, but snapshots the owner's latest one", (t) => {
+    const room = new RequestRoom(t);
     room.targets("bob-play", ["map"]);
     room.ask();
     room.ask({ ...kCapture, target: { kind: "play" } });
@@ -179,8 +182,8 @@ describe("StudioRequestExtension", () => {
     assert.ok(studioRequestTimeoutMs(kSnapshot) > STUDIO_SNAPSHOT_TIMEOUT_MS);
   });
 
-  test("lets only golems ask, and only people publish targets", () => {
-    const room = new RequestRoom();
+  test("lets only golems ask, and only people publish targets", (t) => {
+    const room = new RequestRoom(t);
     room.targets("alice-golem", ["map"], {
       ...golem("alice"),
       profile: {
@@ -200,7 +203,7 @@ describe("StudioRequestExtension", () => {
 
   test("fails the request when the studio leaves or is late, and drops it when the golem leaves", (t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
-    const room = new RequestRoom(5);
+    const room = new RequestRoom(t, 5);
     room.targets("alice-1", ["map"]);
     room.targets("alice-2", ["scene"]);
     const scene: StudioRequestBody = {
@@ -223,7 +226,7 @@ describe("StudioRequestExtension", () => {
 
   test("answers nothing once disposed", (t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
-    const room = new RequestRoom(5);
+    const room = new RequestRoom(t, 5);
     room.targets("alice-1", ["map"]);
     room.ask();
 

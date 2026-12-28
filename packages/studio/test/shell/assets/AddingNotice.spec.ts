@@ -5,12 +5,12 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import { NotificationQueue } from "@jolly-pixel/ui";
-
 // Import Internal Dependencies
 import { AddingNotice } from "../../../src/shell/assets/AddingNotice.ts";
-import { readChips } from "../../helpers/notifications.ts";
+import {
+  notificationQueue,
+  readChips
+} from "../../helpers/notifications.ts";
 
 describe("AddingNotice", () => {
   test("ends as a success, a warning or an error, naming each file that failed", () => {
@@ -22,7 +22,7 @@ describe("AddingNotice", () => {
         "error Could not add 2 files: \"a.png\": too large\n\"b.png\": too large"
       ]
     ] as const) {
-      const notifications = new NotificationQueue();
+      const notifications = notificationQueue();
       const notice = new AddingNotice(notifications, ["a.png", "b.png"]);
       for (const name of failed) {
         notice.fail(name, new Error("too large"));

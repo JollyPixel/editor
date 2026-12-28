@@ -1,9 +1,6 @@
 // Import Third-party Dependencies
 import type { AssetRecordData } from "@jolly-pixel/asset";
-import {
-  MemoryStorageAdapter,
-  NotificationQueue
-} from "@jolly-pixel/ui";
+import { MemoryStorageAdapter } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import { BrowserState } from "../../src/browser/BrowserState.ts";
@@ -22,7 +19,10 @@ import {
   record
 } from "./assets.ts";
 import { FakeTreeCatalog } from "./assetTree.ts";
-import { recordErrors } from "./notifications.ts";
+import {
+  notificationQueue,
+  recordErrors
+} from "./notifications.ts";
 
 // CONSTANTS
 export const MAP_RECORD = record("map-1", "voxelmap", "maps/overworld.voxelmap.json");
@@ -70,7 +70,7 @@ export function treeView(
     browserState = new BrowserState(new MemoryStorageAdapter())
   } = options;
   const catalog = new FakeTreeCatalog(records, folders, options.edges);
-  const notifications = new NotificationQueue();
+  const notifications = notificationQueue();
   const errors: string[] = [];
   const created: string[] = [];
   const revealed: string[] = [];

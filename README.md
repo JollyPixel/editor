@@ -175,6 +175,7 @@ The root `package.json` also runs a few custom scripts from [scripts](./scripts)
 - `pnpm run inventory` - Update [DEPENDENCIES.md](./DEPENDENCIES.md) after adding or removing a dependency
 - `pnpm run loc` - Count lines of code by kind, category and workspace (`--all` lists every workspace)
 - `pnpm run test:scripts` - Test the scripts themselves
+- `pnpm run test:timings <workspace>` - Time the unit tests and list the slow ones, of one workspace or all (`--slow 10` sets the limit in ms)
 
 ## 🤖 AI Usage
 

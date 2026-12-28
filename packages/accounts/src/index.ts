@@ -22,7 +22,10 @@ export * from "./account/Username.ts";
 export * from "./realm/JoinMode.ts";
 export * from "./client/AccountsRoutesClient.ts";
 export * from "./client/AccountsClient.ts";
-export * from "./client/prehashPassword.ts";
+export {
+  PREHASH_ITERATIONS,
+  prehashPassword
+} from "./client/prehashPassword.ts";
 export * from "./client/credentialsBody.ts";
 export type { RegisterOptions } from "./registration/RegisterOptions.ts";
 export type { RegistrationResult } from "./registration/RegistrationResult.ts";

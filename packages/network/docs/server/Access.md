@@ -58,10 +58,19 @@ interface PasswordHash {
 
 function hashPassword(password: string): Promise<PasswordHash>;
 function verifyPassword(password: string, hash: PasswordHash): Promise<boolean>;
+
+type PasswordHashing = "production" | "weak";
+
+function setPasswordHashing(strength: PasswordHashing): void;
 ```
 
 `hashPassword` draws a fresh random salt on every call. `verifyPassword`
 compares digests in constant time.
+
+`setPasswordHashing` sets the cost of both for the whole process. It is
+`"production"` unless a test calls it with `"weak"`, which makes hashes cheap
+and unsafe: never call it outside tests. A hash only verifies under the
+strength that made it, so call it before any password is hashed.
 
 ### Revocation
 

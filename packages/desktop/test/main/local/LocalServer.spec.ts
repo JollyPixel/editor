@@ -124,11 +124,13 @@ describe("LocalServer", () => {
       sessionCookie: kSessionCookie
     });
 
-    void server.stop();
+    const stopped = server.stop();
     signIn.resolve();
     await signIn.promise;
 
     assert.deepEqual(server.status, { state: "stopping" });
+    processes[0].exit(0);
+    await stopped;
   });
 
   it("creates the owner in the process, then signs in with its session", async() => {
