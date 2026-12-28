@@ -61,6 +61,15 @@ createWorld(options?: PhysicsWorldOptions): RapierWorld
 Creates a world. `RapierWorld`, `RapierBody` and `RapierCollider` implement
 `PhysicsWorld`, `PhysicsBody` and `PhysicsCollider`.
 
+### PHYSICS_BACKEND
+
+```ts
+const PHYSICS_BACKEND: PhysicsBackendModule
+```
+
+The entry the studio's player loads. `PHYSICS_BACKEND.load()` calls
+`RapierBackend.load()`.
+
 ### Native objects
 
 ```ts
