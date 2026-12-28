@@ -57,6 +57,12 @@ the root actors (e.g. `"Player/RightHand/Weapon"`), matched segment
 by segment with exact names. Returns `null` if no match is found.
 Actors pending for destruction are excluded.
 
+### `findChild(name): Actor | null`
+
+Returns the first direct child whose `name` matches exactly, or `null`.
+It never looks deeper and does not read `/` as a path. Actors pending for
+destruction are excluded.
+
 ### `findActors(pattern): IterableIterator<Actor>`
 
 Returns an iterator of all actors matching a glob `pattern`. `*`

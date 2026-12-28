@@ -160,11 +160,16 @@ const health = actor.ensureComponent(HealthBehavior);
 `findComponentInChildren` searches the actor's descendants depth-first
 and `findComponentInParent` walks up its ancestors, nearest first.
 Neither looks at the actor itself or at an actor pending destruction.
-Both return `null` when nothing matches.
+Both return `null` when nothing matches. `findComponentsInChildren` and
+`findComponentsInParent` iterate over every match in the same order.
 
 ```ts
 const weapon = player.findComponentInChildren(WeaponBehavior);
 const vehicle = seat.findComponentInParent(VehicleBehavior);
+
+for (const model of player.findComponentsInChildren(ModelRenderer)) {
+  model.group.visible = false;
+}
 ```
 
 ## Removing components
@@ -205,6 +210,17 @@ often shared.
 for (const child of player) {
   console.log(child.name);
 }
+```
+
+`findChild` looks among the direct children only, `findSibling` among the
+other children of the same parent, or the other root actors, and
+`findAncestor` walks up from the parent, nearest first. They match an exact
+name, skip actors pending destruction and return `null` when nothing matches.
+
+```ts
+const start = platform.findSibling("Start");
+const muzzle = weapon.findChild("Muzzle");
+const vehicle = seat.findAncestor("Vehicle");
 ```
 
 `root` returns the top-most ancestor, or the actor itself when it has

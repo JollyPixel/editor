@@ -8,6 +8,7 @@ import { Transform } from "./transform/Transform.ts";
 import { ActorComponents } from "./ActorComponents.ts";
 import { RenderHints } from "./RenderHints.ts";
 import { LayerMask } from "./LayerMask.ts";
+import { liveAncestors } from "./liveAncestors.ts";
 import type { World, WorldDefaultContext } from "../systems/World.ts";
 import type { BackendActorNode } from "../systems/SceneBackend.ts";
 import type {
@@ -263,30 +264,52 @@ export class Actor<
   findComponentInChildren<T extends ActorComponent<any>>(
     componentClass: ComponentClass<T>
   ): T | null {
+    return this.findComponentsInChildren(componentClass).next().value ?? null;
+  }
+
+  * findComponentsInChildren<T extends ActorComponent<any>>(
+    componentClass: ComponentClass<T>
+  ): IterableIterator<T> {
     for (const { actor } of this.walk()) {
-      const component = actor.pendingForDestruction ?
-        null :
-        actor.components.find(componentClass);
-      if (component !== null) {
-        return component;
+      if (!actor.pendingForDestruction) {
+        yield* actor.components.matching(componentClass);
+      }
+    }
+  }
+
+  findComponentInParent<T extends ActorComponent<any>>(
+    componentClass: ComponentClass<T>
+  ): T | null {
+    return this.findComponentsInParent(componentClass).next().value ?? null;
+  }
+
+  * findComponentsInParent<T extends ActorComponent<any>>(
+    componentClass: ComponentClass<T>
+  ): IterableIterator<T> {
+    for (const ancestor of liveAncestors(this)) {
+      yield* ancestor.components.matching(componentClass);
+    }
+  }
+
+  findAncestor(
+    name: string
+  ): Actor<TContext> | null {
+    for (const ancestor of liveAncestors(this)) {
+      if (ancestor.name === name) {
+        return ancestor;
       }
     }
 
     return null;
   }
 
-  findComponentInParent<T extends ActorComponent<any>>(
-    componentClass: ComponentClass<T>
-  ): T | null {
-    let ancestor = this.parent;
-    while (ancestor !== null) {
-      const component = ancestor.pendingForDestruction ?
-        null :
-        ancestor.components.find(componentClass);
-      if (component !== null) {
-        return component;
+  findSibling(
+    name: string
+  ): Actor<TContext> | null {
+    for (const sibling of this.parent ?? this.world.sceneManager.tree) {
+      if (sibling !== this && sibling.name === name) {
+        return sibling;
       }
-      ancestor = ancestor.parent;
     }
 
     return null;

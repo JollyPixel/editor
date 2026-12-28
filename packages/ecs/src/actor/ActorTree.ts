@@ -80,6 +80,18 @@ export class ActorTree<
     return null;
   }
 
+  findChild(
+    name: string
+  ): Actor<TContext> | null {
+    for (const child of this) {
+      if (child.name === name) {
+        return child;
+      }
+    }
+
+    return null;
+  }
+
   #findActorByPath(
     path: string
   ): Actor<TContext> | null {

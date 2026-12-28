@@ -164,9 +164,13 @@ describe("Actor components", () => {
     assert.equal(hand.findComponentInParent(Health), health);
     assert.equal(hand.findComponentInParent(Weapon), armWeapon);
     assert.equal(arm.findComponentInParent(Weapon), null);
+    assert.deepEqual([...root.findComponentsInChildren(Weapon)], [armWeapon, sword]);
+    assert.deepEqual([...hand.findComponentsInParent(ActorComponent)], [armWeapon, health]);
     root.markDestructionPending();
     assert.equal(root.findComponentInChildren(Weapon), null);
     assert.equal(hand.findComponentInParent(Health), null);
+    assert.deepEqual([...root.findComponentsInChildren(Weapon)], []);
+    assert.deepEqual([...hand.findComponentsInParent(ActorComponent)], []);
   });
 });
 
@@ -178,6 +182,25 @@ describe("Actor hierarchy", () => {
     assert.equal(root.hasDescendant(hand), true);
     assert.equal(hand.hasDescendant(root), false);
     assert.equal(world.createActor("other").hasDescendant(hand), false);
+  });
+
+  test("finds a sibling and the nearest ancestor by name, never itself nor a pending one", () => {
+    const { world, root, arm, hand } = createFamily();
+    const twin = world.createActor("arm", { parent: root });
+    const marker = world.createActor("marker", { parent: root });
+    const spawn = world.createActor("spawn");
+    assert.equal(arm.findSibling("marker"), marker);
+    assert.equal(arm.findSibling("arm"), twin);
+    assert.equal(marker.findSibling("marker"), null);
+    assert.equal(hand.findSibling("marker"), null);
+    assert.equal(root.findSibling("spawn"), spawn);
+    assert.equal(hand.findAncestor("arm"), arm);
+    assert.equal(hand.findAncestor("root"), root);
+    assert.equal(hand.findAncestor("hand"), null);
+    marker.markDestructionPending();
+    assert.equal(arm.findSibling("marker"), null);
+    root.markDestructionPending();
+    assert.equal(hand.findAncestor("root"), null);
   });
 
   test("keeps the world position when it changes parent, unless told to keep the local one", () => {

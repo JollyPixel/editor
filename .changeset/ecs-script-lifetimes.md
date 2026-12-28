@@ -3,4 +3,4 @@
 "@jolly-pixel/desktop": minor
 ---
 
-A component stops receiving hooks, timers, `listen()` and `@InputListener` calls as soon as it or its actor is removed, even later in the same frame. Read `component.live` to check both.
+Find actors with `findChild`, `findSibling` and `findAncestor`, and components with `findComponentsInChildren` and `findComponentsInParent`. A component stops receiving calls as soon as it or its actor is removed; `component.live` checks both.
