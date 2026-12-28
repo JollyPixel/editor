@@ -10,6 +10,16 @@ export {
   ActorTree,
   type ActorTreeNode
 } from "./ActorTree.ts";
+export type {
+  ActorRef,
+  ActorRefOptions,
+  ActorSearchScope,
+  ComponentRef,
+  ComponentRefOptions,
+  LiveRef,
+  OwnComponentRefOptions,
+  SearchedComponentRefOptions
+} from "./LiveRef.ts";
 export type { Steppable } from "./Steppable.ts";
 export { Transform, type TransformLike } from "./transform/Transform.ts";
 export type { LocalSpace } from "./transform/LocalSpace.ts";

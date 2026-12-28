@@ -172,6 +172,9 @@ for (const model of player.findComponentsInChildren(ModelRenderer)) {
 }
 ```
 
+A lookup result goes stale once the component is removed. Keep a
+[live reference](live-ref.md) instead to hold on to one between frames.
+
 ## Removing components
 
 `removeComponent` takes a component instance or a class, and destroys the
@@ -300,6 +303,7 @@ if (player.pendingForDestruction) {
 
 - [ActorComponent](actor-component.md): the component base type
 - [ActorTree](actor-tree.md): tree traversal and lookups
+- [Live references](live-ref.md): components and actors that come and go
 - [Transform](actor-transform.md): position, rotation, and scale
 - [Behavior](../components/behavior.md): scripting with
   decorators and properties

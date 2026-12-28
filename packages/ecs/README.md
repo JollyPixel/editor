@@ -72,6 +72,7 @@ dictionary of Behaviors. ECS uses the name *Actor* (inspired by [Superpowers][su
   - [ActorTree](./docs/actor/actor-tree.md): tree structure that
   manages parent-child actor relationships and provides pattern-based
   lookups.
+  - [Live references](./docs/actor/live-ref.md): components and actors looked up as they come and go.
 
 <details>
 <summary>Code Example</summary>

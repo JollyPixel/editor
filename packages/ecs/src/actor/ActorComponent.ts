@@ -186,6 +186,7 @@ export class ActorComponent<
       return;
     }
     this.#status = "destroyed";
+    this.actor.world.sceneManager.actors.detachComponent(this);
 
     this.onDestroy();
     for (const timer of this.#timers) {
@@ -198,7 +199,6 @@ export class ActorComponent<
     }
 
     this.needUpdate = false;
-    this.actor.world.sceneManager.actors.detachComponent(this);
   }
 
   protected onDestroy(): void {

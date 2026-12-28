@@ -8,6 +8,14 @@ import { Transform } from "./transform/Transform.ts";
 import { ActorComponents } from "./ActorComponents.ts";
 import { RenderHints } from "./RenderHints.ts";
 import { LayerMask } from "./LayerMask.ts";
+import {
+  LiveRef,
+  type ActorRef,
+  type ActorRefOptions,
+  type ComponentRef,
+  type ComponentRefOptions
+} from "./LiveRef.ts";
+import { ActorSearch } from "./ActorSearch.ts";
 import { liveAncestors } from "./liveAncestors.ts";
 import type { World, WorldDefaultContext } from "../systems/World.ts";
 import type { BackendActorNode } from "../systems/SceneBackend.ts";
@@ -125,8 +133,12 @@ export class Actor<
   set name(
     name: string
   ) {
-    this.#name = name;
-    this.node.rename(name);
+    if (this.#name !== name) {
+      const previousName = this.#name;
+      this.#name = name;
+      this.node.rename(name);
+      this.world.sceneManager.actors.renamed(this, previousName);
+    }
   }
 
   get layers(): LayerMask {
@@ -315,6 +327,32 @@ export class Actor<
     return null;
   }
 
+  componentRef<T extends ActorComponent<any>>(
+    typeNameOrClass: string | ComponentClass<T>,
+    options: ComponentRefOptions = {}
+  ): ComponentRef<T> {
+    const { scope = "self", actor: pattern } = options;
+    const search = new ActorSearch(this, scope, pattern);
+
+    return new LiveRef(
+      this.world.sceneManager.actors,
+      () => search.findComponent(typeNameOrClass)
+    );
+  }
+
+  actorRef(
+    pattern: string,
+    options: ActorRefOptions = {}
+  ): ActorRef<TContext> {
+    const { scope = "scene" } = options;
+    const search = new ActorSearch(this, scope, pattern);
+
+    return new LiveRef(
+      this.world.sceneManager.actors,
+      () => search.first()
+    );
+  }
+
   awake() {
     this.components.awake();
     this.#awoken = true;
@@ -348,13 +386,13 @@ export class Actor<
     }
     this.#status = "destroyed";
 
+    const { actors } = this.world.sceneManager;
+    actors.detach(this);
     for (const child of [...this.children]) {
       child.destroy();
     }
     this.components.destroy();
 
-    const { actors } = this.world.sceneManager;
-    actors.detach(this);
     unlinkActor(this.#parent ?? actors.tree, this);
     this.transform.detach();
     this.node.dispose();
@@ -389,7 +427,7 @@ export class Actor<
     this.#parent = newParent;
     linkActor(newParent ?? actors.tree, this);
 
-    actors.reschedule(this);
+    actors.moved(this);
   }
 }
 

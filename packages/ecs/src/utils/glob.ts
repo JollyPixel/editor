@@ -17,6 +17,12 @@ export function compileWildcard(
   return (name) => expression.test(name);
 }
 
+export function isExactName(
+  pattern: string
+): boolean {
+  return !/[*?/]/.test(pattern);
+}
+
 export function compileSegment(
   pattern: string
 ): SegmentMatcher {

@@ -8,6 +8,7 @@ import type { HookedComponent } from "../../actor/ActorComponent.ts";
 import { IntegerIncrement } from "../generators/IntegerIncrement.ts";
 import { randomPersistentId } from "../generators/randomPersistentId.ts";
 import type { SceneGraph } from "./SceneGraph.ts";
+import { ActorNames } from "./ActorNames.ts";
 
 export class ActorRegistry<
   TContext = WorldDefaultContext
@@ -15,9 +16,11 @@ export class ActorRegistry<
   readonly tree = new ActorTree<TContext>();
 
   #graph: SceneGraph;
+  #revision = 0;
   #actorIds = new IntegerIncrement();
   #componentIds = new IntegerIncrement();
   #actors = new Map<string, Actor<TContext>>();
+  #names = new ActorNames<TContext>();
   #updatingActors: readonly Actor<TContext>[] = [];
   #frameActors: readonly Actor<TContext>[] = [];
   #actorsToAwake: Actor<TContext>[] = [];
@@ -41,6 +44,16 @@ export class ActorRegistry<
     persistentId: string
   ): Actor<TContext> | null {
     return this.#actors.get(persistentId) ?? null;
+  }
+
+  get revision(): number {
+    return this.#revision;
+  }
+
+  named(
+    name: string
+  ): Actor<TContext>[] {
+    return this.#names.find(name);
   }
 
   get updating(): boolean {
@@ -75,7 +88,9 @@ export class ActorRegistry<
     }
 
     this.#actors.set(actor.persistentId, actor);
+    this.#names.add(actor.name, actor);
     this.#actorsToAwake.push(actor);
+    this.#revision++;
   }
 
   detach(
@@ -83,8 +98,28 @@ export class ActorRegistry<
   ): void {
     if (this.has(actor)) {
       this.#actors.delete(actor.persistentId);
+      this.#names.delete(actor.name, actor);
       this.#stopUpdating(actor);
+      this.#revision++;
     }
+  }
+
+  renamed(
+    actor: Actor<TContext>,
+    previousName: string
+  ): void {
+    if (this.has(actor)) {
+      this.#names.delete(previousName, actor);
+      this.#names.add(actor.name, actor);
+      this.#revision++;
+    }
+  }
+
+  moved(
+    actor: Actor<TContext>
+  ): void {
+    this.#revision++;
+    this.reschedule(actor);
   }
 
   requireUpdate(
@@ -134,6 +169,7 @@ export class ActorRegistry<
     actor: Actor<TContext>
   ): void {
     this.#actorsToDestroy.add(actor);
+    this.#revision++;
   }
 
   attachComponent(
@@ -141,6 +177,7 @@ export class ActorRegistry<
   ): void {
     component.actor.components.attach(component);
     this.#componentsToStart.add(component);
+    this.#revision++;
   }
 
   detachComponent(
@@ -148,12 +185,14 @@ export class ActorRegistry<
   ): void {
     this.#componentsToStart.delete(component);
     component.actor.components.detach(component);
+    this.#revision++;
   }
 
   destroyLater(
     component: HookedComponent
   ): void {
     this.#componentsToDestroy.push(component);
+    this.#revision++;
     this.#componentsToStart.delete(component);
   }
 

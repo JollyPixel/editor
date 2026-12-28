@@ -128,7 +128,9 @@ jumpNow() {
 
 ### `@SceneActorComponent`
 
-Binds a field to a sibling component on the same actor.
+Binds a field to a sibling component on the same actor, once, before `awake()`.
+For a component that is added, removed or replaced later, use a
+[live reference](../actor/live-ref.md).
 
 ```ts
 @SceneActorComponent(ModelRenderer)

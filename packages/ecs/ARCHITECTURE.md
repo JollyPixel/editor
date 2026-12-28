@@ -39,6 +39,9 @@ flowchart TB
 
 - Math runs on `@jolly-pixel/math` tuples; the API takes `{ x, y, z }` objects.
 - A pose written on the node is overwritten by the next transform change.
+- A `LiveRef` caches its last lookup, hit or miss, against
+  `ActorRegistry.revision`. The registry is told of each actor or component
+  added, removed, renamed or moved, and is the only one to bump it.
 
 Code: `src/actor/`, `src/components/script/`.
 
