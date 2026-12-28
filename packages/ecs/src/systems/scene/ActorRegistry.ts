@@ -347,7 +347,7 @@ export class ActorRegistry<
 
   #startComponents(): void {
     for (const component of this.#componentsToStart) {
-      if (component.live && component.actor.awoken) {
+      if (component.actor.awoken && component.prepareHooks()) {
         this.#componentsToStart.delete(component);
         this.requireUpdate(component);
         component.start?.();

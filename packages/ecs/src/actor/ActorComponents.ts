@@ -96,7 +96,7 @@ export class ActorComponents implements Iterable<HookedComponent> {
     alpha: number
   ): void {
     for (const component of this.#updating) {
-      if (component.live) {
+      if (component.prepareHooks()) {
         component.update?.(deltaTime, alpha);
       }
     }

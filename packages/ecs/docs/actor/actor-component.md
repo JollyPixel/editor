@@ -36,6 +36,9 @@ The `update` delta follows the loop time scale and is `0` while paused, when
 no fixed step runs either. Read [`world.time`](../systems/world.md#time) for
 wall-clock time.
 
+A behavior marked [`@Requires`](../components/behavior.md#requires) starts and
+updates only while its actor has the components it needs.
+
 A component that defines `update()` or `fixedUpdate()` gets `needUpdate`.
 Pass `needUpdate: false` to `super()` to start without updates:
 
@@ -201,6 +204,12 @@ interface ActorComponent {
   readonly pendingForDestruction: boolean;
   /** False once the component or its actor is pending or destroyed. */
   readonly live: boolean;
+  /**
+   * Called by the world before start(), update() and fixedUpdate(): refreshes
+   * the fields @Requires guarantees. False when the hook must not run, because
+   * the component is not live or misses a requirement.
+   */
+  prepareHooks(): boolean;
 
   /** Queues the component for removal at the end of the frame. */
   markDestructionPending(): void;

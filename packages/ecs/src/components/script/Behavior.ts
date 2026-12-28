@@ -7,6 +7,7 @@ import {
   ActorComponent
 } from "../../actor/index.ts";
 import { BehaviorInitializer } from "./BehaviorInitializer.ts";
+import type { BehaviorRequirements } from "./BehaviorRequirements.ts";
 
 export interface BehaviorOptions {
   /**
@@ -22,6 +23,7 @@ export class Behavior<
 > extends ActorComponent<TContext> {
   #initialProperties: Readonly<Record<string, unknown>> | null;
   #previewing: boolean;
+  #requirements: BehaviorRequirements | null = null;
 
   constructor(
     actor: Actor<TContext>,
@@ -44,6 +46,14 @@ export class Behavior<
       Object.assign(this, this.#initialProperties);
       this.#initialProperties = null;
     }
-    BehaviorInitializer.for(this)?.load();
+    const initializer = BehaviorInitializer.for(this);
+    if (initializer !== null) {
+      initializer.load();
+      this.#requirements = initializer.createRequirements();
+    }
+  }
+
+  override prepareHooks(): boolean {
+    return super.prepareHooks() && (this.#requirements?.meet() ?? true);
   }
 }

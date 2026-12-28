@@ -100,6 +100,10 @@ export class ActorComponent<
     return !this.pendingForDestruction && !this.actor.pendingForDestruction;
   }
 
+  prepareHooks(): boolean {
+    return this.live;
+  }
+
   get context(): TContext {
     return this.actor.world.context;
   }
@@ -198,12 +202,12 @@ export class ActorComponent<
     stepIndex: number
   ): void {
     for (const steppable of this.#driven) {
-      if (!this.live) {
+      if (!this.prepareHooks()) {
         return;
       }
       steppable.step(deltaTime);
     }
-    if (this.live) {
+    if (this.prepareHooks()) {
       this.fixedUpdate?.(deltaTime, stepIndex);
     }
   }

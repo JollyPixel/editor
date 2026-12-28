@@ -1,15 +1,18 @@
 export * from "./script/Behavior.ts";
 export * from "./script/ScriptDefinition.ts";
-export type { BehaviorFieldDecorator } from "./script/decorators/BehaviorMetadata.ts";
+export type {
+  BehaviorClassDecorator,
+  BehaviorFieldDecorator
+} from "./script/decorators/BehaviorMetadata.ts";
 export {
   EditorPreview,
-  isEditorPreview,
-  type BehaviorClassDecorator
+  isEditorPreview
 } from "./script/decorators/EditorPreview.ts";
 export {
   InputListener,
   type BehaviorMethodDecorator
 } from "./script/decorators/InputListener.ts";
+export { Requires } from "./script/decorators/Requires.ts";
 export { SceneActorComponent } from "./script/decorators/SceneActorComponent.ts";
 export {
   SceneProperty,

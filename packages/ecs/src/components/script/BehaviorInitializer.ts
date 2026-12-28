@@ -1,12 +1,14 @@
 // Import Internal Dependencies
 import type { Actor } from "../../actor/Actor.ts";
 import { whileLive } from "../../actor/whileLive.ts";
+import type { ComponentClass } from "../types.ts";
 import {
   getBehaviorMetadata,
   type BehaviorInputListenerMetadata,
   type BehaviorMetadata
 } from "./decorators/BehaviorMetadata.ts";
 import { INPUT_LISTENER_TARGETS } from "./decorators/InputListener.ts";
+import { BehaviorRequirements } from "./BehaviorRequirements.ts";
 import { bindScenePropertyValue } from "./ScenePropertyValue.ts";
 
 export interface InitializableBehavior {
@@ -52,6 +54,19 @@ export class BehaviorInitializer {
     if (!this.#behavior.previewing) {
       this.#resolveInputListeners();
     }
+  }
+
+  createRequirements(): BehaviorRequirements | null {
+    const { requirements } = this.#metadata;
+    if (requirements.size === 0) {
+      return null;
+    }
+
+    return new BehaviorRequirements(this.#behavior.actor, {
+      types: requirements,
+      onChange: (type) => this.#refreshFields(type),
+      onMissing: (type) => this.#warnMissing("requirement", type.name)
+    });
   }
 
   #warnMissing(
@@ -116,6 +131,17 @@ export class BehaviorInitializer {
     }
 
     return actor;
+  }
+
+  #refreshFields(
+    required: ComponentClass
+  ): void {
+    for (const [name, type] of this.#metadata.components) {
+      const guaranteed = required === type || required.prototype instanceof type;
+      if (guaranteed && name in this.#behavior) {
+        this.#behavior[name] = this.#behavior.actor.components.find(type);
+      }
+    }
   }
 
   #resolveActorComponents(): void {

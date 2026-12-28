@@ -137,6 +137,40 @@ For a component that is added, removed or replaced later, use a
 model: ModelRenderer;
 ```
 
+### `@Requires`
+
+Names the components a behavior needs on its actor. It waits for all of them
+to start, and pauses while one is missing:
+
+```ts
+@Requires(RigidBody)
+export class Player extends Behavior {
+  @SceneActorComponent(RigidBody)
+  rigidBody!: RigidBody;
+
+  fixedUpdate(deltaTime: number) {
+    this.move(this.rigidBody.body, deltaTime);
+  }
+}
+```
+
+- `start()`, `update()`, `fixedUpdate()` and
+  [driven objects](../actor/actor-component.md#driving-objects) run only while
+  every requirement is there. A requirement counts from the moment it is added,
+  started or not, so two behaviors can require each other.
+- A `@SceneActorComponent` field of a required class, or of a class it extends,
+  is looked up again before the next hook once that component was added or
+  replaced. Other fields keep their value. `start()` never runs twice: set up a
+  replaced component with
+  [`bindTo`](../actor/live-ref.md#reacting-to-a-new-target).
+- `awake()`, timers, signals and `@InputListener` methods do not wait. Read a
+  [live reference](../actor/live-ref.md) there: a field keeps the removed
+  component until the behavior resumes.
+- A behavior held back before its `start()` logs one warning per missing
+  component, in the `ecs.behavior` namespace.
+- `@Requires(RigidBody, ModelRenderer)` takes several classes. A subclass adds
+  its own to those of its parent.
+
 ### `@InputListener`
 
 Binds a method to an input event by its `InputListenerType` dot-path name,
@@ -167,6 +201,8 @@ export class MovingPlatform extends Behavior {
 
 A previewed behavior runs in the editor's world, and `previewing` is `true`:
 
+- A behavior that [requires](#requires) a component the editor does not build,
+  such as a `RigidBody`, never starts.
 - `@InputListener` methods are not bound. Check `previewing` before reading
   `world.input`, playing a sound, loading a scene or creating actors.
 - What it writes to its actor, such as the transform, never reaches the

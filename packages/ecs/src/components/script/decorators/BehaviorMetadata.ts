@@ -26,6 +26,7 @@ export type BehaviorInputListenerMetadata = {
 export type BehaviorMetadata = {
   properties: Map<BehaviorKey, BehaviorPropertyMetadata>;
   components: Map<BehaviorKey, ComponentClass>;
+  requirements: Set<ComponentClass>;
   inputListeners: BehaviorInputListenerMetadata[];
   editorPreview: boolean;
 };
@@ -37,6 +38,11 @@ export type BehaviorDecoratorContext =
 export interface BehaviorFieldDecorator {
   (target: object, propertyName: BehaviorKey): void;
   (value: undefined, context: ClassFieldDecoratorContext): void;
+}
+
+export interface BehaviorClassDecorator {
+  (target: ComponentClass): void;
+  (value: ComponentClass, context: ClassDecoratorContext): void;
 }
 
 export interface DeclaredMember {
@@ -85,6 +91,7 @@ export function getOrCreateBehaviorMetadata(
   const metadata: BehaviorMetadata = {
     properties: new Map(current?.properties),
     components: new Map(current?.components),
+    requirements: new Set(current?.requirements),
     inputListeners: [...current?.inputListeners ?? []],
     editorPreview: current?.editorPreview ?? false
   };
