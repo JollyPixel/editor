@@ -15,6 +15,7 @@ const kResolvedModule = `\0${DOCS_MODULE}`;
 const kReadme = "README.md";
 const kDocsFolder = "docs";
 const kFirstSection = "guides";
+const kInternalsFolder = "internals";
 const kIgnoredFiles = new Set([
   "CHANGELOG.md",
   "AGENTS.md",
@@ -163,6 +164,7 @@ function isPage(
   relative: string
 ): boolean {
   return relative.endsWith(".md") &&
+    !relative.startsWith(`${kInternalsFolder}/`) &&
     !kIgnoredFiles.has(path.posix.basename(relative));
 }
 

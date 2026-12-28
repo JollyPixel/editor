@@ -47,7 +47,8 @@ type ActorTreeNode = {
 
 ### `children: readonly Actor[]`
 
-The direct child actors, in the order they joined, pending ones included.
+The direct child actors, in the order they joined, those pending destruction
+included.
 
 ### `findActor(name): Actor | null`
 

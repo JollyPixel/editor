@@ -20,7 +20,7 @@ $ yarn add @jolly-pixel/ecs
 
 ## 🧱 Backends
 
-ECS talks to a renderer through two ports, the [Renderer](./docs/systems/renderer.md) and the [Scene graph](./docs/systems/scene-graph.md). `@jolly-pixel/backend.three` implements them with three.js and adds the renderers, cameras, lights, audio, UI and the browser `Runtime`. A [`HeadlessWorld`](./docs/systems/world.md#headlessworld) runs without a canvas, a DOM or a GPU.
+ECS draws nothing itself. `@jolly-pixel/backend.three` draws the world with three.js and adds the renderers, cameras, lights, audio, UI and the browser `Runtime`. A [`HeadlessWorld`](./docs/systems/world.md#headlessworld) runs without a canvas, a DOM or a GPU.
 
 The public API takes plain `Vector3Like`, `QuaternionLike` and `EulerLike` objects, so any `{ x, y, z }` object works, including a three.js `Vector3`.
 
@@ -30,15 +30,12 @@ The public API takes plain `Vector3Like`, `QuaternionLike` and `EulerLike` objec
 
 Systems drive the game loop and manage shared resources such as assets. They operate on actors and their components each frame.
 
-- [World](./docs/systems/world.md): top-level orchestrator that ties the renderer, scene,
-  input, and audio into a unified game loop.
-  - [Renderer](./docs/systems/renderer.md): the drawing port and the `HeadlessRenderer`.
-  - [SceneManager](./docs/systems/scene-manager.md): owns the actor tree and drives
-    per-frame lifecycle (awake → start → update → destroy).
-    - [Scene graph](./docs/systems/scene-graph.md): the backend port that mirrors actors into a renderer scene.
-    - [Scene files](./docs/systems/scene-file.md): scenes, prefabs and anchors as JSON, built by `FileScene`.
-    - [Environment](./docs/systems/environment.md): the sky, lights, fog and tone mapping a scene renders in, with built-in presets.
-    - [Component packages](./docs/systems/component-package.md): the component definitions and asset loaders a package gives a game.
+- [World](./docs/systems/world.md): the game loop, time, timers and access to input, audio and scenes.
+  - [Scene](./docs/systems/scene.md): creates the actors of a level or a menu.
+  - [SceneManager](./docs/systems/scene-manager.md): loads scenes and replaces the current one.
+  - [Scene files](./docs/systems/scene-file.md): scenes, prefabs and saves as JSON, built by `FileScene`.
+    - [Component definitions](./docs/systems/component-definition.md): use your own components in scene files.
+  - [Environment](./docs/systems/environment.md): the sky, lights, fog and tone mapping a scene renders in, with built-in presets.
   - [Logger](./docs/systems/logger.md): leveled, namespaced logging and timed steps.
 - [Assets](./docs/asset.md): scene asset declarations and synchronous reads.
 
@@ -66,9 +63,8 @@ dictionary of Behaviors. ECS uses the name *Actor* (inspired by [Superpowers][su
 
 - [Actor](./docs/actor/actor.md): the entity itself, holding its
   transform, components, and behaviors.
-  - [Transform](./docs/actor/actor-transform.md): the actor's pose, pushed to
-    its scene graph node, with a complete local/global transform API
-    (position, orientation, scale, movement).
+  - [Transform](./docs/actor/actor-transform.md): the actor's position,
+    orientation and scale, in local or global space.
   - [ActorTree](./docs/actor/actor-tree.md): tree structure that
   manages parent-child actor relationships and provides pattern-based
   lookups.
@@ -103,33 +99,24 @@ Components are data and logic units attached to an Actor.
 <summary>Code Example</summary>
 
 ```ts
-import { Behavior, Actor, SignalEvent } from "@jolly-pixel/ecs";
+import { Behavior, SceneProperty, SignalEvent } from "@jolly-pixel/ecs";
 
-export interface PlayerBehaviorOptions {
-  speed?: number;
-}
-
-class PlayerBehavior extends Behavior {
+export class PlayerBehavior extends Behavior {
   readonly moved = new SignalEvent();
-  speed = 0.1;
 
-  constructor(
-    actor: Actor, options: PlayerBehaviorOptions = {}
-  ) {
-    super(actor);
-    this.speed = options?.speed ?? 0.1;
-  }
+  @SceneProperty({ type: "number" })
+  speed = 5;
 
-  update() {
+  update(deltaTime: number) {
     if (this.actor.world.input.keyboard.isDown("ArrowUp")) {
+      this.actor.transform.moveForward(this.speed * deltaTime);
       this.moved.emit();
-      this.actor.transform.moveForward(this.speed);
     }
   }
 }
 
-new Actor(world, { name: "player" })
-  .addComponent(PlayerBehavior, { speed: 0.5 });
+world.createActor("player")
+  .addComponent(PlayerBehavior, { properties: { speed: 8 } });
 ```
 
 </details>
@@ -163,7 +150,12 @@ $ pnpm run lint
 
 ### 📦 Internals
 
-- [Adapters](./docs/internals/adapters.md)
+For backends, editors and packages that extend ECS:
+
+- [Backend ports](./docs/internals/backend.md): what a renderer implements.
+- [Component packages](./docs/internals/component-package.md): the component definitions and asset loaders a package gives a game.
+- [SceneInstance](./docs/internals/scene-instance.md): the live actors of a scene file, as the scene editor edits them.
+- [Script definition](./docs/internals/script-definition.md): how scene files store and preview behaviors.
 
 ## License
 

@@ -30,6 +30,9 @@ they cannot check.
 - Write no comments. Document units, defaults, mutability, bounds and failure
   behavior in the package's `docs/*.md` (public API), internals in
   `ARCHITECTURE.md`, and bench or test-harness rationale in the README.
+- Write the `docs/` of an engine package for someone making a game: what they
+  call and what happens. APIs that only editors, backends or other packages call
+  go in `docs/internals/`, which the studio's Docs tab leaves out.
 
 ## Public API changes
 

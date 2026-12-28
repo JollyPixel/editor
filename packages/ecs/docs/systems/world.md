@@ -1,161 +1,65 @@
 # World
 
-`World` wires the [SceneManager](scene-manager.md), the
-[Renderer](renderer.md), input and audio together and
-runs the frame loop. A game has one world, reached as `actor.world`.
-
-## Creating a game instance
+The `World` ties the [scenes](scene-manager.md), rendering, input and audio
+together and runs the frame loop. A game has one, reached as `actor.world` from
+a component and `scene.world` from a scene.
 
 ```ts
-import { Systems } from "@jolly-pixel/ecs";
+export class PlayerBehavior extends Behavior {
+  @SceneProperty({ type: "Sound" })
+  jump: Sound | null = null;
 
-const canvas = document.querySelector("canvas")!;
-const renderer = new Systems.HeadlessRenderer(canvas);
+  update() {
+    const { input, audio } = this.actor.world;
 
-const game = new Systems.World(renderer, {
-  graph: new Systems.HeadlessSceneGraph(),
-  assetCoordinator
-});
+    if (input.keyboard.wasJustPressed("Space") && this.jump !== null) {
+      audio.play(this.jump);
+    }
+  }
+}
 ```
 
-A three.js game passes a `ThreeRenderer` and a `ThreeSceneGraph` from
-`@jolly-pixel/backend.three`, whose `Runtime` builds the world for it.
+A three.js game gets its world from the `Runtime` of
+`@jolly-pixel/backend.three`. To build one yourself, see
+[Running a world yourself](#running-a-world-yourself).
 
-The constructor accepts a [Renderer](renderer.md) and a
-`WorldOptions` object:
+## Properties
 
 ```ts
-interface WorldOptions {
-  /** Mirrors the actors on the backend. The world builds its `sceneManager` on it. */
-  graph: SceneGraph;
-  /** Loads the assets scenes declare. */
+interface World<T, TContext> {
+  readonly sceneManager: SceneManager<TContext>;
+  input: Input; // keyboard, mouse, gamepad and touch
+  audio: BackendAudio;
+  renderer: Renderer<T>;
   assetCoordinator: AssetCoordinator;
-  /** Input system for keyboard, mouse, gamepad, etc. @default auto-created from canvas */
-  input?: Input;
-  /** Master volume. @default graph.createAudio() */
-  audio?: WorldAudio;
-  /** Read by components as `this.context`. @default {} */
-  context?: TContext;
-  /** Enable the exit mechanism on the input system. @default false */
-  enableOnExit?: boolean;
-  /** Without `logger`, the default logger writes every level and namespace. @default false */
-  debug?: boolean;
-  /** Becomes `world.logger`. @default a logger that writes warnings and errors */
-  logger?: Logger;
+  context: TContext; // your own data, `this.context` in a component
+  readonly time: WorldTime;
+  readonly timers: Timers;
+  readonly logger: Logger;
 }
 ```
 
-## HeadlessWorld
+### createActor(name, options?): Actor
 
-`HeadlessWorld` is a `World` that needs neither a canvas, a DOM nor a GPU,
-for a test or a simulation:
+Creates an [actor](../actor/actor.md#creating-an-actor), at the root of the
+scene unless `options.parent` is set.
 
-```ts
-const world = new Systems.HeadlessWorld();
-const actor = world.createActor("player");
-```
+## Fixed and drawn updates
 
-It takes the `WorldOptions`, all optional, and a `renderer`. By default it
-draws nothing, its input never reports anything, and its `assetCoordinator`
-has an empty catalog. Pass `graph` to run components that need the nodes of a
-backend.
+- `fixedUpdate(deltaTime, stepIndex)` runs at a constant rate, 60 times per
+  second by default, so zero, one or several times per frame. Use it for physics
+  and game logic.
+- `update(deltaTime, alpha)` runs once per drawn frame. Use it for cameras,
+  animation and anything visual.
+- Both see each key or button press once, even in slow motion.
 
-## Connect and disconnect
-
-`connect()` connects input, starts observing the canvas size and awakes the
-scene:
+Something moved in `fixedUpdate` looks choppy when drawn at another rate.
+Interpolate it in `update` with `alpha`, the progress from the last fixed step to
+the next one, in `[0, 1)`:
 
 ```ts
-game.connect();
-```
+import { Interpolated, lerpNumber } from "@jolly-pixel/loop";
 
-`disconnect()` disconnects input and stops observing the canvas:
-
-```ts
-game.disconnect();
-```
-
-## Dispose
-
-`dispose()` stops the loop, disconnects, and disposes the
-[renderer](renderer.md):
-
-```ts
-game.dispose();
-```
-
-Call it whenever a world is dropped. Browsers cap the number of live GPU
-contexts, so a leaked one eventually stops rendering. The world must not be
-used after disposal.
-
-## Game loop
-
-`World` reads no clock: the caller owns one `FrameScheduler` from
-`@jolly-pixel/loop` and passes each `FrameSchedule` to `tick()`.
-
-```ts
-import { FrameScheduler } from "@jolly-pixel/loop";
-
-const scheduler = new FrameScheduler({ fixedFps: 60, maxFps: 144 });
-
-world.start();
-
-function loop(now: number) {
-  const exited = world.tick(scheduler.advance(now));
-  if (exited) { /* stop loop */ }
-
-  requestAnimationFrame(loop);
-}
-
-requestAnimationFrame(loop);
-```
-
-`tick()` returns `true` once the input requested an exit. `stop()` sets that
-request and `start()` clears it, so a world started again ticks again.
-
-Under a runtime, its `GameLoop` calls `tick()`. Configure timing
-there:
-
-```ts
-runtime.loop.scheduler.fixedFps = 60;  // simulation rate
-runtime.loop.scheduler.maxFps = 144;   // render cap, independent of fixedFps
-runtime.loop.timeScale = 0.5;          // slow motion; 0 pauses the simulation
-```
-
-#### `tick(schedule)`
-
-Runs one frame of `schedule` as given; the world has no accumulator, so tests
-and editors can replay any frame. Returns `true` when the input system asked
-to exit.
-
-One frame, in order:
-
-1. `sceneManager.beginFrame()`, then the time and timers advance and input
-   is sampled once.
-2. `schedule.steps` fixed steps, each preceded by `input.publish("step")`.
-3. On a drawn frame, `input.publish("frame")`, then
-   `sceneManager.update(deltaTime, alpha)`, then the draw.
-4. `sceneManager.endFrame()`, which destroys pending components and actors.
-   On exit, the renderer is cleared.
-
-#### `fixedUpdate(deltaTime, stepIndex)`
-
-Runs 0 to `maxStepsPerFrame` times per frame, always with the same delta.
-`stepIndex` counts the steps within the frame, from zero.
-
-A press edge reaches the first step that runs after it, and only that one.
-A frame with no step keeps it for the next step, so `fixedUpdate` never
-misses a press in slow motion or while paused.
-
-#### `update(deltaTime, alpha)`
-
-Runs once per drawn frame. `alpha` is how far the frame sits between the last
-fixed step and the next one, in `[0, 1)`. ECS does not interpolate
-transforms: a component that moves an actor in `fixedUpdate` interpolates it
-here, for example with `Interpolated` from `@jolly-pixel/loop`, or the motion
-looks choppy.
-
-```ts
 class Mover extends Behavior {
   speed = 4;
   #x = new Interpolated(0, lerpNumber);
@@ -170,24 +74,30 @@ class Mover extends Behavior {
 }
 ```
 
-`update` sees each input edge once, however many fixed steps the frame ran.
-A frame suppressed by `maxFps` skips `update` and the draw, but still
-accumulates time and still runs its fixed steps.
+The runtime sets the rates and the speed of time:
 
-### Time
+```ts
+runtime.loop.scheduler.fixedFps = 60; // fixed updates per second
+runtime.loop.scheduler.maxFps = 144; // cap on drawn frames
+runtime.loop.timeScale = 0.5; // slow motion; 0 pauses the game
+```
 
-`world.time` is a `WorldTime` updated by `tick()`, in seconds:
+## Time
 
-| Property | Meaning |
-| --- | --- |
-| `delta` | Game time since the previous `update`, frames skipped by `maxFps` included. Follows `timeScale`, `0` while paused. Same value as the `update` delta. |
-| `unscaledDelta` | Wall-clock time since the previous `update`, clamped like game time. Ignores `timeScale` and pause. |
-| `elapsed` | Game time received so far. |
-| `unscaledElapsed` | Wall-clock time received so far, clamped. |
-| `fixedElapsed` | Game time consumed by completed fixed steps. Inside `fixedUpdate` it is the start time of the running step. |
+`world.time`, in seconds:
 
-Cameras, UI motion and debug tools read `unscaledDelta` to keep their speed
-in slow motion and while paused.
+```ts
+interface WorldTime {
+  readonly delta: number; // game time since the last update, 0 while paused
+  readonly unscaledDelta: number; // real time since the last update
+  readonly elapsed: number; // game time so far
+  readonly unscaledElapsed: number; // real time so far
+  readonly fixedElapsed: number; // game time covered by fixed steps
+}
+```
+
+Game time follows `timeScale`. Real time ignores it: use it for cameras and
+menus that keep their speed in slow motion and while paused.
 
 ```ts
 const { time } = this.actor.world;
@@ -197,95 +107,112 @@ if (time.fixedElapsed - this.lastShot >= 2) {
 }
 ```
 
-A tick on a stopped world does not advance the time.
+## Timers
 
-### Timers
-
-`world.timers` counts game time: its timers follow `timeScale` and wait while
-paused.
+In a component, use
+[`schedule`](../actor/actor-component.md#timers), which cancels its timers with
+the component. `world.timers.schedule(seconds, callback, options?)` is the same
+for code outside a component.
 
 ```ts
-interface TimerOptions {
-  /** @default false */
-  repeat?: boolean;
-}
-
-interface Timer {
-  readonly active: boolean;
-  cancel(): void;
-}
-
-class Timers {
-  get pending(): boolean;
-  schedule(
-    seconds: number,
-    callback: () => void,
-    options?: TimerOptions
-  ): Timer;
-  advance(now: number): void;
-}
+const timer = world.timers.schedule(2, () => spawnWave(), { repeat: true });
+timer.cancel();
 ```
 
-- `schedule()` throws a `RangeError` for a negative delay, and for a
-  repeating timer without delay.
-- Timers due in the same tick fire in due order. One cancelled by an earlier
-  callback of that tick does not fire.
-- The world keeps animating while `pending` is `true`.
-- Components use
-  [`ActorComponent.schedule`](../actor/actor-component.md#timers), which
-  cancels their timers on destruction.
+Timers count game time. A negative delay, or a repeating timer without delay,
+throws a `RangeError`.
+
+## Events
+
+```ts
+type WorldEvents = {
+  beforeFixedUpdate: (deltaTime: number) => void;
+  afterFixedUpdate: (deltaTime: number) => void;
+  beforeUpdate: (deltaTime: number) => void;
+  afterUpdate: (deltaTime: number) => void; // after the frame is drawn
+  invalidate: () => void; // a frame is needed, see Rendering on demand
+};
+```
+
+```ts
+world.on("afterUpdate", () => stats.update());
+```
 
 ## Rendering on demand
 
-A host can stop ticking while nothing changes, as the runtime's
-`renderOnDemand` option does. The world tells it when frames are needed:
+A runtime created with `renderOnDemand` stops drawing while nothing changes.
+Tell it when a frame is needed. Both calls are harmless without that option.
+
+- `invalidate()` asks for one frame. Call it after a change made outside a
+  frame, such as in a network callback.
+- `keepAlive(predicate)` keeps frames coming while the predicate returns `true`,
+  and returns a function that removes it.
+- `animating` is `true` while any predicate does. A pending timer counts as one.
 
 ```ts
-type WorldKeepAlive = () => boolean;
-
-invalidate(): void;
-keepAlive(predicate: WorldKeepAlive): () => void;
-get animating(): boolean;
+this.addTeardown(
+  this.actor.world.keepAlive(() => this.fading)
+);
 ```
 
-- `invalidate()` emits `invalidate`. Call it after changing what is drawn
-  from outside a frame, such as from a network callback.
-- `keepAlive()` keeps frames coming while its predicate returns `true`. It
-  invalidates once and returns a function removing the predicate.
-- `animating` is `true` while any predicate returns `true`.
+## HeadlessWorld
+
+A `World` without a canvas, a DOM or a GPU, for tests and simulations:
 
 ```ts
-const release = this.actor.world.keepAlive(() => this.fading);
-this.addTeardown(release);
+const world = new Systems.HeadlessWorld();
+const actor = world.createActor("player");
 ```
 
-A host that ticks every frame ignores both, so components can call them
-unconditionally.
+It takes the options of a `World`, all optional, and a `renderer`. By default it
+draws nothing, reports no input and has an empty asset catalog.
 
-To keep frames going while any component updates:
+## Running a world yourself
+
+Only needed without a runtime.
 
 ```ts
-world.keepAlive(() => world.sceneManager.actors.updating);
+import { FrameScheduler } from "@jolly-pixel/loop";
+
+const world = new Systems.World(renderer, { graph, assetCoordinator });
+const scheduler = new FrameScheduler({ fixedFps: 60, maxFps: 144 });
+
+world.connect();
+world.start();
+
+function loop(now: number) {
+  const exited = world.tick(scheduler.advance(now));
+  if (!exited) {
+    requestAnimationFrame(loop);
+  }
+}
+
+requestAnimationFrame(loop);
 ```
 
-## Accessing subsystems
-
-Actors and components can access every subsystem through public
-`World` properties:
-
 ```ts
-// From inside a Behavior
-const { input, sceneManager, audio, renderer } = this.actor.world;
-
-if (input.keyboard.isDown("Space")) {
-  audio.play("jump");
+interface WorldOptions {
+  /** Mirrors the actors on the backend, such as a `ThreeSceneGraph`. */
+  graph: SceneGraph;
+  /** Loads the assets scenes declare. */
+  assetCoordinator: AssetCoordinator;
+  /** @default created from the canvas */
+  input?: Input;
+  /** @default created by the graph */
+  audio?: WorldAudio;
+  /** @default {} */
+  context?: TContext;
+  /** Lets the input system request an exit. @default false */
+  enableOnExit?: boolean;
+  /** Without `logger`, writes every level and namespace. @default false */
+  debug?: boolean;
+  /** @default a logger that writes warnings and errors */
+  logger?: Logger;
 }
 ```
 
-## See also
-
-- [SceneManager](scene-manager.md): actor tree, lifecycle, and destruction
-- [Scene files](scene-file.md): `FileScene` and component definitions
-- [Renderer](renderer.md): rendering pipeline
-- [Logger](logger.md): `world.logger`, namespaces and steps
-- [Actor](../actor/actor.md): the core entity
+- `connect()` and `disconnect()` attach and detach input and canvas resizing.
+- `start()` and `stop()` allow or prevent ticks.
+- `tick(schedule)` runs one frame. It returns `true` when an exit was requested.
+- `dispose()` stops the world and releases the renderer. Call it when a world is
+  dropped: browsers limit the number of live GPU contexts.

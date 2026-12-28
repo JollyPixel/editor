@@ -85,34 +85,23 @@ export class OrbitCamera extends Behavior {
 }
 ```
 
-- `setup` runs at the start of a frame, once the target has started: after the
-  `start()` hooks and before the first `fixedUpdate()` and `update()`. Called
-  from `start()`, it binds in the same frame.
-- The cleanup runs once per `setup`, always before the next one: when the target
-  is removed or no longer matches, at the end of the frame at the latest, or
-  when the component is destroyed. A target removed by the usual
-  `removeComponent()` or `markDestructionPending()` is not destroyed yet; one
-  removed by `destroy()` or a scene change is.
-- A target or component that is inactive stays bound.
+- `setup` runs at the start of a frame, once the target has started.
+- The cleanup runs once per `setup`: when the target is removed or no longer
+  matches, or when the component is destroyed.
+- An inactive target stays bound.
 
 `listenTo(ref, selectSignal, listener)` listens to a
 [signal](../components/signal.md) of the current target, with `this` bound to the
-component. It goes quiet as soon as `ref` stops matching the target, or the
-component is no longer [live](actor-component.md#destruction). It hears nothing
-emitted before it was bound: use `bindTo` to start from the target's state.
+component. It hears nothing emitted before it was bound: use `bindTo` to start
+from the target's state.
 
 ## What `current` guarantees
 
-- The match and its actor are not pending destruction. It may be inactive, or
-  not started yet.
-- It holds at the moment of the read. Read `current` again after an `await`, an
-  emitted signal or a call that may change the scene.
-- A reference searches again only after an actor or a component was added,
-  removed, renamed or moved somewhere in the world, and remembers that nothing
-  matched too.
-- An exact name that a single actor has is found without walking the scene. In
-  the `"scene"` and `"descendants"` scopes, a glob, a path, a shared name or no
-  name walks the actors: name the actor when a game spawns some every frame.
+- It is never a removed component or actor. It may be inactive, or not started
+  yet.
+- Read it again after an `await` or a call that may change the scene.
+- Reading it every frame is cheap. When a game spawns actors every frame, give
+  the `"scene"` and `"descendants"` scopes an exact name.
 
 `started` is `current` once its `start()` ran, or its `awake()` for an actor, and
 `null` until then.

@@ -1,6 +1,6 @@
 # Environment
 
-An environment is the look a scene renders in: sky, sun, ambient light, reflections, fog, tone mapping, glow and voxel shading. Games and editors describe it with one `EnvironmentFile` and apply it with the `SceneEnvironment` their scene graph creates, so a scene looks the same in an editor viewport and in the game.
+An environment is the look a scene renders in: sky, sun, ambient light, reflections, fog, tone mapping, glow and voxel shading. One `EnvironmentFile` describes it.
 
 ```ts
 import { Systems } from "@jolly-pixel/ecs";
@@ -9,9 +9,10 @@ const environment = world.sceneManager.graph.createEnvironment(world);
 environment.apply(Systems.ENVIRONMENT_PRESETS.day);
 ```
 
-A [scene file](scene-file.md) references an environment asset (kind `environment`) by id, or `null` for the `default` preset.
+Call `environment.dispose()` when the scene is destroyed. A
+[FileScene](scene-file.md) does both for its own environment.
 
-`HeadlessSceneGraph` returns an environment that ignores every call.
+A [scene file](scene-file.md) references an environment asset (kind `environment`) by id, or `null` for the `default` preset.
 
 ## File format
 
@@ -58,4 +59,4 @@ Copy a preset before changing it: only the top-level object is frozen.
 
 ## Asset type
 
-`ENVIRONMENT_ASSET` is the `AssetType<EnvironmentFile>` of kind `environment`. The three.js backend registers a loader for it that reads the file as JSON.
+`ENVIRONMENT_ASSET` is the `AssetType<EnvironmentFile>` of kind `environment`.

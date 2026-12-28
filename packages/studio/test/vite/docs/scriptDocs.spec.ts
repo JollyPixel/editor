@@ -45,6 +45,7 @@ describe("scriptDocs", () => {
       "alpha/docs/systems/world.md": "# World\n",
       "alpha/docs/systems/systems.md": "# Systems overview\n",
       "alpha/docs/guides/hello-world.md": kGuide,
+      "alpha/docs/internals/backend.md": "# Backend\n",
       "alpha/docs/CHANGELOG.md": "# Changes\n",
       "alpha/docs/notes.txt": "not a page"
     });
@@ -62,7 +63,7 @@ describe("scriptDocs", () => {
     await dir[Symbol.asyncDispose]();
   });
 
-  test("lists the README then the docs pages, guides first, by folder", () => {
+  test("lists the README then the docs pages, guides first, by folder, without internals", () => {
     assert.deepEqual(
       books.map(({ label, pages, sections }) => [
         label,
