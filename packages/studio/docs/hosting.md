@@ -26,9 +26,10 @@ To run it outside the workspace, `pnpm --filter @jolly-pixel/studio deploy --pro
 - `JOLLY_PROJECT`: the project folder, on a disk that survives restarts. The project answers at `/`.
 - `JOLLY_PROJECTS`: a folder of projects instead, each one a subfolder holding `.jollypixel/project.json`. Set one of the two, not both. See [Several projects](#several-projects).
 - `JOLLY_MASTER_PASSWORD`: see [Accounts](./accounts.md#master-password).
-- `JOLLY_ALLOWED_HOSTS`: the public hostnames, comma-separated. A WebSocket upgrade for any other `Host` is refused, except localhost and IP addresses.
-- `JOLLY_TRUST_PROXY`: `true`, or the proxy's addresses and CIDR ranges, comma-separated. The API then takes the client address from `X-Forwarded-For` and `https` from `X-Forwarded-Proto`. Without it, every user shares the proxy's rate limit and the session cookie is never `Secure`.
+- `JOLLY_ALLOWED_HOSTS`: the public hostnames, comma-separated. The server refuses requests and WebSocket upgrades for any other `Host`, except localhost and IP addresses.
+- `JOLLY_TRUST_PROXY`: `true`, or the proxy's addresses and CIDR ranges, comma-separated. The API then takes the client address from `X-Forwarded-For` and `https` from `X-Forwarded-Proto`. Without it, every user shares the proxy's rate limit and the session cookie is never `Secure`. Prefer the addresses: with `true`, a client that sends its own `X-Forwarded-For` escapes the sign-in limits.
 - `JOLLY_SOCKET_COMPRESSION`: `false` to send socket messages uncompressed. Deflate is on by default: it saves time below about 20 Mbit/s and costs about 300 ms per model open above it.
+- `JOLLY_TRUSTED_SIGN_IN_SECRET`: 32 characters or more, shared with an identity portal such as `@jolly-pixel/gate`, which then signs people in through `POST /api/accounts/trusted`. Refuse `/api/accounts/trusted` and `/p/*/api/accounts/trusted` from outside at the proxy. Without the variable, the route does not exist.
 
 The builds write a `.br` and a `.gz` copy next to every JavaScript, CSS, HTML, SVG, JSON and WebAssembly file of 1 KB or more, and the server sends the one the client accepts. The proxy does not need to compress these files again.
 
@@ -51,7 +52,7 @@ A project opens on its first request or socket and closes after 10 minutes with 
 Inside a project, the button left of the Home tab names it. Its menu goes back to the projects page or opens another project of the account.
 
 - A new project starts from the studio's project file and seed assets.
-- An imported project starts from the studio's project file and holds the assets of the archive, without the seed. The archive is the one `/api/project/archive` exports; it carries no settings.
+- An imported project starts from the studio's project file and holds the assets of the archive, without the seed. The archive is the one `/api/project/archive` exports. It also restores the project's settings, except roles, join mode, listing, snapshot delays and audit retention.
 - Renaming a project changes its folder and its URL. Its members stay, and links to the old URL stop working.
 - Archiving a project disconnects whoever is in it and moves it to the Archived list at the bottom of the projects page, where it stays until the owner restores or deletes it.
 - Deleting a project moves it to the same list for 30 days, then removes it for good with its memberships, share links, invitations and agent tokens. Deleting an archived project starts its 30 days.

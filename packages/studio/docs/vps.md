@@ -153,19 +153,9 @@ $ sudo systemctl reload caddy
 - `stream_close_delay` (Caddy 2.7 or later) keeps open sockets alive for up to 5 minutes when Caddy reloads its configuration, instead of cutting every user's connection on each reload.
 - Leave out `encode`: the server already sends the `.br` and `.gz` copies the build writes.
 
-## First project and owner account
+## Owner account and first project
 
-The projects page at `/` only signs in: an account registers from a project, and a new projects folder has none. Create the first one from the template of the current release:
-
-```bash
-$ sudo -u jollypixel mkdir -p /var/lib/jollypixel/projects/first/.jollypixel
-$ cd /opt/jollypixel/current/packages/studio
-$ sudo -u jollypixel node --input-type=module \
-    -e 'import { STUDIO_PROJECT_FILE } from "./node/projectTemplate.ts"; process.stdout.write(JSON.stringify(STUDIO_PROJECT_FILE, null, 2));' \
-    | sudo -u jollypixel tee /var/lib/jollypixel/projects/first/.jollypixel/project.json > /dev/null
-```
-
-The server picks the folder up without a restart. Open `https://studio.example.com/p/first/`, register with the master password, and that account owns the server. The project gets its `id` and the seed assets on its first open. From then on, New project, Import…, rename and delete live on the projects page at `/`.
+Open `https://studio.example.com/`. While the server has no owner, the projects page offers "Create the owner account": register there with the master password. That account owns the server, and creates the first project with New project or Import….
 
 ## Rollback and cleanup
 

@@ -40,7 +40,7 @@ The online studio asks everyone to sign in. [docs/accounts.md](./docs/accounts.m
 
 ## 🌐 Hosting
 
-The studio ships as a static build without accounts, or as one Node.js server per project behind a TLS reverse proxy. [docs/hosting.md](./docs/hosting.md) covers both builds and the server's environment variables.
+The studio ships as a static build without accounts, or as a Node.js server hosting one or several projects behind a TLS reverse proxy. [docs/hosting.md](./docs/hosting.md) covers both builds and the server's environment variables.
 
 ## 🧪 Tests and checks
 
