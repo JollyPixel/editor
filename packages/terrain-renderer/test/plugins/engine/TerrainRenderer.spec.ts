@@ -38,4 +38,10 @@ describe("TerrainRenderer", () => {
 
     assert.deepEqual(followed, ["2,1", "1,1"]);
   });
+
+  test("goes by the name its package registers", () => {
+    const actor = makeActor([]);
+    const renderer = new TerrainRenderer(actor, { terrain: hills() });
+    assert.ok(actor.findComponent("TerrainRenderer") === renderer);
+  });
 });

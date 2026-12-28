@@ -20,6 +20,12 @@ import type { RegionLayout } from "../../view/chunks/RegionLayout.ts";
 import { OccupancyField } from "./OccupancyField.ts";
 import { ProjectVoxelOptions } from "./ProjectVoxelOptions.ts";
 
+declare module "@jolly-pixel/ecs" {
+  interface ComponentTypes {
+    VoxelRenderer: VoxelRenderer;
+  }
+}
+
 export type VoxelRendererRegions = RegionLayout | "project";
 export type VoxelRendererFaceLimit = number | "project";
 

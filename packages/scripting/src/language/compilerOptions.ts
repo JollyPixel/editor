@@ -10,7 +10,12 @@ export const SCRIPT_COMPILER_OPTIONS: ts.CompilerOptions = {
   module: ts.ModuleKind.ESNext,
   moduleResolution: ts.ModuleResolutionKind.Bundler,
   lib: ["lib.es2023.d.ts", "lib.dom.d.ts"],
-  types: ["@jolly-pixel/backend.three"],
+  types: [
+    "@jolly-pixel/backend.three",
+    "@jolly-pixel/physics/ecs",
+    "@jolly-pixel/terrain.renderer/engine",
+    "@jolly-pixel/voxel.renderer/engine"
+  ],
   strict: true,
   allowJs: true,
   allowImportingTsExtensions: true,

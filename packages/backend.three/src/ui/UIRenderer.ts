@@ -10,6 +10,12 @@ import {
 // Import Internal Dependencies
 import type { ThreeRenderComponent } from "../rendering/ThreeRenderComponent.ts";
 
+declare module "@jolly-pixel/ecs" {
+  interface ComponentTypes {
+    UIRenderer: UIRenderer<any>;
+  }
+}
+
 // CONSTANTS
 const kRenderDepth = 10;
 const kDefaultZIndex = 10;

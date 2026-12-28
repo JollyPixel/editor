@@ -1,6 +1,9 @@
 ---
 "@jolly-pixel/ecs": minor
+"@jolly-pixel/backend.three": minor
+"@jolly-pixel/physics": minor
+"@jolly-pixel/voxel.renderer": minor
 "@jolly-pixel/desktop": minor
 ---
 
-Follow components and actors that come and go with `componentRef()`, `actorRef()`, `bindTo()` and `listenTo()`, find them with `findSibling()` and `findChild()`, and pause a behavior without its `@Requires` components. A removed component or actor stops receiving calls at once.
+Follow components that come and go with `componentRef()`, `bindTo()` and `listenTo()`, pause a behavior without its `@Requires` components, find actors with `findSibling()`, and look up typed components with `findComponent("RigidBody")`. Removed components stop receiving calls at once.

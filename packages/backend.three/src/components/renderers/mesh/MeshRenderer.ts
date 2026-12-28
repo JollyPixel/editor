@@ -28,6 +28,12 @@ import {
 } from "./MeshSurface.ts";
 import { SurfaceMesh } from "./SurfaceMesh.ts";
 
+declare module "@jolly-pixel/ecs" {
+  interface ComponentTypes {
+    MeshRenderer: MeshRenderer<any>;
+  }
+}
+
 export interface MeshRendererOptions extends MeshSurfaceOptions {
   /**
    * @default a 1x1x1 box

@@ -32,6 +32,12 @@ import {
 } from "./PhysicsSystem.ts";
 import { scaleCollider } from "./shapes/scale.ts";
 
+declare module "@jolly-pixel/ecs" {
+  interface ComponentTypes {
+    RigidBody: RigidBody;
+  }
+}
+
 // CONSTANTS
 const kPosition = vec3.create();
 const kRotation = quat.create();

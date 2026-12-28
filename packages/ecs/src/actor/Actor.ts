@@ -24,6 +24,7 @@ import type {
   HookedComponent
 } from "./ActorComponent.ts";
 import type { ComponentClass } from "../components/types.ts";
+import type { ComponentTypes } from "../components/ComponentTypes.ts";
 
 type ComponentConstructor = new (actor: Actor<any>, ...args: any[]) => ActorComponent<any>;
 
@@ -223,9 +224,15 @@ export class Actor<
     return component as InstanceType<T>;
   }
 
+  findComponent<TName extends keyof ComponentTypes>(
+    typeName: TName
+  ): ComponentTypes[TName] | null;
   findComponent<T extends ActorComponent<any>>(
     typeNameOrClass: string | ComponentClass<T>
-  ): T | null {
+  ): T | null;
+  findComponent(
+    typeNameOrClass: string | ComponentClass
+  ): ActorComponent<any> | null {
     return this.components.find(typeNameOrClass);
   }
 
@@ -327,10 +334,18 @@ export class Actor<
     return null;
   }
 
+  componentRef<TName extends keyof ComponentTypes>(
+    typeName: TName,
+    options?: ComponentRefOptions
+  ): ComponentRef<ComponentTypes[TName]>;
   componentRef<T extends ActorComponent<any>>(
     typeNameOrClass: string | ComponentClass<T>,
+    options?: ComponentRefOptions
+  ): ComponentRef<T>;
+  componentRef(
+    typeNameOrClass: string | ComponentClass,
     options: ComponentRefOptions = {}
-  ): ComponentRef<T> {
+  ): ComponentRef {
     const { scope = "self", actor: pattern } = options;
     const { actors } = this.world.sceneManager;
     const search = new ActorSearch(this, scope, pattern);

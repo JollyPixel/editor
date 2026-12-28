@@ -42,6 +42,11 @@ function makeRenderer(
 }
 
 describe("VoxelRenderer", () => {
+  it("goes by the name its package registers", (context) => {
+    const { actor, renderer } = makeRenderer(context);
+    assert.ok(actor.findComponent("VoxelRenderer") === renderer);
+  });
+
   it("offers the occupancy of its visible layers as a field", (context) => {
     const { renderer, view } = makeRenderer(context, { document: { layers: ["Banks"] } });
     placeCube(view, "Banks", { x: -3, y: -1, z: 5 });

@@ -23,8 +23,8 @@ Creating a reference looks nothing up, so it can sit in a field initializer.
 
 ## Component references
 
-`actor.componentRef(type, options?)` takes a class or a type name, like
-[`findComponent`](actor.md#retrieving-components). `scope` tells where to look:
+`actor.componentRef(type, options?)` takes a class or a type name, and infers the
+component like [`findComponent`](actor.md#retrieving-components). `scope` tells where to look:
 
 - `"self"`, the default: the actor itself.
 - `"descendants"`: the actors below it, depth-first.

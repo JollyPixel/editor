@@ -19,6 +19,12 @@ import {
   type TerrainViewOptions
 } from "../../view/TerrainView.ts";
 
+declare module "@jolly-pixel/ecs" {
+  interface ComponentTypes {
+    TerrainRenderer: TerrainRenderer;
+  }
+}
+
 export interface TerrainRendererOptions extends TerrainViewOptions {
   terrain: TerrainReader;
   camera?: () => THREE.Camera | null;

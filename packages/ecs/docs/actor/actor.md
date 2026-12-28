@@ -138,6 +138,27 @@ for (const enemyScript of actor.findComponents(EnemyBehavior)) {
 }
 ```
 
+A type name infers its component when the package that owns it registers the
+name, as the ones of `@jolly-pixel/backend.three`, `@jolly-pixel/physics/ecs`
+and `@jolly-pixel/voxel.renderer/engine` do:
+
+```ts
+const body = actor.findComponent("RigidBody"); // RigidBody | null
+```
+
+Register your own by augmenting `ComponentTypes` with the `typeName` the
+component gives to `super()`. This is not the type a
+[scene file](../systems/scene-file.md) stores: a `VoxelMap` there builds a
+`VoxelRenderer`. Any other name returns a plain `ActorComponent`.
+
+```ts
+declare module "@jolly-pixel/ecs" {
+  interface ComponentTypes {
+    Health: Health;
+  }
+}
+```
+
 Iterating `actor.components` yields the components not pending destruction,
 in the order they were added. `has(component)` checks membership, and
 `updating` is `true` while one of them receives `update()` calls.
