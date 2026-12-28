@@ -34,6 +34,7 @@ async function settingsHarness() {
     editors: [],
     kinds: [],
     available: [],
+    physicsPackages: [],
     ...DEFAULT_PROJECT_SECTIONS,
     runtimeOptions: {}
   };

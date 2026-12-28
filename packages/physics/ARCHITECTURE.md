@@ -29,6 +29,10 @@ flowchart TB
   as one event stream; Box3D splits them. Box3D queries also report sensors,
   and its kinematic targets keep their velocity after the step, so its adapter
   filters the former and stops the latter.
+- The player loads every backend the same way: it imports
+  `jolly:physics/<engine>`, which the play page's import map names, and calls
+  `PHYSICS_BACKEND.load()`. `PHYSICS_CONTRACT` rises only when existing backends
+  must change.
 - Engine-specific features stay reachable through each adapter's `native`
   field.
 - Code: `src/` (contract), `src/ecs/` (renderer-agnostic engine

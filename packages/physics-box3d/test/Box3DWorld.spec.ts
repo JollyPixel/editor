@@ -3,13 +3,17 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import type { PhysicsWorld } from "@jolly-pixel/physics";
+import {
+  PHYSICS_CONTRACT,
+  type PhysicsWorld
+} from "@jolly-pixel/physics";
 import {
   BODY_LIFECYCLE_CASES,
   SIMULATION_CASES
 } from "@jolly-pixel/physics/testing";
 
 // Import Internal Dependencies
+import { PHYSICS_BACKEND } from "#src/backendModule.ts";
 import { Box3DBackend } from "#src/Box3DBackend.ts";
 
 class AccessorQuaternion {
@@ -80,5 +84,12 @@ describe("Box3DWorld", () => {
 
     assert.ok(box.position.y < 5, `y = ${box.position.y}`);
     world.dispose();
+  });
+});
+
+describe("PHYSICS_BACKEND", () => {
+  it("loads the backend for the current contract", async() => {
+    assert.equal(PHYSICS_BACKEND.contract, PHYSICS_CONTRACT);
+    assert.ok(await PHYSICS_BACKEND.load() instanceof Box3DBackend);
   });
 });

@@ -1,10 +1,14 @@
 // Import Third-party Dependencies
 import type { JoinMode } from "@jolly-pixel/accounts";
 import {
+  BUILT_IN_PHYSICS_ENGINES,
   LAYER_NAME_MAX_LENGTH,
   type AuditSection,
+  type BuiltInPhysicsEngine,
   type FrameRateMode,
   type LayersSection,
+  type PhysicsEngine,
+  type PhysicsPackage,
   type SnapshotSection
 } from "@jolly-pixel/server";
 import type { JollyOption } from "@jolly-pixel/ui";
@@ -15,6 +19,10 @@ const kDecimal = new Intl.NumberFormat("en", {
   maximumFractionDigits: 1,
   useGrouping: false
 });
+const kBuiltInPhysicsLabels: Readonly<Record<BuiltInPhysicsEngine, string>> = {
+  rapier: "Rapier",
+  box3d: "Box3D (experimental)"
+};
 const kWrittenAtOnce = "Written to disk as soon as an edit lands.";
 
 export interface CaptionedOption<TValue> extends JollyOption<TValue> {
@@ -174,4 +182,32 @@ function formatDuration(
   return milliseconds < kMillisecondsPerSecond ?
     `${milliseconds} ms` :
     `${kDecimal.format(milliseconds / kMillisecondsPerSecond)} s`;
+}
+
+export function physicsEngineOptions(
+  selected: PhysicsEngine,
+  packages: Iterable<PhysicsPackage>
+): JollyOption<PhysicsEngine>[] {
+  const options: JollyOption<PhysicsEngine>[] = BUILT_IN_PHYSICS_ENGINES.map(
+    (engine) => {
+      return {
+        value: engine,
+        label: kBuiltInPhysicsLabels[engine]
+      };
+    }
+  );
+  for (const { name, label } of packages) {
+    options.push({
+      value: name,
+      label
+    });
+  }
+  if (!options.some(({ value }) => value === selected)) {
+    options.push({
+      value: selected,
+      label: `${selected} (not installed)`
+    });
+  }
+
+  return options;
 }

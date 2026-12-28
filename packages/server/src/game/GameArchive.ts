@@ -18,8 +18,8 @@ import {
   GAME_MANIFEST_META,
   SCENE_KIND,
   artifactPath,
+  gameImports,
   gameManifest,
-  scriptImports,
   type GameSettings
 } from "./GameManifest.ts";
 import { PlayerPage } from "./PlayerPage.ts";
@@ -95,7 +95,9 @@ export class GameArchive {
     yield* archive.add(
       EDITOR_PAGE_FILE,
       new TextEncoder().encode(
-        page.withImports(scriptImports(records, kExportBase)).toString()
+        page
+          .withImports(gameImports(records, this.#settings, kExportBase))
+          .toString()
       )
     );
     yield* archive.add(

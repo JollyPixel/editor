@@ -66,6 +66,15 @@ createWorld(options?: PhysicsWorldOptions): Box3DWorld
 Creates a world. `Box3DWorld`, `Box3DBody` and `Box3DCollider` implement
 `PhysicsWorld`, `PhysicsBody` and `PhysicsCollider`.
 
+### PHYSICS_BACKEND
+
+```ts
+const PHYSICS_BACKEND: PhysicsBackendModule
+```
+
+The entry the studio's player loads. `PHYSICS_BACKEND.load()` calls
+`Box3DBackend.load()`.
+
 ### Native objects
 
 ```ts

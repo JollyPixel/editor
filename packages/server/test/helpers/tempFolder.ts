@@ -55,6 +55,19 @@ export class TempFolder implements AsyncDisposable {
     return this.join(slug);
   }
 
+  async installPhysics(
+    name: string,
+    physics: unknown,
+    code = "export {};"
+  ): Promise<void> {
+    const directory = path.join("node_modules", name);
+    await this.write(path.join(directory, "package.json"), {
+      name,
+      jollypixel: { physics }
+    });
+    await this.write(path.join(directory, "dist", "backend.js"), code);
+  }
+
   async [Symbol.asyncDispose](): Promise<void> {
     await fs.rm(this.path, {
       recursive: true,

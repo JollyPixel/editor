@@ -3,12 +3,14 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import { PHYSICS_CONTRACT } from "@jolly-pixel/physics";
 import {
   BODY_LIFECYCLE_CASES,
   SIMULATION_CASES
 } from "@jolly-pixel/physics/testing";
 
 // Import Internal Dependencies
+import { PHYSICS_BACKEND } from "#src/backendModule.ts";
 import { RapierBackend } from "#src/RapierBackend.ts";
 
 // CONSTANTS
@@ -73,5 +75,12 @@ describe("RapierWorld", () => {
     assert.equal(contacts, 0);
     assert.equal(world.native.bodies.len(), 1);
     assert.equal(world.native.timestep, 0.5);
+  });
+});
+
+describe("PHYSICS_BACKEND", () => {
+  it("loads the backend for the current contract", async() => {
+    assert.equal(PHYSICS_BACKEND.contract, PHYSICS_CONTRACT);
+    assert.ok(await PHYSICS_BACKEND.load() instanceof RapierBackend);
   });
 });

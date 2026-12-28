@@ -58,6 +58,7 @@ export async function gameRoutes(
     manifest,
     artifact,
     module,
+    physics,
     export: exportRoute
   } = GAME_ROUTES;
 
@@ -104,6 +105,18 @@ export async function gameRoutes(
       await options.game(request)
         .playable(signedInAccount(request))
         .module(request.params["*"], request.query.revision)
+    )
+  });
+  app.route({
+    method: physics.method,
+    url: physics.path,
+    config: {
+      rateLimit: false
+    },
+    handler: async(request, reply) => sendArtifact(
+      request,
+      reply,
+      await options.game(request).physicsModule()
     )
   });
   downloadRoute<GameExportQuery>(app, {

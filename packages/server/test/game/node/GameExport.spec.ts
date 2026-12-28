@@ -18,6 +18,7 @@ import { GameBuildError } from "#src/game/errors/GameBuildError.ts";
 import { GameExportError } from "#src/game/errors/GameExportError.ts";
 import { GamePlayerError } from "#src/game/errors/GamePlayerError.ts";
 import { GameExport } from "#src/game/node/GameExport.ts";
+import { physicsImport } from "#src/game/PhysicsImports.ts";
 import { PlayerPage } from "#src/game/PlayerPage.ts";
 import { ProjectRightRefusedError } from "#src/project/errors/ProjectRightRefusedError.ts";
 import type { PhysicsEngine } from "#src/project/ProjectSections.ts";
@@ -25,8 +26,11 @@ import {
   GAME_ACCESS,
   GAME_SETTINGS,
   GameProject,
-  gameAccount
+  gameAccount,
+  playedProject,
+  type InstalledPhysics
 } from "../../helpers/gameProject.ts";
+import { TempFolder } from "../../helpers/tempFolder.ts";
 
 // CONSTANTS
 const kPage = [
@@ -41,6 +45,7 @@ interface ExportOptions {
   assets?: GameExportAssets;
   role?: string;
   page?: string;
+  physics?: InstalledPhysics;
 }
 
 interface ExportedGame {
@@ -63,7 +68,7 @@ async function exportGame(
       access: GAME_ACCESS,
       game: { start },
       name: "Quest",
-      ...GAME_SETTINGS
+      ...playedProject(options.physics)
     },
     backend: project.backend,
     player: {
@@ -126,6 +131,30 @@ describe("GameExport", () => {
       "<link rel=\"stylesheet\" href=\"./assets/play.css\">",
       "</head><body></body></html>"
     ].join("\n"));
+  });
+
+  test("ships the physics engine the project installs, and refuses without it", async() => {
+    await using folder = await TempFolder.create();
+    await using project = await GameProject.open();
+    const scene = await project.create("levels/arena.scene.json");
+    const physics = { engine: "@acme/physics.jolt", root: folder.path };
+
+    await assert.rejects(exportGame(project, scene, { physics }), {
+      name: "GameExportError",
+      message: "the project has no physics engine \"@acme/physics.jolt\" installed"
+    });
+    await folder.installPhysics(
+      physics.engine,
+      { module: "./dist/backend.js", label: "Jolt" },
+      "jolt"
+    );
+    const { engines, files, manifest } = await exportGame(project, scene, { physics });
+
+    const { imports } = PlayerPage.parse(files["index.html"]);
+    assert.deepEqual(engines, [physics.engine]);
+    assert.equal(manifest.physics.engine, physics.engine);
+    assert.equal(imports[physicsImport(physics.engine)], "./physics/backend.js");
+    assert.equal(files["physics/backend.js"], "jolt");
   });
 
   test("keeps every scene and what they build from, dropping the other assets unbuilt", async() => {

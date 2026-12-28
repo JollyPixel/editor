@@ -19,68 +19,21 @@ they must agree on. What only one engine does stays behind its adapter's
   box3d.js 0.1.1 and passes the shared cases. The contract gained shape casts,
   overlaps, collision groups and contact touches. Exported games ship only
   their engine.
+- **Pluggable backends: done** (2026-12-28).
 
 ## Pluggable backends
 
-**Goal:** the studio names no backend package, and a project can use a
-backend published on npm by someone else, with no change to the studio,
-server or player.
+A project can install and select a backend package; see
+[Writing a backend](docs/backends.md). Left open:
 
-Today a backend is wired into five places:
-
-- `server/src/project/ProjectSections.ts`: `PHYSICS_ENGINES` is a closed
-  `z.enum`, so the project file rejects any other engine.
-- `studio/src/play/gamePhysics.ts` and `studio/src/play/physics/<engine>.ts`:
-  one static `import()` per engine.
-- `studio/package.json` and `studio/tsconfig.json`: a dependency and a
-  reference per backend.
-- `server/src/game/PlayerPhysics.ts`: export pruning relies on the
-  `src/play/physics/<engine>.ts` file layout of the studio.
-- `studio/src/shell/settings/project/ProjectPhysics.ts`: a label per engine.
-
-Direction:
-
-- [ ] **Backend module convention**, in the contract: a backend package's
-      entry exports one `PhysicsBackendModule` (`name`, `label`,
-      `contract` version, `load(): Promise<PhysicsBackend>`). `physics.rapier`
-      and `physics.box3d` adopt it. The contract version lets a player refuse
-      a backend built for another major of `@jolly-pixel/physics`.
-- [ ] **Open engine reference** in the project file: replace the enum with a
-      reference to the module, such as `{ package: "@jolly-pixel/physics.rapier" }`,
-      and migrate the stored `"rapier"` and `"box3d"` values. Built-in backends
-      become entries of a registry the studio ships, not schema members.
-- [ ] **One loading path**: the player imports a fixed specifier, such as
-      `jolly:physics-backend`, which the play page's import map points at the
-      chosen module. `gamePhysics.ts` then has no per-engine branch, and the
-      export keeps exactly the module the import map names, which replaces the
-      `PlayerPhysics.ts` file-layout convention.
-- [ ] **Delivery of third-party packages**: reuse the per-project custom
-      packages planned for scripts: vendored ESM `.js` and `.d.ts` in the
-      project, declared in a `project.json` `imports` section that feeds the
-      import map. A backend is then one such package, picked in the physics
-      settings.
-- [ ] **Shared contract instance**: a vendored backend must import
-      `@jolly-pixel/physics` through the import map (already a player module),
-      never bundle its own copy, so constants and types are the same objects.
-      Check it at load time.
-- [ ] **Settings UI**: list the built-in registry plus the project's packages
-      that export a `PhysicsBackendModule`; show the module's `label`.
-- [ ] **Conformance in the browser**: a "Check backend" action that runs the
-      shared cases against a candidate backend before a project switches to
-      it. The cases use `node:assert/strict`, which needs a browser
-      replacement or an assert-free runner.
-
-Open questions:
-
-- Fetch from npm at the server (install, build to ESM, vendor into the
-  project) or have the user drop a prebuilt bundle? The first one needs a
-  sandboxed build step on the server.
-- Trust: a backend runs arbitrary code in play mode and in exported games,
-  the same trust level as scripts. Which project right may change it?
-- WebAssembly delivery: inline (base64 in the JS, as both current backends
-  do) or a separate `.wasm` asset the export must also keep.
-- Do built-in backends stay prebuilt studio chunks, or become vendored
-  packages like third-party ones?
+- [ ] Run the shared cases against a backend in the browser before a project
+      switches to it. They use `node:assert/strict`, which needs a browser
+      replacement.
+- [ ] Install a backend without access to the project folder. It needs an
+      upload, and a project right of its own because the code runs in Play and
+      in exported games.
+- [ ] Serve a separate `.wasm` file beside the module. Today a backend inlines
+      it.
 
 ## Character controller
 

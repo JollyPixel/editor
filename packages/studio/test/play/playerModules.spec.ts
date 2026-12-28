@@ -7,11 +7,7 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import {
-  PHYSICS_ENGINES,
-  PLAYER_STATS_STREAM_SOURCE,
-  playerPhysicsSource
-} from "@jolly-pixel/server";
+import { PLAYER_STATS_STREAM_SOURCE } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import {
@@ -22,13 +18,8 @@ import {
 const kStudioRoot = new URL("../../", import.meta.url);
 
 describe("player modules", () => {
-  test("live where a game export keeps or leaves them out", () => {
-    for (const source of [
-      ...PHYSICS_ENGINES.map(playerPhysicsSource),
-      PLAYER_STATS_STREAM_SOURCE
-    ]) {
-      assert.ok(existsSync(new URL(source, kStudioRoot)), source);
-    }
+  test("keep the stats stream where a game export leaves it out", () => {
+    assert.ok(existsSync(new URL(PLAYER_STATS_STREAM_SOURCE, kStudioRoot)));
   });
 });
 

@@ -7,6 +7,8 @@ import type { Project } from "../../project/node/Project.ts";
 import type { GameSettings } from "../GameManifest.ts";
 import {
   PlayableGame,
+  REVALIDATED_ARTIFACT,
+  type GameArtifact,
   type GameBackend
 } from "../PlayableGame.ts";
 
@@ -15,7 +17,7 @@ export interface ProjectGameOptions {
   backend: GameBackend;
 }
 
-type PlayedProject = Pick<Project, "access"> & GameSettings;
+type PlayedProject = Pick<Project, "access" | "physicsPackages"> & GameSettings;
 
 export class ProjectGame {
   #project: PlayedProject;
@@ -41,5 +43,15 @@ export class ProjectGame {
         new AssetRoom(record.kind, record.id).toString()
       )
     });
+  }
+
+  async physicsModule(): Promise<GameArtifact> {
+    const { physics, physicsPackages } = this.#project;
+
+    return {
+      type: "text/javascript",
+      bytes: await physicsPackages.module(physics.engine),
+      cacheControl: REVALIDATED_ARTIFACT
+    };
   }
 }

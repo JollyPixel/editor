@@ -3,6 +3,7 @@ import * as z from "zod";
 import {
   DEFAULT_PROJECT_SECTIONS,
   gameSectionSchema,
+  isBuiltInPhysics,
   layersSectionSchema,
   loopSectionSchema,
   physicsSectionSchema,
@@ -27,7 +28,9 @@ export const OFFLINE_GAME_CHANGE = "offline-game-change";
 const kStoragePrefix = "jolly-pixel:offline-game:";
 const kSectionsSchema = z.object({
   game: gameSectionSchema.catch(DEFAULT_PROJECT_SECTIONS.game),
-  physics: physicsSectionSchema.catch(DEFAULT_PROJECT_SECTIONS.physics),
+  physics: physicsSectionSchema.refine(
+    ({ engine }) => isBuiltInPhysics(engine)
+  ).catch(DEFAULT_PROJECT_SECTIONS.physics),
   loop: loopSectionSchema.catch(DEFAULT_PROJECT_SECTIONS.loop),
   layers: layersSectionSchema.catch(DEFAULT_PROJECT_SECTIONS.layers)
 });

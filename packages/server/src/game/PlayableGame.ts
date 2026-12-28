@@ -12,8 +12,8 @@ import { UnknownAssetError } from "../project/errors/UnknownAssetError.ts";
 import { GAME_URL_PATH } from "./api.ts";
 import {
   SCENE_KIND,
+  gameImports,
   gameManifest,
-  scriptImports,
   type GameManifestData,
   type GameSettings
 } from "./GameManifest.ts";
@@ -21,9 +21,9 @@ import { GameModule } from "./GameModule.ts";
 import { PlayerPage } from "./PlayerPage.ts";
 
 // CONSTANTS
+export const REVALIDATED_ARTIFACT = "private, no-cache";
 const kGameBase = `..${GAME_URL_PATH}`;
 const kImmutable = "private, max-age=31536000, immutable";
-const kRevalidate = "private, no-cache";
 
 export interface GameBackend {
   readonly catalog: CatalogProjection;
@@ -69,17 +69,11 @@ export class PlayableGame {
     return gameManifest(start, this.#records(), this.#settings);
   }
 
-  scriptImports(
-    base: string
-  ): Record<string, string> {
-    return scriptImports(this.#records(), base);
-  }
-
   playPage(
     html: string
   ): string {
     return PlayerPage.parse(html)
-      .withImports(this.scriptImports(kGameBase))
+      .withImports(gameImports(this.#records(), this.#settings, kGameBase))
       .toString();
   }
 
@@ -96,7 +90,7 @@ export class PlayableGame {
     return {
       type: built.val.type,
       bytes: built.val.bytes,
-      cacheControl: record.revision === revision ? kImmutable : kRevalidate
+      cacheControl: record.revision === revision ? kImmutable : REVALIDATED_ARTIFACT
     };
   }
 

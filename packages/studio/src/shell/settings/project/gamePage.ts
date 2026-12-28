@@ -8,6 +8,7 @@ import type {
   GameSection,
   LayersSection,
   LoopSection,
+  PhysicsPackage,
   PhysicsSection
 } from "@jolly-pixel/server";
 
@@ -27,6 +28,7 @@ export interface GamePageSettings {
 
 export interface GamePageOptions {
   catalog: CatalogClient | null;
+  physicsPackages: readonly PhysicsPackage[];
   disabled: boolean;
 }
 
@@ -45,6 +47,7 @@ export function renderGamePage(
       <studio-project-physics
         slot="start"
         .value=${settings.physics}
+        .packages=${options.physicsPackages}
         ?disabled=${options.disabled}
       ></studio-project-physics>
       <studio-project-loop

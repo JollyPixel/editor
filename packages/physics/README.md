@@ -58,6 +58,8 @@ follows the body.
 Install one next to this package.
 
 - `@jolly-pixel/physics.rapier`: Rapier (`@dimforge/rapier3d-compat`).
+- `@jolly-pixel/physics.box3d`: Box3D (`box3d.js`), experimental.
+- Your own: see [Writing a backend](docs/backends.md).
 
 ## 📚 API
 

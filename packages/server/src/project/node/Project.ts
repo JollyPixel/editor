@@ -15,6 +15,7 @@ import {
 
 // Import Internal Dependencies
 import { EditorPackages } from "../../editors/node/EditorPackages.ts";
+import { PhysicsPackages } from "./PhysicsPackages.ts";
 import { PrivateFiles } from "./PrivateFiles.ts";
 import {
   DEFAULT_ACCESS,
@@ -83,6 +84,7 @@ export class Project {
   readonly editors: EditorPackages;
   readonly kinds: ProjectKinds;
   readonly privateFiles: PrivateFiles;
+  readonly physicsPackages: PhysicsPackages;
 
   #parsedFrom: unknown = null;
   #sections: ParsedSections | null = null;
@@ -148,6 +150,7 @@ export class Project {
     this.file = file;
     this.editors = editors;
     this.kinds = kinds;
+    this.physicsPackages = new PhysicsPackages(file.root);
     this.privateFiles = new PrivateFiles(
       file.root,
       kinds.descriptors().map((descriptor) => descriptor.extension)

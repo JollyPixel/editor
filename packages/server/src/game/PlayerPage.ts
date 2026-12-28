@@ -53,6 +53,16 @@ export class PlayerPage {
     });
   }
 
+  filterImports(
+    keeps: (specifier: string) => boolean
+  ): PlayerPage {
+    return new PlayerPage(this.#html, Object.fromEntries(
+      Object.entries(this.imports).filter(
+        ([specifier]) => keeps(specifier)
+      )
+    ));
+  }
+
   toString(): string {
     if (Object.keys(this.imports).length === 0) {
       return this.#html;

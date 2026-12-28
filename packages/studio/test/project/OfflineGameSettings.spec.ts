@@ -63,7 +63,7 @@ describe("OfflineGameSettings", () => {
       ["broken", "{not json", null],
       ["partial", JSON.stringify({
         game: { start: "menu" },
-        physics: { engine: "box2d" },
+        physics: { ...DEFAULT_PHYSICS, engine: "@acme/physics.jolt" },
         loop: { fixedFps: 0 }
       }), "menu"]
     ] as const) {

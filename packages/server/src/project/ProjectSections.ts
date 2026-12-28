@@ -7,7 +7,7 @@ import { DEFAULT_SNAPSHOT_POLICY } from "@jolly-pixel/asset-server/client";
 import { rightSchema } from "./ProjectRights.ts";
 
 // CONSTANTS
-export const PHYSICS_ENGINES = ["rapier", "box3d"] as const;
+export const BUILT_IN_PHYSICS_ENGINES = ["rapier", "box3d"] as const;
 export const FRAME_RATE_MODES = ["adaptive", "display", "capped"] as const;
 export const MAX_FIXED_FPS = 240;
 export const PROJECT_DESCRIPTION_MAX_LENGTH = 280;
@@ -16,6 +16,8 @@ export const PROJECT_LINK_MAX_LENGTH = 2_048;
 export const RENDER_LAYER_COUNT = 32;
 export const COLLISION_LAYER_COUNT = 16;
 export const LAYER_NAME_MAX_LENGTH = 32;
+const kPackageNameMaxLength = 214;
+const kPackageName = /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/;
 
 export const accessSectionSchema = z.object({
   defaultRole: z.string().min(1),
@@ -37,7 +39,7 @@ export const gameSectionSchema = z.object({
 });
 
 export const physicsSectionSchema = z.object({
-  engine: z.enum(PHYSICS_ENGINES),
+  engine: z.string().max(kPackageNameMaxLength).regex(kPackageName),
   gravity: z.object({
     x: z.number(),
     y: z.number(),
@@ -137,7 +139,8 @@ export const DEFAULT_PROJECT_SECTIONS: Readonly<ProjectSections> = Object.freeze
 export type AccessSection = z.infer<typeof accessSectionSchema>;
 export type KindFilterSection = z.infer<typeof kindFilterSchema>;
 export type GameSection = z.infer<typeof gameSectionSchema>;
-export type PhysicsEngine = typeof PHYSICS_ENGINES[number];
+export type BuiltInPhysicsEngine = typeof BUILT_IN_PHYSICS_ENGINES[number];
+export type PhysicsEngine = string;
 export type PhysicsSection = z.infer<typeof physicsSectionSchema>;
 export type LayersSection = z.infer<typeof layersSectionSchema>;
 export type FrameRateMode = typeof FRAME_RATE_MODES[number];
@@ -146,3 +149,9 @@ export type SnapshotSection = z.infer<typeof snapshotSectionSchema>;
 export type AuditSection = z.infer<typeof auditSectionSchema>;
 export type LinksSection = z.infer<typeof linksSectionSchema>;
 export type ProjectSections = z.infer<typeof projectSectionsSchema>;
+
+export function isBuiltInPhysics(
+  engine: PhysicsEngine
+): engine is BuiltInPhysicsEngine {
+  return BUILT_IN_PHYSICS_ENGINES.some((builtIn) => builtIn === engine);
+}

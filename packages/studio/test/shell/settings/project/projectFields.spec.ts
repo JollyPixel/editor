@@ -12,6 +12,7 @@ import {
   RETENTION_FIELDS,
   SNAPSHOT_FIELDS,
   optionCaption,
+  physicsEngineOptions,
   renameLayer,
   sceneCaption,
   smoothPacingCaption,
@@ -71,6 +72,23 @@ describe("projectFields", () => {
     assert.equal(sceneCaption(null), "Play (F5) runs the scene of the active tab.");
     assert.equal(sceneCaption("arena"), "Play (F5) starts the game from this scene.");
     assert.notEqual(smoothPacingCaption(true), smoothPacingCaption(false));
+  });
+
+  test("offers the built-in physics engines, the project's packages and a selected one it lacks", () => {
+    const jolt = {
+      name: "@acme/physics.jolt",
+      label: "Jolt"
+    };
+    const jump = "@acme/physics.jump";
+    function labels(
+      engine: string
+    ): string[] {
+      return physicsEngineOptions(engine, [jolt]).map(({ label }) => label);
+    }
+
+    assert.deepEqual(labels("rapier"), ["Rapier", "Box3D (experimental)", "Jolt"]);
+    assert.deepEqual(labels(jolt.name), labels("rapier"));
+    assert.deepEqual(labels(jump), [...labels("rapier"), `${jump} (not installed)`]);
   });
 
   test("names a layer at its index, trimmed, keeping the other set", () => {

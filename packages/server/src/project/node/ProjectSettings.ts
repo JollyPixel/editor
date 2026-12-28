@@ -182,6 +182,7 @@ export class ProjectSettings {
           kinds
         };
       }),
+      physicsPackages: this.#project.physicsPackages.list(),
       ...this.sections()
     };
     if (rights.allows("manageAccess")) {
