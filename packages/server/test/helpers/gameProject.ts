@@ -15,6 +15,7 @@ import * as EventStore from "@jolly-pixel/event-store";
 // Import Internal Dependencies
 import type { GameSettings } from "#src/game/GameManifest.ts";
 import { ProjectGame } from "#src/game/node/ProjectGame.ts";
+import { PhysicsPackages } from "#src/project/node/PhysicsPackages.ts";
 import {
   DEFAULT_ACCESS,
   ProjectAccess
@@ -43,6 +44,11 @@ export const GAME_SETTINGS: GameSettings = {
   }
 };
 
+export interface InstalledPhysics {
+  engine: string;
+  root: string;
+}
+
 export const GAME_ACCESS = ProjectAccess.from({
   ...DEFAULT_ACCESS,
   defaultRole: "player",
@@ -63,6 +69,21 @@ export const GAME_ACCESS = ProjectAccess.from({
     }
   }
 }, "project.json");
+
+export function playedProject(
+  installed?: InstalledPhysics
+): GameSettings & { physicsPackages: PhysicsPackages; } {
+  const { physics } = GAME_SETTINGS;
+
+  return {
+    ...GAME_SETTINGS,
+    physics: {
+      ...physics,
+      engine: installed?.engine ?? physics.engine
+    },
+    physicsPackages: new PhysicsPackages(installed?.root ?? import.meta.dirname)
+  };
+}
 
 function usingKind(
   kind: string
@@ -108,7 +129,9 @@ export function gameAccount(
 }
 
 export class GameProject implements AsyncDisposable {
-  static async open(): Promise<GameProject> {
+  static async open(
+    installed?: InstalledPhysics
+  ): Promise<GameProject> {
     const eventStore = EventStore.persistence.memory();
     const backend = await createAssetBackend({
       source: new MemoryAssetSource(),
@@ -140,7 +163,7 @@ export class GameProject implements AsyncDisposable {
       }
     });
 
-    return new GameProject(backend, eventStore);
+    return new GameProject(backend, eventStore, installed);
   }
 
   readonly backend: AssetBackend;
@@ -149,14 +172,15 @@ export class GameProject implements AsyncDisposable {
 
   constructor(
     backend: AssetBackend,
-    eventStore: EventStore.EventStore
+    eventStore: EventStore.EventStore,
+    installed?: InstalledPhysics
   ) {
     this.backend = backend;
     this.#eventStore = eventStore;
     this.game = new ProjectGame({
       project: {
         access: GAME_ACCESS,
-        ...GAME_SETTINGS
+        ...playedProject(installed)
       },
       backend
     });

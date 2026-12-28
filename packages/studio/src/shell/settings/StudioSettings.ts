@@ -519,6 +519,7 @@ export class StudioSettings extends LitElement {
           },
           {
             catalog: this.catalog,
+            physicsPackages: project.data?.physicsPackages ?? [],
             disabled
           }
         );

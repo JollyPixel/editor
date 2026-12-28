@@ -17,7 +17,11 @@ import {
   type Rolldown
 } from "vite";
 import { KIND_HANDLER_INPUT } from "@jolly-pixel/asset.common/testing";
-import { PlayerPage } from "@jolly-pixel/server";
+import {
+  BUILT_IN_PHYSICS_ENGINES,
+  PlayerPage,
+  physicsImport
+} from "@jolly-pixel/server";
 import { ServerSettings } from "@jolly-pixel/server/node";
 import { SCRIPT_IMPORTS } from "@jolly-pixel/scripting";
 
@@ -177,7 +181,7 @@ describe("@jolly-pixel/studio bundle", () => {
     }
   });
 
-  test("maps each module a script may import to a chunk sharing the player's three.js", () => {
+  test("maps each script module and physics engine to a chunk sharing the player's three.js", () => {
     const playPage = pages.get("play");
     assert.ok(playPage !== undefined);
     const { imports } = PlayerPage.parse(playPage);
@@ -187,7 +191,10 @@ describe("@jolly-pixel/studio bundle", () => {
 
     assert.deepStrictEqual(
       Object.keys(imports).sort(),
-      Array.from(SCRIPT_IMPORTS.modules).sort()
+      [
+        ...SCRIPT_IMPORTS.modules,
+        ...BUILT_IN_PHYSICS_ENGINES.map(physicsImport)
+      ].sort()
     );
     for (const [specifier, url] of Object.entries(imports)) {
       const module = chunks.get(path.posix.join("play", url));
@@ -196,6 +203,12 @@ describe("@jolly-pixel/studio bundle", () => {
         chunksWith(loadedChunks(module), kThreeCore).every((chunk) => player.includes(chunk)),
         `${specifier} loads its own three.js`
       );
+    }
+    for (const engine of BUILT_IN_PHYSICS_ENGINES) {
+      const module = chunks.get(path.posix.join("play", imports[physicsImport(engine)]));
+      assert.ok(module !== undefined);
+      assert.deepStrictEqual(module.exports, ["PHYSICS_BACKEND"]);
+      assert.ok(!play.has(module), `play loads ${engine} at start`);
     }
   });
 

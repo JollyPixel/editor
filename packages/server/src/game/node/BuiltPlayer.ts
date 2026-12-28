@@ -16,13 +16,13 @@ import {
   PLAY_PAGE_DIR,
   PLAY_PAGE_PATH
 } from "../../editors/EditorDescriptor.ts";
-import { PlayerPage } from "../PlayerPage.ts";
-import { playerPhysicsSource } from "../PlayerPhysics.ts";
-import { PLAYER_STATS_STREAM_SOURCE } from "../PlayerStatsStream.ts";
 import {
-  PHYSICS_ENGINES,
-  type PhysicsEngine
-} from "../../project/ProjectSections.ts";
+  isPhysicsImport,
+  physicsImport
+} from "../PhysicsImports.ts";
+import { PlayerPage } from "../PlayerPage.ts";
+import { PLAYER_STATS_STREAM_SOURCE } from "../PlayerStatsStream.ts";
+import type { PhysicsEngine } from "../../project/ProjectSections.ts";
 
 // CONSTANTS
 const kBuildManifest = path.join(".vite", "manifest.json");
@@ -53,26 +53,25 @@ export class BuiltPlayer implements GamePlayer, PlayerPageSource {
     engines: Iterable<PhysicsEngine>
   ): Promise<PlayerBundle> {
     const manifest = await this.#manifest();
-    const page = await this.html();
+    const physics = new Set(Array.from(engines, physicsImport));
+    const page = PlayerPage.parse(await this.html()).filterImports(
+      (specifier) => !isPhysicsImport(specifier) || physics.has(specifier)
+    );
     const files = new Map<string, Uint8Array>();
-    const imported = new Set(Object.values(PlayerPage.parse(page).imports).map(
+    const imported = new Set(Object.values(page.imports).map(
       (url) => path.posix.join(PLAY_PAGE_DIR, url)
     ));
     const entries = [
       PLAY_PAGE_PATH,
       ...Object.keys(manifest).filter((key) => imported.has(manifest[key].file))
     ];
-    const used = new Set(engines);
-    const excluded = new Set([
-      PLAYER_STATS_STREAM_SOURCE,
-      ...PHYSICS_ENGINES.filter((engine) => !used.has(engine)).map(playerPhysicsSource)
-    ]);
+    const excluded = new Set([PLAYER_STATS_STREAM_SOURCE]);
     for (const file of loadedFiles(manifest, entries, excluded)) {
       files.set(file, await fs.readFile(path.join(this.#directory, file)));
     }
 
     return {
-      page,
+      page: page.toString(),
       files
     };
   }

@@ -32,8 +32,9 @@ Settings › Project › Game sets how the game starts and runs.
 
 - `game.start`: the default scene. Play and F5 run it; without one, they run
   the scene of the active tab.
-- `physics`: the physics engine (Rapier, the only one for now) and the
-  gravity, `y = -9.81` by default. The player loads the engine before the
+- `physics`: the physics engine and the gravity, `y = -9.81` by default. The
+  engine is Rapier (default), Box3D, or a [package](#physics-packages) the
+  project installs. The player loads the engine before the
   first scene, prefabs included, that holds a component that uses physics: a
   RigidBody, or a voxel map with Collision on. A RigidBody a script adds while
   no loaded scene uses physics throws.
@@ -51,6 +52,23 @@ Settings › Project › Game sets how the game starts and runs.
 
 Offline, these settings are kept per browser, in `localStorage`, and every tab
 of the offline data sees them.
+
+### Physics packages
+
+Install a physics backend in the project folder, next to `.jollypixel/`:
+
+```bash
+$ pnpm add @acme/physics.jolt
+```
+
+Settings lists it by its label the next time it opens, and changing the engine
+takes a role that can edit the project settings. Installing takes access to the
+folder, because the package's code runs in Play and in exported games. When the
+selected package is missing, as after importing an archive on another server,
+Settings marks it "not installed", scenes that use physics fail to load and the
+export is refused. Offline, only Rapier and Box3D are available.
+
+Writing one is covered by `docs/backends.md` of `@jolly-pixel/physics`.
 
 ## Storage
 

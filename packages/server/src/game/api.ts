@@ -20,6 +20,10 @@ export const GAME_ROUTES = {
     method: "GET",
     path: `${GAME_MODULES_DIR}/*`
   },
+  physics: {
+    method: "GET",
+    path: "physics/backend.js"
+  },
   export: {
     method: "GET",
     path: "export"

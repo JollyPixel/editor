@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { PlayPage } from "#src/game/node/PlayPage.ts";
+import { physicsImport } from "#src/game/PhysicsImports.ts";
 import { PlayerPage } from "#src/game/PlayerPage.ts";
 import {
   PASSED_ON_STATUS,
@@ -17,6 +18,7 @@ import {
   GameProject,
   gameAccount
 } from "../../helpers/gameProject.ts";
+import { TempFolder } from "../../helpers/tempFolder.ts";
 
 // CONSTANTS
 const kPage = "<html><head><script type=\"importmap\">" +
@@ -64,6 +66,26 @@ describe("PlayPage", () => {
     );
     assert.equal(await (await server.fetch("/play/index.html")).text(), kPage);
     assert.equal((await server.fetch("/play/assets/three.js")).status, PASSED_ON_STATUS);
+  });
+
+  test("maps a physics engine the project installs to the module the game serves", async() => {
+    await using folder = await TempFolder.create();
+    const engine = "@acme/physics.jolt";
+    await folder.installPhysics(engine, { module: "./dist/backend.js", label: "Jolt" }, "jolt");
+    await using project = await GameProject.open({ engine, root: folder.path });
+    await using server = await servePlayPage(project);
+
+    const page = await server.fetch("/play/", {
+      headers: {
+        cookie: kSessionCookie
+      }
+    });
+
+    const { imports } = PlayerPage.parse(await page.text());
+    const { type, bytes } = await project.game.physicsModule();
+    assert.equal(imports[physicsImport(engine)], "../api/game/physics/backend.js");
+    assert.equal(type, "text/javascript");
+    assert.equal(new TextDecoder().decode(bytes), "jolt");
   });
 
   test("answers a page it cannot read with a 500 that names no internals", async() => {

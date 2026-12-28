@@ -7,13 +7,18 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import { BuiltPlayer } from "#src/game/node/BuiltPlayer.ts";
-import { PHYSICS_ENGINES } from "#src/project/ProjectSections.ts";
+import { physicsImport } from "#src/game/PhysicsImports.ts";
+import { PlayerPage } from "#src/game/PlayerPage.ts";
+import { BUILT_IN_PHYSICS_ENGINES } from "#src/project/ProjectSections.ts";
 import { TempFolder } from "../../helpers/tempFolder.ts";
 
 // CONSTANTS
 const kPage = [
   "<html><head>",
-  "<script type=\"importmap\">{\"imports\":{\"three\":\"../assets/player-three-f6.js\"}}</script>",
+  "<script type=\"importmap\">{\"imports\":{" +
+  "\"three\":\"../assets/player-three-f6.js\"," +
+  "\"jolly:physics/rapier\":\"../assets/rapier-c3.js\"," +
+  "\"jolly:physics/box3d\":\"../assets/box3d-g7.js\"}}</script>",
   "<script type=\"module\" crossorigin src=\"../assets/play-a1.js\"></script>",
   "<link rel=\"stylesheet\" href=\"../assets/play-a1.css\">",
   "</head><body></body></html>"
@@ -22,22 +27,18 @@ const kBuild = {
   "play/index.html": {
     file: "assets/play-a1.js",
     imports: ["_three-b2.js"],
-    dynamicImports: [
-      "src/play/physics/rapier.ts",
-      "src/play/physics/box3d.ts",
-      "src/play/report/PlayStatsStream.ts"
-    ],
+    dynamicImports: ["src/play/report/PlayStatsStream.ts"],
     css: ["assets/play-a1.css"]
   },
   "_three-b2.js": {
     file: "assets/three-b2.js"
   },
-  "src/play/physics/rapier.ts": {
+  "src/play/modules/physics-rapier.ts": {
     file: "assets/rapier-c3.js",
     imports: ["_three-b2.js"],
     assets: ["assets/rapier-d4.wasm"]
   },
-  "src/play/physics/box3d.ts": {
+  "src/play/modules/physics-box3d.ts": {
     file: "assets/box3d-g7.js",
     imports: ["_three-b2.js"]
   },
@@ -76,12 +77,21 @@ describe("BuiltPlayer", () => {
     ];
 
     for (const [engines, physics] of [
-      [PHYSICS_ENGINES, ["assets/box3d-g7.js", "assets/rapier-c3.js", "assets/rapier-d4.wasm"]],
-      [["box3d"], ["assets/box3d-g7.js"]]
+      [BUILT_IN_PHYSICS_ENGINES, ["assets/box3d-g7.js", "assets/rapier-c3.js", "assets/rapier-d4.wasm"]],
+      [["box3d"], ["assets/box3d-g7.js"]],
+      [["@acme/physics.jolt"], []]
     ] as const) {
       const { page, files } = await new BuiltPlayer(shell.path).bundle(engines);
 
-      assert.equal(page, kPage);
+      assert.deepEqual(
+        Object.keys(PlayerPage.parse(page).imports),
+        [
+          "three",
+          ...BUILT_IN_PHYSICS_ENGINES
+            .filter((engine) => physics.some((file) => file.includes(engine)))
+            .map(physicsImport)
+        ]
+      );
       assert.deepEqual([...files.keys()].sort(), [...loaded, ...physics].sort());
       assert.equal(new TextDecoder().decode(files.get(loaded[0])), loaded[0]);
     }
@@ -90,7 +100,7 @@ describe("BuiltPlayer", () => {
   test("asks to build the studio when the build is missing", async() => {
     await using shell = await TempFolder.create();
 
-    await assert.rejects(new BuiltPlayer(shell.path).bundle(PHYSICS_ENGINES), {
+    await assert.rejects(new BuiltPlayer(shell.path).bundle(BUILT_IN_PHYSICS_ENGINES), {
       name: "GamePlayerError",
       message: /build the studio/
     });

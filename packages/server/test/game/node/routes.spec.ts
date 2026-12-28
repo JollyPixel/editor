@@ -54,6 +54,7 @@ describe("game routes", () => {
     await assertFailure(await alice.fetch(start), 404, "not-found");
     for (const [path, status, code] of [
       ["modules/missing.ts.js", 404, "not-found"],
+      ["physics/backend.js", 404, "not-found"],
       ["export", 409, "not-exportable"]
     ] as const) {
       await assertFailure(

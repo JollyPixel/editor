@@ -66,6 +66,7 @@ export class OfflineGame extends LitElement {
       <div class="page" @settings-edit=${this.#onEdit}>
         ${renderGamePage(settings, {
           catalog: this.catalog,
+          physicsPackages: [],
           disabled: false
         })}
       </div>

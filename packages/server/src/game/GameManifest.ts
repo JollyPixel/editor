@@ -15,6 +15,8 @@ import {
   GameModule,
   moduleUrl
 } from "./GameModule.ts";
+import { packagedPhysicsImports } from "./PhysicsImports.ts";
+import type { ModuleImports } from "./PlayerPage.ts";
 import { runtimeOptionsSchema } from "../project/KindOptions.ts";
 import {
   loopSectionSchema,
@@ -86,6 +88,17 @@ export function gameManifest(
     physics: settings.physics,
     loop: settings.loop,
     runtimeOptions: settings.runtimeOptions
+  };
+}
+
+export function gameImports(
+  records: Iterable<AssetRecord>,
+  settings: Pick<GameSettings, "physics">,
+  base: string
+): ModuleImports {
+  return {
+    ...scriptImports(records, base),
+    ...packagedPhysicsImports(settings.physics.engine, base)
   };
 }
 

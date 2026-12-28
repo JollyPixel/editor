@@ -58,6 +58,7 @@ function projectDrafts(): ProjectDrafts {
       }
     ],
     available: [],
+    physicsPackages: [],
     access: {
       defaultRole: "member",
       roles: {

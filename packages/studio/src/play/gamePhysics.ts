@@ -1,31 +1,57 @@
 // Import Third-party Dependencies
-import type { PhysicsBackend } from "@jolly-pixel/physics";
+import {
+  PHYSICS_CONTRACT,
+  type PhysicsBackend,
+  type PhysicsBackendModule
+} from "@jolly-pixel/physics";
 import {
   PhysicsSystem,
   type EngineWorld
 } from "@jolly-pixel/physics/ecs";
-import type {
-  PhysicsEngine,
-  PhysicsSection
+import {
+  physicsImport,
+  type PhysicsEngine,
+  type PhysicsSection
 } from "@jolly-pixel/server";
+import { errorMessage } from "@jolly-pixel/utils";
 
-interface BackendModule {
-  loadBackend(): Promise<PhysicsBackend>;
+interface BackendExports {
+  PHYSICS_BACKEND?: PhysicsBackendModule;
 }
-
-// CONSTANTS
-const kBackends: Record<PhysicsEngine, () => Promise<BackendModule>> = {
-  rapier: () => import("./physics/rapier.ts"),
-  box3d: () => import("./physics/box3d.ts")
-};
 
 export async function attachPhysics(
   world: EngineWorld,
   physics: PhysicsSection
 ): Promise<void> {
-  const { loadBackend } = await kBackends[physics.engine]();
+  const { engine, gravity } = physics;
 
-  PhysicsSystem.attach(world, await loadBackend(), {
-    gravity: physics.gravity
-  });
+  PhysicsSystem.attach(world, await loadBackend(engine), { gravity });
+}
+
+async function loadBackend(
+  engine: PhysicsEngine
+): Promise<PhysicsBackend> {
+  const specifier = physicsImport(engine);
+  try {
+    const { PHYSICS_BACKEND: backend }: BackendExports = await import(
+      /* @vite-ignore */
+      specifier
+    );
+    if (backend === undefined) {
+      throw new TypeError("its module does not export \"PHYSICS_BACKEND\"");
+    }
+    if (backend.contract !== PHYSICS_CONTRACT) {
+      throw new TypeError(
+        `it implements physics contract ${backend.contract}, the player needs ${PHYSICS_CONTRACT}`
+      );
+    }
+
+    return await backend.load();
+  }
+  catch (error) {
+    throw new Error(
+      `The physics engine "${engine}" cannot be loaded: ${errorMessage(error)}`,
+      { cause: error }
+    );
+  }
 }

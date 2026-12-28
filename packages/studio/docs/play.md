@@ -21,6 +21,12 @@ and the engine resolve to the player's own copy, and each script the account
 opens, under every form a relative import may name it, to its build. A script
 added after the page loaded is missing from the map until the next Play.
 
+The map also names each physics engine, as `jolly:physics/<engine>`: the
+player's own Rapier and Box3D, and the project's
+[physics package](./project.md#physics-packages) when it selected one, served
+at `/api/game/physics/backend.js`. The player imports only the selected engine,
+and only for a scene that uses physics.
+
 ## Switching scenes
 
 A script passes a scene ref to `sceneManager.loadSceneAsset`: a scene's asset
@@ -35,7 +41,8 @@ scene is renamed or moved.
 `?assets=all` to build every asset whose kind has a build. It holds each
 artifact at the path Play serves it from, the built player as `index.html`
 with an import map of the exported scripts, and a game manifest starting from
-the default scene. A `jolly-game` meta in the page tells the player to read
+the default scene. From the hosted server, it ships only the
+project's physics engine. A `jolly-game` meta in the page tells the player to read
 `game.json` beside it instead of the studio API. The
 [export dialog](./shell.md#export) offers it as the Web target.
 

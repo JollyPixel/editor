@@ -12,6 +12,7 @@ import {
 } from "#src/project/node/SettingsArchive.ts";
 import {
   DEFAULT_LOOP,
+  DEFAULT_PHYSICS,
   DEFAULT_PROJECT_SECTIONS
 } from "#src/project/ProjectSections.ts";
 import {
@@ -110,7 +111,7 @@ describe("readArchivedSettings", () => {
 
   test("refuses an invalid section or another version", () => {
     for (const archived of [
-      { version: 1, sections: { physics: { engine: "unknown" } } },
+      { version: 1, sections: { physics: { ...DEFAULT_PHYSICS, engine: "../jolt" } } },
       { version: 1, sections: { loop: { ...DEFAULT_LOOP, fixedFps: 0 } } },
       { version: 2, sections: {} }
     ]) {

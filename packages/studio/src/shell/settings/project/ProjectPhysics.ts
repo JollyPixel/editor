@@ -15,23 +15,20 @@ import "@jolly-pixel/ui/elements/separator";
 import "@jolly-pixel/ui/elements/vector3";
 import {
   DEFAULT_PHYSICS,
-  PHYSICS_ENGINES,
   type PhysicsEngine,
+  type PhysicsPackage,
   type PhysicsSection
 } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import { settingsStyles } from "../settingsStyles.ts";
 import { SettingsEditEvent } from "../SettingsEditEvent.ts";
+import { physicsEngineOptions } from "./projectFields.ts";
 
 // CONSTANTS
 const kEngineDescription = "Simulates rigid bodies and voxel map collisions. " +
   "A game loads it only when a scene uses one. Scenes keep working after a " +
   "switch, but bodies may move differently.";
-const kEngineLabels: Readonly<Record<PhysicsEngine, string>> = {
-  rapier: "Rapier",
-  box3d: "Box3D (experimental)"
-};
 
 type Gravity = PhysicsSection["gravity"];
 
@@ -42,12 +39,16 @@ export class ProjectPhysics extends LitElement {
   @property({ attribute: false })
   declare value: PhysicsSection | null;
 
+  @property({ attribute: false })
+  declare packages: readonly PhysicsPackage[];
+
   @property({ type: Boolean })
   declare disabled: boolean;
 
   constructor() {
     super();
     this.value = null;
+    this.packages = [];
     this.disabled = false;
   }
 
@@ -66,12 +67,7 @@ export class ProjectPhysics extends LitElement {
           description=${kEngineDescription}
           description-display="caption"
           ?disabled=${this.disabled}
-          .options=${PHYSICS_ENGINES.map((engine) => {
-            return {
-              value: engine,
-              label: kEngineLabels[engine]
-            };
-          })}
+          .options=${physicsEngineOptions(value.engine, this.packages)}
           .value=${value.engine}
           @jolly-change=${(event: CustomEvent<JollyChangeDetail<PhysicsEngine>>) => {
             this.#edit({
