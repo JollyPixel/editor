@@ -12,14 +12,13 @@
       ],
       "page": "index.html"
     },
-    "scene": "./scene",
+    "scene": ".",
     "preview": [
       "model"
     ]
   },
   "exports": {
-    ".": "./src/sceneComponents/index.ts",
-    "./scene": "./src/sceneComponents/index.ts"
+    ".": "./src/sceneComponents/index.ts"
   },
   "scripts": {
     "dev": "vite",

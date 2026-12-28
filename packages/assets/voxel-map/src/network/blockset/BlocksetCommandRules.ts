@@ -4,7 +4,7 @@ import {
   isPixelCommand,
   narrowPixelCommand,
   PIXEL_COMMAND_RULES
-} from "@jolly-pixel/asset.pixel-art/server";
+} from "@jolly-pixel/asset.pixel-art";
 import type { PixelDocumentState } from "@jolly-pixel/pixel-draw.renderer";
 import { localBlock } from "@jolly-pixel/voxel.renderer";
 

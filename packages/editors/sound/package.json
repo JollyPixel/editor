@@ -13,11 +13,10 @@
       "page": "index.html",
       "preferences": "dist/preferences.json"
     },
-    "scene": "./scene"
+    "scene": "."
   },
   "exports": {
-    ".": "./src/sceneComponents/index.ts",
-    "./scene": "./src/sceneComponents/index.ts"
+    ".": "./src/sceneComponents/index.ts"
   },
   "scripts": {
     "dev": "vite",

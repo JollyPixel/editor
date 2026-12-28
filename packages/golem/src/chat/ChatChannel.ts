@@ -3,12 +3,12 @@ import {
   isAgentProfile,
   parseAgentProfile
 } from "@jolly-pixel/accounts";
-import type { AgentChatEntry } from "@jolly-pixel/server";
 import type {
+  AgentChatEntry,
   AgentChatClient,
   AgentChatListener,
   AgentChatSayOptions
-} from "@jolly-pixel/server/client";
+} from "@jolly-pixel/server";
 
 // CONSTANTS
 export const CHAT_NEXT_TIMEOUT_MS = 30_000;

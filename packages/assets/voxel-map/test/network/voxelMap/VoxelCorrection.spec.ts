@@ -12,7 +12,7 @@ import {
 } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
-import { correctVoxelCommand } from "#src/network/server.ts";
+import { correctVoxelCommand } from "#src/network/voxelMap/VoxelCorrection.ts";
 import { mapCommand, patchCommand } from "../../helpers/commands.ts";
 
 function state() {

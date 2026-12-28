@@ -65,10 +65,10 @@ Tools answer with compact JSON. A result over 32,000 characters becomes `{ trunc
 
 ## `GolemMcpServer`
 
-`@jolly-pixel/golem/mcp` exports the server for other transports:
+`@jolly-pixel/golem` exports the server for other transports:
 
 ```ts
-import { GolemMcpServer } from "@jolly-pixel/golem/mcp";
+import { GolemMcpServer } from "@jolly-pixel/golem";
 
 const server = new GolemMcpServer({ url, token });
 await server.connect(transport);

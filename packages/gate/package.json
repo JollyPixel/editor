@@ -4,9 +4,6 @@
   "version": "0.1.0",
   "type": "module",
   "private": true,
-  "exports": {
-    ".": "./src/index.ts"
-  },
   "scripts": {
     "build": "vite build",
     "dev": "vite",

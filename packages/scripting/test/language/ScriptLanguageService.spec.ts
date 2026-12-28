@@ -7,7 +7,7 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import files from "@jolly-pixel/scripting/types";
+import { SCRIPT_TYPE_FILES } from "@jolly-pixel/scripting/language";
 
 // Import Internal Dependencies
 import { ScriptLanguageService } from "#src/language/ScriptLanguageService.ts";
@@ -43,7 +43,7 @@ export class Player extends Behavior {
 `;
 
 describe("ScriptLanguageService", () => {
-  const service = new ScriptLanguageService(files, "scripts/Player.ts");
+  const service = new ScriptLanguageService(SCRIPT_TYPE_FILES, "scripts/Player.ts");
   after(() => service.dispose());
 
   test("checks a behavior against every module a script imports, ignoring other scripts", () => {

@@ -77,6 +77,33 @@ describe("project contributions", () => {
     assert.doesNotMatch(bundle, /silent-marker/);
   });
 
+  test("accepts the package root as a contribution", async() => {
+    await using directory = await tempDirectory();
+    await writePackage(
+      directory.path("project", "node_modules", "root-editor"),
+      {
+        name: "root-editor",
+        exports: "./index.js",
+        jollypixel: {
+          scene: "."
+        }
+      },
+      { "index.js": "export const SCENE = \"root-marker\";\n" }
+    );
+
+    const bundle = await bundleApp(
+      directory,
+      `import contributions from "${PROJECT_CONTRIBUTIONS_MODULE_PREFIX}scene";\n` +
+      "document.title = contributions[0].module.SCENE;\n",
+      createProjectContributionsPlugin(
+        new ProjectKinds([], new PackageResolver(directory.path("project"))),
+        ["root-editor"]
+      )
+    );
+
+    assert.match(bundle, /root-marker/);
+  });
+
   test("refuses a field that does not name an export subpath", async() => {
     await using directory = await tempDirectory();
     await writePackage(

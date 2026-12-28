@@ -11,10 +11,6 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    },
-    "./browser": {
-      "types": "./dist/raster/index.d.ts",
-      "default": "./dist/raster/index.js"
     }
   },
   "scripts": {

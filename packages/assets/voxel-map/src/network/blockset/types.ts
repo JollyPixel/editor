@@ -6,7 +6,7 @@ import type {
   PixelWireCommand,
   PixelWireSnapshot
 } from "@jolly-pixel/asset.pixel-art/client";
-import type { PixelEditCommand } from "@jolly-pixel/asset.pixel-art/server";
+import type { PixelEditCommand } from "@jolly-pixel/asset.pixel-art";
 import type {
   BlocksetDocumentCommand,
   BlocksetDocumentJSON

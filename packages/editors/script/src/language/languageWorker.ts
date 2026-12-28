@@ -1,6 +1,8 @@
 // Import Third-party Dependencies
-import { ScriptLanguageService } from "@jolly-pixel/scripting/language";
-import files from "@jolly-pixel/scripting/types";
+import {
+  SCRIPT_TYPE_FILES,
+  ScriptLanguageService
+} from "@jolly-pixel/scripting/language";
 import { errorMessage } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
@@ -19,7 +21,7 @@ self.addEventListener("message", (event: MessageEvent<LanguageMessage>) => {
   const message = event.data;
   if (message.type === "open") {
     service?.dispose();
-    service = new ScriptLanguageService(files, message.path);
+    service = new ScriptLanguageService(SCRIPT_TYPE_FILES, message.path);
 
     return;
   }

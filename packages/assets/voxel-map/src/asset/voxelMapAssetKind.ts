@@ -24,15 +24,13 @@ import {
   serializeVoxelWorld,
   BlocksetList,
   VoxelWorld,
+  REGION_LAYOUTS,
   type BlocksetAssetReference,
   type BlocksetDefinition,
   type VoxelWorldCommandTarget,
-  type VoxelWorldJSON
-} from "@jolly-pixel/voxel.renderer";
-import {
-  REGION_LAYOUTS,
+  type VoxelWorldJSON,
   type RegionLayout
-} from "@jolly-pixel/voxel.renderer/regions";
+} from "@jolly-pixel/voxel.renderer";
 import * as z from "zod/mini";
 
 // Import Internal Dependencies

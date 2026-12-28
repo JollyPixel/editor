@@ -19,15 +19,13 @@ import {
   ProjectManifest,
   openAssets,
   studioSnapshotSchema,
+  AgentChatClient,
+  StudioRequestClient,
+  openAssetsChannel,
   type OpenAssets as OpenAssetsPresence,
   type StudioSnapshot,
   type StudioSnapshotView
 } from "@jolly-pixel/server";
-import {
-  AgentChatClient,
-  StudioRequestClient,
-  openAssetsChannel
-} from "@jolly-pixel/server/client";
 
 // Import Internal Dependencies
 import {

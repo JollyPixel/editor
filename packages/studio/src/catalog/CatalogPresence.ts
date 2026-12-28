@@ -5,9 +5,9 @@ import type {
 } from "@jolly-pixel/network/client";
 import {
   openAssets,
+  openAssetsChannel,
   type OpenAssets
 } from "@jolly-pixel/server";
-import { openAssetsChannel } from "@jolly-pixel/server/client";
 import {
   localPeer,
   personKey,

@@ -56,7 +56,10 @@ export function findProjectContributions(
     if (subpath === undefined) {
       continue;
     }
-    if (typeof subpath !== "string" || !subpath.startsWith("./")) {
+    if (
+      typeof subpath !== "string" ||
+      (subpath !== "." && !subpath.startsWith("./"))
+    ) {
       throw new TypeError(
         `"${name}" must name an export subpath in "jollypixel.${field}".`
       );

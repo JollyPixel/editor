@@ -8,15 +8,15 @@ import {
   PASS_THROUGH_BUILD,
   type AssetKindHandler
 } from "@jolly-pixel/asset-server";
-import { PixelArtState } from "@jolly-pixel/asset.pixel-art";
 import {
+  PixelArtState,
   applyPixelCommand,
   correctPixelCommand,
   encodePixelSnapshot,
   isPixelCommand,
   pixelWireSnapshot,
   upcastPixelCommand
-} from "@jolly-pixel/asset.pixel-art/server";
+} from "@jolly-pixel/asset.pixel-art";
 import {
   parsePixelArtFile,
   type PixelArtFile,

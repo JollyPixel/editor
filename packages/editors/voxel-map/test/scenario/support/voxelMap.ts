@@ -7,9 +7,9 @@ import { CommandConsole } from "@jolly-pixel/e2e";
 import {
   nextFrames,
   openEditor,
-  reloadEditor
+  reloadEditor,
+  ArchiveConsole
 } from "@jolly-pixel/e2e/editor";
-import { ArchiveConsole } from "@jolly-pixel/e2e/scenario";
 
 // Import Internal Dependencies
 import {

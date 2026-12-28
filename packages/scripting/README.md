@@ -89,12 +89,14 @@ import { buildScript } from "@jolly-pixel/scripting";
 Needs the `typescript` package, about 9 MB: load it in a Web Worker.
 
 ```ts
-import { ScriptLanguageService } from "@jolly-pixel/scripting/language";
-import files from "@jolly-pixel/scripting/types";
+import {
+  SCRIPT_TYPE_FILES,
+  ScriptLanguageService
+} from "@jolly-pixel/scripting/language";
 ```
 
 - [`ScriptLanguageService`](./docs/ScriptLanguageService.md): type errors,
-  completions and quick info, and the declaration files of `./types`
+  completions and quick info, and its declaration files, `SCRIPT_TYPE_FILES`
 
 ### Three
 
@@ -113,8 +115,8 @@ import { loadShader } from "@jolly-pixel/scripting/three";
 ## ✨ Contributors guide
 
 The `#linter`, `#outliner` and `#stripper` imports resolve to
-`dist/`, so tests need a build first. `src/types/scriptTypes.ts` is left out
-of the `tsrs` project: only `scripts/bundleTypes.ts` writes
+`dist/`, so tests need a build first. `src/types/scriptTypes.d.ts`
+only declares the generated module: `scripts/bundleTypes.ts` writes
 `dist/types/scriptTypes.js`, with the built declaration files of every module
 `SCRIPT_IMPORTS` and `SHADER_IMPORTS` allow. A consumer's `tsrs -b` therefore
 never writes over it:

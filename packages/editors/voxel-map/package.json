@@ -13,14 +13,13 @@
       "page": "index.html",
       "preferences": "dist/preferences.json"
     },
-    "scene": "./scene",
+    "scene": ".",
     "preview": [
       "voxelmap"
     ]
   },
   "exports": {
-    ".": "./src/viewer/index.ts",
-    "./scene": "./src/sceneComponents/index.ts"
+    ".": "./src/sceneComponents/index.ts"
   },
   "scripts": {
     "prepublishOnly": "rimraf ./dist && tsrs -b",

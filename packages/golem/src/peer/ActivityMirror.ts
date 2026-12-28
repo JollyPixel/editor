@@ -6,7 +6,7 @@ import {
   type PeerActivity
 } from "@jolly-pixel/network";
 import type { Room } from "@jolly-pixel/network/client";
-import type { AgentChatClient } from "@jolly-pixel/server/client";
+import type { AgentChatClient } from "@jolly-pixel/server";
 
 export type AssetRoomLookup = (asset: GolemAsset) => Room;
 

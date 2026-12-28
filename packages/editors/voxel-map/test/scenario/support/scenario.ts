@@ -2,7 +2,7 @@
 import {
   Scenario,
   type ScenarioOptions
-} from "@jolly-pixel/e2e/scenario";
+} from "@jolly-pixel/e2e/editor";
 
 // Import Internal Dependencies
 import { MapArchive } from "./MapArchive.ts";

@@ -1,6 +1,8 @@
 // Import Third-party Dependencies
-import { encodePng } from "@jolly-pixel/image";
-import { decodeRaster } from "@jolly-pixel/image/browser";
+import {
+  decodeRaster,
+  encodePng
+} from "@jolly-pixel/image";
 
 // Import Internal Dependencies
 import {

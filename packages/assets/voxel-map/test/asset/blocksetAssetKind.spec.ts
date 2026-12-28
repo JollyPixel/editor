@@ -21,11 +21,11 @@ import {
   createBlocksetFile,
   encodeBlocksetFile
 } from "#src/index.ts";
-import {
-  blocksetSnapshotSchema,
-  type BlocksetNetworkCommand,
-  type BlocksetSnapshot
-} from "#src/network/server.ts";
+import { blocksetSnapshotSchema } from "#src/network/blockset/BlocksetCommand.schema.ts";
+import type {
+  BlocksetNetworkCommand,
+  BlocksetSnapshot
+} from "#src/network/blockset/types.ts";
 import { makeBlockDef, makeResolvedBlockDef } from "../helpers/blocks.ts";
 import { HEADER } from "../helpers/commands.ts";
 

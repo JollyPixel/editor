@@ -7,9 +7,9 @@ import { FakeRoom } from "@jolly-pixel/network/testing";
 import {
   AGENT_CHAT_SAY,
   OPEN_ASSETS_KEY,
-  type OpenAssets
+  type OpenAssets,
+  type AgentChatRoom
 } from "@jolly-pixel/server";
-import type { AgentChatRoom } from "@jolly-pixel/server/client";
 
 // CONSTANTS
 export const ADA: PeerMetadata = {

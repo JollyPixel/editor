@@ -5,7 +5,7 @@ import {
 } from "@jolly-pixel/golem.kit";
 
 // Import Internal Dependencies
-import { sceneEditableKind } from "../network/server.ts";
+import { sceneEditableKind } from "../network/sceneEditableKind.ts";
 import { SceneAsset } from "./SceneAsset.ts";
 import {
   addActorsInputSchema,

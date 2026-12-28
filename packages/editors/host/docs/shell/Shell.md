@@ -12,8 +12,8 @@ runs in a window the shell opened.
 
 A shell opens an editor window with `window.open(url, name)`, where `name`
 starts with `EDITOR_WINDOW_NAME_PREFIX`. The page takes its launch from its
-opener only under such a name. `@jolly-pixel/editor.host/window-name` exports
-the prefix alone, for code that cannot load the DOM.
+opener only under such a name. `@jolly-pixel/editor.host/desktop-frame` exports
+the prefix for code that cannot load the DOM.
 
 ## Window frame
 
@@ -39,9 +39,10 @@ shell's own pages:
 - `followThemeColor(element)`: keeps the page's `theme-color` on the
   element's background until the returned function is called.
 
-`@jolly-pixel/editor.host/desktop-frame` exports `DESKTOP_FRAME_KEY` and the
-`DesktopFrame` type alone, for code that cannot load the DOM. A
-`DesktopFrame` lists its menu with `menu()` and runs an item with `run(id)`.
+`@jolly-pixel/editor.host/desktop-frame` exports `DESKTOP_FRAME_KEY`, the
+`DesktopFrame` type and `EDITOR_WINDOW_NAME_PREFIX`, for code that cannot load
+the DOM. A `DesktopFrame` lists its menu with `menu()` and runs an item with
+`run(id)`.
 
 ## Moving between frame and window
 

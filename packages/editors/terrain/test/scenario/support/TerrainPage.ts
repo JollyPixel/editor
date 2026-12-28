@@ -10,9 +10,9 @@ import {
   openEditor,
   pressAt,
   reloadEditor,
+  ArchiveConsole,
   type PressModifier
 } from "@jolly-pixel/e2e/editor";
-import { ArchiveConsole } from "@jolly-pixel/e2e/scenario";
 import type {
   ChunkTier,
   SamplePoint

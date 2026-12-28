@@ -12,10 +12,6 @@
     "./engine": {
       "types": "./dist/plugins/engine/index.d.ts",
       "default": "./dist/plugins/engine/index.js"
-    },
-    "./regions": {
-      "types": "./dist/regions.d.ts",
-      "default": "./dist/regions.js"
     }
   },
   "scripts": {

@@ -44,8 +44,8 @@ instead.
 | Subpath | Holds | Examples |
 |---|---|---|
 | `.` | The main surface, safe in a browser whenever the package allows it | `@jolly-pixel/asset-source` |
-| `./client`, `./server` | One side of a collaboration protocol | `@jolly-pixel/network/client`, `@jolly-pixel/asset.pixel-art/server` |
-| `./node`, `./browser` | Code that needs Node.js builtins or the DOM | `@jolly-pixel/asset-server/node`, `@jolly-pixel/image/browser` |
+| `./client` | The browser side of a collaboration protocol | `@jolly-pixel/network/client`, `@jolly-pixel/asset.pixel-art/client` |
+| `./node`, `./dom` | Code that needs Node.js builtins or the DOM | `@jolly-pixel/asset-server/node`, `@jolly-pixel/utils/dom` |
 | Named after an optional peer | An integration that imports an optional peer dependency | `@jolly-pixel/voxel.renderer/engine`, `@jolly-pixel/ui/network` |
 | Named after a feature | A slice kept out of the root because the root registers custom elements, or because it is loaded lazily | `@jolly-pixel/ui/color-picker`, `@jolly-pixel/editor.host/offline` |
 

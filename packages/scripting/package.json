@@ -15,12 +15,8 @@
       "default": "./dist/three.js"
     },
     "./language": {
-      "types": "./dist/language/ScriptLanguageService.d.ts",
-      "default": "./dist/language/ScriptLanguageService.js"
-    },
-    "./types": {
-      "types": "./dist/types/scriptTypes.d.ts",
-      "default": "./dist/types/scriptTypes.js"
+      "types": "./dist/language/index.d.ts",
+      "default": "./dist/language/index.js"
     }
   },
   "imports": {

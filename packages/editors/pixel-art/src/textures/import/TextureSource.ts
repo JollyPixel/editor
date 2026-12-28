@@ -1,5 +1,5 @@
 // Import Third-party Dependencies
-import { decodeRasterCanvas } from "@jolly-pixel/image/browser";
+import { decodeRasterCanvas } from "@jolly-pixel/image";
 import type { Vec2 } from "@jolly-pixel/pixel-draw.renderer";
 
 // Import Internal Dependencies

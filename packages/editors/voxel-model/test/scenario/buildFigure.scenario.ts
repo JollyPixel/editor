@@ -5,7 +5,7 @@ import {
   dialog,
   textField
 } from "@jolly-pixel/e2e";
-import { Scenario } from "@jolly-pixel/e2e/scenario";
+import { Scenario } from "@jolly-pixel/e2e/editor";
 
 // Import Internal Dependencies
 import {

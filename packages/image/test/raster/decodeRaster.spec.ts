@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import {
   decodeRaster,
   decodeRasterCanvas
-} from "#src/raster/index.ts";
+} from "#src/index.ts";
 import {
   header,
   idat,
