@@ -2,7 +2,7 @@
 import {
   REGION_LAYOUTS,
   type RegionLayout
-} from "@jolly-pixel/voxel.renderer/regions";
+} from "@jolly-pixel/voxel.renderer";
 
 // CONSTANTS
 export const REGION_LAYOUT_LABELS: Readonly<Record<RegionLayout, string>> = {

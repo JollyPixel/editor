@@ -14,9 +14,9 @@ import {
 import {
   openEditor,
   pressAt,
-  reloadEditor
+  reloadEditor,
+  ArchiveConsole
 } from "@jolly-pixel/e2e/editor";
-import { ArchiveConsole } from "@jolly-pixel/e2e/scenario";
 
 // Import Internal Dependencies
 import { AnimatePanel } from "./animate.ts";

@@ -12,10 +12,6 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    },
-    "./mcp": {
-      "types": "./dist/mcp/GolemMcpServer.d.ts",
-      "default": "./dist/mcp/GolemMcpServer.js"
     }
   },
   "imports": {

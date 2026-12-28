@@ -15,16 +15,16 @@ import {
 } from "@jolly-pixel/editor.host/scene";
 ```
 
-A package exports its `SceneComponentPackage` as `SCENE_COMPONENTS` from an
-export subpath, and names that subpath in its manifest:
+A package exports its `SceneComponentPackage` as `SCENE_COMPONENTS` from its
+root or an export subpath, and names that entry in its manifest:
 
 ```json
 {
   "jollypixel": {
-    "scene": "./scene"
+    "scene": "."
   },
   "exports": {
-    "./scene": "./src/sceneComponents/index.ts"
+    ".": "./src/sceneComponents/index.ts"
   }
 }
 ```
@@ -108,7 +108,7 @@ function requiredAssetSlots(kind: SceneComponentKind): AssetSlots;
 
 `SceneContribution` is one entry of the
 `virtual:jolly-pixel/contributions/scene` module: a package that declares
-`jollypixel.scene` and the module its subpath exports.
+`jollypixel.scene` and the module that entry exports.
 
 - `contributedScenePackages()` pairs each package name with its
   `SCENE_COMPONENTS`. It throws a `TypeError` naming the package when a module

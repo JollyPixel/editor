@@ -17,9 +17,9 @@ import {
   AGENT_BRIDGE_OPTIONS_MAX_LENGTH,
   AGENT_BRIDGE_TITLE_MAX_LENGTH,
   AGENT_CHAT_TEXT_MAX_LENGTH,
-  parseAgentBridgeState
+  parseAgentBridgeState,
+  type AgentChatClient
 } from "@jolly-pixel/server";
-import type { AgentChatClient } from "@jolly-pixel/server/client";
 
 // Import Internal Dependencies
 import { GolemBridge } from "#src/bridge/GolemBridge.ts";

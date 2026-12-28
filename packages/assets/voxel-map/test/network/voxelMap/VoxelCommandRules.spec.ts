@@ -15,11 +15,9 @@ import {
 } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
-import {
-  VOXEL_COMMAND_RULES,
-  voxelCommandKeys,
-  type VoxelMapNetworkCommand
-} from "#src/network/server.ts";
+import { VOXEL_COMMAND_RULES } from "#src/network/voxelMap/VoxelCommandRules.ts";
+import { voxelCommandKeys } from "#src/network/voxelMap/VoxelCommandKeys.ts";
+import type { VoxelMapNetworkCommand } from "#src/network/voxelMap/types.ts";
 import {
   EMPTY_WORLD,
   HEADER,

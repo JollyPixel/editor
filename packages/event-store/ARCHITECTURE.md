@@ -80,7 +80,6 @@ flowchart TB
 - The IndexedDB backend is a memory log loaded from the database. It writes to
   the journal before changing itself, so a failed write leaves it as it was.
 - The main entry loads SQLite only when `persistence.sqlite()` is called.
-  `@jolly-pixel/event-store/node` exports it directly.
 
 Code: `src/persistence/`.
 

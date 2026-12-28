@@ -14,10 +14,6 @@
       "types": "./dist/network/client.d.ts",
       "default": "./dist/network/client.js"
     },
-    "./server": {
-      "types": "./dist/network/server.d.ts",
-      "default": "./dist/network/server.js"
-    },
     "./golem": {
       "types": "./dist/golem/index.d.ts",
       "default": "./dist/golem/index.js"

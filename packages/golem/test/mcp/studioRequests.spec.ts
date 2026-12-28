@@ -7,8 +7,10 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import type { CaptureJSON } from "@jolly-pixel/profiler";
-import type { StudioRequestBody } from "@jolly-pixel/server";
-import { StudioRequestResponder } from "@jolly-pixel/server/client";
+import {
+  StudioRequestResponder,
+  type StudioRequestBody
+} from "@jolly-pixel/server";
 import { publishStudioTargets } from "@jolly-pixel/server/testing";
 
 // Import Internal Dependencies

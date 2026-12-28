@@ -1,5 +1,5 @@
 // Import Third-party Dependencies
-import { EDITOR_WINDOW_NAME_PREFIX } from "@jolly-pixel/editor.host/window-name";
+import { EDITOR_WINDOW_NAME_PREFIX } from "@jolly-pixel/editor.host/desktop-frame";
 import type {
   BrowserWindowConstructorOptions,
   TitleBarOverlay,

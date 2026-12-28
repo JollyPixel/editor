@@ -1,5 +1,5 @@
 // Import Third-party Dependencies
-import { uvLayoutSchema } from "@jolly-pixel/asset.pixel-art/server";
+import { uvLayoutSchema } from "@jolly-pixel/asset.pixel-art";
 import * as z from "zod/mini";
 
 // Import Internal Dependencies

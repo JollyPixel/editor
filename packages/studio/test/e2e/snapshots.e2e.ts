@@ -12,10 +12,10 @@ import {
 } from "@jolly-pixel/pixel-draw.renderer";
 import {
   studioSnapshotSchema,
+  StudioRequestClient,
   type StudioSnapshot,
   type StudioSnapshotView
 } from "@jolly-pixel/server";
-import { StudioRequestClient } from "@jolly-pixel/server/client";
 
 // Import Internal Dependencies
 import {

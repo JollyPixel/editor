@@ -4,8 +4,10 @@ import type {
   RequestPermissionResponse,
   SessionUpdate
 } from "@agentclientprotocol/sdk";
-import type { AgentBridgeState } from "@jolly-pixel/server";
-import type { AgentChatClient } from "@jolly-pixel/server/client";
+import type {
+  AgentBridgeState,
+  AgentChatClient
+} from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import type { AgentSessionHandler } from "./AgentSession.ts";

@@ -1,14 +1,14 @@
 # Raster API
 
-The browser-only `@jolly-pixel/image/browser` entry decodes image `Blob`
-objects to RGBA8 samples or an `HTMLCanvasElement`.
+Decode image `Blob` objects to RGBA8 samples or an `HTMLCanvasElement`. These
+functions only run in a browser.
 
 ```ts
 import {
   decodeRaster,
   decodeRasterCanvas,
   type DecodedImage
-} from "@jolly-pixel/image/browser";
+} from "@jolly-pixel/image";
 ```
 
 ## `decodeRaster()`
@@ -38,6 +38,6 @@ implementation.
 
 ## Runtime requirements
 
-This entry uses `Blob`, `document`, canvas 2D, and `createImageBitmap()`.
+These functions use `Blob`, `document`, canvas 2D, and `createImageBitmap()`.
 WebCodecs `ImageDecoder` is used first when available. Set `blob.type` to the
 file's MIME type so the exact PNG path and WebCodecs can identify the format.

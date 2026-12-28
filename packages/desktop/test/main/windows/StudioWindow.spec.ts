@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 // Import Third-party Dependencies
-import { EDITOR_WINDOW_NAME_PREFIX } from "@jolly-pixel/editor.host/window-name";
+import { EDITOR_WINDOW_NAME_PREFIX } from "@jolly-pixel/editor.host/desktop-frame";
 
 // Import Internal Dependencies
 import { studioWindowFactory } from "../../../src/main/windows/StudioWindow.ts";

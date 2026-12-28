@@ -131,9 +131,7 @@ completion, or let ticks build the groups once no chunk waits for a rebuild.
 Existing maps, collisions and voxel coordinates stay unchanged.
 
 `regionLayout(value)` parses an unknown value into a `RegionLayout`, or
-`undefined`. It is also exported with `REGION_LAYOUTS` from
-`@jolly-pixel/voxel.renderer/regions`, which loads neither three.js nor the
-renderer.
+`undefined`. `REGION_LAYOUTS` lists the accepted values.
 
 Only compatible opaque meshes can share geometry. Transparent, palette-blended,
 customized, unaligned, coarse and locally lit meshes keep their own geometry.

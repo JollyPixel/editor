@@ -5,11 +5,20 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import * as root from "#src/index.ts";
 import * as client from "#src/network/client.ts";
-import * as server from "#src/network/server.ts";
 
 test("each entry point exports its own API, and the root no browser sync", () => {
   const entries: [entry: object, names: string[]][] = [
-    [root, ["ASSET_KINDS", "pixelArtAssetKind", "PixelArtState"]],
+    [
+      root,
+      [
+        "applyPixelCommand",
+        "ASSET_KINDS",
+        "pixelArtAssetKind",
+        "PixelArtState",
+        "pixelCommandSchemas",
+        "uvLayoutSchema"
+      ]
+    ],
     [
       client,
       [
@@ -24,8 +33,7 @@ test("each entry point exports its own API, and the root no browser sync", () =>
         "SyncedPixelDocument",
         "UVGhostSync"
       ]
-    ],
-    [server, ["applyPixelCommand", "isPixelCommandAction", "pixelCommandSchemas", "uvLayoutSchema"]]
+    ]
   ];
   for (const [entry, names] of entries) {
     assert.deepEqual(names.filter((name) => !(name in entry)), []);

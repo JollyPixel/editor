@@ -9,7 +9,7 @@ import {
   pixelCommandSchemas,
   pixelEditCommandSchema,
   pixelSnapshotSchema
-} from "@jolly-pixel/asset.pixel-art/server";
+} from "@jolly-pixel/asset.pixel-art";
 import {
   MAX_LIGHT_LEVEL,
   MAX_LOCAL_BLOCK_ID,

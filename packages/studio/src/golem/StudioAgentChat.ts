@@ -12,13 +12,11 @@ import {
   AGENT_CHAT_SAY,
   parseAgentBridgeState,
   parseAgentChatActivity,
-  type AgentBridgeState,
-  type AgentChatEntry
-} from "@jolly-pixel/server";
-import {
   AgentChatClient,
+  type AgentBridgeState,
+  type AgentChatEntry,
   type AgentChatRoomSource
-} from "@jolly-pixel/server/client";
+} from "@jolly-pixel/server";
 import type { Notifier } from "@jolly-pixel/ui";
 import {
   formatPeerActivity,

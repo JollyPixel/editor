@@ -18,7 +18,7 @@ Shader code runs in the viewer's page, as in a game: a member who can edit a sha
 
 ### Scene component
 
-The `./scene` export (`jollypixel.scene`) adds the inspector of the `Script` component, previews behaviors marked `@EditorPreview()`, and fills the `shader` slot of `Mesh` and `Model`. A previewed script cannot import another script yet.
+The root export (`jollypixel.scene`) adds the inspector of the `Script` component, previews behaviors marked `@EditorPreview()`, and fills the `shader` slot of `Mesh` and `Model`. A previewed script cannot import another script yet.
 
 The standalone scene editor loads no component package: try it through the studio.
 

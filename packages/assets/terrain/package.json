@@ -17,10 +17,6 @@
     "./runtime": {
       "types": "./dist/runtime/index.d.ts",
       "default": "./dist/runtime/index.js"
-    },
-    "./server": {
-      "types": "./dist/network/server.d.ts",
-      "default": "./dist/network/server.js"
     }
   },
   "imports": {

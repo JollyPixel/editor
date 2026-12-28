@@ -7,7 +7,7 @@ server stores and arbitrates them; the editors open and edit them.
 
 ```mermaid
 flowchart TB
-    subgraph Server["Server side (package root, ./server)"]
+    subgraph Server["Server side (package root)"]
         Kind["src/asset<br/>kind handler, state, file codec"]
         Arbiter["src/network<br/>command schemas and arbiter"]
     end

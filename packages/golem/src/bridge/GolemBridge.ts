@@ -4,13 +4,11 @@ import { parseAgentProfile } from "@jolly-pixel/accounts";
 import type { Client } from "@jolly-pixel/network/client";
 import {
   AGENT_CHAT_ANSWERED,
+  AgentChatClient,
+  AgentChatUnavailableError,
   type AgentBridgeControl,
   type AgentChatEntry
 } from "@jolly-pixel/server";
-import {
-  AgentChatClient,
-  AgentChatUnavailableError
-} from "@jolly-pixel/server/client";
 
 // Import Internal Dependencies
 import { GOLEM_MCP_SERVER_NAME } from "../mcp/GolemMcpServer.ts";

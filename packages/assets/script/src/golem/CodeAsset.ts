@@ -137,13 +137,13 @@ export class CodeAsset<
 async function openLanguageService(
   path: string
 ): Promise<LanguageService> {
-  const [{ ScriptLanguageService }, { default: files }] = await Promise.all([
-    import("@jolly-pixel/scripting/language"),
-    import("@jolly-pixel/scripting/types")
-  ]);
+  const {
+    SCRIPT_TYPE_FILES,
+    ScriptLanguageService
+  } = await import("@jolly-pixel/scripting/language");
 
   return {
     path,
-    service: new ScriptLanguageService(files, path)
+    service: new ScriptLanguageService(SCRIPT_TYPE_FILES, path)
   };
 }

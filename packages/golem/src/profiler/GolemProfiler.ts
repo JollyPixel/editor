@@ -5,11 +5,11 @@ import {
   type Capture,
   type CaptureComparison
 } from "@jolly-pixel/profiler";
-import type { StudioTarget } from "@jolly-pixel/server";
 import type {
+  StudioTarget,
   StudioAskOptions,
   StudioRequestClient
-} from "@jolly-pixel/server/client";
+} from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import { UnknownCaptureError } from "./errors/UnknownCaptureError.ts";

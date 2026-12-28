@@ -9,9 +9,8 @@ routes. Accounts belong to the server, not to a project.
 
 - `@jolly-pixel/server`: what the browser and the server share. Route tables,
   request and reply schemas, the project and editor manifests and the registry
-  of preference scopes. It imports no Node.js builtin.
-- `@jolly-pixel/server/client`: browser clients for the golem chat, the
-  studio requests and the open-assets channel.
+  of preference scopes, and the clients for the golem chat, the studio requests
+  and the open-assets channel. It imports no Node.js builtin.
 - `@jolly-pixel/server/node`: the server itself.
 - `@jolly-pixel/server/testing`: helpers for the server's specs and the
   studio's.

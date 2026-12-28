@@ -3,15 +3,13 @@ import type { ProfileCaptureRequest } from "@jolly-pixel/editor.host";
 import {
   STUDIO_REQUEST_ROOM,
   studioCaptureTimeoutMs,
+  StudioRequestResponder,
   type StudioRequestBody,
   type StudioSnapshot,
-  type StudioSnapshotView
-} from "@jolly-pixel/server";
-import {
-  StudioRequestResponder,
+  type StudioSnapshotView,
   type StudioRequestRoom,
   type StudioRequestRoomSource
-} from "@jolly-pixel/server/client";
+} from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import type { PlayStats } from "../play/PlayStats.ts";

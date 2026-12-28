@@ -10,7 +10,7 @@ Private editor workspace for `@jolly-pixel/asset.model` models, booted through `
 - People viewing the same model appear at the bottom left of the viewport, and their cameras are drawn in the scene; a click on someone moves your camera to theirs. One person can drive playback: the others see who drives and can watch along, playing the same clip at the same time until they touch a control.
 - Run on its own, the Model pane starts with a File folder: Replace… takes a file of the same format, so the asset path keeps matching its content, and Export downloads the stored file. Inside the studio the folder is left out; the asset tree replaces and exports the model.
 
-The package also exports the `Model` scene component (`@jolly-pixel/editor.model/scene`), built on the engine's `ModelDefinition`. The scene editor shows the model in its rest pose and redraws it when the file is replaced; the chosen animation clip plays only in play mode.
+The package also exports the `Model` scene component (`@jolly-pixel/editor.model`), built on the engine's `ModelDefinition`. The scene editor shows the model in its rest pose and redraws it when the file is replaced; the chosen animation clip plays only in play mode.
 
 ## 🚀 Running the editor
 

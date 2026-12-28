@@ -10,7 +10,7 @@ import * as z from "zod/mini";
 import {
   blocksetEditableKind,
   voxelMapEditableKind
-} from "../network/server.ts";
+} from "../network/editableKinds.ts";
 import { BlocksetAsset } from "./BlocksetAsset.ts";
 import {
   addLayerInputSchema,

@@ -12,10 +12,10 @@ import {
   AGENT_CHAT_CANCEL,
   AGENT_CHAT_HISTORY,
   AGENT_CHAT_SAID,
+  AgentChatClient,
   type AgentBridgeState,
   type AgentChatEntry
 } from "@jolly-pixel/server";
-import { AgentChatClient } from "@jolly-pixel/server/client";
 
 // Import Internal Dependencies
 import { StudioAgentChat } from "../../src/golem/StudioAgentChat.ts";

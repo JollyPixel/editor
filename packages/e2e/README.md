@@ -134,7 +134,7 @@ import { defineScenarioConfig } from "@jolly-pixel/e2e";
 import {
   ArchiveConsole,
   Scenario
-} from "@jolly-pixel/e2e/scenario";
+} from "@jolly-pixel/e2e/editor";
 ```
 
 Plays one user story as one Playwright test, chapter by chapter, for editors that run offline and

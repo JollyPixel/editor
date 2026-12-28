@@ -5,7 +5,7 @@ import {
 } from "@jolly-pixel/golem.kit";
 
 // Import Internal Dependencies
-import { voxelModelEditableKind } from "../network/server.ts";
+import { voxelModelEditableKind } from "../network/voxelModelEditableKind.ts";
 import {
   addBlocksInputSchema,
   addMaterialsInputSchema,

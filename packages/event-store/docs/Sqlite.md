@@ -28,18 +28,3 @@ await using store = await EventStore.persistence.sqlite(
   `Result` error.
 - `compact` with the default `reclaim: true` shrinks the file. With `false`,
   later inserts reuse the freed pages instead.
-
-## Node-only entry point
-
-The main entry loads the SQLite backend when the factory is called. Node.js
-applications can import it directly instead:
-
-```ts
-import {
-  createSqliteEventStore
-} from "@jolly-pixel/event-store/node";
-
-await using store = await createSqliteEventStore(
-  "./events.sqlite"
-);
-```

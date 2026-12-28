@@ -11,11 +11,9 @@ import { PixelBuffer, PixelDocumentState } from "@jolly-pixel/pixel-draw.rendere
 import type { BlocksetDocumentCommand } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
-import {
-  BLOCKSET_COMMAND_RULES,
-  blocksetCommandKey,
-  type BlocksetNetworkCommand
-} from "#src/network/server.ts";
+import { BLOCKSET_COMMAND_RULES } from "#src/network/blockset/BlocksetCommandRules.ts";
+import { blocksetCommandKey } from "#src/network/blockset/BlocksetCommandKeys.ts";
+import type { BlocksetNetworkCommand } from "#src/network/blockset/types.ts";
 import { makeResolvedBlockDef } from "../../helpers/blocks.ts";
 import { HEADER } from "../../helpers/commands.ts";
 

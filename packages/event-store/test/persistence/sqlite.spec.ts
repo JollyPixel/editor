@@ -15,7 +15,6 @@ import {
   EventTagConflictError,
   persistence
 } from "#src/index.ts";
-import { createSqliteEventStore } from "#src/node.ts";
 import {
   append,
   CHECKPOINTS,
@@ -73,7 +72,7 @@ describe("SqliteEventStore", () => {
   test("two connections on one file keep versions unique, as its schema does", async(t) => {
     const file = databaseFile(t);
     await using first = await persistence.sqlite(file);
-    await using second = await createSqliteEventStore(file);
+    await using second = await persistence.sqlite(file);
 
     const events = [
       await append(first, "a1", { writer: "first" }),

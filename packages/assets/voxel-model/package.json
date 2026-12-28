@@ -18,10 +18,6 @@
       "types": "./dist/runtime/index.d.ts",
       "default": "./dist/runtime/index.js"
     },
-    "./server": {
-      "types": "./dist/network/server.d.ts",
-      "default": "./dist/network/server.js"
-    },
     "./golem": {
       "types": "./dist/golem/index.d.ts",
       "default": "./dist/golem/index.js"

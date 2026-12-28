@@ -1,6 +1,5 @@
-// Import Internal Dependencies
 import type { ScriptTypeFiles } from "../language/ScriptLanguageService.ts";
 
-const files: ScriptTypeFiles = {};
+declare const files: ScriptTypeFiles;
 
 export default files;

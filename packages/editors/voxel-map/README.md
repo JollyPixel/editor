@@ -8,7 +8,7 @@ Voxel map and blockset editor
 
 Private editor workspace built on `@jolly-pixel/voxel.renderer` and booted through `@jolly-pixel/editor.host`.
 
-The package exports a read-only map viewer from `src/viewer/` and the `VoxelMap` scene component from `src/sceneComponents/` (`@jolly-pixel/editor.voxel-map/scene`). The component definition comes from `@jolly-pixel/asset.voxel-map/runtime`, which also gives a game the component and its loaders.
+The package exports the `VoxelMap` scene component from `src/sceneComponents/`, drawn by the read-only viewer of `src/viewer/`. The component definition comes from `@jolly-pixel/asset.voxel-map/runtime`, which also gives a game the component and its loaders.
 
 ## 🚀 Running the editor
 

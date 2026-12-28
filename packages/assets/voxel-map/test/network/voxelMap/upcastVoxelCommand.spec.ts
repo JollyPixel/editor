@@ -13,7 +13,7 @@ import {
 } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
-import { upcastVoxelCommand } from "#src/network/server.ts";
+import { upcastVoxelCommand } from "#src/network/voxelMap/upcastVoxelCommand.ts";
 import {
   HEADER,
   mapCommand,

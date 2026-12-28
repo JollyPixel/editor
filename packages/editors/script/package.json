@@ -15,11 +15,10 @@
       "page": "index.html",
       "preferences": "dist/preferences.json"
     },
-    "scene": "./scene"
+    "scene": "."
   },
   "exports": {
     ".": "./src/sceneComponents/index.ts",
-    "./scene": "./src/sceneComponents/index.ts",
     "./markdown": "./src/panes/markdown/index.ts"
   },
   "scripts": {

@@ -16,7 +16,7 @@ import {
   blocksetCommandSchema,
   blocksetEditCommandSchema,
   blocksetSnapshotSchema
-} from "#src/network/server.ts";
+} from "#src/network/blockset/BlocksetCommand.schema.ts";
 import { HEADER } from "../../helpers/commands.ts";
 
 // CONSTANTS

@@ -13,9 +13,9 @@ import {
 import {
   GOLEM_TOKENS_URL_PATH,
   createdAgentTokenReplySchema,
+  AgentChatClient,
   type CreatedAgentTokenReply
 } from "@jolly-pixel/server";
-import { AgentChatClient } from "@jolly-pixel/server/client";
 import {
   DEFAULT_ACCESS,
   Project

@@ -5,16 +5,18 @@ errors, completions and quick info. It runs in a browser, where the script
 editor starts it in a Web Worker.
 
 ```ts
-import { ScriptLanguageService } from "@jolly-pixel/scripting/language";
-import files from "@jolly-pixel/scripting/types";
+import {
+  SCRIPT_TYPE_FILES,
+  ScriptLanguageService
+} from "@jolly-pixel/scripting/language";
 
-const service = new ScriptLanguageService(files, "scripts/Player.ts");
+const service = new ScriptLanguageService(SCRIPT_TYPE_FILES, "scripts/Player.ts");
 const diagnostics = service.diagnostics(text);
 const completions = service.completions(text, offset);
 ```
 
-`@jolly-pixel/scripting/types` default-exports the declaration files a script
-type-checks against, keyed by their path in a virtual file system: the
+`SCRIPT_TYPE_FILES` holds the declaration files a script type-checks
+against, keyed by their path in a virtual file system: the
 TypeScript `es2023` and `dom` libraries, and the types of every module
 [`SCRIPT_IMPORTS`](./ScriptImportPolicy.md) and `SHADER_IMPORTS` allow. The
 build collects them, about 4.8 MB of text.

@@ -14,8 +14,8 @@
       "default": "./dist/index.js"
     },
     "./desktop-frame": {
-      "types": "./dist/shell/frame/DesktopFrame.d.ts",
-      "default": "./dist/shell/frame/DesktopFrame.js"
+      "types": "./dist/shell/frame/desktop.d.ts",
+      "default": "./dist/shell/frame/desktop.js"
     },
     "./frame": {
       "types": "./dist/shell/frame/index.d.ts",
@@ -44,10 +44,6 @@
     "./viewport": {
       "types": "./dist/viewport/index.d.ts",
       "default": "./dist/viewport/index.js"
-    },
-    "./window-name": {
-      "types": "./dist/shell/windowName.d.ts",
-      "default": "./dist/shell/windowName.js"
     }
   },
   "imports": {

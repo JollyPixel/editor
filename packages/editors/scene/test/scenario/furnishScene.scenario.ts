@@ -1,7 +1,7 @@
 // Import Third-party Dependencies
 import { expect } from "@playwright/test";
 import { selectField } from "@jolly-pixel/e2e";
-import { Scenario } from "@jolly-pixel/e2e/scenario";
+import { Scenario } from "@jolly-pixel/e2e/editor";
 
 // Import Internal Dependencies
 import {

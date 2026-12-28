@@ -8,7 +8,7 @@ export * from "./profiler/GolemProfiler.ts";
 export * from "./profiler/errors/UnknownCaptureError.ts";
 export {
   StudioRequestFailedError
-} from "@jolly-pixel/server/client";
+} from "@jolly-pixel/server";
 export type {
   StudioSnapshotView,
   StudioTarget
@@ -33,3 +33,4 @@ export * from "./kinds/GolemKinds.ts";
 export * from "./kinds/errors/UnsupportedKindError.ts";
 export * from "./bridge/GolemBridge.ts";
 export * from "./bridge/errors/NotAnAgentTokenError.ts";
+export * from "./mcp/GolemMcpServer.ts";
