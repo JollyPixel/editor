@@ -1,5 +1,4 @@
 // Import Node.js Dependencies
-import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import fs from "node:fs/promises";
 import http from "node:http";
@@ -7,26 +6,15 @@ import os from "node:os";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
 
-// Import Third-party Dependencies
-import {
-  KindPackage,
-  ProjectFile,
-  ProjectKinds
-} from "@jolly-pixel/asset-server/node";
-import { ASSET_KINDS } from "@jolly-pixel/asset.voxel-map";
-
 // Import Internal Dependencies
 import {
   EditorPackage,
   type EditorPage
 } from "../editors/node/EditorPackage.ts";
-import { EditorPackages } from "../editors/node/EditorPackages.ts";
 import type { Middleware } from "../http/node/Middleware.ts";
-import { Project } from "../project/node/Project.ts";
 import { PASSED_ON_STATUS } from "./serveBackend.ts";
 
 // CONSTANTS
-const kPackageRoot = path.join(import.meta.dirname, "..", "..");
 export const INDEX_HTML = "<!DOCTYPE html><title>Voxel Map Editor</title>";
 export const BUNDLE = "export const editor = true;";
 export const HASHED_BUNDLE = "assets/index-B-y7Yx-y.js";
@@ -82,33 +70,6 @@ export function voxelMapEditor(
     sharedPreferences: [],
     previewKinds
   });
-}
-
-export function voxelMapProject(
-  root: string,
-  dist: string,
-  editor: VoxelMapEditorOptions = {}
-): Project {
-  return new Project(
-    new ProjectFile(root, {
-      id: randomUUID(),
-      version: 1
-    }, {
-      inMemory: true
-    }),
-    new EditorPackages([voxelMapEditor(dist, editor)]),
-    new ProjectKinds([
-      new KindPackage({
-        name: "@jolly-pixel/asset.voxel-map",
-        kinds: ASSET_KINDS,
-        options: {},
-        descriptors: ASSET_KINDS.descriptors,
-        handlers: ASSET_KINDS.handlers()
-      })
-    ], Project.resolver(root, {
-      fallbacks: [kPackageRoot]
-    }))
-  );
 }
 
 export async function listen(

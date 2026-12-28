@@ -11,7 +11,7 @@ import {
   openProjectRealm,
   openServerAccounts
 } from "#src/accounts/node/openServerAccounts.ts";
-import { voxelMapProject } from "#src/testing.ts";
+import { voxelMapProject } from "../../helpers/voxelMapProject.ts";
 
 // CONSTANTS
 const kRoot = path.resolve("/studio");
