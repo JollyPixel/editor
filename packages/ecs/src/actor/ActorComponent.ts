@@ -20,6 +20,7 @@ import type {
   SignalEvent
 } from "./Signal.ts";
 import type { Steppable } from "./Steppable.ts";
+import { whileLive } from "./whileLive.ts";
 
 export interface ActorComponentOptions<
   TContext = WorldDefaultContext
@@ -90,6 +91,10 @@ export class ActorComponent<
     return this.#status !== "alive";
   }
 
+  get live(): boolean {
+    return !this.pendingForDestruction && !this.actor.pendingForDestruction;
+  }
+
   get context(): TContext {
     return this.actor.world.context;
   }
@@ -111,10 +116,7 @@ export class ActorComponent<
     listener: (this: this, ...args: T) => void,
     options: SignalConnectOptions = {}
   ): SignalConnection {
-    const connection = signal.connect(
-      (...args) => listener.apply(this, args),
-      options
-    );
+    const connection = signal.connect(whileLive(this, listener), options);
     this.addTeardown(() => connection.disconnect());
 
     return connection;
@@ -125,13 +127,12 @@ export class ActorComponent<
     callback: () => void,
     options: TimerOptions = {}
   ): Timer {
+    const run = whileLive(this, () => callback());
     const timer = this.actor.world.timers.schedule(seconds, () => {
       if (!timer.active) {
         this.#timers.delete(timer);
       }
-      if (!this.pendingForDestruction) {
-        callback();
-      }
+      run();
     }, options);
     this.#timers.add(timer);
 
@@ -157,12 +158,12 @@ export class ActorComponent<
     stepIndex: number
   ): void {
     for (const steppable of this.#driven) {
-      if (this.pendingForDestruction) {
+      if (!this.live) {
         return;
       }
       steppable.step(deltaTime);
     }
-    if (!this.pendingForDestruction) {
+    if (this.live) {
       this.fixedUpdate?.(deltaTime, stepIndex);
     }
   }

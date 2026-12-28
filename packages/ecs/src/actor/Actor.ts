@@ -202,7 +202,7 @@ export class Actor<
     ...args: ComponentOptionsArgs<T>
   ): InstanceType<T> {
     const component: HookedComponent = new componentClass(this, args[0]);
-    if (this.#awoken) {
+    if (this.#awoken && component.live) {
       component.bind?.();
       component.awake?.();
     }

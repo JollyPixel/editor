@@ -89,6 +89,25 @@ describe("ActorComponent", () => {
     signal.emit(5);
     assert.deepEqual(received, [[component, 3]]);
   });
+
+  test("silences its timers and listeners as soon as its actor is pending", () => {
+    const { world, actor, component } = createHookless();
+    const signal = new SignalEvent();
+    const connected = mock.fn();
+    const listener = mock.fn();
+    const tick = mock.fn();
+    signal.connect(() => actor.markDestructionPending());
+    signal.connect(connected);
+    component.listen(signal, listener);
+    component.schedule(1, tick);
+    signal.emit();
+    world.timers.advance(1);
+    assert.equal(component.status, "alive");
+    assert.deepEqual(
+      [connected, listener, tick].map((fn) => fn.mock.callCount()),
+      [1, 0, 0]
+    );
+  });
 });
 
 describe("ActorComponent.drive", () => {
@@ -124,6 +143,15 @@ describe("ActorComponent.drive", () => {
     removing = true;
     sceneManager.fixedUpdate(0.5);
     assert.deepEqual(probe.log, ["step", "platform.fixedUpdate", "step"]);
+  });
+
+  test("stops as soon as the actor is pending", () => {
+    const { actor, component, frame } = createHookless();
+    const step = mock.fn();
+    component.drive({ step: () => actor.markDestructionPending() });
+    component.drive({ step });
+    frame();
+    assert.equal(step.mock.callCount(), 0);
   });
 
   test("stops as soon as the component is removed, and for good", () => {

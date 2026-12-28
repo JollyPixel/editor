@@ -81,7 +81,7 @@ describe("Behavior", () => {
     assert.deepEqual(late.offset, { x: 0, y: 0, z: 0 });
   });
 
-  test("listens to an input as itself until it is destroyed", () => {
+  test("listens to an input as itself while it is live, until it is destroyed", () => {
     const keyboard = { on: mock.fn(), off: mock.fn() };
     const world = new HeadlessWorld({ input: { keyboard } as any });
     const actor = world.createActor("owner");
@@ -91,6 +91,9 @@ describe("Behavior", () => {
     const [event, handler] = keyboard.on.mock.calls[0].arguments;
     assert.equal(event, "down");
     handler("KeyA");
+    assert.deepEqual(listener.keys, ["KeyA"]);
+    actor.markDestructionPending();
+    handler("KeyB");
     assert.deepEqual(listener.keys, ["KeyA"]);
     listener.destroy();
     assert.deepEqual(keyboard.off.mock.calls.map((call) => call.arguments), [[event, handler]]);

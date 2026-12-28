@@ -49,6 +49,22 @@ yet joins the loop when it starts.
 
 ## Destruction
 
+A component is `live` until it or its actor is
+[pending destruction](actor.md#destruction). From then on it receives no
+gameplay callback, even later in the same frame: no hook, driven step,
+[timer](#timers), [`listen`](#listen) callback or
+[`@InputListener`](../components/behavior.md#inputlistener) method. One removed
+before its `awake()` never awakes nor starts. Its destruction still runs.
+
+```ts
+if (!this.target?.live) {
+  this.target = null;
+}
+```
+
+`status` and `pendingForDestruction` describe the component alone: they do not
+change when only its actor is pending.
+
 `destroy()` runs once; later calls do nothing. It calls the
 protected `onDestroy()` hook, then every teardown registered with
 `addTeardown()` in reverse order, then removes the component from
@@ -90,8 +106,8 @@ class Spawner extends Behavior {
 ```
 
 The returned `Timer` has `cancel()` and an `active` getter. Timers of
-a component stop when it is destroyed, and skip their callback while
-the component waits for removal. They run on `world.timers`, described
+a component stop when it is destroyed, and skip their callback once it is no
+longer [live](#destruction). They run on `world.timers`, described
 in [World](../systems/world.md#timers).
 
 ## Driving objects
@@ -129,7 +145,8 @@ class Turret extends Behavior {
 ## Listen
 
 `listen(signal, listener, options?)` connects `listener` to a
-[signal](../components/signal.md) with `this` bound to the component, and
+[signal](../components/signal.md) with `this` bound to the component. It stops
+calling it once the component is no longer [live](#destruction), and
 disconnects it when the component is destroyed. A plain `signal.connect()`
 keeps calling a destroyed component.
 
@@ -179,6 +196,8 @@ interface ActorComponent {
   readonly status: ActorStatus;
   /** True while pending and once destroyed. */
   readonly pendingForDestruction: boolean;
+  /** False once the component or its actor is pending or destroyed. */
+  readonly live: boolean;
 
   /** Queues the component for removal at the end of the frame. */
   markDestructionPending(): void;

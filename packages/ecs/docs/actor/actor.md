@@ -265,9 +265,9 @@ kept and the file's actor and its subtree are skipped.
 ## Destruction
 
 `status` is `"alive"`, `"pending"` or `"destroyed"`.
-`markDestructionPending()` marks the actor and its descendants pending: they
-stop updating, cannot be used as a parent, and are destroyed at the end of
-the frame.
+`markDestructionPending()` marks the actor and its descendants pending: their
+components receive no more callbacks, they cannot be used as a parent, and they
+are destroyed at the end of the frame.
 
 ```ts
 player.markDestructionPending();
