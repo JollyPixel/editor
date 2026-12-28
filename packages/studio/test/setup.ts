@@ -61,3 +61,12 @@ Object.assign(kEmulatedBrowserWindow.HTMLElement.prototype, {
   showPopover: () => undefined,
   hidePopover: () => undefined
 });
+Object.assign(kEmulatedBrowserWindow.HTMLAnchorElement.prototype, {
+  click(
+    this: HTMLAnchorElement
+  ): void {
+    if (!this.hasAttribute("download")) {
+      HTMLElement.prototype.click.call(this);
+    }
+  }
+});

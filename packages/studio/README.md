@@ -52,6 +52,8 @@ $ pnpm exec playwright install chromium
 $ pnpm --filter @jolly-pixel/studio test:e2e
 ```
 
+The unit tests run in four processes, and all but the bundle specs share theirs: undo what a spec changes on `window`, `document` or a timer.
+
 ## Contributors Guide
 
 If you are a developer **looking to contribute** to the project, you must first read the [CONTRIBUTING][contributing] guide.
