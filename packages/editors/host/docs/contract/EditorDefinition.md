@@ -133,6 +133,7 @@ interface EditorHandle {
   readonly ready: Promise<void>;
   readonly session: EditorSession;
   readonly runtime: Runtime | null;
+  readonly hostedRuntime?: HostedRuntime | null;
   dispose(): void;
 }
 ```
@@ -140,6 +141,9 @@ interface EditorHandle {
 - `ready` resolves once the target is loaded and the scene has awoken. The
   host disposes the handle when it rejects.
 - `runtime` is `null` for an editor without a 3D view.
+- `hostedRuntime` is for an editor without `createRuntime` that shows a 3D
+  preview of its own: set it to the preview's `EditorRuntime` so the shell can
+  capture it and give it the project's runtime options.
 - `dispose()` releases only what `mount` built: leases it opened, bindings,
   console registrations and listeners. It must not dispose `context.session`
   or the runtime, which the host owns and a switch reuses.

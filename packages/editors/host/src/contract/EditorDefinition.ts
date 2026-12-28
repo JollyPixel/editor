@@ -8,6 +8,7 @@ import type { Notifier } from "@jolly-pixel/ui";
 import type { AssetDocumentKind } from "@jolly-pixel/asset-server/client";
 
 // Import Internal Dependencies
+import type { HostedRuntime } from "./HostedRuntime.ts";
 import type { HostLogger } from "../debug/readDebugLogger.ts";
 import type { EditorLaunch } from "../launch/index.ts";
 import type { ShellChannel } from "../shell/ShellChannel.ts";
@@ -53,6 +54,7 @@ export interface EditorHandle {
   readonly ready: Promise<void>;
   readonly session: EditorSession;
   readonly runtime: Runtime | null;
+  readonly hostedRuntime?: HostedRuntime | null;
 
   dispose(): void;
 }

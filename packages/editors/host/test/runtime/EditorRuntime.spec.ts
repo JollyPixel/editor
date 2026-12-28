@@ -144,6 +144,22 @@ describe("EditorRuntime", () => {
     ]);
   });
 
+  test("draws a frame with the project options it is given", () => {
+    let frames = 0;
+    const world = {
+      context: { runtimeOptions: {} },
+      invalidate: () => {
+        frames++;
+      }
+    };
+    const options = { voxelmap: { regions: "xy" } };
+
+    new EditorRuntime(fakeRuntime({ world }), HOST_PARAMS.read("")).applyOptions(options);
+
+    assert.deepEqual(world.context.runtimeOptions, options);
+    assert.equal(frames, 1);
+  });
+
   test("shows the profiler dock as the preferences say, and persists its toggle", () => {
     const mounts: ProfilerOptions[] = [];
     const editorRuntime = new EditorRuntime(fakeRuntime({
@@ -160,7 +176,7 @@ describe("EditorRuntime", () => {
     const preferences = new Preferences({
       overrides: [["runtime", { profiler: true }]]
     });
-    editorRuntime.widgets.follow(preferences);
+    editorRuntime.follow(preferences);
     const page = createProfilerPage();
 
     editorRuntime.profiler.attach({

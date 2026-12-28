@@ -69,6 +69,7 @@ export * from "./runtime/captureImage.ts";
 export * from "./runtime/EnergySaving.ts";
 export * from "./runtime/BatteryPower.ts";
 export * from "./contract/EditorDefinition.ts";
+export type * from "./contract/HostedRuntime.ts";
 export * from "./boot/mountStandalone.ts";
 export { DEBUG_HANDLE } from "./boot/StandaloneEditor.ts";
 export * from "./boot/bootStandalone.ts";

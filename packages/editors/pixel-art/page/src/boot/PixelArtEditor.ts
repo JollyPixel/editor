@@ -9,6 +9,7 @@ import {
   followKeyBindings,
   type EditorContext,
   type EditorSession,
+  type HostedRuntime,
   type PageEditorDefinition
 } from "@jolly-pixel/editor.host";
 import type { PixelArtCanvas } from "@jolly-pixel/pixel-draw.renderer";
@@ -190,6 +191,7 @@ export class PixelArtEditor {
 
   readonly ready: Promise<void>;
   readonly runtime: Runtime | null;
+  readonly hostedRuntime: HostedRuntime | null;
   readonly panel: PixelDrawPanel;
   readonly preview: PreviewPane | null;
   readonly session: EditorSession;
@@ -212,6 +214,7 @@ export class PixelArtEditor {
       "color-docked-change",
       this.#saveColorDocked
     );
+    this.hostedRuntime = parts.preview?.editorRuntime ?? null;
     this.runtime = parts.preview?.editorRuntime.runtime ?? null;
     this.ready = parts.target.ready;
   }
