@@ -103,8 +103,7 @@ flowchart TB
 
 Code: `src/document/serialization`.
 
-Details: [`VoxelDocument`](./docs/api/core/VoxelDocument.md),
-[`VoxelView`](./docs/api/core/VoxelView.md),
-[`VoxelRenderer`](./docs/api/engine/VoxelRenderer.md),
-[serialization](./docs/api/serialization/serialization.md),
-[physics integration](./docs/guides/adding-physics.md).
+Details: [`VoxelDocument`](./docs/api/VoxelDocument.md),
+[`VoxelView`](./docs/api/VoxelView.md),
+[`VoxelRenderer`](./docs/api/VoxelRenderer.md),
+[adding physics](./docs/guides/adding-physics.md).
