@@ -81,9 +81,15 @@ export class PlayerBuild implements GamePlayer {
 function playerBundle(
   output: BuildOutput
 ): PlayerBundle {
-  const files = new Map(output.map(
-    (file) => [file.fileName, fileBytes(file)]
-  ));
+  const encoder = new TextEncoder();
+  const files = new Map(output.map((file) => {
+    const content = file.type === "chunk" ? file.code : file.source;
+
+    return [
+      file.fileName,
+      typeof content === "string" ? encoder.encode(content) : content
+    ] as const;
+  }));
   const html = files.get(PLAYER_PAGE_FILE);
   if (html === undefined) {
     throw new TypeError(`the player build emitted no ${PLAYER_PAGE_FILE}`);
@@ -151,14 +157,4 @@ function loadedFiles(
   }
 
   return files;
-}
-
-function fileBytes(
-  file: Rolldown.OutputChunk | Rolldown.OutputAsset
-): Uint8Array {
-  const content = file.type === "chunk" ? file.code : file.source;
-
-  return typeof content === "string" ?
-    new TextEncoder().encode(content) :
-    content;
 }

@@ -87,7 +87,11 @@ export class PhysicsPackages implements PhysicsModules {
         { cause: error }
       );
     }
-    if (!isInside(directory, file)) {
+    const relative = path.relative(directory, file);
+    const insidePackage = relative !== "" &&
+      relative.split(path.sep)[0] !== ".." &&
+      !path.isAbsolute(relative);
+    if (!insidePackage) {
       throw new PhysicsPackageError(
         `the physics engine "${name}" names a module outside its package`
       );
@@ -158,15 +162,4 @@ function readManifest(
   return JSON.parse(
     fs.readFileSync(path.join(directory, kManifestFile), "utf8")
   );
-}
-
-function isInside(
-  directory: string,
-  file: string
-): boolean {
-  const relative = path.relative(directory, file);
-
-  return relative !== "" &&
-    relative.split(path.sep)[0] !== ".." &&
-    !path.isAbsolute(relative);
 }

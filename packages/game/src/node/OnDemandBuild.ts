@@ -33,8 +33,6 @@ export const PRODUCTION_BUILD = {
   }
 } satisfies InlineConfig;
 
-type ViteBuild = Awaited<ReturnType<typeof import("vite")["build"]>>;
-
 export type BuildOutput = Rolldown.RolldownOutput["output"];
 
 export interface OnDemandBuildOptions<TResult> {
@@ -88,14 +86,20 @@ class FingerprintedBuild<TResult> {
   ): Promise<FingerprintedBuild<TResult>> {
     const { build } = await import("vite");
     const startedAt = Date.now();
-    const { output } = singleOutput(await build({
+    const built = await build({
       ...options.config,
       build: {
         ...options.config.build,
         write: false
       }
-    }));
+    });
+    const outputs = Array.isArray(built) ? built : [built];
+    const [first] = outputs;
+    if (outputs.length !== 1 || first === undefined || !("output" in first)) {
+      throw new TypeError("the build returned more than one output");
+    }
 
+    const { output } = first;
     const modules = new Set(options.sources);
     for (const file of output) {
       if (file.type === "chunk") {
@@ -105,8 +109,12 @@ class FingerprintedBuild<TResult> {
       }
     }
     const result = options.read(output);
+    const projectSources = Array.from(modules).filter(
+      (file) => !file.startsWith(kVirtualModule) &&
+        !file.includes(kDependencyFolder)
+    );
     const fingerprints = await Promise.all(
-      Array.from(modules).filter(isProjectSource).map(async(file) => [
+      projectSources.map(async(file) => [
         file,
         await fingerprint(file, startedAt)
       ] as const)
@@ -131,25 +139,6 @@ class FingerprintedBuild<TResult> {
 
     return (await Promise.all(checks)).every(Boolean);
   }
-}
-
-function singleOutput(
-  result: ViteBuild
-): Rolldown.RolldownOutput {
-  const outputs = Array.isArray(result) ? result : [result];
-  const [first] = outputs;
-  if (outputs.length !== 1 || first === undefined || !("output" in first)) {
-    throw new TypeError("the build returned more than one output");
-  }
-
-  return first;
-}
-
-function isProjectSource(
-  file: string
-): boolean {
-  return !file.startsWith(kVirtualModule) &&
-    !file.includes(kDependencyFolder);
 }
 
 async function fingerprint(

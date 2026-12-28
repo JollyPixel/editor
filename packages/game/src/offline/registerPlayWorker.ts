@@ -23,14 +23,6 @@ export function registerPlayWorker(
   );
 }
 
-function servedByWorker(): boolean {
-  const navigations = performance.getEntriesByType(
-    "navigation"
-  ) as PerformanceNavigationTiming[];
-
-  return navigations.some(({ workerStart }) => workerStart > 0);
-}
-
 export async function awaitPlayWorker(
   page: Location
 ): Promise<void> {
@@ -43,9 +35,13 @@ export async function awaitPlayWorker(
 
   const url = new URL(page.href);
   const reloaded = url.searchParams.has(kReloadedParam);
+  const navigations = performance.getEntriesByType(
+    "navigation"
+  ) as PerformanceNavigationTiming[];
+  const servedByWorker = navigations.some(({ workerStart }) => workerStart > 0);
   if (
     navigator.serviceWorker.controller !== null &&
-    (reloaded || servedByWorker())
+    (reloaded || servedByWorker)
   ) {
     return;
   }

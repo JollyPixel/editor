@@ -18,8 +18,7 @@ import { PLAY_ROOT } from "../offline/protocol.ts";
 import { PLAY_WORKER_PATH } from "../play/playPage.ts";
 import {
   OnDemandBuild,
-  PRODUCTION_BUILD,
-  type BuildOutput
+  PRODUCTION_BUILD
 } from "./OnDemandBuild.ts";
 import { PLAYER_ROOT } from "./playerSources.ts";
 
@@ -43,7 +42,13 @@ export function offlinePlay(
         }
       }
     },
-    read: scriptCode
+    read: ([chunk]) => {
+      if (chunk.type !== "chunk") {
+        throw new Error("the play worker build emitted no script");
+      }
+
+      return chunk.code;
+    }
   });
   let outDir = "";
 
@@ -105,15 +110,4 @@ function serveBuilt(
       next
     );
   };
-}
-
-function scriptCode(
-  output: BuildOutput
-): string {
-  const [chunk] = output;
-  if (chunk.type !== "chunk") {
-    throw new Error("the play worker build emitted no script");
-  }
-
-  return chunk.code;
 }

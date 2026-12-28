@@ -33,18 +33,6 @@ const kScope = globalThis as unknown as PlayWorkerScope;
 const kRoot = new URL("../", kScope.location.href);
 const kClients = new Map<string, OfflinePlayClient>();
 
-function playClient(
-  offline: string
-): OfflinePlayClient {
-  let client = kClients.get(offline);
-  if (client === undefined) {
-    client = new OfflinePlayClient(offline);
-    kClients.set(offline, client);
-  }
-
-  return client;
-}
-
 async function respond(
   event: PlayFetchEvent,
   path: string
@@ -56,10 +44,17 @@ async function respond(
   const offline = page === undefined ?
     null :
     PlayLaunch.parse(page).offline;
+  if (offline === null) {
+    return fetch(request);
+  }
 
-  return offline === null ?
-    fetch(request) :
-    playClient(offline).request(path);
+  let client = kClients.get(offline);
+  if (client === undefined) {
+    client = new OfflinePlayClient(offline);
+    kClients.set(offline, client);
+  }
+
+  return client.request(path);
 }
 
 kScope.addEventListener("install", (event) => {

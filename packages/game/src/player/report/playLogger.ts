@@ -42,12 +42,17 @@ export function playLogger(
     adapter,
     listener: ({ level, namespace, message, meta }) => {
       const cause = meta?.error;
+      const details = Object.entries(meta ?? {}).map(
+        ([key, value]) => `${key}: ${errorMessage(value)}`
+      );
       logged(
         {
           level: kPlayLevels[level],
           source: "logger",
           namespace,
-          message: reportLine(message, meta),
+          message: meta === undefined ?
+            message :
+            `${message} (${details.join(", ")})`,
           trace: errorTrace(cause)
         },
         cause
@@ -65,19 +70,4 @@ function debugPatterns(
     .filter((pattern) => pattern !== "");
 
   return patterns.length === 0 ? [kAllNamespaces] : patterns;
-}
-
-function reportLine(
-  message: string,
-  meta: Record<string, unknown> | undefined
-): string {
-  if (meta === undefined) {
-    return message;
-  }
-
-  const details = Object.entries(meta).map(
-    ([key, value]) => `${key}: ${errorMessage(value)}`
-  );
-
-  return `${message} (${details.join(", ")})`;
 }
