@@ -139,6 +139,23 @@ describe("convert / okhsv and okhsl", () => {
     }
   });
 
+  test("round trips the most saturated colors, deep blues included", () => {
+    for (let byte = 0; byte <= 255; byte += 5) {
+      const level = byte / 255;
+      for (const edge of [
+        { r: 0, g: level * 0.22, b: level, a: 1 },
+        { r: 0, g: level, b: 1, a: 1 },
+        { r: level, g: 0, b: 1, a: 1 },
+        { r: level, g: 0, b: 0.5, a: 1 },
+        { r: 1, g: level, b: 0, a: 1 },
+        { r: level, g: 1, b: 0, a: 1 }
+      ]) {
+        assertRgbClose(ColorSpace.okhsv.toRgb(ColorSpace.okhsv.fromRgb(edge)), edge, "okhsv");
+        assertRgbClose(ColorSpace.okhsl.toRgb(ColorSpace.okhsl.fromRgb(edge)), edge, "okhsl");
+      }
+    }
+  });
+
   test("stays inside the sRGB gamut across the whole picker surface", () => {
     for (let h = 0; h < 360; h += 15) {
       for (const s of [0, 0.5, 1]) {
