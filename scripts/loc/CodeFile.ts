@@ -37,6 +37,7 @@ const kWorkspaceCategories = new Map<string, CodeCategory>([
   ["packages/desktop", "Server"],
   ["packages/network", "Server"],
   ["packages/event-store", "Server"],
+  ["packages/sqlite", "Server"],
   ["packages/asset-server", "Server"],
   ["packages/asset-source", "Server"],
   ["packages/golem", "Server"],

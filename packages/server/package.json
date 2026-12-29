@@ -56,6 +56,7 @@
     "@jolly-pixel/game": "workspace:*",
     "@jolly-pixel/network": "workspace:*",
     "@jolly-pixel/preferences": "workspace:*",
+    "@jolly-pixel/sqlite": "workspace:*",
     "@jolly-pixel/utils": "workspace:*",
     "@openally/atomic-fs": "1.0.0",
     "@openally/mutex": "4.0.0",

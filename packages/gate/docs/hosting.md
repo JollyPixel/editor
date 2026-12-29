@@ -70,3 +70,6 @@ Prefer the proxy's addresses: with `true`, a visitor who sends their own
 
 The database holds provider ids, account ids, usernames and verified emails.
 The gate creates it readable by its owner only.
+
+It runs in WAL mode: a power loss can drop the latest sign-in links, and a
+backup taken while the gate runs must include `identities.db-wal`.

@@ -8,7 +8,6 @@ import type {
   TagLog
 } from "../EventLog.ts";
 import { TagRecord } from "../TagRecord.ts";
-import { EventLogClosedError } from "../errors/EventLogClosedError.ts";
 import { EventTagConflictError } from "../errors/EventTagConflictError.ts";
 import { UnknownEventError } from "../errors/UnknownEventError.ts";
 
@@ -21,7 +20,6 @@ export class MemoryTagTable implements TagLog {
   #tags = new Map<string, EventTag>();
   #holds: EventLookup;
   #journal: EventJournal;
-  #closed = false;
 
   constructor(
     holds: EventLookup,
@@ -38,8 +36,6 @@ export class MemoryTagTable implements TagLog {
   async insert(
     input: EventTagInput
   ): Promise<EventTag> {
-    this.#assertOpen();
-
     const record = TagRecord.encode(input);
     if (!this.#holds(record.assetId, record.eventVersion)) {
       throw new UnknownEventError(record.assetId, record.eventVersion);
@@ -60,8 +56,6 @@ export class MemoryTagTable implements TagLog {
     assetId: string,
     name: string
   ): Promise<EventTag | undefined> {
-    this.#assertOpen();
-
     const tag = this.#tags.get(tagKey(assetId, name));
 
     return tag === undefined ? undefined : structuredClone(tag);
@@ -70,8 +64,6 @@ export class MemoryTagTable implements TagLog {
   async list(
     assetId?: string
   ): Promise<EventTag[]> {
-    this.#assertOpen();
-
     const tags: EventTag[] = [];
     for (const tag of this.#tags.values()) {
       if (assetId === undefined || tag.assetId === assetId) {
@@ -86,8 +78,6 @@ export class MemoryTagTable implements TagLog {
     assetId: string,
     name: string
   ): Promise<boolean> {
-    this.#assertOpen();
-
     const key = tagKey(assetId, name);
     if (!this.#tags.has(key)) {
       return false;
@@ -113,13 +103,6 @@ export class MemoryTagTable implements TagLog {
 
   close(): void {
     this.#tags.clear();
-    this.#closed = true;
-  }
-
-  #assertOpen(): void {
-    if (this.#closed) {
-      throw new EventLogClosedError();
-    }
   }
 }
 

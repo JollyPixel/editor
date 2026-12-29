@@ -8,6 +8,9 @@
       "path": "../network"
     },
     {
+      "path": "../sqlite"
+    },
+    {
       "path": "../utils"
     }
   ]

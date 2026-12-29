@@ -29,6 +29,7 @@
     "@fastify/rate-limit": "11.2.2",
     "@jolly-pixel/accounts": "workspace:*",
     "@jolly-pixel/server": "workspace:*",
+    "@jolly-pixel/sqlite": "workspace:*",
     "@jolly-pixel/ui": "workspace:*",
     "cookie": "2.0.2",
     "fastify": "5.12.8",

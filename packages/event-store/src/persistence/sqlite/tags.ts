@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import type { SqliteDatabase } from "@jolly-pixel/sqlite";
 import * as z from "zod/mini";
 
 // Import Internal Dependencies
@@ -10,7 +11,6 @@ import type { TagLog } from "../EventLog.ts";
 import { TagRecord } from "../TagRecord.ts";
 import { EventTagConflictError } from "../errors/EventTagConflictError.ts";
 import { UnknownEventError } from "../errors/UnknownEventError.ts";
-import type { SqliteDatabase } from "./database.ts";
 
 // CONSTANTS
 const kUniqueConstraintFailed = 2067;
@@ -45,8 +45,6 @@ export class SqliteTagTable implements TagLog {
   async insert(
     input: EventTagInput
   ): Promise<EventTag> {
-    this.#database.assertOpen();
-
     const record = TagRecord.encode(input);
     if (this.#insertRow(record) === 0) {
       throw new UnknownEventError(
@@ -94,18 +92,20 @@ export class SqliteTagTable implements TagLog {
     assetId: string,
     name: string
   ): Promise<boolean> {
-    return this.#database.run(
+    const { changes } = this.#database.run(
       "DELETE FROM tags WHERE asset_id = ? AND name = ?",
       assetId,
       name
-    ) > 0;
+    );
+
+    return Number(changes) > 0;
   }
 
   #insertRow(
     record: TagRecord
   ): number {
     try {
-      return this.#database.run(
+      const { changes } = this.#database.run(
         `INSERT INTO tags (asset_id, name, event_version, message, actor,
              created_at)
            SELECT ?, ?, ?, ?, ?, ?
@@ -122,6 +122,8 @@ export class SqliteTagTable implements TagLog {
         record.assetId,
         record.eventVersion
       );
+
+      return Number(changes);
     }
     catch (error) {
       const isUniqueViolation = error instanceof Error &&

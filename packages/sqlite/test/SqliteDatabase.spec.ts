@@ -8,11 +8,11 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import * as z from "zod";
+import * as z from "zod/mini";
 
 // Import Internal Dependencies
-import { tempFolder } from "../helpers/tempFolder.ts";
-import { SqliteDatabase } from "#src/store/SqliteDatabase.ts";
+import { tempFolder } from "./helpers/tempFolder.ts";
+import { SqliteDatabase } from "#src/index.ts";
 
 // CONSTANTS
 const kInsert = "INSERT INTO parents (id) VALUES (?)";
@@ -61,6 +61,16 @@ describe("SqliteDatabase", () => {
     db.transaction(() => db.run(kInsert, 3));
   });
 
+  test("rethrows the failure when SQLite already rolled the transaction back", async() => {
+    using db = await openWithSchema();
+    db.run(kInsert, 1);
+
+    assert.throws(
+      () => db.transaction(() => db.run("INSERT OR ROLLBACK INTO parents (id) VALUES (?)", 1)),
+      /UNIQUE constraint failed/
+    );
+  });
+
   test("enforces foreign keys", async() => {
     using db = await openWithSchema();
 
@@ -95,18 +105,42 @@ describe("SqliteDatabase", () => {
       () => db.get(z.object({ id: z.string() }), "SELECT id FROM parents"),
       () => db.all(z.object({ id: z.string() }), "SELECT id FROM parents")
     ]) {
-      assert.throws(read, z.ZodError);
+      assert.throws(read, z.core.$ZodError);
     }
   });
 });
 
 describe("SqliteDatabase.open", () => {
+  test("answers what create makes of the database, and closes it when create throws", async(t) => {
+    const folder = await tempFolder(t);
+    const location = path.join(folder, "state.db");
+    using store = await SqliteDatabase.open(location, (db) => {
+      db.exec("PRAGMA user_version = 3");
+
+      return db;
+    });
+    assert.equal(store.userVersion, 3);
+    store.close();
+
+    const failure = new Error("boom");
+    await assert.rejects(
+      SqliteDatabase.open(location, (db) => {
+        assert.equal(db.userVersion, 3);
+        throw failure;
+      }),
+      failure
+    );
+    assert.deepEqual(await fs.readdir(folder), ["state.db"]);
+  });
+
   test("creates the directory and persists to a WAL file, closed once", async(t) => {
     const location = path.join(await tempFolder(t), "nested", "state.db");
     const written = await openWithSchema(location);
     written.run(kInsert, 3);
+    assert.equal(written.isOpen, true);
     written.close();
     written.close();
+    assert.equal(written.isOpen, false);
 
     using reopened = await SqliteDatabase.open(location);
 

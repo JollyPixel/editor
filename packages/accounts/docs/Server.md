@@ -381,7 +381,7 @@ The SQLite database (`node:sqlite`) that holds the accounts, their sessions, ava
 
 ### `AccountsDatabase.open(location?)`
 
-Opens or creates the database at `location`, creating its directory. `":memory:"` (`IN_MEMORY_LOCATION`, the default) keeps everything in memory. File databases use WAL.
+Opens or creates the database at `location`, creating its directory. `":memory:"` (the default) keeps everything in memory. File databases use WAL.
 
 On POSIX systems, a directory it creates gets mode `0700`, and the database file is set to `0600` on every open, even when it already exists. SQLite gives the WAL and shared-memory files the mode of the database.
 
@@ -390,34 +390,6 @@ The database records its schema version. Opening one written with another versio
 ### `close()`
 
 Closes the database. It is also `Disposable`.
-
-## `SqliteDatabase`
-
-The `node:sqlite` connection under `AccountsDatabase`, exported for other stores that keep their own SQLite file. Each SQL text is prepared once and reused while the connection stays open.
-
-### `SqliteDatabase.open(location?)`
-
-Opens or creates the database at `location`, with the same directory and file modes as [`AccountsDatabase.open`](#accountsdatabaseopenlocation). `":memory:"` (`IN_MEMORY_LOCATION`, the default) keeps everything in memory. File databases use WAL. Foreign keys are enforced.
-
-### `exec(sql)`
-
-Runs one or more statements without parameters, such as a schema. It drops the prepared statements, so a query prepared before a schema change sees the new columns.
-
-### `get(schema, sql, ...parameters)` and `all(schema, sql, ...parameters)`
-
-Answer the first row, or `undefined`, and every row, each parsed with the zod `schema`. A row the schema rejects throws its `ZodError`.
-
-### `run(sql, ...parameters)`
-
-Runs a statement and answers its `changes` and `lastInsertRowid`.
-
-### `transaction(body)`
-
-Runs `body` inside `BEGIN IMMEDIATE` and answers its result. A throw rolls the transaction back and propagates.
-
-### `close()`
-
-Closes the connection; closing twice does nothing. It is also `Disposable`.
 
 ## `AvatarImage`
 

@@ -1,8 +1,8 @@
 // Import Third-party Dependencies
+import type { SqliteDatabase } from "@jolly-pixel/sqlite";
 import * as z from "zod";
 
 // Import Internal Dependencies
-import type { SqliteDatabase } from "../store/SqliteDatabase.ts";
 import { Membership } from "./Membership.ts";
 
 // CONSTANTS

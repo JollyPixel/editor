@@ -20,6 +20,8 @@ await using store = await EventStore.persistence.sqlite(
 
 - A file `location` creates or opens the database, and creates the directories
   leading to it. The default `":memory:"` lasts until the store closes.
+- On POSIX systems, only the owner can read the database (`0600`, set on every
+  open) and the directories it creates (`0700`).
 - File databases run in WAL mode with `synchronous=NORMAL`: a power loss can
   drop the last commits, a process crash cannot. SQLite keeps
   `<location>-wal` and `<location>-shm` next to the database while it is open.

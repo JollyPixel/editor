@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import type { SqliteDatabase } from "@jolly-pixel/sqlite";
 import * as z from "zod";
 
 // Import Internal Dependencies
@@ -9,7 +10,6 @@ import {
   toAccountEntity
 } from "../account/AccountRepository.ts";
 import type { Username } from "../account/Username.ts";
-import type { SqliteDatabase } from "../store/SqliteDatabase.ts";
 import { Enrollment } from "./Enrollment.ts";
 import { Membership } from "./Membership.ts";
 

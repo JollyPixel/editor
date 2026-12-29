@@ -16,7 +16,7 @@ import {
 } from "../helpers/bytes.ts";
 
 // CONSTANTS
-const kEntries = "state.json\nevents.db\nevents.db-journal\nevents.db-wal\nevents.db-shm\nobjects\n";
+const kEntries = "state.json\nobjects\n";
 
 describe("ensureStateGitignore", () => {
   const cases = [
@@ -30,15 +30,14 @@ describe("ensureStateGitignore", () => {
     {
       title: "only the extra entries a file lacks",
       current: kEntries,
-      extra: ["accounts.db", "events.db"],
+      extra: ["accounts.db", "objects"],
       expected: `${kEntries}accounts.db\n`
     },
     {
       title: "the entries an older CRLF file lacks, keeping its own",
-      current: "state.json\r\nevents.db\r\nevents.db-journal\r\nevents.db-wal\r\nmine",
+      current: "state.json\r\nmine",
       extra: [],
-      expected: "state.json\r\nevents.db\r\nevents.db-journal\r\nevents.db-wal\r\nmine\n" +
-        "events.db-shm\nobjects\n"
+      expected: "state.json\r\nmine\nobjects\n"
     }
   ];
   for (const { title, current, extra, expected } of cases) {

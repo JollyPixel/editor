@@ -1,9 +1,9 @@
 // Import Third-party Dependencies
+import type { SqliteDatabase } from "@jolly-pixel/sqlite";
 import * as z from "zod";
 
 // Import Internal Dependencies
 import type { SecretToken } from "../auth/SecretToken.ts";
-import type { SqliteDatabase } from "../store/SqliteDatabase.ts";
 
 // CONSTANTS
 const kSessionRowSchema = z.object({

@@ -1,6 +1,8 @@
+// Import Third-party Dependencies
+import type { SqliteDatabase } from "@jolly-pixel/sqlite";
+
 // Import Internal Dependencies
 import type { SecretToken } from "../auth/SecretToken.ts";
-import type { SqliteDatabase } from "../store/SqliteDatabase.ts";
 import {
   invitationSchema,
   type Invitation
