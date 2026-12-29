@@ -6,6 +6,11 @@ export interface ProjectEntry {
   root: string;
 }
 
+export interface RecoveredProject {
+  id: string;
+  slug: string;
+}
+
 export type FolderFiller = (root: string) => Promise<unknown>;
 
 export interface ProjectRegistry {
@@ -19,4 +24,5 @@ export interface ProjectRegistry {
   rename(slug: string, to: string): Promise<string>;
   remove(slug: string): Promise<void>;
   discard(slug: string): Promise<void>;
+  recover(project: RecoveredProject, fill: FolderFiller): Promise<string | null>;
 }

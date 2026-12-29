@@ -6,6 +6,11 @@ import { Project } from "../../project/node/Project.ts";
 import { DuplicateProjectError } from "./errors/DuplicateProjectError.ts";
 import type { ProjectRegistry } from "./ProjectRegistry.ts";
 
+export interface ProjectHolder {
+  slug: string;
+  file: ProjectFile;
+}
+
 export class ProjectIds {
   #registry: ProjectRegistry;
   #owners = new Map<string, string>();
@@ -21,7 +26,7 @@ export class ProjectIds {
     slug: string
   ): Promise<void> {
     const owner = this.#owners.get(id);
-    if (owner !== undefined && owner !== slug && await this.#holds(owner, id)) {
+    if (owner !== undefined && owner !== slug && await this.#held(owner, id) !== null) {
       throw new DuplicateProjectError(slug, owner);
     }
     this.#owners.set(id, slug);
@@ -30,22 +35,39 @@ export class ProjectIds {
   async hosted(
     id: string
   ): Promise<boolean> {
+    return await this.holder(id) !== null;
+  }
+
+  async holder(
+    id: string
+  ): Promise<ProjectHolder | null> {
+    const owner = this.#owners.get(id);
+    const claimed = owner === undefined ?
+      null :
+      await this.#held(owner, id);
+    if (claimed !== null) {
+      return claimed;
+    }
     for (const { slug } of await this.#registry.list()) {
-      if (await this.#holds(slug, id)) {
-        return true;
+      const holder = await this.#held(slug, id);
+      if (holder !== null) {
+        return holder;
       }
     }
 
-    return false;
+    return null;
   }
 
-  async #holds(
+  async #held(
     slug: string,
     id: string
-  ): Promise<boolean> {
+  ): Promise<ProjectHolder | null> {
     const root = await this.#registry.resolve(slug);
+    if (root === null) {
+      return null;
+    }
+    const file = await ProjectFile.read(root);
 
-    return root !== null &&
-      Project.findId(await ProjectFile.read(root)) === id;
+    return Project.findId(file) === id ? { slug, file } : null;
   }
 }

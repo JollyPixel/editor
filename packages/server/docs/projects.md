@@ -32,13 +32,18 @@ A listed folder without a project file is hidden until the file is back.
 A project opens on its first request or socket and closes after 10 minutes with
 neither. Set `idleMs` to change the delay, or to `null` to keep projects open.
 
-## Asset storage
+## Project storage
 
-Assets are files of the project folder unless `projectStorage` keeps them
-elsewhere. The id it is given stays the same when the project is renamed or
-archived:
+A project lives in its folder unless `projectStorage` keeps its assets, with a
+copy of its event log and project file, elsewhere. The id it is given stays the
+same when the project is renamed or archived:
 
 - `assets(projectId)` returns the `AssetSource` of a project.
+- `events(projectId)` returns the `ReplicaClient` its event log is
+  copied to, with the `ReplicatedDatabase` of `@jolly-pixel/sqlite`.
+- `saveRecord(record)` keeps the slug and the project file, and `records()` lists
+  them. A record is saved when the project opens, changes its settings, or is
+  renamed, archived, restored or deleted.
 - `remove(projectId)` deletes everything kept for a project. It is called when a
   deleted project is removed for good, and tried again at the next daily check
   if it rejects. It is also called once after a failed import, where a rejection
@@ -53,14 +58,34 @@ What to expect:
   stays missing until its asset is next saved.
 - Files already in the project folder are not copied. Open a project that has no
   event log yet, such as a fresh clone, once without `projectStorage`.
+- A project without its `events.db` gets it back from the storage when it opens.
+  One whose log is behind the storage takes the storage's, and its own is moved to
+  `.jollypixel/events.db-litestream/replaced-<time>/`.
 - Downloading an archived project rebuilds its assets from the log and leaves
   the storage alone.
 
+### Recovery
+
+When it starts, the server creates again every project the storage has a record of
+and it no longer holds, except the archived and deleted ones:
+
+- A project whose folder was deleted by hand comes back. Delete it through the
+  server instead.
+- A project whose name is taken comes back under its id.
+- One that cannot be created is reported, and tried again at the next start.
+- With `single` hosting, only the project named like the folder comes back.
+
+When the storage cannot be read, a server holding projects starts without looking
+for lost ones, and a server holding none does not start.
+
+The accounts, memberships and audit are not in the storage. After a recovery, the
+first account to register owns the server.
+
 ### S3
 
-`S3ProjectStorage` keeps assets in a bucket, under
-`<prefix>/projects/<project id>/assets/`. The caller that opens it closes it,
-after the server:
+`S3ProjectStorage` keeps projects in a bucket: `<prefix>/projects/<project id>/`
+holds `assets/` and `events/`, and `<prefix>/records/` the records. The caller that
+opens it closes it, after the server:
 
 ```ts
 import {
@@ -86,8 +111,8 @@ await using server = await JollyServer.open({
 - Only `bucket` is required. Without `endpoint`, the service is AWS.
 - The region and the credentials come from the `AWS_*` variables or the shared
   AWS files, as with the AWS CLI.
-- Two servers must not share a bucket and prefix while they hold copies of one
-  project: they would overwrite each other's assets.
+- Two servers must not share a bucket and prefix: they would overwrite each
+  other's assets and events.
 
 ## Owner and visitors
 

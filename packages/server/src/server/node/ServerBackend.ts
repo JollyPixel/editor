@@ -139,13 +139,10 @@ export class ServerBackend implements AsyncDisposable {
       registry: hosting.registry,
       openProject,
       shellPackages: options.shellPackages,
-      projectStorage,
+      storage: projectStorage,
       seed,
       idleMs: options.inMemory === true ? null : idleMs,
-      forget: async(projectId) => {
-        await projectStorage?.remove(projectId);
-        accounts.forgetRealm(projectId);
-      },
+      forget: async(projectId) => accounts.forgetRealm(projectId),
       start: (project, startOptions) => ProjectBackend.open(project, {
         ...projectOptions,
         ...startOptions,
@@ -153,6 +150,7 @@ export class ServerBackend implements AsyncDisposable {
         accounts
       })
     }));
+    await projects.recover();
     const api = opening.use(await ServerApi.open({
       accounts,
       mount: hosting.mount,

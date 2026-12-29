@@ -62,6 +62,7 @@ import type { ShellPackages } from "../../project/node/ShellPackages.ts";
 import { ProjectShares } from "../../shares/node/ProjectShares.ts";
 import { SharePage } from "../../shares/node/SharePage.ts";
 import type { ProjectStorage } from "../../storage/node/ProjectStorage.ts";
+import { StoredProject } from "../../storage/node/StoredProject.ts";
 
 // CONSTANTS
 const kRoomGraceMs = 5 * 60_000;
@@ -79,8 +80,7 @@ export interface ProjectBackendOptions {
    */
   inMemory?: boolean;
   /**
-   * Where the assets are kept, except in memory. The event log stays in the
-   * project root.
+   * Where the assets are kept, except in memory, and the event log copied.
    * @default the project root
    */
   projectStorage?: ProjectStorage;
@@ -140,7 +140,7 @@ export class ProjectBackend implements AsyncDisposable {
     project: Project,
     options: ProjectBackendOptions
   ): Promise<ProjectBackend> {
-    const { accounts } = options;
+    const { accounts, projectStorage } = options;
     await using opening = new AsyncDisposableStack();
     const realm = opening.use(
       openProjectRealm(accounts, project, options.accountsPolicy)
@@ -153,11 +153,15 @@ export class ProjectBackend implements AsyncDisposable {
     opening.defer(realm.watchActivity((activity) => {
       audit.record(accountEntry(activity));
     }));
+    const stored = projectStorage === undefined ?
+      undefined :
+      opening.use(await StoredProject.open(projectStorage, project));
     const assetServer = await AssetServer.open({
       root: project.file.root,
       ignore: project.assetIgnores(),
       inMemory: options.inMemory,
-      source: options.projectStorage?.assets(project.id),
+      source: stored?.source,
+      eventStore: stored?.eventStore,
       handlers: project.kinds.handlers(),
       seed: options.seed,
       roomGraceMs: kRoomGraceMs,
@@ -170,12 +174,7 @@ export class ProjectBackend implements AsyncDisposable {
         new StudioRequestExtension()
       ],
       backend: {
-        reconcile: options.projectStorage === undefined ?
-          undefined :
-          {
-            onStart: "once",
-            watch: false
-          },
+        reconcile: stored?.reconcile,
         snapshot: project.snapshot,
         stateIgnores: [
           ...ACCOUNTS_STATE_IGNORES,

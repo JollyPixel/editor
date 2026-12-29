@@ -3,9 +3,12 @@ import path from "node:path";
 
 // Import Internal Dependencies
 import { ProjectFolderError } from "./errors/ProjectFolderError.ts";
+import { holdsProject } from "./projectEntries.ts";
 import type {
+  FolderFiller,
   ProjectEntry,
-  ProjectRegistry
+  ProjectRegistry,
+  RecoveredProject
 } from "./ProjectRegistry.ts";
 
 export class SingleProject implements ProjectRegistry {
@@ -50,6 +53,18 @@ export class SingleProject implements ProjectRegistry {
 
   discard(): Promise<void> {
     return refuseFolderChange();
+  }
+
+  async recover(
+    { slug }: RecoveredProject,
+    fill: FolderFiller
+  ): Promise<string | null> {
+    if (slug !== this.slug || await holdsProject(this.#root)) {
+      return null;
+    }
+    await fill(this.#root);
+
+    return this.#root;
   }
 }
 

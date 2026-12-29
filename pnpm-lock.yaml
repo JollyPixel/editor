@@ -2257,6 +2257,9 @@ importers:
       '@platformatic/fast-s3':
         specifier: 0.5.0
         version: 0.5.0
+      '@platformatic/sqlite-js-stream-s3':
+        specifier: 0.12.0
+        version: 0.12.0
       cookie:
         specifier: 2.0.2
         version: 2.0.2
@@ -3549,9 +3552,17 @@ packages:
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
 
+  '@platformatic/fast-s3@0.2.0':
+    resolution: {integrity: sha512-Vqw8LAdhnnaf/dFb5fN6/5dFDQnmDaEqm991Txxj05RzdQshhkneMOWylrqdgGaMYrgPjooRiWU45b+uZ3HKRw==}
+    engines: {node: '>=22.19.0'}
+
   '@platformatic/fast-s3@0.5.0':
     resolution: {integrity: sha512-7SZ60Uvwl9JpXbQK4CpY8G3t0xzRUQ04Rbzw2LYv7L8qwIv6oaNzJv/GNFCqj9IVTkDiGOG7x0wRFbxgq20byA==}
     engines: {node: '>=22.19.0'}
+
+  '@platformatic/sqlite-js-stream-s3@0.12.0':
+    resolution: {integrity: sha512-lSxXpdvFG7d/4mz4KXQh/MOIkZqPw+99PJjbiZujGIkYpBcDk+nmKy1rW1MJDbE6ZZ9VOMP7PmOqqL3a8HVcbw==}
+    engines: {node: '>=24'}
 
   '@platformatic/sqlite-js-stream@0.12.0':
     resolution: {integrity: sha512-nkLmdR69WgSA5zQdV7gFH9LIu8YLdD/Ja0e/dKhOAk+UIPzEokRavBx8n2j0YABGYj9vNi6OfSBb8DKssG/JEQ==}
@@ -4967,6 +4978,9 @@ packages:
     resolution: {integrity: sha512-FP+p8RB8OWpF3YZBCrP5gtADmtXApB5AMLn+vdyA+PyxCjrCs00mjyUozssO33cwDeT3wNGdLxJ5M//YqtHAJw==}
     hasBin: true
 
+  mnemonist@0.40.8:
+    resolution: {integrity: sha512-tebbu8e/W45Nz7USfGcmnHUiOcNsXa9Mow8eb0UPwOk3gu6grw0/2+SefXBJCgDQpE9mdn7dNUMJBra9mcRUVw==}
+
   ms@2.0.0:
     resolution: {integrity: sha512-Tpp60P6IUJDTuOq/5Z8cdskzJujfwqfOTkrwIwj7IRISpnkJnT6SyJ4PCPnGMoFjC9ddhal5KVIYtAt97ix05A==}
 
@@ -5009,6 +5023,9 @@ packages:
     resolution: {integrity: sha512-Zhq3a+yFKrYwSBluL4H9XP3m3y5uvQkB/09CwDruCiRmR/UJYnn9W4R48ry0uGC70aeTPKLynBtscP9efFFcPw==}
     engines: {node: ^20.17.0 || >=22.9.0}
     hasBin: true
+
+  obliterator@2.0.5:
+    resolution: {integrity: sha512-42CPE9AhahZRsMNslczq0ctAEtqk8Eka26QofnqC346BZdHDySk3LWka23LI7ULIw11NmltpiLagIq8gBozxTw==}
 
   on-exit-leak-free@2.1.2:
     resolution: {integrity: sha512-0eJJY6hXLGf1udHwfNftBqH+g73EU4B504nZeKpz1sYRKafAghwxEJunB2O7rDZkL4PGfsMVnTXZ2EjibbqcsA==}
@@ -6735,10 +6752,24 @@ snapshots:
 
   '@pinojs/redact@0.4.0': {}
 
+  '@platformatic/fast-s3@0.2.0':
+    dependencies:
+      '@aws-sdk/credential-provider-node': 3.973.2
+      undici: 8.14.1
+
   '@platformatic/fast-s3@0.5.0':
     dependencies:
       '@aws-sdk/credential-provider-node': 3.973.2
       undici: 8.14.1
+
+  '@platformatic/sqlite-js-stream-s3@0.12.0':
+    dependencies:
+      '@platformatic/fast-s3': 0.2.0
+      '@platformatic/sqlite-js-stream': 0.12.0
+      mnemonist: 0.40.8
+      undici: 8.14.1
+    transitivePeerDependencies:
+      - '@platformatic/sqlite-js-stream-paged-vfs'
 
   '@platformatic/sqlite-js-stream@0.12.0':
     dependencies:
@@ -7996,6 +8027,10 @@ snapshots:
       minimist: 1.2.8
     optional: true
 
+  mnemonist@0.40.8:
+    dependencies:
+      obliterator: 2.0.5
+
   ms@2.0.0: {}
 
   ms@2.1.3: {}
@@ -8041,6 +8076,8 @@ snapshots:
   nopt@9.0.0:
     dependencies:
       abbrev: 4.0.0
+
+  obliterator@2.0.5: {}
 
   on-exit-leak-free@2.1.2: {}
 

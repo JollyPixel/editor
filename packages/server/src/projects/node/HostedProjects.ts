@@ -27,6 +27,7 @@ import {
   type ProjectLease
 } from "./OpenProjects.ts";
 import { ProjectIds } from "./ProjectIds.ts";
+import { ProjectRecords } from "./ProjectRecords.ts";
 import type {
   ProjectEntry,
   ProjectRegistry
@@ -67,11 +68,11 @@ export interface HostedProjectsOptions<TBackend extends HostedBackend> {
    */
   shellPackages?: ShellPackages;
   /**
-   * Where projects keep their assets. The export of an archived project then
-   * rebuilds them from its event log.
+   * Where projects are kept. The export of an archived project then rebuilds
+   * its assets from its event log.
    * @default the project root
    */
-  projectStorage?: ProjectStorage;
+  storage?: ProjectStorage;
   /**
    * @default DEFAULT_PROJECT_IDLE_MS
    */
@@ -102,6 +103,7 @@ implements ProjectHost, AsyncDisposable {
   #shellPackages: ShellPackages | undefined;
   #forget: HostedProjectsOptions<TBackend>["forget"];
   #ids: ProjectIds;
+  #records: ProjectRecords | undefined;
   #opened: OpenProjects<TBackend>;
   #archives: HostedArchives | null;
   #unseeded = new Set<string>();
@@ -115,8 +117,18 @@ implements ProjectHost, AsyncDisposable {
     this.#start = options.start;
     this.#seed = options.seed;
     this.#shellPackages = options.shellPackages;
-    this.#forget = options.forget;
     this.#ids = new ProjectIds(options.registry);
+    this.#records = options.storage === undefined ?
+      undefined :
+      new ProjectRecords({
+        storage: options.storage,
+        registry: options.registry,
+        ids: this.#ids
+      });
+    this.#forget = async(projectId) => {
+      await this.#records?.remove(projectId);
+      await options.forget(projectId);
+    };
     this.#opened = new OpenProjects({
       idleMs: options.idleMs,
       open: (slug) => this.#launch(slug)
@@ -128,11 +140,12 @@ implements ProjectHost, AsyncDisposable {
         ids: this.#ids,
         export: async(root) => exportClosedProject(
           await this.#openFitting(root),
-          options.projectStorage === undefined ?
+          options.storage === undefined ?
             undefined :
             new MemoryAssetSource()
         ),
-        forget: options.forget
+        restored: (slug) => this.#refreshRecord(slug),
+        forget: this.#forget
       });
   }
 
@@ -146,6 +159,10 @@ implements ProjectHost, AsyncDisposable {
     }
 
     return this.#archives;
+  }
+
+  async recover(): Promise<void> {
+    await this.#records?.recover();
   }
 
   startPurge(): void {
@@ -195,27 +212,29 @@ implements ProjectHost, AsyncDisposable {
     slug: string,
     to: string
   ): Promise<void> {
-    await this.#retire(slug, () => this.#registry.rename(slug, to));
+    await this.#retire(slug, async() => {
+      await this.#registry.rename(slug, to);
+      await this.#refreshRecord(to);
+    });
   }
 
   async archive(
     slug: string
   ): Promise<void> {
     const { archives } = this;
-    await this.#retire(slug, async() => archives.archive(
-      await this.#entry(slug)
-    ));
+    await this.#withdraw(slug, (entry) => archives.archive(entry));
   }
 
   async remove(
     slug: string
   ): Promise<void> {
-    await this.#retire(slug, () => this.#registry.remove(slug));
+    await this.#withdraw(slug, () => this.#registry.remove(slug));
   }
 
   async [Symbol.asyncDispose](): Promise<void> {
     await this.#opened[Symbol.asyncDispose]();
     await this.#archives?.[Symbol.asyncDispose]();
+    await this.#records?.[Symbol.asyncDispose]();
   }
 
   async #retire(
@@ -224,6 +243,30 @@ implements ProjectHost, AsyncDisposable {
   ): Promise<void> {
     this.#fitted.delete(slug);
     await this.#opened.retire(slug, action);
+  }
+
+  async #withdraw(
+    slug: string,
+    action: (entry: ProjectEntry) => Promise<void>
+  ): Promise<void> {
+    await this.#retire(slug, async() => {
+      const entry = await this.#entry(slug);
+      const file = await ProjectFile.read(entry.root).catch(() => null);
+      await action(entry);
+      if (file !== null) {
+        await this.#records?.refresh({ slug, file });
+      }
+    });
+  }
+
+  async #refreshRecord(
+    slug: string
+  ): Promise<void> {
+    const { root } = await this.#entry(slug);
+    const file = await ProjectFile.read(root).catch(() => null);
+    if (file !== null) {
+      await this.#records?.refresh({ slug, file });
+    }
   }
 
   async #entry(
@@ -248,10 +291,17 @@ implements ProjectHost, AsyncDisposable {
       const project = await this.#openFitting(root);
       await this.#ids.claim(project.id, slug);
 
-      return await this.#start(project, {
+      const backend = await this.#start(project, {
         seed: this.#unseeded.has(slug) ? undefined : this.#seed,
         restart: () => this.#opened.close(slug)
       });
+      const refresh = (): void => {
+        void this.#records?.refresh({ slug, file: project.file });
+      };
+      project.file.on("changed", refresh);
+      refresh();
+
+      return backend;
     }
     catch (error) {
       throw new ProjectUnavailableError(slug, error);

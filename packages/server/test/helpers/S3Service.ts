@@ -10,6 +10,11 @@ import { S3Client } from "@platformatic/fast-s3";
 export const BUCKET = "assets";
 const kPageSize = 2;
 
+interface StoredObject {
+  body: Buffer;
+  metadata: http.OutgoingHttpHeaders;
+}
+
 interface S3Failure {
   status: number;
   code: string;
@@ -36,9 +41,10 @@ export class S3Service implements AsyncDisposable {
     return service;
   }
 
-  readonly objects = new Map<string, Buffer>();
+  readonly objects = new Map<string, StoredObject>();
   readonly failures: S3Failure[] = [];
   losesPages = false;
+  refuses: RegExp | null = null;
   client!: S3Client;
 
   #server = http.createServer((request, response) => {
@@ -60,7 +66,9 @@ export class S3Service implements AsyncDisposable {
     const url = new URL(request.url ?? "/", "http://localhost");
     const key = decodeURIComponent(url.pathname.slice(`/${BUCKET}/`.length));
     const body = await buffer(request);
-    const failure = this.failures.shift();
+    const failure = this.refuses?.test(`${request.method} ${key}`) ?
+      { status: 503, code: "ServiceUnavailable" } :
+      this.failures.shift();
     if (failure !== undefined) {
       fail(request, response, failure);
 
@@ -77,7 +85,21 @@ export class S3Service implements AsyncDisposable {
 
         return;
       }
-      this.objects.set(key, body);
+      this.objects.set(key, {
+        body,
+        metadata: Object.fromEntries(
+          Object.entries(request.headers).filter(([name]) => name.startsWith("x-amz-meta-"))
+        )
+      });
+      response.end();
+    }
+    else if (url.searchParams.has("delete")) {
+      for (const [, deleted] of body.toString().matchAll(/<Key>(.*?)<\/Key>/g)) {
+        this.objects.delete(deleted);
+      }
+      response.end("<DeleteResult></DeleteResult>");
+    }
+    else if (key === "") {
       response.end();
     }
     else if (request.method === "DELETE") {
@@ -88,8 +110,18 @@ export class S3Service implements AsyncDisposable {
       fail(request, response, { status: 404, code: "NoSuchKey" });
     }
     else {
-      response.setHeader("content-length", held.byteLength);
-      response.end(request.method === "HEAD" ? undefined : held);
+      const [, start, end] = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? "") ?? [];
+      const part = start === undefined ?
+        held.body :
+        held.body.subarray(Number(start), end === "" ? undefined : Number(end) + 1);
+      response.writeHead(start === undefined ? 200 : 206, {
+        ...held.metadata,
+        "content-length": part.byteLength,
+        ...start !== undefined && {
+          "content-range": `bytes ${start}-${Number(start) + part.byteLength - 1}/${held.body.byteLength}`
+        }
+      });
+      response.end(request.method === "HEAD" ? undefined : part);
     }
   }
 
@@ -111,7 +143,11 @@ export class S3Service implements AsyncDisposable {
         `<NextContinuationToken>${end}</NextContinuationToken>` :
         "",
       ...keys.slice(start, end).map(
-        (key) => `<Contents><Key>${key.replaceAll("&", "&amp;")}</Key></Contents>`
+        (key) => [
+          `<Contents><Key>${key.replaceAll("&", "&amp;")}</Key>`,
+          `<Size>${this.objects.get(key)?.body.byteLength}</Size>`,
+          "<LastModified>2026-01-01T00:00:00.000Z</LastModified></Contents>"
+        ].join("")
       ),
       "</ListBucketResult>"
     ].join("");

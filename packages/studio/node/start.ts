@@ -33,7 +33,7 @@ const server = await JollyServer.open({
 const url = await server.listen(settings.port, settings.host);
 console.info(`Studio listening on ${url}, its state in "${hosting.state}"`);
 if (settings.s3 !== undefined) {
-  console.info(`Assets are kept in the bucket "${settings.s3.bucket}"`);
+  console.info(`Projects are kept in the bucket "${settings.s3.bucket}"`);
 }
 
 for (const signal of kShutdownSignals) {
