@@ -9,7 +9,7 @@ import type {
 } from "electron";
 
 // CONSTANTS
-const kHeight = 40;
+const kHeight = 32;
 const kDefaultColor = "#0e1316";
 const kHexColor = /^#[0-9a-f]{6}$/i;
 const kLightSymbol = "#e6eaed";
@@ -22,7 +22,7 @@ export function titleBarOptions(): BrowserWindowConstructorOptions {
     titleBarOverlay: titleBarOverlay(null),
     trafficLightPosition: {
       x: 14,
-      y: 13
+      y: 9
     }
   };
 }

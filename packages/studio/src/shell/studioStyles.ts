@@ -1,6 +1,5 @@
 // Import Third-party Dependencies
 import { css } from "lit";
-import { titleBarInsets } from "@jolly-pixel/editor.host/frame";
 
 export const studioStyles = css`
   :host {
@@ -43,27 +42,19 @@ export const studioStyles = css`
     flex: 0 0 auto;
     align-items: flex-end;
     gap: var(--studio-gutter);
-    min-height: env(titlebar-area-height, 0px);
-    padding-block: var(--studio-gutter) 0;
-    ${titleBarInsets(css`var(--studio-gutter)`)}
-    app-region: drag;
+    padding: var(--studio-gutter) var(--studio-gutter) 0;
   }
 
   #studio-header.watching > * {
     opacity: 0.6;
   }
 
-  jolly-frame-menu,
   studio-project-switcher {
     margin-block-end: 2px;
   }
 
   studio-project-switcher {
     margin-inline-end: calc(-1 * var(--studio-gutter-tight));
-  }
-
-  #editor-tabs::part(tab) {
-    app-region: no-drag;
   }
 
   #editor-tabs {
@@ -134,7 +125,6 @@ export const studioStyles = css`
     flex: 0 0 auto;
     gap: var(--studio-gutter);
     margin-block-end: 2px;
-    app-region: no-drag;
   }
 
   #studio-actions .divider {

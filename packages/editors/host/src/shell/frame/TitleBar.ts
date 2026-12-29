@@ -3,11 +3,12 @@ import {
   LitElement,
   css,
   html,
+  nothing,
   type TemplateResult
 } from "lit";
 
 // Import Internal Dependencies
-import { titleBarInsets } from "./titleBarInsets.ts";
+import { DESKTOP_FRAME_KEY } from "./DesktopFrame.ts";
 import "./FrameMenu.ts";
 
 export class TitleBar extends LitElement {
@@ -23,12 +24,22 @@ export class TitleBar extends LitElement {
       align-items: center;
       gap: var(--jolly-space-2);
       box-sizing: border-box;
+      width: env(titlebar-area-width, 100%);
       height: 100%;
-      ${titleBarInsets(css`var(--jolly-space-2)`)}
+      margin-inline-start: env(titlebar-area-x, 0px);
+      padding-inline: var(--jolly-space-2) var(--jolly-space-1);
       overflow: hidden;
-      color: var(--jolly-text-muted);
+      color: var(--jolly-text);
+      font-family: var(--jolly-font-family);
+      font-size: 12px;
       app-region: drag;
       user-select: none;
+    }
+
+    .icon {
+      flex: 0 0 auto;
+      width: 16px;
+      height: 16px;
     }
 
     .title {
@@ -41,10 +52,15 @@ export class TitleBar extends LitElement {
   `;
 
   override render(): TemplateResult {
+    const icon = window[DESKTOP_FRAME_KEY]?.icon;
+
     return html`
       <div class="bar">
-        <jolly-frame-menu></jolly-frame-menu>
+        ${icon === undefined ? nothing : html`
+          <img class="icon" src=${icon} alt="" draggable="false">
+        `}
         <span class="title"><slot></slot></span>
+        <jolly-frame-menu></jolly-frame-menu>
       </div>
     `;
   }

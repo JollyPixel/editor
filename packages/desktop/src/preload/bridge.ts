@@ -11,6 +11,7 @@ import {
 import { errorMessage } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
+import icon from "../../assets/icon-small.svg?inline";
 import {
   ANY_PAGE_CALLS,
   pageChannel,
@@ -45,7 +46,10 @@ export function pageCalls<TCalls>(
 }
 
 export function exposeFrame(): void {
-  const frame: DesktopFrame = pageCalls<AnyPageCalls>(ANY_PAGE_CALLS).frame;
+  const frame: DesktopFrame = {
+    ...pageCalls<AnyPageCalls>(ANY_PAGE_CALLS).frame,
+    icon
+  };
   contextBridge.exposeInMainWorld(DESKTOP_FRAME_KEY, frame);
 }
 

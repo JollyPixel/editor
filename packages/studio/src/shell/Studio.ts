@@ -399,12 +399,12 @@ export class Studio extends LitElement implements GolemConsoleHost {
     const account = user?.account ?? null;
 
     return html`
+      <jolly-title-bar>JollyPixel</jolly-title-bar>
       <header
         id="studio-header"
         class=${this._watching === null ? "" : "watching"}
         ?inert=${this._watching !== null}
       >
-        <jolly-frame-menu></jolly-frame-menu>
         <studio-project-switcher
           .project=${this._hosted}
         ></studio-project-switcher>

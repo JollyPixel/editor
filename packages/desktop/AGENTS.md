@@ -53,5 +53,5 @@
   before the main-process message. The preload strips that prefix so pages
   show the message alone; keep it in step with Electron's wording.
 - With the title bar hidden, an `app-region: drag` area moves the window even
-  under a popover or dialog. Anything clickable that can cover the studio
-  header needs `app-region: no-drag`, as ui overlays and the console have.
+  under a popover or dialog. Anything clickable that can cover the title bar
+  needs `app-region: no-drag`, as ui overlays and the console have.
