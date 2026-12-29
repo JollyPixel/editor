@@ -31,6 +31,7 @@ import { ASSET_PART_ID_PATTERN } from "../../model/events/AssetPartId.ts";
 import { writeOwnedData } from "../../model/events/writeOwnedData.ts";
 import type { AssetProjector } from "../projection/AssetProjector.ts";
 import type { AssetProjection } from "../projection/applyProjection.ts";
+import { DeferredSave } from "../DeferredSave.ts";
 import {
   silentLogger,
   type Logger
@@ -59,9 +60,6 @@ export {
 } from "../../model/PathConflictPolicy.ts";
 export type * from "./AssetWriteInput.ts";
 
-// CONSTANTS
-const kIndexSaveDelayMs = 1_000;
-
 export interface AssetWriterOptions {
   source: AssetSource;
   eventStore: EventStore.TypedEventStore<AssetEventDataMap>;
@@ -82,8 +80,7 @@ export class AssetWriter {
   #planner: AssetCreationPlanner;
   #dependencies: DependencyReader;
   #writes = new TaskChain();
-  #indexDirty = false;
-  #indexSave: ReturnType<typeof setTimeout> | null = null;
+  #indexSave: DeferredSave;
 
   constructor(
     options: AssetWriterOptions
@@ -94,6 +91,12 @@ export class AssetWriter {
     this.#projector = options.projector;
     this.#assetIndex = options.assetIndex;
     this.#logger = options.logger ?? silentLogger();
+    this.#indexSave = new DeferredSave({
+      save: () => this.#assetIndex.save(),
+      queue: this.#writes,
+      failure: "asset index not persisted",
+      logger: this.#logger
+    });
     this.#paths = new AssetPathAllocator({
       projector: options.projector,
       assetIndex: options.assetIndex
@@ -160,7 +163,12 @@ export class AssetWriter {
   }
 
   flush(): Promise<void> {
-    return this.#writes.run(() => this.#saveIndex());
+    return this.#writes.run(() => this.#indexSave.flush());
+  }
+
+  async close(): Promise<void> {
+    this.#indexSave.close();
+    await this.flush();
   }
 
   async #create(
@@ -453,38 +461,8 @@ export class AssetWriter {
   }
 
   #scheduleIndexSave(): void {
-    this.#indexDirty = true;
-    if (this.#indexSave !== null) {
-      return;
-    }
-
-    this.#indexSave = setTimeout(() => {
-      this.#indexSave = null;
-      void this.flush();
-    }, kIndexSaveDelayMs);
-    this.#indexSave.unref?.();
-  }
-
-  async #saveIndex(): Promise<void> {
-    if (this.#indexSave !== null) {
-      clearTimeout(this.#indexSave);
-      this.#indexSave = null;
-    }
-    if (!this.#indexDirty) {
-      return;
-    }
-
-    this.#indexDirty = false;
-    try {
-      await this.#assetIndex.save();
-    }
-    catch (error) {
-      this.#logger
-        .withMetadata({
-          reason: asError(error).message
-        })
-        .warn("asset index not persisted");
-    }
+    this.#indexSave.touch();
+    this.#indexSave.schedule();
   }
 
   #append<TEventType extends keyof AssetEventDataMap>(

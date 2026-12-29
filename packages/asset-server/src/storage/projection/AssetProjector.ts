@@ -1,6 +1,9 @@
 // Import Third-party Dependencies
 import type * as EventStore from "@jolly-pixel/event-store";
-import type { AssetSource } from "@jolly-pixel/asset-source";
+import {
+  AssetPathNotFoundError,
+  type AssetSource
+} from "@jolly-pixel/asset-source";
 import { Emitter } from "@openally/emitt";
 import {
   asError,
@@ -29,9 +32,8 @@ import type { ProjectionState } from "./ProjectionState.ts";
 import type { AssetBackups } from "../AssetBackups.ts";
 import type { AssetPartFiles } from "../AssetPartFiles.ts";
 import { AssetPartContents } from "../../model/events/AssetPartContents.ts";
-
-// CONSTANTS
-const kStateSaveDelayMs = 1_000;
+import { DeferredSave } from "../DeferredSave.ts";
+import { RetryTimer } from "../RetryTimer.ts";
 
 export interface AssetProjectionChange {
   readonly assetId: string;
@@ -69,9 +71,9 @@ export class AssetProjector extends Emitter<
   #dirty = new Set<string>();
   #writing = new Set<string>();
   #alreadyProjected = new Set<string>();
-  #stateDirty = false;
-  #stateSave: ReturnType<typeof setTimeout> | null = null;
   #queue = new TaskChain();
+  #stateSave: DeferredSave;
+  #retry = new RetryTimer(() => this.flush());
   #unsubscribe: (() => void) | null = null;
 
   constructor(
@@ -84,6 +86,12 @@ export class AssetProjector extends Emitter<
     this.#backups = options.backups;
     this.#partFiles = options.partFiles;
     this.#logger = options.logger ?? silentLogger();
+    this.#stateSave = new DeferredSave({
+      save: () => this.#state.save(),
+      queue: this.#queue,
+      failure: "projection state not persisted",
+      logger: this.#logger
+    });
   }
 
   async load(): Promise<void> {
@@ -124,6 +132,8 @@ export class AssetProjector extends Emitter<
     this.#unsubscribe?.();
     this.#unsubscribe = null;
     this.removeAllListeners();
+    this.#retry.close();
+    this.#stateSave.close();
 
     await this.flush();
   }
@@ -212,7 +222,7 @@ export class AssetProjector extends Emitter<
     fold.settle();
     this.#dirty.delete(assetId);
     this.#state.advance(assetId, fold.desiredEventId);
-    this.#stateDirty = true;
+    this.#stateSave.touch();
   }
 
   flush(
@@ -221,11 +231,11 @@ export class AssetProjector extends Emitter<
     return this.#queue.run(async() => {
       if (assetId === undefined) {
         await this.#converge(this.#dirty);
-        await this.#saveState();
+        await this.#stateSave.flush();
       }
       else {
         await this.#converge([assetId]);
-        this.#scheduleStateSave();
+        this.#stateSave.schedule();
       }
     });
   }
@@ -298,39 +308,8 @@ export class AssetProjector extends Emitter<
         await this.#convergeAsset(assetId);
       }
     }
-  }
-
-  #scheduleStateSave(): void {
-    if (this.#stateSave !== null || !this.#stateDirty) {
-      return;
-    }
-
-    this.#stateSave = setTimeout(() => {
-      this.#stateSave = null;
-      void this.#queue.run(() => this.#saveState());
-    }, kStateSaveDelayMs);
-    this.#stateSave.unref?.();
-  }
-
-  async #saveState(): Promise<void> {
-    if (this.#stateSave !== null) {
-      clearTimeout(this.#stateSave);
-      this.#stateSave = null;
-    }
-    if (!this.#stateDirty) {
-      return;
-    }
-
-    this.#stateDirty = false;
-    try {
-      await this.#state.save();
-    }
-    catch (error) {
-      this.#logger
-        .withMetadata({
-          reason: asError(error).message
-        })
-        .warn("projection state not persisted");
+    if (this.#dirty.size === 0) {
+      this.#retry.reset();
     }
   }
 
@@ -355,7 +334,8 @@ export class AssetProjector extends Emitter<
     catch (error) {
       const { message: reason } = asError(error);
       this.#state.recordFailure(assetId, desiredEventId, reason);
-      this.#stateDirty = true;
+      this.#stateSave.touch();
+      this.#retry.schedule();
       this.#logger
         .withMetadata({ assetId, eventId: desiredEventId, reason })
         .error("asset projection failed");
@@ -368,7 +348,7 @@ export class AssetProjector extends Emitter<
       this.#dirty.delete(assetId);
     }
     this.#state.advance(assetId, desiredEventId);
-    this.#stateDirty = true;
+    this.#stateSave.touch();
     if (this.#logger.isLevelEnabled("debug")) {
       this.#logger
         .withMetadata({
@@ -478,11 +458,18 @@ export class AssetProjector extends Emitter<
     path: string,
     knownHashes: readonly (string | undefined)[]
   ): Promise<void> {
-    if (!await this.#source.exists(path)) {
-      return;
+    let data: Uint8Array;
+    try {
+      data = await this.#source.read(path);
+    }
+    catch (error) {
+      if (error instanceof AssetPathNotFoundError) {
+        return;
+      }
+
+      throw error;
     }
 
-    const data = await this.#source.read(path);
     const hash = await sha256Hex(data);
     if (knownHashes.includes(hash)) {
       return;

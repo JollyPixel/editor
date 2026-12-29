@@ -38,6 +38,8 @@ flowchart TB
 
 - Room commands reach the file through a snapshot. That `asset.updated` is
   also the checkpoint the next replay starts from.
+- A write that fails is retried, from 1 second up to 1 minute apart, until it
+  lands or the backend closes. The next start resumes it from the log.
 - The reconciler compares files with what the projector last wrote, so a
   detected change is never written back.
 - Code: `live/SnapshotScheduler.ts`, `storage/reconcile/`.

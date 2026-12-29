@@ -49,6 +49,54 @@ describe("AssetBackups", () => {
     );
   });
 
+  test("records a backup once when saving the ledger failed before", async(t) => {
+    const source = new MemoryAssetSource();
+    const backups = new AssetBackups(source);
+    const edited = {
+      assetId: "a1",
+      path: "a.txt",
+      reason: "external-edit"
+    } as const;
+    const failing = t.mock.method(
+      source,
+      "write",
+      () => Promise.reject(new Error("offline"))
+    );
+    await assert.rejects(backups.add(bytes("x"), edited), /offline/);
+    failing.mock.restore();
+
+    await backups.add(bytes("x"), edited);
+
+    assert.strictEqual((await readBackups(source)).length, 1);
+  });
+
+  test("records an external edit once until the file changes again, across restarts", async() => {
+    const source = new MemoryAssetSource();
+    const edited = {
+      assetId: "a1",
+      path: "a.txt",
+      reason: "external-edit"
+    } as const;
+
+    for (const content of ["x", "x", "y", "x"]) {
+      await new AssetBackups(source).add(bytes(content), edited);
+    }
+    await new AssetBackups(source).add(bytes("x"), {
+      ...edited,
+      path: "b.txt"
+    });
+
+    assert.deepEqual(
+      (await readBackups(source)).map(({ path, hash }) => [path, hash]),
+      [
+        ["a.txt", sha256Hex(bytes("x"))],
+        ["a.txt", sha256Hex(bytes("y"))],
+        ["a.txt", sha256Hex(bytes("x"))],
+        ["b.txt", sha256Hex(bytes("x"))]
+      ]
+    );
+  });
+
   test("drops malformed ledger entries with a warning", async() => {
     const source = new MemoryAssetSource();
     const kept = {

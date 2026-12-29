@@ -196,7 +196,7 @@ async function assembleAssetBackend(
     assetIndex: await AssetIndex.load(source, logger),
     logger
   });
-  teardown.defer(() => writer.flush());
+  teardown.defer(() => writer.close());
 
   const scheduler = new SnapshotScheduler({
     eventStore,

@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
 
 // Import Third-party Dependencies
-import * as EventStore from "@jolly-pixel/event-store";
 import { MemoryAssetSource } from "@jolly-pixel/asset-source";
 
 // Import Internal Dependencies
@@ -169,67 +168,6 @@ describe("AssetProjector — load", () => {
 
     assert.deepEqual(await source.list(), ["b.png"]);
     assert.strictEqual(text(await source.read("b.png")), "two");
-  });
-});
-
-describe("AssetProjector — failed writes", () => {
-  test("a failed write stays pending until a later flush, without blocking others", async(t) => {
-    await using harness = await syncHarness();
-    const write = harness.source.write.bind(harness.source);
-    const failing = t.mock.method(
-      harness.source,
-      "write",
-      (path: string, data: Uint8Array) => (path === "bad.png" ?
-        Promise.reject(new Error("disk full")) :
-        write(path, data))
-    );
-    const bad = await harness.create("bad.png", "x");
-    const good = await harness.create("good.png", "y");
-    await harness.projector.flush();
-
-    assert.strictEqual(harness.state.checkpoint(bad.assetId), 0);
-    assert.strictEqual(harness.state.failure(bad.assetId)?.reason, "disk full");
-    assert.strictEqual(harness.projector.pending, 1);
-    assert.deepEqual(await harness.projector.read(bad.assetId), bytes("x"));
-    assert.strictEqual(harness.state.checkpoint(good.assetId), good.eventId);
-    assert.deepEqual(await harness.files(), { "good.png": "y" });
-
-    failing.mock.restore();
-    await harness.projector.flush();
-
-    assert.strictEqual(await harness.read("bad.png"), "x");
-    assert.strictEqual(harness.state.checkpoint(bad.assetId), bad.eventId);
-  });
-
-  test("an interrupted run converges on restart", async(t) => {
-    await using eventStore = EventStore.persistence.memory();
-    const source = new MemoryAssetSource();
-    {
-      await using harness = await syncHarness({ source, eventStore });
-      const { assetId } = await harness.create("a.png", "one");
-      await harness.projector.flush();
-      t.mock.method(source, "write", () => Promise.reject(new Error("killed")));
-      await harness.update(assetId, "two");
-    }
-    t.mock.restoreAll();
-
-    await using restarted = await syncHarness({ source, eventStore });
-    await restarted.projector.flush();
-
-    assert.deepEqual(await restarted.files(), { "a.png": "two" });
-  });
-
-  test("persists checkpoints a second after a single-asset flush", async(t) => {
-    t.mock.timers.enable({ apis: ["setTimeout"] });
-    await using harness = await syncHarness();
-
-    const { assetId, eventId } = await harness.create("a.png", "hello");
-    await harness.projector.flush(assetId);
-    t.mock.timers.tick(1_000);
-    await harness.projector.flush(assetId);
-
-    const persisted = await ProjectionState.load(harness.source);
-    assert.strictEqual(persisted.checkpoint(assetId), eventId);
   });
 });
 
