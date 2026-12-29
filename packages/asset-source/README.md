@@ -2,7 +2,7 @@
   <img src="./docs/banner.png" alt="JollyPixel">
 </p>
 
-Asset storage on the filesystem, in memory or in IndexedDB
+Asset storage on the filesystem, in memory, in IndexedDB or in an object store
 
 ## 💡 About 
 
@@ -17,11 +17,13 @@ flowchart TB
     FS["Filesystem"]
     Memory["Memory"]
     IDB["IndexedDb"]
+    Object["Object store"]
 
     Caller --> Contract
     Contract --> FS
     Contract --> Memory
     Contract --> IDB
+    Contract --> Object
 ```
 
 ## 💃 Getting Started
@@ -110,12 +112,14 @@ changes.
   the local filesystem in Node.js.
 - [`IndexedDbAssetSource`](./docs/persistence/IndexedDb.md) stores assets in
   browser IndexedDB across page reloads.
+- [`ObjectAssetSource`](./docs/persistence/Object.md) stores assets in an S3-like
+  service, through the client library of your choice.
 
 > [!NOTE]
 > 
 > Only the filesystem source provides the optional `watch`. The root entry is
-> browser-safe: it exports the contract, the memory and IndexedDB sources and
-> utilities. The filesystem source and the HTTP handler are exported from
+> browser-safe: it exports the contract, the memory, IndexedDB and object store
+> sources and utilities. The filesystem source and the HTTP handler are exported from
 > `@jolly-pixel/asset-source/node`.
 
 ### ✂️ Utilities

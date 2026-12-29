@@ -5,6 +5,7 @@ import type {
   AssetSeedMap
 } from "@jolly-pixel/asset-server";
 import { ProjectFile } from "@jolly-pixel/asset-server/node";
+import { MemoryAssetSource } from "@jolly-pixel/asset-source";
 
 // Import Internal Dependencies
 import type {
@@ -16,6 +17,7 @@ import { Project } from "../../project/node/Project.ts";
 import { ProjectAccess } from "../../project/node/ProjectAccess.ts";
 import type { ProjectArchive } from "../../project/node/ProjectArchive.ts";
 import type { ShellPackages } from "../../project/node/ShellPackages.ts";
+import type { AssetStorage } from "../../storage/node/AssetStorage.ts";
 import { HostedArchives } from "./HostedArchives.ts";
 import { ProjectUnavailableError } from "./errors/ProjectUnavailableError.ts";
 import { ProjectFolderError } from "./errors/ProjectFolderError.ts";
@@ -65,13 +67,19 @@ export interface HostedProjectsOptions<TBackend extends HostedBackend> {
    */
   shellPackages?: ShellPackages;
   /**
+   * Where projects keep their assets. The export of an archived project then
+   * rebuilds them from its event log.
+   * @default the project root
+   */
+  assetStorage?: AssetStorage;
+  /**
    * @default DEFAULT_PROJECT_IDLE_MS
    */
   idleMs?: number | null;
   /**
-   * Told the id of each project removed for good.
+   * Told the id of each project removed for good, failed imports included.
    */
-  forget: (projectId: string) => void;
+  forget: (projectId: string) => Promise<void>;
 }
 
 export interface ProjectStatus extends ProjectEntry {
@@ -92,6 +100,7 @@ implements ProjectHost, AsyncDisposable {
   #start: HostedProjectsOptions<TBackend>["start"];
   #seed: AssetSeedMap | undefined;
   #shellPackages: ShellPackages | undefined;
+  #forget: HostedProjectsOptions<TBackend>["forget"];
   #ids: ProjectIds;
   #opened: OpenProjects<TBackend>;
   #archives: HostedArchives | null;
@@ -106,6 +115,7 @@ implements ProjectHost, AsyncDisposable {
     this.#start = options.start;
     this.#seed = options.seed;
     this.#shellPackages = options.shellPackages;
+    this.#forget = options.forget;
     this.#ids = new ProjectIds(options.registry);
     this.#opened = new OpenProjects({
       idleMs: options.idleMs,
@@ -117,7 +127,10 @@ implements ProjectHost, AsyncDisposable {
         projects: options.registry.archives,
         ids: this.#ids,
         export: async(root) => exportClosedProject(
-          await this.#openFitting(root)
+          await this.#openFitting(root),
+          options.assetStorage === undefined ?
+            undefined :
+            new MemoryAssetSource()
         ),
         forget: options.forget
       });
@@ -277,9 +290,28 @@ implements ProjectHost, AsyncDisposable {
       await lease.project.archive.restore(account, archive);
     }
     catch (error) {
-      await this.#retire(slug, () => this.#registry.discard(slug));
+      await this.#retire(slug, () => this.#discard(slug));
 
       throw error;
+    }
+  }
+
+  async #discard(
+    slug: string
+  ): Promise<void> {
+    const { root } = await this.#entry(slug);
+    const id = await ProjectFile.read(root)
+      .then((file) => Project.findId(file))
+      .catch(() => null);
+    await this.#registry.discard(slug);
+    if (id === null) {
+      return;
+    }
+    try {
+      await this.#forget(id);
+    }
+    catch (error) {
+      console.error("The failed import of \"%s\" left data of the project %s", slug, id, error);
     }
   }
 

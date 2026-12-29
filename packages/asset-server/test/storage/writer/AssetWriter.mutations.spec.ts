@@ -15,6 +15,7 @@ import {
   AssetPathConflictError,
   UnknownAssetError
 } from "#src/index.ts";
+import { AssetIndex } from "#src/storage/AssetIndex.ts";
 import {
   ACTOR,
   syncHarness
@@ -38,6 +39,38 @@ describe("AssetWriter — rename and remove", () => {
 
     assert.strictEqual(removed.eventType, ASSET_DELETED);
     assert.strictEqual(harness.assetIndex.byId(assetId), undefined);
+  });
+
+  test("an index that failed to save is saved by a retry, until the writer closes", async(t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    await using harness = await syncHarness();
+    const { source, writer } = harness;
+    const { assetId } = await harness.create("a.png", "one");
+    await harness.projector.flush();
+    const failing = t.mock.method(
+      source,
+      "write",
+      () => Promise.reject(new Error("offline"))
+    );
+    await writer.flush();
+
+    failing.mock.restore();
+    t.mock.timers.tick(1_000);
+    await writer.rename({ assetId: "ghost", to: "b.png", actor: ACTOR });
+    assert.strictEqual((await AssetIndex.load(source)).byId(assetId)?.path, "a.png");
+
+    await harness.rename(assetId, "b.png");
+    await harness.projector.flush();
+    const offline = t.mock.method(
+      source,
+      "write",
+      () => Promise.reject(new Error("offline"))
+    );
+    await writer.close();
+    offline.mock.restore();
+    t.mock.timers.tick(60_000);
+    await writer.rename({ assetId: "ghost", to: "c.png", actor: ACTOR });
+    assert.strictEqual((await AssetIndex.load(source)).byId(assetId)?.path, "a.png");
   });
 
   test("a refused rename appends nothing and keeps every file", async() => {

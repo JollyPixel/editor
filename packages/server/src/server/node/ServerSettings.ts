@@ -7,6 +7,10 @@ import * as z from "zod";
 // Import Internal Dependencies
 import { TRUSTED_SIGN_IN_SECRET_MIN_LENGTH } from "../../accounts/api.ts";
 import { ProjectHosting } from "../../projects/node/ProjectHosting.ts";
+import {
+  S3AssetStorage,
+  type S3AssetStorageOptions
+} from "../../storage/node/S3AssetStorage.ts";
 import type { TrustProxy } from "./ServerApi.ts";
 
 // CONSTANTS
@@ -48,11 +52,22 @@ const kEnvironmentSchema = z.object({
       TRUSTED_SIGN_IN_SECRET_MIN_LENGTH,
       `the trusted sign-in secret needs ${TRUSTED_SIGN_IN_SECRET_MIN_LENGTH} characters or more`
     )
-    .optional()
+    .optional(),
+  JOLLY_S3_BUCKET: z.string().trim().optional(),
+  JOLLY_S3_PREFIX: z.string().trim().optional(),
+  JOLLY_S3_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
+  JOLLY_S3_PATH_STYLE: kBoolean.optional()
 }).refine(
   (env) => env[PROJECT_ROOT_ENV] === undefined ||
     env[PROJECTS_FOLDER_ENV] === undefined,
   `set ${PROJECT_ROOT_ENV} or ${PROJECTS_FOLDER_ENV}, not both`
+).refine(
+  (env) => env.JOLLY_S3_BUCKET !== undefined || (
+    env.JOLLY_S3_PREFIX === undefined &&
+    env.JOLLY_S3_ENDPOINT === undefined &&
+    env.JOLLY_S3_PATH_STYLE === undefined
+  ),
+  "the other JOLLY_S3_ variables need JOLLY_S3_BUCKET"
 );
 
 export interface ServerSettingsData {
@@ -65,6 +80,7 @@ export interface ServerSettingsData {
   projects?: string;
   masterPassword?: string;
   trustedSignInSecret?: string;
+  s3?: S3AssetStorageOptions;
 }
 
 export class ServerSettings {
@@ -75,6 +91,7 @@ export class ServerSettings {
   readonly compression: boolean;
   readonly masterPassword: string | undefined;
   readonly trustedSignInSecret: string | undefined;
+  readonly s3: Readonly<S3AssetStorageOptions> | undefined;
 
   #project: string;
   #projects: string | null;
@@ -103,7 +120,15 @@ export class ServerSettings {
       project: data[PROJECT_ROOT_ENV] ?? DEFAULT_PROJECT_DIR,
       projects: data[PROJECTS_FOLDER_ENV],
       masterPassword: data[MASTER_PASSWORD_ENV],
-      trustedSignInSecret: data[TRUSTED_SIGN_IN_SECRET_ENV]
+      trustedSignInSecret: data[TRUSTED_SIGN_IN_SECRET_ENV],
+      s3: data.JOLLY_S3_BUCKET === undefined ?
+        undefined :
+        {
+          bucket: data.JOLLY_S3_BUCKET,
+          prefix: data.JOLLY_S3_PREFIX,
+          endpoint: data.JOLLY_S3_ENDPOINT,
+          pathStyle: data.JOLLY_S3_PATH_STYLE
+        }
     });
   }
 
@@ -119,6 +144,7 @@ export class ServerSettings {
     this.compression = data.compression;
     this.masterPassword = data.masterPassword;
     this.trustedSignInSecret = data.trustedSignInSecret;
+    this.s3 = data.s3 === undefined ? undefined : { ...data.s3 };
     this.#project = data.project;
     this.#projects = data.projects ?? null;
   }
@@ -139,5 +165,11 @@ export class ServerSettings {
     return this.#projects === null ?
       ProjectHosting.single(this.projectRoot(base)) :
       ProjectHosting.folder(path.resolve(base, this.#projects));
+  }
+
+  async assetStorage(): Promise<S3AssetStorage | undefined> {
+    return this.s3 === undefined ?
+      undefined :
+      S3AssetStorage.open(this.s3);
   }
 }

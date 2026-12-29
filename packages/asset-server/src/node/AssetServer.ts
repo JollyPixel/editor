@@ -25,20 +25,14 @@ import {
   type AssetBackend,
   type AssetBackendTuning
 } from "../createAssetBackend.ts";
-import {
-  silentLogger,
-  type Logger
-} from "../common/logger.ts";
+import type { Logger } from "../common/logger.ts";
 import { ContentRefs } from "../live/ContentRefs.ts";
 import {
   createContentHandler,
   type ContentHandler,
   type ContentHandlerOptions
 } from "./contentHandler.ts";
-import {
-  seedAssetSource,
-  type AssetSeedMap
-} from "../storage/seedAssetSource.ts";
+import type { AssetSeed } from "../storage/seedAssetSource.ts";
 
 export interface AssetServerOptions {
   /**
@@ -48,9 +42,9 @@ export interface AssetServerOptions {
   root: string;
   handlers?: AnyAssetKindHandler[];
   /**
-   * Documents written when the project holds no document yet.
+   * Documents written when the source is empty and nothing was ever logged.
    */
-  seed?: AssetSeedMap;
+  seed?: AssetSeed;
   /**
    * Swaps the default source and event log for in-memory ones, so the
    * server never reads or writes `root`.
@@ -80,6 +74,9 @@ export interface AssetServerOptions {
   defaultRole?: string;
   auth?: AuthenticationProvider;
   admits?: RoomAdmission;
+  /**
+   * @default the logger of the network server
+   */
   logger?: Logger;
   /**
    * Grace period, in milliseconds, before an empty asset room is evicted.
@@ -99,11 +96,10 @@ export interface AssetServerOptions {
 interface AssetServerParts {
   source: AssetSource;
   eventStore: EventStore.TypedEventStore<AssetEventDataMap>;
-  ownsEventStore: boolean;
   backend: AssetBackend;
   network: Server;
   contentHandler: ContentHandler;
-  detach: () => void;
+  resources: AsyncDisposableStack;
 }
 
 export class AssetServer implements AsyncDisposable {
@@ -120,7 +116,7 @@ export class AssetServer implements AsyncDisposable {
       defaultRole,
       auth,
       admits,
-      logger = silentLogger(),
+      logger,
       roomGraceMs,
       backend: tuning = {}
     } = options;
@@ -132,18 +128,22 @@ export class AssetServer implements AsyncDisposable {
           ignore: options.ignore
         })
     );
-    if (seed && (await source.list()).length === 0) {
-      await seedAssetSource(source, seed, { handlers });
-    }
-
-    const ownsEventStore = options.eventStore === undefined;
-    const eventStore = options.eventStore ?? (inMemory ?
+    await using opening = new AsyncDisposableStack();
+    const eventStore = options.eventStore ?? opening.use(inMemory ?
       EventStore.persistence.memory<AssetEventDataMap>() :
       await EventStore.persistence.sqlite<AssetEventDataMap>(
         path.join(root, EVENTS_DB_PATH)
       ));
 
-    const backend = await createAssetBackend({
+    const network = new Server({
+      rights,
+      defaultRole,
+      auth,
+      admits,
+      roomGraceMs,
+      logger
+    });
+    const backend = opening.use(await createAssetBackend({
       ...tuning,
       compaction: {
         ...tuning.compaction,
@@ -152,34 +152,26 @@ export class AssetServer implements AsyncDisposable {
       source,
       eventStore,
       handlers,
-      logger
-    });
-
-    const network = new Server({
-      rights,
-      defaultRole,
-      auth,
-      admits,
-      roomGraceMs,
-      logger: options.logger
-    });
+      seed,
+      logger: network.logger
+    }));
     for (const extension of extensions) {
       network.register(extension);
     }
     const contentRefs = options.content === undefined ?
       undefined :
       new ContentRefs();
+    opening.defer(backend.attach(network, { contentRefs }));
 
     return new AssetServer({
       source,
       eventStore,
-      ownsEventStore,
       backend,
       network,
       contentHandler: contentRefs === undefined ?
         (_request, _response, next) => next() :
         createContentHandler(contentRefs, options.content),
-      detach: backend.attach(network, { contentRefs })
+      resources: opening.move()
     });
   }
 
@@ -189,8 +181,7 @@ export class AssetServer implements AsyncDisposable {
   readonly network: Server;
   readonly contentHandler: ContentHandler;
 
-  #ownsEventStore: boolean;
-  #detach: () => void;
+  #resources: AsyncDisposableStack;
 
   private constructor(
     parts: AssetServerParts
@@ -200,16 +191,11 @@ export class AssetServer implements AsyncDisposable {
     this.backend = parts.backend;
     this.network = parts.network;
     this.contentHandler = parts.contentHandler;
-    this.#ownsEventStore = parts.ownsEventStore;
-    this.#detach = parts.detach;
+    this.#resources = parts.resources;
   }
 
   async close(): Promise<void> {
-    this.#detach();
-    await this.backend.close();
-    if (this.#ownsEventStore) {
-      await this.eventStore.close();
-    }
+    await this.#resources.disposeAsync();
   }
 
   async [Symbol.asyncDispose](): Promise<void> {

@@ -87,6 +87,14 @@ export class AssetBackups {
     input: BackupInput
   ): Promise<BackupEntry> {
     const hash = await sha256Hex(data);
+    if (input.reason === "external-edit") {
+      const latest = (await this.#writes.run(() => this.#load()))
+        .findLast(({ assetId, path }) => assetId === input.assetId && path === input.path);
+      if (latest?.reason === input.reason && latest.hash === hash) {
+        return latest;
+      }
+    }
+
     await this.#source.writeIfAbsent(
       `${BACKUP_OBJECTS_PATH}/${hash.slice(0, 2)}/${hash.slice(2)}`,
       data
@@ -99,22 +107,26 @@ export class AssetBackups {
       createdAt: new Date().toISOString()
     };
     await this.#writes.run(async() => {
-      this.#entries ??= await readStateFile(
-        this.#source,
-        BACKUP_LEDGER_PATH,
-        AssetBackups.parse,
-        this.#logger
-      );
-      this.#entries.push(entry);
-
       const ledger: BackupLedgerData = {
         version: kLedgerVersion,
-        entries: this.#entries
+        entries: [...await this.#load(), entry]
       };
       await writeJsonFile(this.#source, BACKUP_LEDGER_PATH, ledger);
+      this.#entries = ledger.entries;
     });
 
     return entry;
+  }
+
+  async #load(): Promise<BackupEntry[]> {
+    this.#entries ??= await readStateFile(
+      this.#source,
+      BACKUP_LEDGER_PATH,
+      AssetBackups.parse,
+      this.#logger
+    );
+
+    return this.#entries;
   }
 
   static parse(

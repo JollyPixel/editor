@@ -22,16 +22,17 @@ export interface HostedArchivesOptions {
    */
   export: (root: string) => Promise<Download>;
   /**
-   * Told the id of a project removed for good that nothing else holds.
+   * Told the id of a project removed for good that nothing else holds. When it
+   * rejects, the next purge tells it again.
    */
-  forget: (projectId: string) => void;
+  forget: (projectId: string) => Promise<void>;
 }
 
 export class HostedArchives implements AsyncDisposable {
   #projects: ArchivedProjects;
   #ids: ProjectIds;
   #export: HostedArchivesOptions["export"];
-  #forget: (projectId: string) => void;
+  #forget: HostedArchivesOptions["forget"];
   #changes = new Mutex({ concurrency: 1 });
   #purgeTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -126,7 +127,7 @@ export class HostedArchives implements AsyncDisposable {
       !await this.#ids.hosted(projectId) &&
       !await this.#projects.holds(projectId)
     ) {
-      this.#forget(projectId);
+      await this.#forget(projectId);
     }
     await this.#projects.removeRecord(archive);
   }

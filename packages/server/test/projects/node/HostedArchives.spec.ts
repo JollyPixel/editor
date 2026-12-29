@@ -139,7 +139,7 @@ describe("HostedArchives", () => {
   test("tries again at the next purge when a project could not be forgotten", async() => {
     let locked = true;
     await using harness = await ProjectsHarness.open({ castle: kCastleId }, {
-      forget: () => {
+      forget: async() => {
         if (locked) {
           throw new Error("database is locked");
         }

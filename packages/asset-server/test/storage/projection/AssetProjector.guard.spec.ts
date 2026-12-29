@@ -8,6 +8,7 @@ import {
   type SyncHarness
 } from "../../helpers/backend.ts";
 import { bytes } from "../../helpers/bytes.ts";
+import { failWrites } from "../../helpers/failWrites.ts";
 import { sha256Hex } from "../../helpers/hash.ts";
 import {
   failObjectWrites,
@@ -65,6 +66,24 @@ describe("AssetProjector — external edits", () => {
       });
     });
   }
+
+  test("backs up an external edit once while its replacement keeps failing", async() => {
+    await using harness = await syncHarness();
+    const { source, projector } = harness;
+    const { assetId } = await harness.create("a.txt", "one");
+    await projector.flush();
+    await source.write("a.txt", bytes("external"));
+    const failing = failWrites(source, "a.txt");
+
+    await harness.update(assetId, "two");
+    await projector.flush();
+    await projector.flush();
+    failing.restore();
+    await projector.flush();
+
+    assert.deepEqual(await harness.files(), { "a.txt": "two" });
+    assert.strictEqual((await readBackups(source)).length, 1);
+  });
 
   test("backs up nothing when the file holds what was projected", async() => {
     await using harness = await syncHarness();

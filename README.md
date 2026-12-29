@@ -75,7 +75,7 @@ Each `asset.<name>` workspace owns the asset kinds that its editor reads and wri
 
 - [asset](./packages/asset) - Asset references, catalogs and loading for browser and Node.js
 - [asset-server](./packages/asset-server) - Event-sourced asset projection, reconciliation and catalog delivery
-- [asset-source](./packages/asset-source) - Asset storage on the filesystem, in memory or in IndexedDB
+- [asset-source](./packages/asset-source) - Asset storage on the filesystem, in memory, in IndexedDB or in an object store
 - [event-store](./packages/event-store) - Append-only event log
 
 ### 🏗️ Build

@@ -18,6 +18,8 @@ import {
 import { createAssetBackend } from "#src/index.ts";
 import { ACTOR } from "./helpers/backend.ts";
 import { bytes } from "./helpers/bytes.ts";
+import { failWrites } from "./helpers/failWrites.ts";
+import { tileHandler } from "./helpers/kinds.ts";
 import { recordingLogger } from "./helpers/logger.ts";
 import { assetProject } from "./helpers/project.ts";
 import { waitFor } from "./helpers/waitFor.ts";
@@ -94,6 +96,90 @@ describe("createAssetBackend — source changes", () => {
     assert.strictEqual(report.created, 1);
     assert.strictEqual(project.backend.catalog.size, 1);
     assert.deepEqual(project.backend.folders.toJSON(), ["maps"]);
+  });
+});
+
+describe("createAssetBackend — comparing once", () => {
+  const reconcile = { onStart: "once", watch: false } as const;
+
+  test("imports the files of a new project, then opens without reading them", async(t) => {
+    await using eventStore = EventStore.persistence.memory();
+    const source = new MemoryAssetSource([
+      ["a.png", bytes("a")],
+      ["maps/b.png", bytes("b")]
+    ]);
+    {
+      await using first = await assetProject({ source, eventStore, reconcile });
+      assert.strictEqual(first.backend.catalog.size, 2);
+    }
+    await source.write("a.png", bytes("by hand"));
+    await source.delete("maps/b.png");
+    await source.write("c.png", bytes("c"));
+    const read = t.mock.method(source, "read");
+
+    await using second = await assetProject({ source, eventStore, reconcile });
+
+    assert.deepEqual(
+      read.mock.calls.map(({ arguments: [path] }) => path).filter((path) => !path.startsWith(".")),
+      []
+    );
+    assert.deepEqual(
+      second.backend.catalog.snapshot().assets.map(({ path }) => String(path)).sort(),
+      ["a.png", "maps/b.png"]
+    );
+  });
+
+  test("still sends the writes a failure left pending", async() => {
+    await using eventStore = EventStore.persistence.memory();
+    const source = new MemoryAssetSource();
+    const failed = failWrites(source, "a.png");
+    {
+      await using first = await assetProject({ source, eventStore, reconcile });
+      await first.create("a.png", "late");
+    }
+    assert.strictEqual(await source.exists("a.png"), false);
+    failed.restore();
+
+    await using second = await assetProject({ source, eventStore, reconcile });
+
+    assert.deepEqual(await second.files(), { "a.png": "late" });
+  });
+
+  test("still gives binary assets the kind that now claims them", async() => {
+    await using eventStore = EventStore.persistence.memory();
+    const source = new MemoryAssetSource([
+      ["a.png", bytes("a")],
+      ["ground.tiles", bytes("x")],
+      ["ground.tiles.parts/x.tile", bytes("grass")],
+      ["gone.tiles", bytes("")]
+    ]);
+    {
+      await using first = await assetProject({ source, eventStore, reconcile, handlers: [] });
+      assert.strictEqual(first.backend.catalog.size, 4);
+    }
+    await source.delete("gone.tiles");
+
+    await using second = await assetProject({
+      source,
+      eventStore,
+      reconcile,
+      handlers: [tileHandler()]
+    });
+
+    assert.deepEqual(
+      Object.fromEntries(
+        second.backend.catalog.snapshot().assets.map(({ path, kind }) => [String(path), kind])
+      ),
+      {
+        "a.png": "binary",
+        "gone.tiles": "binary",
+        "ground.tiles": "tiles"
+      }
+    );
+    assert.strictEqual(await second.read("ground.tiles.parts/x.tile"), "grass");
+    const tiles = (await eventStore.reader.listAll()).find(({ assetType }) => assetType === "tiles");
+    assert.ok(tiles);
+    assert.deepEqual(Object.keys((tiles.eventData as { parts: object; }).parts), ["x"]);
   });
 });
 

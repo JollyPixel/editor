@@ -32,6 +32,63 @@ A listed folder without a project file is hidden until the file is back.
 A project opens on its first request or socket and closes after 10 minutes with
 neither. Set `idleMs` to change the delay, or to `null` to keep projects open.
 
+## Asset storage
+
+Assets are files of the project folder unless `assetStorage` keeps them
+elsewhere. The id it is given stays the same when the project is renamed or
+archived:
+
+- `open(projectId)` returns the `AssetSource` of a project.
+- `remove(projectId)` deletes everything kept for a project. It is called when a
+  deleted project is removed for good, and tried again at the next daily check
+  if it rejects. It is also called once after a failed import, where a rejection
+  is only logged. Taking a project off a `list` hosting keeps its assets.
+
+What to expect:
+
+- The `.jollypixel/` folder keeps the project file and the event log, which
+  also holds the current content of every asset. An empty storage is filled
+  from that log when the project opens.
+- Changes made directly in the storage are not imported. A file deleted there
+  stays missing until its asset is next saved.
+- Files already in the project folder are not copied. Open a project that has no
+  event log yet, such as a fresh clone, once without `assetStorage`.
+- Downloading an archived project rebuilds its assets from the log and leaves
+  the storage alone.
+
+### S3
+
+`S3AssetStorage` keeps assets in a bucket, under
+`<prefix>/projects/<project id>/assets/`. The caller that opens it closes it,
+after the server:
+
+```ts
+import {
+  JollyServer,
+  S3AssetStorage
+} from "@jolly-pixel/server/node";
+
+await using assetStorage = await S3AssetStorage.open({
+  bucket: "my-assets",
+  prefix: "games",
+  endpoint: "https://s3.example.com",
+  pathStyle: true
+});
+await using server = await JollyServer.open({
+  ...options,
+  backend: {
+    ...options.backend,
+    assetStorage
+  }
+});
+```
+
+- Only `bucket` is required. Without `endpoint`, the service is AWS.
+- The region and the credentials come from the `AWS_*` variables or the shared
+  AWS files, as with the AWS CLI.
+- Two servers must not share a bucket and prefix while they hold copies of one
+  project: they would overwrite each other's assets.
+
 ## Owner and visitors
 
 The first account to register owns the server and is an admin of every project.

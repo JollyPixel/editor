@@ -92,6 +92,39 @@ describe("AssetServer — source and seed", () => {
     assert.strictEqual(server.backend.catalog.size, 1);
   });
 
+  test("refills an emptied source from the log instead of seeding it", async() => {
+    await using eventStore = EventStore.persistence.memory();
+    {
+      await using server = await openServer({ source: new MemoryAssetSource(), eventStore });
+      const [{ id }] = server.backend.catalog.snapshot().assets;
+      (await server.backend.writer.rename({
+        assetId: id,
+        to: "b.counter",
+        actor: ACTOR
+      })).unwrap();
+    }
+    const source = new MemoryAssetSource();
+
+    await using server = await openServer({ source, eventStore });
+
+    assert.deepEqual(await source.list(), ["b.counter"]);
+    assert.strictEqual(server.backend.catalog.size, 1);
+  });
+
+  test("closes its event log when the source cannot be read", async() => {
+    await using temporary = await tempDirectory();
+    const source = new MemoryAssetSource();
+    source.list = () => Promise.reject(new Error("offline"));
+
+    await assert.rejects(openServer({ root: temporary.root, source }), /offline/);
+
+    await fs.access(temporary.path(".jollypixel", "events.db"));
+    await assert.rejects(
+      fs.access(temporary.path(".jollypixel", "events.db-wal")),
+      { code: "ENOENT" }
+    );
+  });
+
   test("keeps an in-memory server out of its root", async() => {
     await using temporary = await tempDirectory();
     const root = temporary.path("assets");

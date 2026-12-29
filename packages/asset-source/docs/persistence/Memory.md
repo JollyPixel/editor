@@ -31,6 +31,6 @@ the source does not provide `watch`.
 ## 🌍 Browser compatibility
 
 The root entry exports the `AssetSource` contract, `MemoryAssetSource`,
-`IndexedDbAssetSource`, the path and JSON utilities, and the constants. It imports no Node.js builtin, so a
-browser bundle can use it. The filesystem source and the HTTP handler live in
+`IndexedDbAssetSource`, `ObjectAssetSource`, the path and JSON utilities, and the
+constants. It imports no Node.js builtin, so a browser bundle can use it. The filesystem source and the HTTP handler live in
 `@jolly-pixel/asset-source/node`.

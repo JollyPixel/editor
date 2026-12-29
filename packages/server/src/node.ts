@@ -29,3 +29,5 @@ export * from "./project/node/ManifestRoute.ts";
 export * from "./project/node/ProjectAccess.ts";
 export * from "./project/node/Project.ts";
 export * from "./project/node/ShellPackages.ts";
+export * from "./storage/node/AssetStorage.ts";
+export * from "./storage/node/S3AssetStorage.ts";

@@ -19,10 +19,12 @@ import { SourceWatcher } from "./SourceWatcher.ts";
 
 export interface ReconcilePolicy {
   /**
-   * Reconcile the physical store on startup.
+   * Reconcile the physical store on startup. `"once"` does it only while
+   * nothing was ever logged, for a store nothing else writes to. Later starts
+   * read again only the binary assets a kind now claims.
    * @default true
    */
-  onStart?: boolean;
+  onStart?: boolean | "once";
   /**
    * Watch the source for external changes, when it supports it.
    * @default true
@@ -37,6 +39,10 @@ export interface ReconcilePolicy {
 
 export interface SourceSyncOptions extends ReconcilePolicy {
   source: AssetSource;
+  /**
+   * Whether nothing was ever logged.
+   */
+  isNew: boolean;
   projector: AssetProjector;
   writer: AssetWriter;
   afterPass: () => Promise<void>;
@@ -45,12 +51,14 @@ export interface SourceSyncOptions extends ReconcilePolicy {
   logger?: Logger;
 }
 
+type StartupPass = "compare" | "reclaim" | "none";
+
 export class SourceSync {
   #projector: AssetProjector;
   #writer: AssetWriter;
   #reconciler: Reconciler;
   #watcher: SourceWatcher;
-  #onStart: boolean;
+  #startup: StartupPass;
   #watch: boolean;
   #afterPass: () => Promise<void>;
   #logger: Logger;
@@ -61,7 +69,13 @@ export class SourceSync {
   ) {
     this.#projector = options.projector;
     this.#writer = options.writer;
-    this.#onStart = options.onStart ?? true;
+    const { onStart = true } = options;
+    if (onStart === "once") {
+      this.#startup = options.isNew ? "compare" : "reclaim";
+    }
+    else {
+      this.#startup = onStart ? "compare" : "none";
+    }
     this.#watch = options.watch ?? true;
     this.#afterPass = options.afterPass;
     this.#logger = options.logger ?? silentLogger();
@@ -102,15 +116,27 @@ export class SourceSync {
     if (this.#watch) {
       await this.#watcher.start();
     }
-    if (this.#onStart) {
-      (await this.#reconciler.reconcile()).orTee(
-        (error) => this.#logFailure(error)
-      );
-      await this.#projector.flush();
-      await this.#writer.flush();
+    switch (this.#startup) {
+      case "compare":
+        (await this.#reconciler.reconcile()).orTee(
+          (error) => this.#logFailure(error)
+        );
+        await this.#flush();
+        break;
+      case "reclaim":
+        await this.#flush();
+        await this.#reconciler.reclaim();
+        break;
+      default:
+        break;
     }
 
     await this.#afterPass();
+  }
+
+  async #flush(): Promise<void> {
+    await this.#projector.flush();
+    await this.#writer.flush();
   }
 
   async #onSourceChange(

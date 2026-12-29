@@ -30,6 +30,7 @@ To run it outside the workspace, `pnpm --filter @jolly-pixel/studio deploy --pro
 - `JOLLY_TRUST_PROXY`: `true`, or the proxy's addresses and CIDR ranges, comma-separated. The API then takes the client address from `X-Forwarded-For` and `https` from `X-Forwarded-Proto`. Without it, every user shares the proxy's rate limit and the session cookie is never `Secure`. Prefer the addresses: with `true`, a client that sends its own `X-Forwarded-For` escapes the sign-in limits.
 - `JOLLY_SOCKET_COMPRESSION`: `false` to send socket messages uncompressed. Deflate is on by default: it saves time below about 20 Mbit/s and costs about 300 ms per model open above it.
 - `JOLLY_TRUSTED_SIGN_IN_SECRET`: 32 characters or more, shared with an identity portal such as `@jolly-pixel/gate`, which then signs people in through `POST /api/accounts/trusted`. Refuse `/api/accounts/trusted` and `/p/*/api/accounts/trusted` from outside at the proxy. Without the variable, the route does not exist.
+- `JOLLY_S3_BUCKET`: keeps the assets in this bucket instead of the project folders. See [Assets in a bucket](#assets-in-a-bucket).
 
 The builds write a `.br` and a `.gz` copy next to every JavaScript, CSS, HTML, SVG, JSON and WebAssembly file of 1 KB or more, and the server sends the one the client accepts. The proxy does not need to compress these files again.
 
@@ -40,6 +41,23 @@ Rooms live in process memory, events go to `node:sqlite` and clients keep WebSoc
 Play serves the player that `build:hosted` wrote to `dist/play/`, with the import map of the scripts the account opens written in. A game export (`GET /api/game/export`) ships the player from `dist/play/player.zip`, built to run without the studio. Rebuild the studio after changing the player or a runtime contribution. Every build also writes the offline play worker at `dist/play/sw.js`.
 
 Back up through `GET /api/project/archive` (`/p/<slug>/api/project/archive` in a projects folder) with an account allowed to export, or copy the project folder while the process is stopped. A copy taken while it runs can catch the SQLite WAL files halfway through a write.
+
+## Assets in a bucket
+
+Set `JOLLY_S3_BUCKET` to keep the assets of every project in an S3 bucket, or in a compatible service that supports `If-None-Match: *` on uploads:
+
+- `JOLLY_S3_PREFIX`: the folder of the bucket to use, its root by default. Give each server its own: two servers holding copies of one project under the same prefix overwrite each other's assets.
+- `JOLLY_S3_ENDPOINT`: the URL of the service, AWS by default.
+- `JOLLY_S3_PATH_STYLE`: `true` for a service that expects the bucket in the path of its URLs.
+- `AWS_REGION`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`: the usual AWS variables. Shared AWS files and instance roles work too.
+
+The credentials need `s3:ListBucket` on the bucket, and `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on its objects. Without `s3:ListBucket`, S3 does not say that a file is missing and projects do not open.
+
+The bucket holds a copy of the assets, not the whole project: the disk still keeps the project file, the accounts, the history and the audit, and still needs its backups. When the bucket cannot be reached, open projects keep recording edits on disk and write them to the bucket once it answers. Until then, previews, downloads and exports can fail, and no other project opens.
+
+Change assets through the studio only: edits made directly in the bucket are not imported, and the next save overwrites them. A file deleted from the bucket stays missing until its asset is next saved.
+
+A project whose `.jollypixel/` folder holds an `events.db` fills the bucket when it opens. Without one, as in a fresh clone, open it once without the bucket first.
 
 ## Several projects
 

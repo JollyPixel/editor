@@ -9,7 +9,7 @@ import { TempFolder } from "./tempFolder.ts";
 
 export interface ProjectsHarnessHooks {
   open?(root: string): Promise<Project>;
-  forget?(): void;
+  forget?(): Promise<void>;
 }
 
 export class ProjectsHarness implements AsyncDisposable {
@@ -44,8 +44,8 @@ export class ProjectsHarness implements AsyncDisposable {
         return open(root);
       },
       start: () => Promise.reject(new Error("no project starts")),
-      forget: (projectId) => {
-        forget?.();
+      forget: async(projectId) => {
+        await forget?.();
         this.forgotten.push(projectId);
       }
     });

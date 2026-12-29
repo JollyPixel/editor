@@ -14,6 +14,7 @@ import {
   ServerSettings,
   type ServerSettingsData
 } from "#src/server/node/ServerSettings.ts";
+import { S3AssetStorage } from "#src/storage/node/S3AssetStorage.ts";
 
 // CONSTANTS
 const kBase = path.resolve("/studio");
@@ -33,7 +34,8 @@ describe("ServerSettings", () => {
       trustProxy: false,
       compression: true,
       masterPassword: undefined,
-      trustedSignInSecret: undefined
+      trustedSignInSecret: undefined,
+      s3: undefined
     });
   });
 
@@ -59,10 +61,33 @@ describe("ServerSettings", () => {
     for (const [env, message] of [
       [{ PORT: "70000" }, /PORT/],
       [{ JOLLY_TRUSTED_SIGN_IN_SECRET: kSecret.slice(1) }, /JOLLY_TRUSTED_SIGN_IN_SECRET/],
-      [{ JOLLY_PROJECT: "castle", JOLLY_PROJECTS: "games" }, /not both/]
+      [{ JOLLY_PROJECT: "castle", JOLLY_PROJECTS: "games" }, /not both/],
+      [{ JOLLY_S3_PREFIX: "games" }, /need JOLLY_S3_BUCKET/],
+      [{ JOLLY_S3_PATH_STYLE: "false" }, /need JOLLY_S3_BUCKET/],
+      [{ JOLLY_S3_BUCKET: "assets", JOLLY_S3_ENDPOINT: "localhost:9000" }, /JOLLY_S3_ENDPOINT/]
     ] as const) {
       assert.throws(() => ServerSettings.parse(env), message);
     }
+  });
+
+  test("keeps the assets in a bucket only once one is named", async() => {
+    assert.equal(await ServerSettings.parse({}).assetStorage(), undefined);
+
+    const settings = ServerSettings.parse({
+      JOLLY_S3_BUCKET: "assets",
+      JOLLY_S3_PREFIX: "games",
+      JOLLY_S3_ENDPOINT: "http://localhost:9000",
+      JOLLY_S3_PATH_STYLE: "true"
+    });
+    await using storage = await settings.assetStorage();
+
+    assert.ok(storage instanceof S3AssetStorage);
+    assert.deepEqual(settings.s3, {
+      bucket: "assets",
+      prefix: "games",
+      endpoint: "http://localhost:9000",
+      pathStyle: true
+    });
   });
 
   test("mounts the single project of JOLLY_PROJECT, resolved against the base, at the root", () => {

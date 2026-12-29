@@ -6,6 +6,7 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { format } from "node:util";
 
 // Import Third-party Dependencies
 import { PROJECT_FILE_PATH } from "@jolly-pixel/asset-server";
@@ -14,6 +15,7 @@ import { PROJECT_FILE_PATH } from "@jolly-pixel/asset-server";
 import { Project } from "#src/project/node/Project.ts";
 import { DEFAULT_ACCESS } from "#src/project/node/ProjectAccess.ts";
 import { ProjectFolderError } from "#src/projects/node/errors/ProjectFolderError.ts";
+import { ProjectUnavailableError } from "#src/projects/node/errors/ProjectUnavailableError.ts";
 import { HostedProjects } from "#src/projects/node/HostedProjects.ts";
 import { ProjectList } from "#src/projects/node/ProjectList.ts";
 import { ProjectsHarness } from "../../helpers/ProjectsHarness.ts";
@@ -21,6 +23,11 @@ import { TempFolder } from "../../helpers/tempFolder.ts";
 
 // CONSTANTS
 const kCastleId = randomUUID();
+const kAccount = {
+  id: "alice",
+  username: "Alice",
+  owner: true
+};
 
 describe("HostedProjects", () => {
   test("lists a project without an id as available, leaving its file untouched", async() => {
@@ -71,6 +78,53 @@ describe("HostedProjects", () => {
     }
   });
 
+  test("forgets a project whose import failed, and reports why it failed", async(t) => {
+    const logged = t.mock.method(console, "error", () => undefined);
+    const outage = new Error("offline");
+    let offline = false;
+    await using harness = await ProjectsHarness.open({}, {
+      forget: async() => {
+        if (offline) {
+          throw outage;
+        }
+      }
+    });
+    const { projects, folder, forgotten } = harness;
+    function restore() {
+      return projects.import("castle", kAccount, { assets: [], missing: [] });
+    }
+
+    await assert.rejects(restore(), ProjectUnavailableError);
+    assert.equal(forgotten.length, 1);
+
+    offline = true;
+    await assert.rejects(restore(), ProjectUnavailableError);
+    const [message, slug, id, cause] = logged.mock.calls[0].arguments;
+    assert.match(format(message, slug, id), /"castle" left data of the project [\da-f-]{36}$/);
+    assert.equal(cause, outage);
+    assert.deepEqual(await fs.readdir(folder.path), []);
+  });
+
+  test("discards a failed import whose project file cannot be read", async() => {
+    await using harness = await ProjectsHarness.open({}, {
+      open: async(root) => {
+        const project = await Project.open(root);
+        await fs.writeFile(project.file.path, "{");
+
+        return project;
+      }
+    });
+    const { projects, folder, forgotten } = harness;
+
+    await assert.rejects(
+      projects.import("castle", kAccount, { assets: [], missing: [] }),
+      ProjectUnavailableError
+    );
+
+    assert.deepEqual(forgotten, []);
+    assert.deepEqual(await fs.readdir(folder.path), []);
+  });
+
   test("unlists the projects of a list, which keeps no archived ones", async() => {
     await using folder = await TempFolder.create();
     await using projects = new HostedProjects<never>({
@@ -80,7 +134,7 @@ describe("HostedProjects", () => {
       }),
       openProject: (root) => Project.open(root),
       start: () => Promise.reject(new Error("unlisting starts no project")),
-      forget: () => undefined
+      forget: () => Promise.resolve()
     });
     await projects.create("castle");
 

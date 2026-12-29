@@ -44,6 +44,10 @@ import { AssetTags } from "./catalog/tags/AssetTags.ts";
 import { AssetBackups } from "./storage/AssetBackups.ts";
 import { AssetPartFiles } from "./storage/AssetPartFiles.ts";
 import {
+  seedAssetSource,
+  type AssetSeed
+} from "./storage/seedAssetSource.ts";
+import {
   silentLogger,
   type Logger
 } from "./common/logger.ts";
@@ -89,6 +93,10 @@ export interface AssetBackendOptions extends AssetBackendTuning {
    * claims whatever these do not.
    */
   handlers?: AnyAssetKindHandler[];
+  /**
+   * Documents written when the source is empty and nothing was ever logged.
+   */
+  seed?: AssetSeed;
   logger?: Logger;
 }
 
@@ -139,6 +147,7 @@ async function assembleAssetBackend(
     source,
     eventStore,
     handlers = [],
+    seed,
     logger = silentLogger()
   } = options;
   const compactOnOpen = options.compaction?.onOpen ?? false;
@@ -159,7 +168,15 @@ async function assembleAssetBackend(
       .debug("event log compacted");
   }
 
-  const state = (await eventStore.reader.listAll({ limit: 1 })).length === 0 ?
+  const isNew = (await eventStore.reader.listAll({ limit: 1 })).length === 0;
+  if (seed !== undefined && isNew && (await source.list()).length === 0) {
+    await seedAssetSource(
+      source,
+      typeof seed === "function" ? await seed() : seed,
+      { handlers }
+    );
+  }
+  const state = isNew ?
     new ProjectionState(source) :
     await ProjectionState.load(source, logger);
   const backups = new AssetBackups(source, logger);
@@ -196,7 +213,7 @@ async function assembleAssetBackend(
     assetIndex: await AssetIndex.load(source, logger),
     logger
   });
-  teardown.defer(() => writer.flush());
+  teardown.defer(() => writer.close());
 
   const scheduler = new SnapshotScheduler({
     eventStore,
@@ -240,6 +257,7 @@ async function assembleAssetBackend(
 
   const sync = new SourceSync({
     ...options.reconcile,
+    isNew,
     source,
     projector,
     writer,

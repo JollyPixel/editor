@@ -9,6 +9,7 @@ export * from "./bytes/hash.ts";
 export * from "./async/TaskChain.ts";
 export * from "./async/InFlight.ts";
 export * from "./async/delay.ts";
+export * from "./async/mapConcurrently.ts";
 export * from "./async/withTimeout.ts";
 export * from "./teardown/Teardown.ts";
 export * from "./teardown/AsyncTeardown.ts";
