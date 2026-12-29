@@ -5,10 +5,8 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import * as EventStore from "@jolly-pixel/event-store";
-
 // Import Internal Dependencies
+import { settingsEntry } from "#src/audit/node/AuditEntry.ts";
 import {
   AUDIT_DATABASE_FILE,
   AuditLog
@@ -16,48 +14,25 @@ import {
 import { TempFolder } from "../../helpers/tempFolder.ts";
 
 describe("AuditLog", () => {
-  test("moves the rows of an audit log written as an event store, once", async() => {
+  test("keeps its rows when reopened from disk", async() => {
     await using folder = await TempFolder.create();
     const location = folder.join(AUDIT_DATABASE_FILE);
-    const legacy = await EventStore.persistence.sqlite(location);
-    const removed = {
-      type: "removed",
-      actorId: "alice",
-      accountId: "bob",
-      username: "Bob"
-    };
-    const change = {
+    const entry = settingsEntry({
+      type: "user",
+      id: "alice"
+    }, {
       section: "game",
       before: { start: null },
       after: { start: "arena" }
-    };
-    for (const [assetType, eventType, eventData] of [
-      ["settings", "settings.changed", change],
-      ["account", "account.removed", removed],
-      ["other", "other.event", {}]
-    ] as const) {
-      (await legacy.writer.append({
-        assetType,
-        assetId: assetType,
-        eventType,
-        eventData,
-        actor: {
-          type: "user",
-          id: "alice"
-        }
-      })).unwrap();
-    }
-    await legacy.close();
-
-    for (const opening of ["first", "second"]) {
+    }, 1000);
+    {
       using audit = await AuditLog.open(location);
-      const rows = audit.page({ withoutAccounts: false }, 10);
-
-      assert.partialDeepStrictEqual(rows.map(({ entry }) => entry), [
-        { type: "account", activity: removed },
-        { type: "settings", change }
-      ], opening);
-      assert.equal(rows.length, 2, opening);
+      audit.record(entry);
     }
+
+    using reopened = await AuditLog.open(location);
+    const rows = reopened.page({ withoutAccounts: false }, 10);
+
+    assert.deepEqual(rows.map((row) => row.entry), [entry]);
   });
 });

@@ -18,7 +18,6 @@ import {
   type AuditEntry,
   type AuditRecord
 } from "./AuditEntry.ts";
-import { migrateLegacyEvents } from "./legacyAuditEvents.ts";
 import {
   AUDIT_ROW_CATEGORIES,
   auditSpan
@@ -95,12 +94,8 @@ export class AuditLog implements Disposable {
   ): Promise<AuditLog> {
     const db = await SqliteDatabase.open(location ?? IN_MEMORY_LOCATION);
     db.exec(kSchema);
-    const log = new AuditLog(db);
-    db.transaction(
-      () => migrateLegacyEvents(db, (entry) => log.record(entry))
-    );
 
-    return log;
+    return new AuditLog(db);
   }
 
   #db: SqliteDatabase;
