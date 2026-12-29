@@ -8,3 +8,9 @@ export function databaseFiles(
     `${name}-shm`
   ];
 }
+
+export function replicationFolder(
+  name: string
+): string {
+  return `${name}-litestream`;
+}

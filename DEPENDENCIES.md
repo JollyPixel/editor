@@ -54,6 +54,7 @@ Used by the server, including the one that runs in the browser offline.
 | [@loglayer/transport-pino](https://www.npmjs.com/package/@loglayer/transport-pino) | MIT | network | Connects `loglayer` to `pino` |
 | [@mediabunny/server](https://www.npmjs.com/package/@mediabunny/server) | MPL-2.0 | asset.sound | Audio codecs for `mediabunny` in Node.js |
 | [@platformatic/fast-s3](https://www.npmjs.com/package/@platformatic/fast-s3) | Apache-2.0 | server | Keeps assets in an S3 bucket |
+| [@platformatic/sqlite-js-stream](https://www.npmjs.com/package/@platformatic/sqlite-js-stream) | Apache-2.0 | sqlite | Copies a SQLite database to another storage |
 | [ata-validator](https://www.npmjs.com/package/ata-validator) | MIT | network | Validates network messages against JSON Schema in Node.js |
 | [chokidar](https://www.npmjs.com/package/chokidar) | MIT | asset-source | Watches asset files on disk |
 | [cookie](https://www.npmjs.com/package/cookie) | MIT | accounts, e2e, gate, server | Parses and writes session cookies |

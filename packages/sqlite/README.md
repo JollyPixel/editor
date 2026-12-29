@@ -34,6 +34,7 @@ console.log(levels);
 ## 📚 API
 
 - [SqliteDatabase](./docs/SqliteDatabase.md): `SqliteDatabase`, `IN_MEMORY_LOCATION`, `databaseFiles`
+- [ReplicatedDatabase](./docs/ReplicatedDatabase.md): `ReplicatedDatabase`, `replicationFolder`
 
 ## ✨ Contributors guide
 

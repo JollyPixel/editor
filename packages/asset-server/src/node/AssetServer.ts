@@ -15,7 +15,10 @@ import {
   type RightsMap,
   type RoomAdmission
 } from "@jolly-pixel/network";
-import { databaseFiles } from "@jolly-pixel/sqlite";
+import {
+  databaseFiles,
+  replicationFolder
+} from "@jolly-pixel/sqlite";
 
 // Import Internal Dependencies
 import { EVENTS_DB_PATH } from "../storage/stateDirectory.ts";
@@ -148,6 +151,7 @@ export class AssetServer implements AsyncDisposable {
       ...tuning,
       stateIgnores: [
         ...databaseFiles(path.basename(EVENTS_DB_PATH)),
+        replicationFolder(path.basename(EVENTS_DB_PATH)),
         ...tuning.stateIgnores ?? []
       ],
       compaction: {
