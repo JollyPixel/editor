@@ -6,14 +6,14 @@ import {
 } from "@jolly-pixel/asset.terrain/client";
 import { focusPointsOfInterest } from "@jolly-pixel/asset.terrain/runtime";
 import type {
-  AssetLease,
-  AssetLeases
-} from "@jolly-pixel/editor.host";
+  AssetOpener,
+  AssetLease
+} from "@jolly-pixel/asset-server/client";
 import {
   TEXTURE_DOCUMENT_KIND,
   type SceneViewerHold,
   type SharedSceneViewer
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 import {
   ChunkRect,
   MATERIAL_MAPS,
@@ -35,7 +35,7 @@ import { MaterialTextures } from "../features/materials/rendering/MaterialTextur
 export const TERRAIN_DOCUMENT_KIND = terrainDocumentKind();
 
 export interface TerrainViewerOptions {
-  assets: AssetLeases;
+  assets: AssetOpener;
   terrainId: string;
 }
 

@@ -10,7 +10,7 @@ import {
   type SceneComponentKind,
   type SceneComponentSummary,
   type SignalKey
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 import {
   COLLISION_GROUP_COUNT,
   type BodyKind

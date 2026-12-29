@@ -9,9 +9,9 @@ import { FakeRoom } from "@jolly-pixel/network/testing";
 import {
   FollowedPeer,
   type FollowedPeerOptions
-} from "#src/shell/FollowedPeer.ts";
-import { PeerFollow } from "#src/shell/PeerFollow.ts";
-import { PeerWatchers } from "#src/shell/PeerWatchers.ts";
+} from "../../../src/network/follow/FollowedPeer.ts";
+import { PeerFollow } from "../../../src/network/follow/PeerFollow.ts";
+import { PeerWatchers } from "../../../src/network/follow/PeerWatchers.ts";
 
 // CONSTANTS
 const kAda = { username: "Ada", peerId: "ada" };

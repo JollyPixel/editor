@@ -24,7 +24,7 @@ Ships in exported games.
 | [box3d.js](https://www.npmjs.com/package/box3d.js) | MIT | physics.box3d | Box3D physics engine |
 | [es-module-lexer](https://www.npmjs.com/package/es-module-lexer) | MIT | scripting | Finds the imports of a script |
 | [lit](https://www.npmjs.com/package/lit) | BSD-3-Clause | 16 workspaces | Web components for the editors and the in-game overlays |
-| [three](https://www.npmjs.com/package/three) | MIT | 20 workspaces | 3D rendering |
+| [three](https://www.npmjs.com/package/three) | MIT | 21 workspaces | 3D rendering |
 | [typescript](https://www.npmjs.com/package/typescript) | Apache-2.0 | scripting | Compiles scripts in the browser and powers completion in the script editor |
 | [zod](https://www.npmjs.com/package/zod) | MIT | 34 workspaces | Validates and types data at boundaries |
 

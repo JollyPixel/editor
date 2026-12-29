@@ -3,7 +3,7 @@ import type { SceneConnectionView } from "@jolly-pixel/asset.scene/client";
 import type {
   ComponentSignals,
   DeclaredMember
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 import type { JollyOption } from "@jolly-pixel/ui";
 
 export interface SignalComponent {

@@ -1,5 +1,5 @@
 // Import Third-party Dependencies
-import type { SceneComponentPackage } from "@jolly-pixel/editor.host/scene";
+import type { SceneComponentPackage } from "@jolly-pixel/asset.scene/contract";
 
 // Import Internal Dependencies
 import { CAMERA_KIND } from "./camera.ts";

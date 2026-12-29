@@ -11,7 +11,7 @@ import {
   shaderInputRows,
   type FormRow,
   type SceneComponentKind
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 import { MESH_DEFINITION } from "@jolly-pixel/asset.scene/runtime";
 
 // Import Internal Dependencies

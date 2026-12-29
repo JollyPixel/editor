@@ -9,13 +9,15 @@ import {
   PeerFrustumSync,
   type PeerFrustumPose
 } from "@jolly-pixel/three/network";
-import { peerProfileColor } from "@jolly-pixel/ui/network";
+import {
+  peerProfileColor,
+  PeerFollow
+} from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
 import { EditorVisibility } from "./EditorVisibility.ts";
 import { ViewFollow } from "./ViewFollow.ts";
 import { AwaitedArrival } from "../shell/AwaitedArrival.ts";
-import { PeerFollow } from "../shell/PeerFollow.ts";
 
 // CONSTANTS
 const kPoseKey = "frustum";

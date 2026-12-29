@@ -1,12 +1,12 @@
 // Import Third-party Dependencies
 import { AssetType } from "@jolly-pixel/asset";
 import type { SceneDocument } from "@jolly-pixel/asset.scene/client";
+import type { NamedSceneComponentPackage } from "@jolly-pixel/asset.scene/contract";
 import {
   ActorComponent,
   Systems,
   type Actor
 } from "@jolly-pixel/ecs";
-import type { NamedSceneComponentPackage } from "@jolly-pixel/editor.host/scene";
 
 // Import Internal Dependencies
 import {

@@ -5,7 +5,7 @@ import {
   type SceneAssetSource,
   type SceneComponentKind,
   type SceneContribution
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 
 export interface PreviewKind {
   readonly source: SceneAssetSource;

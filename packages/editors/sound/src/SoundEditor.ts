@@ -5,10 +5,10 @@ import {
 } from "@jolly-pixel/asset.sound/client";
 import {
   bindPeerStack,
-  mirrorPanes,
   type EditorContext,
   type EditorSession
 } from "@jolly-pixel/editor.host";
+import { mirrorPanes } from "@jolly-pixel/ui/network";
 import "@jolly-pixel/editor.host/ui";
 import { Teardown } from "@jolly-pixel/utils";
 

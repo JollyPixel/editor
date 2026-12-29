@@ -15,17 +15,12 @@ export * from "./shell/catalog/CatalogShare.ts";
 export * from "./shell/catalog/ShellCatalog.ts";
 export * from "./shell/FrameConsoles.ts";
 export * from "./shell/windowName.ts";
-export * from "./shell/PeerFollow.ts";
-export * from "./shell/FollowedPeer.ts";
-export * from "./shell/PeerMirror.ts";
-export * from "./shell/PeerWatchers.ts";
 export * from "./shell/bindPeerStack.ts";
-export * from "./shell/mirrorPanes.ts";
 export {
   EDITOR_STATE_ATTRIBUTE,
   type EditorState
 } from "./shell/EditorState.ts";
-export * from "./lease/AssetLease.ts";
+export type * from "./lease/AssetDependency.ts";
 export {
   AssetLeases,
   type RoomSource,
@@ -74,6 +69,7 @@ export * from "./runtime/captureImage.ts";
 export * from "./runtime/EnergySaving.ts";
 export * from "./runtime/BatteryPower.ts";
 export * from "./contract/EditorDefinition.ts";
+export type * from "./contract/HostedRuntime.ts";
 export * from "./boot/mountStandalone.ts";
 export { DEBUG_HANDLE } from "./boot/StandaloneEditor.ts";
 export * from "./boot/bootStandalone.ts";

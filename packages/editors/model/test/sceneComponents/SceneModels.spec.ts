@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import type { Model } from "@jolly-pixel/backend.three";
-import type { SceneAssetContext } from "@jolly-pixel/editor.host/scene";
+import type { SceneAssetContext } from "@jolly-pixel/asset.scene/contract";
 import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies

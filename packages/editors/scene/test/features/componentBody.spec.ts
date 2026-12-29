@@ -12,11 +12,11 @@ import type {
   SceneBindingJSON,
   SceneComponentJSON
 } from "@jolly-pixel/asset.scene/client";
-import { LayerNames } from "@jolly-pixel/editor.host";
 import {
   FormRows,
   type NamedSceneComponentPackage
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
+import { LayerNames } from "@jolly-pixel/editor.host";
 import type {
   NumberField,
   Select

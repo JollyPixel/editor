@@ -16,8 +16,8 @@ import type {
   SceneDocument,
   SceneRoom
 } from "@jolly-pixel/asset.scene/client";
+import type { SceneAssetContext } from "@jolly-pixel/asset.scene/contract";
 import { Teardown } from "@jolly-pixel/utils";
-import type { SceneAssetContext } from "@jolly-pixel/editor.host/scene";
 import type { Preferences } from "@jolly-pixel/preferences";
 import { Grid } from "@jolly-pixel/three";
 import type { LogQueue } from "@jolly-pixel/ui";

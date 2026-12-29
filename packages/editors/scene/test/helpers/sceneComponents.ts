@@ -1,5 +1,5 @@
 // Import Third-party Dependencies
-import type { NamedSceneComponentPackage } from "@jolly-pixel/editor.host/scene";
+import type { NamedSceneComponentPackage } from "@jolly-pixel/asset.scene/contract";
 
 // Import Internal Dependencies
 import {

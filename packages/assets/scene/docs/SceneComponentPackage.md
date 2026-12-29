@@ -1,18 +1,17 @@
 # SceneComponentPackage
 
 The contract a package implements to add component types to the scene editor.
-The `scene` entry holds types, the `FormRows` builder, the
+The `contract` entry holds types, the `FormRows` builder, the
 `SharedSceneViewers` resolver, the [contribution](#contributions) helpers,
-`SCENE_COMPONENT_CATEGORIES`,
-[`TEXTURE_DOCUMENT_KIND`](#texturedocument) and
-[`registerKindIcon`](../shell/Shell.md#other-helpers).
+`SCENE_COMPONENT_CATEGORIES` and
+[`TEXTURE_DOCUMENT_KIND`](#texturedocument).
 
 ```ts
 import {
   FormRows,
   SharedSceneViewers,
   type SceneComponentPackage
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 ```
 
 A package exports its `SceneComponentPackage` as `SCENE_COMPONENTS` from its
@@ -265,7 +264,7 @@ changes, so a renamed asset renames its components.
 `anchorAsset` names the `definition.assets` slot whose asset the anchor keys
 from `definition.anchors()` belong to. An anchor row then offers to show the
 anchor in that asset, which opens it with the anchor key as its
-[reveal](../shell/Shell.md#reveals). Without it, the row has no such entry.
+reveal. Without it, the row has no such entry.
 
 `origin` says where the actor origin sits on the rendered content. Set
 `"corner"` when the content grows from the origin toward the positive axes,
@@ -398,7 +397,10 @@ interface SceneAssetSource<TValue = unknown> {
   ): SceneAssetResolver<TValue>;
 }
 
-type SceneAssetContext = Pick<EditorSession, "assets" | "catalog">;
+interface SceneAssetContext {
+  readonly assets: AssetOpener;
+  readonly catalog: CatalogClient;
+}
 
 interface SceneAssetUpdates {
   loaded(assetId: string): void;
@@ -414,6 +416,10 @@ interface SceneAssetResolver<TValue = unknown> {
 Answers the asset slots of `descriptor.kind` while the scene is edited. The
 asset picker offers that descriptor. `documentKinds` are added to the editor's
 lease kinds.
+
+`AssetOpener`, `AssetDocumentKind` and `CatalogClient` come from
+`@jolly-pixel/asset-server/client`. An editor's `session` is a
+`SceneAssetContext`.
 
 The editor calls `open()` the first time a component resolves an asset of
 that kind, and `dispose()` when it closes. The resolver owns the leases it

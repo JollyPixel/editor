@@ -3,7 +3,7 @@ declare module "virtual:jolly-pixel/handlers" {
 }
 
 declare module "virtual:jolly-pixel/contributions/scene" {
-  const contributions: readonly import("@jolly-pixel/editor.host/scene").SceneContribution[];
+  const contributions: readonly import("@jolly-pixel/asset.scene/contract").SceneContribution[];
   export default contributions;
 }
 

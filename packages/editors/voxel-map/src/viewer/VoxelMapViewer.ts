@@ -4,9 +4,9 @@ import {
   type SyncedVoxelMap
 } from "@jolly-pixel/asset.voxel-map/client";
 import type {
-  AssetLease,
-  AssetLeases
-} from "@jolly-pixel/editor.host";
+  AssetOpener,
+  AssetLease
+} from "@jolly-pixel/asset-server/client";
 import type {
   VoxelDocument,
   VoxelView
@@ -27,7 +27,7 @@ import {
 export const VOXEL_MAP_DOCUMENT_KIND = voxelMapDocumentKind();
 
 export interface VoxelMapViewerOptions {
-  assets: AssetLeases;
+  assets: AssetOpener;
   catalog: BlocksetRecords;
   mapId: string;
 }

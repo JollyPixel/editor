@@ -10,7 +10,7 @@ import type {
   SceneAssetSource,
   SceneComponentKind,
   SceneComponentPackage
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 import type { MenuEntry } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies

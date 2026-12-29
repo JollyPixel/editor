@@ -6,7 +6,6 @@ import type {
 } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
-import type { LayerSet } from "../shell/LayerNames.ts";
 import type {
   ContentBounds,
   ContentFit
@@ -107,7 +106,7 @@ export interface LayersGrid {
    * Project layer names the cells show.
    * @default "render"
    */
-  set?: LayerSet;
+  set?: "render" | "collision";
   /**
    * Cells shown, for layers 0 to `count - 1`.
    * @default 20

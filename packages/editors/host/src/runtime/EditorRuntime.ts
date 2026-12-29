@@ -6,9 +6,12 @@ import {
   type RuntimeCanvasTarget,
   type RuntimeOptions
 } from "@jolly-pixel/backend.three";
+import type { Preferences } from "@jolly-pixel/preferences";
 import { inputLayers } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
+import { captureFrames } from "./captureFrames.ts";
+import { snapshotEditor } from "./snapshotEditor.ts";
 import { suspendOnHover } from "./suspendOnHover.ts";
 import { RuntimeWidgets } from "./RuntimeWidgets.ts";
 import { EnergySaving } from "./EnergySaving.ts";
@@ -17,6 +20,11 @@ import {
   HOST_PARAMS,
   type HostParams
 } from "../launch/HostParams.ts";
+import type {
+  ProfileCaptureRequest,
+  SnapshotRequest
+} from "../shell/protocol.ts";
+import type { RuntimeOptions as ProjectRuntimeOptions } from "../shell/ShellProject.ts";
 import { shellWindow } from "../shell/shellWindow.ts";
 
 export interface EditorRuntimeCreateOptions extends RuntimeOptions {
@@ -115,6 +123,33 @@ export class EditorRuntime {
       scene,
       skipLoadingScreen: true
     });
+  }
+
+  follow(
+    preferences: Preferences
+  ): void {
+    this.widgets.follow(preferences);
+    this.energySaving.follow(preferences);
+  }
+
+  applyOptions(
+    options: ProjectRuntimeOptions
+  ): void {
+    const { world } = this.runtime;
+    world.context.runtimeOptions = options;
+    world.invalidate();
+  }
+
+  capture(
+    request: ProfileCaptureRequest
+  ): Promise<unknown> {
+    return captureFrames(this.runtime, request);
+  }
+
+  snapshot(
+    request: SnapshotRequest
+  ): Promise<Uint8Array<ArrayBuffer>> {
+    return snapshotEditor(this.runtime, request);
   }
 
   dispose(): void {

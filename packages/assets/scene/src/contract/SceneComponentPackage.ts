@@ -2,13 +2,16 @@
 import type { AssetReferenceData } from "@jolly-pixel/asset";
 import type { AssetKindDescriptor } from "@jolly-pixel/asset-server";
 import type {
+  AssetDocumentKind,
+  AssetOpener,
+  CatalogClient
+} from "@jolly-pixel/asset-server/client";
+import type {
   SignalEvent,
   Systems
 } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
-import type { AssetDocumentKind } from "../lease/AssetLease.ts";
-import type { EditorSession } from "../session/EditorSession.ts";
 import type { ContentFit } from "./ContentFit.ts";
 import type { ComponentForm } from "./FormRows.ts";
 import type { SceneComponentCategory } from "./SceneComponentCategory.ts";
@@ -145,7 +148,10 @@ export interface SceneAssetUpdates {
   loaded(assetId: string): void;
 }
 
-export type SceneAssetContext = Pick<EditorSession, "assets" | "catalog">;
+export interface SceneAssetContext {
+  readonly assets: AssetOpener;
+  readonly catalog: CatalogClient;
+}
 
 export interface SceneAssetSource<TValue = unknown> {
   /**

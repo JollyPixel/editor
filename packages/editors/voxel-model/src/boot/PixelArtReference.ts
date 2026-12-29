@@ -1,7 +1,7 @@
 // Import Third-party Dependencies
 import { Emitter } from "@openally/emitt";
 import { pixelModelTexture } from "@jolly-pixel/asset.voxel-model/runtime";
-import type { AssetLease } from "@jolly-pixel/editor.host";
+import type { AssetLease } from "@jolly-pixel/asset-server/client";
 import type { PixelDocument } from "@jolly-pixel/pixel-draw.renderer";
 import { errorMessage } from "@jolly-pixel/utils";
 

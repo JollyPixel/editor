@@ -5,14 +5,13 @@ import type { Lantern } from "@jolly-pixel/lantern";
 import type { Preferences } from "@jolly-pixel/preferences";
 import type { Runtime } from "@jolly-pixel/backend.three";
 import type { Notifier } from "@jolly-pixel/ui";
+import type { AssetDocumentKind } from "@jolly-pixel/asset-server/client";
 
 // Import Internal Dependencies
+import type { HostedRuntime } from "./HostedRuntime.ts";
 import type { HostLogger } from "../debug/readDebugLogger.ts";
 import type { EditorLaunch } from "../launch/index.ts";
 import type { ShellChannel } from "../shell/ShellChannel.ts";
-import type {
-  AssetDocumentKind
-} from "../lease/AssetLease.ts";
 import type { EditorRuntime } from "../runtime/EditorRuntime.ts";
 import type { EditorSession } from "../session/EditorSession.ts";
 import type {
@@ -55,6 +54,7 @@ export interface EditorHandle {
   readonly ready: Promise<void>;
   readonly session: EditorSession;
   readonly runtime: Runtime | null;
+  readonly hostedRuntime?: HostedRuntime | null;
 
   dispose(): void;
 }

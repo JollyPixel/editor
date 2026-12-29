@@ -6,13 +6,11 @@ import {
 } from "@jolly-pixel/network/client";
 import {
   peerProfileColor,
-  toPresencePeer
+  toPresencePeer,
+  type FollowedPeer,
+  type PeerWatchers
 } from "@jolly-pixel/ui/network";
 import * as z from "zod/mini";
-
-// Import Internal Dependencies
-import type { FollowedPeer } from "../shell/FollowedPeer.ts";
-import type { PeerWatchers } from "../shell/PeerWatchers.ts";
 
 // CONSTANTS
 const kPresenceKey = "pointer";

@@ -1,6 +1,6 @@
 // Import Third-party Dependencies
-import type { Runtime } from "@jolly-pixel/backend.three";
 import type { RegistrationHandle } from "@jolly-pixel/console";
+import { PeerFollow } from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
 import { BootTrace } from "../mount/BootTrace.ts";
@@ -30,16 +30,13 @@ import {
   InjectedLaunchSource,
   QueryLaunchSource
 } from "../launch/index.ts";
-import { captureFrames } from "../runtime/captureFrames.ts";
-import { snapshotEditor } from "../runtime/snapshotEditor.ts";
-import type { EditorRuntime } from "../runtime/EditorRuntime.ts";
+import type { HostedRuntime } from "../contract/HostedRuntime.ts";
 import { listenProfilerShortcut } from "../runtime/profilerShortcut.ts";
 import { EditorArchives } from "../session/EditorArchives.ts";
 import { rememberQueryUsername } from "../session/rememberQueryUsername.ts";
 import { PageState } from "../mount/PageState.ts";
 import type { ShellChannel } from "../shell/ShellChannel.ts";
 import { EditorVisibility } from "../viewport/EditorVisibility.ts";
-import { PeerFollow } from "../shell/PeerFollow.ts";
 
 // CONSTANTS
 export const DEBUG_HANDLE = "jollyEditor";
@@ -57,7 +54,7 @@ export class StandaloneEditor<
 > implements StandaloneMount<THandle> {
   static #registerConsoles(
     context: EditorContext,
-    runtime: EditorRuntime | null,
+    runtime: HostedRuntime | null,
     request: MountRequest
   ): void {
     const { commands, archives, session } = context;
@@ -82,7 +79,7 @@ export class StandaloneEditor<
   readonly #mountDefinition: (
     context: EditorContext
   ) => Promise<THandle>;
-  #runtime: Promise<EditorRuntime> | null = null;
+  #runtime: Promise<HostedRuntime> | null = null;
   #sessions: SessionOpener | null = null;
   #placement: Placement | null = null;
   #mount: EditorMount<THandle> | null = null;
@@ -163,12 +160,13 @@ export class StandaloneEditor<
         onMounted: (mounted) => this.#adopt(placed, mounted)
       });
       await editorMount.start(launch, boot);
+      const runtime = await this.#runtime;
       placed.guardUnsaved(editorMount.current.session.assets);
       this.#sessions = sessions;
       this.#placement = placed;
       this.#mount = editorMount;
       this.#followPage();
-      this.#followShell(launch.shell, editorMount);
+      this.#followShell(launch.shell, editorMount, runtime);
 
       return this;
     }
@@ -227,9 +225,8 @@ export class StandaloneEditor<
       logger: this.#logger.child({ namespace: "editor" }),
       archives
     };
-    runtime?.widgets.follow(context.preferences);
-    runtime?.energySaving.follow(context.preferences);
     if (runtime !== null) {
+      runtime.follow(context.preferences);
       request.own(listenProfilerShortcut(() => runtime.profiler.toggle()));
     }
     StandaloneEditor.#registerConsoles(context, runtime, request);
@@ -264,17 +261,18 @@ export class StandaloneEditor<
 
   #followShell(
     shell: ShellChannel | null,
-    mount: EditorMount<THandle>
+    mount: EditorMount<THandle>,
+    runtime: HostedRuntime | null
   ): void {
+    function hosted(): HostedRuntime | null {
+      return runtime ?? mount.current.handle.hostedRuntime ?? null;
+    }
+
     shell?.onVisibility((visible) => {
       EditorVisibility.page.shown = visible;
     }, this.#leaving.signal);
     shell?.onProject(({ runtimeOptions }) => {
-      const world = mount.current.handle.runtime?.world;
-      if (world !== undefined) {
-        world.context.runtimeOptions = runtimeOptions;
-        world.invalidate();
-      }
+      hosted()?.applyOptions(runtimeOptions);
     }, this.#leaving.signal);
     shell?.onView((tag) => {
       void mount.navigate(mount.current.launch.target.value, tag)
@@ -289,8 +287,8 @@ export class StandaloneEditor<
     if (shell !== null) {
       PeerFollow.page.connect(shell);
     }
-    function runtime(): Runtime {
-      const current = mount.current.handle.runtime;
+    function rendering(): HostedRuntime {
+      const current = hosted();
       if (current === null) {
         throw new Error("This editor has no runtime: it renders nothing.");
       }
@@ -298,11 +296,11 @@ export class StandaloneEditor<
       return current;
     }
     shell?.onProfileCapture(
-      async(request) => captureFrames(runtime(), request),
+      async(request) => rendering().capture(request),
       this.#leaving.signal
     );
     shell?.onSnapshot(
-      async(request) => snapshotEditor(runtime(), request),
+      async(request) => rendering().snapshot(request),
       this.#leaving.signal
     );
   }

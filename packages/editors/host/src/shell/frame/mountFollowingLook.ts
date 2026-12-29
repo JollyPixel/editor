@@ -1,5 +1,5 @@
-// Import Internal Dependencies
-import { PeerFollow } from "../PeerFollow.ts";
+// Import Third-party Dependencies
+import { PeerFollow } from "@jolly-pixel/ui/network";
 
 // CONSTANTS
 const kFollowingAttribute = "data-following";

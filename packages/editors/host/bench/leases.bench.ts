@@ -4,10 +4,10 @@ import {
   defineSuite,
   runSuites
 } from "@jolly-pixel/bench";
+import type { AssetLease } from "@jolly-pixel/asset-server/client";
 
 // Import Internal Dependencies
 import { AssetLeases } from "#src/lease/AssetLeases.ts";
-import type { AssetLease } from "#src/lease/AssetLease.ts";
 import {
   BenchClient,
   RecordMap,

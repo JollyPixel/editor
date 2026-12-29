@@ -1,6 +1,5 @@
 // Import Third-party Dependencies
 import type { Room } from "@jolly-pixel/network/client";
-import type { DockLayout } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import type { PeerFollow } from "./PeerFollow.ts";
@@ -13,14 +12,19 @@ const kLayoutChange = "jolly-layout-change";
 const kMaxPanes = 64;
 const kMaxKeyLength = 64;
 
-export type MirroredLayout = Pick<
-  DockLayout,
-  | "activePanes"
-  | "previewPanes"
-  | "showPane"
+export interface MirroredLayout extends Pick<
+  EventTarget,
   | "addEventListener"
   | "removeEventListener"
->;
+> {
+  activePanes(): string[];
+  previewPanes(
+    panes: Iterable<string>
+  ): void;
+  showPane(
+    pane: string
+  ): void;
+}
 
 export interface PaneMirrorOptions {
   room: Room;

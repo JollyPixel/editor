@@ -11,7 +11,7 @@ import {
   TerrainDocument,
   type TerrainChange
 } from "@jolly-pixel/asset.terrain/client";
-import { PeerFollow } from "@jolly-pixel/editor.host";
+import { PeerFollow } from "@jolly-pixel/ui/network";
 import { FakeRoom } from "@jolly-pixel/network/testing";
 import { MemoryStorageAdapter } from "@jolly-pixel/ui";
 

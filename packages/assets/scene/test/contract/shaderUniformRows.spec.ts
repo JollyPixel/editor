@@ -13,7 +13,7 @@ import * as THREE from "three/webgpu";
 import {
   shaderInputRows,
   shaderUniformRows
-} from "#src/scene/shaderUniformRows.ts";
+} from "#src/contract/shaderUniformRows.ts";
 
 describe("shaderUniformRows", () => {
   it("offers one row per declared uniform, showing its default while the data has none", () => {

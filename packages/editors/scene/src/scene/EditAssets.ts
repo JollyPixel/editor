@@ -8,7 +8,7 @@ import type {
   SceneAssetContext,
   SceneAssetResolver,
   SceneAssetUpdates
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 import type { Systems } from "@jolly-pixel/ecs";
 import type { LogQueue } from "@jolly-pixel/ui";
 import { Emitter } from "@openally/emitt";

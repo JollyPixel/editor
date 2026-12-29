@@ -3,10 +3,10 @@ import type { TerrainDocument } from "@jolly-pixel/asset.terrain/client";
 import { ShortcutLabels } from "@jolly-pixel/controls";
 import {
   followKeyBindings,
-  type AssetLease,
   type RuntimeEditorContext
 } from "@jolly-pixel/editor.host";
-import { TEXTURE_DOCUMENT_KIND } from "@jolly-pixel/editor.host/scene";
+import type { AssetLease } from "@jolly-pixel/asset-server/client";
+import { TEXTURE_DOCUMENT_KIND } from "@jolly-pixel/asset.scene/contract";
 import {
   describeSkippedStep,
   type HistoryStepInfo

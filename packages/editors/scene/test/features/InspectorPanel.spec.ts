@@ -8,8 +8,8 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import { SceneDocument } from "@jolly-pixel/asset.scene/client";
+import type { SceneComponentKind } from "@jolly-pixel/asset.scene/contract";
 import { LayerNames } from "@jolly-pixel/editor.host";
-import type { SceneComponentKind } from "@jolly-pixel/editor.host/scene";
 import {
   Mixed,
   type Button,

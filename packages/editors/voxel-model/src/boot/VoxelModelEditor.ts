@@ -18,11 +18,11 @@ import { environmentOpener } from "@jolly-pixel/asset.environment/client";
 import {
   EditorRuntime,
   followKeyBindings,
-  type AssetLease,
   type EditorSession,
   type HostLogger,
   type RuntimeEditorContext
 } from "@jolly-pixel/editor.host";
+import type { AssetLease } from "@jolly-pixel/asset-server/client";
 import {
   UvNetLibrary,
   pixelArtConsole

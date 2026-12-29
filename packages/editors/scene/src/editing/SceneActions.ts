@@ -13,8 +13,8 @@ import {
   type SceneEnvironmentJSON,
   type SceneRenderHintsJSON
 } from "@jolly-pixel/asset.scene/client";
+import { fitContent } from "@jolly-pixel/asset.scene/contract";
 import type { Systems } from "@jolly-pixel/ecs";
-import { fitContent } from "@jolly-pixel/editor.host/scene";
 
 // Import Internal Dependencies
 import type { SceneAccess } from "../access/SceneAccess.ts";

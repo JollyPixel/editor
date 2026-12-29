@@ -13,11 +13,11 @@ import {
   ComponentChange,
   type SceneDocument
 } from "@jolly-pixel/asset.scene/client";
-import { RIGID_BODY_DEFINITION } from "@jolly-pixel/asset.scene/runtime";
 import {
   jsonCopy,
   type ContentBounds
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
+import { RIGID_BODY_DEFINITION } from "@jolly-pixel/asset.scene/runtime";
 import type { SceneColliderSettings } from "@jolly-pixel/physics/ecs";
 import type { Preferences } from "@jolly-pixel/preferences";
 import {

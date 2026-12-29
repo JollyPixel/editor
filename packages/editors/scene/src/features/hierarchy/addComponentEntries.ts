@@ -1,5 +1,5 @@
 // Import Third-party Dependencies
-import { SCENE_COMPONENT_CATEGORIES } from "@jolly-pixel/editor.host/scene";
+import { SCENE_COMPONENT_CATEGORIES } from "@jolly-pixel/asset.scene/contract";
 import type {
   MenuEntry,
   MenuItem

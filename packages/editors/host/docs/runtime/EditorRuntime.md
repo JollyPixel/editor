@@ -173,6 +173,21 @@ Loads the scene without a loading screen.
 - After a switch the runtime is already running: `load` replaces the scene
   and keeps the frame-rate cap.
 
+### follow(preferences): void
+
+Makes the widgets and `energySaving` follow `RUNTIME_PREFERENCES`. The host
+calls it on every mount for a runtime made by `createRuntime`.
+
+### applyOptions(options): void
+
+Replaces the project's runtime options on the world and draws a frame.
+
+### capture(request) and snapshot(request)
+
+Answer the shell's [profile captures](../shell/Shell.md#profile-captures) and
+[snapshots](../shell/Shell.md#snapshots). Both reject while the view is off
+screen or when it stops rendering before `timeoutMs`.
+
 ### suspendKeyboardOnHover(target, event): () => void
 
 Suspends the runtime keyboard while the pointer is over a panel that has its

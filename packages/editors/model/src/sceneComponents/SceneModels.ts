@@ -4,12 +4,12 @@ import {
   modelFileDocumentKind,
   type ModelFileDocument
 } from "@jolly-pixel/asset.model/client";
-import type { AssetLease } from "@jolly-pixel/editor.host";
+import type { AssetLease } from "@jolly-pixel/asset-server/client";
 import type {
   SceneAssetContext,
   SceneAssetResolver,
   SceneAssetUpdates
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 import type { Model } from "@jolly-pixel/backend.three";
 
 // Import Internal Dependencies

@@ -11,10 +11,10 @@ import type {
   PeerListSource,
   PresencePeer
 } from "@jolly-pixel/ui";
+import { PeerFollow } from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
 import { bindPeerStack } from "#src/shell/bindPeerStack.ts";
-import { PeerFollow } from "#src/shell/PeerFollow.ts";
 
 // CONSTANTS
 const kSelf: PresencePeer = {

@@ -13,12 +13,12 @@ import type {
   JSONObject,
   SceneBindingJSON
 } from "@jolly-pixel/asset.scene/client";
-import type { LayerNames } from "@jolly-pixel/editor.host";
 import type {
   ContentBounds,
   DeclaredProperty,
   ListItemAction
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
+import type { LayerNames } from "@jolly-pixel/editor.host";
 import { Systems } from "@jolly-pixel/ecs";
 import type { JollyChangeDetail } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/button";

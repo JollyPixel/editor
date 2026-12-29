@@ -15,8 +15,8 @@ import {
 } from "#src/shell/protocol.ts";
 import type { ShellChannel } from "#src/shell/ShellChannel.ts";
 import {
-  fakeShell,
-  type FakeParent
+  ask,
+  fakeShell
 } from "../helpers/shell.ts";
 
 // CONSTANTS
@@ -51,21 +51,6 @@ const kRequests = [
     }
   }
 ];
-
-async function ask(
-  push: FakeParent["push"],
-  data: object
-): Promise<unknown> {
-  const { port1, port2 } = new MessageChannel();
-  const answered = Promise.withResolvers<unknown>();
-  port1.addEventListener("message", (event) => answered.resolve(event.data), { once: true });
-  port1.start();
-  push({ ...data, timeoutMs: 1_000 }, { ports: [port2] });
-  const reply = await answered.promise;
-  port1.close();
-
-  return reply;
-}
 
 describe("ShellChannel", () => {
   for (const { type, field, action, parse, result, handle } of kRequests) {

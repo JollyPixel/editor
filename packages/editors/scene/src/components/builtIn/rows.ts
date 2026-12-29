@@ -4,7 +4,7 @@ import {
   FormRows,
   type ChoiceOption,
   type FormRow
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 
 // CONSTANTS
 export const UNIT_RANGE = { min: 0, max: 1, step: 0.01 } as const;

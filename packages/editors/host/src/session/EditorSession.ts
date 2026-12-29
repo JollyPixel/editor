@@ -4,19 +4,19 @@ import type {
   AssetRecordData,
   AssetReferenceData
 } from "@jolly-pixel/asset";
-import type { CatalogClient } from "@jolly-pixel/asset-server/client";
+import type {
+  AssetDocumentKind,
+  AssetLease,
+  AssetRoomLease,
+  CatalogClient
+} from "@jolly-pixel/asset-server/client";
 import type { PeerIdentity } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import type { HostLogger } from "../debug/readDebugLogger.ts";
 import type { EditorLaunch } from "../launch/index.ts";
 import type { AssetLeases } from "../lease/AssetLeases.ts";
-import type {
-  AssetDependency,
-  AssetLease,
-  AssetDocumentKind,
-  AssetRoomLease
-} from "../lease/AssetLease.ts";
+import type { AssetDependency } from "../lease/AssetDependency.ts";
 import type { ConnectionStatus } from "../connection/ConnectionStatus.ts";
 import type { SessionArchive } from "./SessionArchive.ts";
 import type { SessionConnection } from "./SessionConnection.ts";

@@ -7,7 +7,7 @@ import {
 } from "node:test";
 
 // Import Third-party Dependencies
-import { PeerFollow } from "@jolly-pixel/editor.host";
+import { PeerFollow } from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
 import {

@@ -7,7 +7,7 @@ import {
 import {
   fitContent,
   type SceneAssetResolver
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 import { Systems } from "@jolly-pixel/ecs";
 import { BakedRoomEnvironment } from "@jolly-pixel/backend.three";
 import { withTimeout } from "@jolly-pixel/utils";

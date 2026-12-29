@@ -13,9 +13,9 @@ import {
 import { VOXEL_MAP_ASSET } from "@jolly-pixel/voxel.renderer/engine";
 import { VOXEL_MAP_KIND } from "@jolly-pixel/asset.voxel-map/client";
 import type {
-  AssetDocumentKind,
-  AssetLeases
-} from "@jolly-pixel/editor.host";
+  AssetOpener,
+  AssetDocumentKind
+} from "@jolly-pixel/asset-server/client";
 
 // Import Internal Dependencies
 import {
@@ -55,7 +55,7 @@ function setup() {
     released,
     loads,
     viewer: new VoxelMapViewer({
-      assets: assets as unknown as AssetLeases,
+      assets: assets as unknown as AssetOpener,
       catalog: makeCatalog(),
       mapId: "map-1"
     })

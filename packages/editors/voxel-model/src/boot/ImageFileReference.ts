@@ -1,10 +1,10 @@
 // Import Third-party Dependencies
 import { Emitter } from "@openally/emitt";
-import type { AssetLease } from "@jolly-pixel/editor.host";
+import type { AssetLease } from "@jolly-pixel/asset-server/client";
 import {
   decodeTexture,
   type TextureDocument
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 import { errorMessage } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies

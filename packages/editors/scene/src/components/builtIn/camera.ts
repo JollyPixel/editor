@@ -7,7 +7,7 @@ import {
   FormRows,
   type FormRow,
   type SceneComponentKind
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 import { CAMERA_DEFINITION } from "@jolly-pixel/asset.scene/runtime";
 
 // Import Internal Dependencies

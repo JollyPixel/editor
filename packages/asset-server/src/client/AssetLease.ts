@@ -37,11 +37,10 @@ export interface AssetLease<
   readonly pendingChanges: PendingChanges;
 }
 
-export interface AssetDependency<
-  TDocument = unknown
-> {
-  readonly record: AssetRecordData;
-  readonly room: Room;
-  readonly document: TDocument;
-  readonly ready: Promise<void>;
+export interface AssetOpener {
+  open<TDocument, TCommand, TMessage>(
+    kind: AssetDocumentKind<TDocument, TCommand, TMessage>,
+    assetId: string,
+    tag?: string | null
+  ): AssetLease<TDocument, TCommand, TMessage>;
 }

@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { PeerFollow } from "@jolly-pixel/editor.host";
+import { PeerFollow } from "@jolly-pixel/ui/network";
 import { FakeRoom } from "@jolly-pixel/network/testing";
 
 // Import Internal Dependencies

@@ -126,9 +126,6 @@ void bootStandalone(MyEditor, {
   keyboard rules.
 - [`PeerFrustums`](./docs/viewport/PeerFrustums.md): peer camera frustums as an
   actor component, from `@jolly-pixel/editor.host/viewport`.
-- [`SceneComponentPackage`](./docs/scene/SceneComponentPackage.md): the
-  contract a package implements to add component types to the scene editor,
-  from `@jolly-pixel/editor.host/scene`.
 
 ## 🧪 Benchmarks
 

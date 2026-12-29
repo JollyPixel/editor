@@ -6,7 +6,7 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import type { SceneComponentPackage } from "@jolly-pixel/editor.host/scene";
+import type { SceneComponentPackage } from "@jolly-pixel/asset.scene/contract";
 
 // Import Internal Dependencies
 import { PreviewKinds } from "../../../src/preview/page/PreviewKinds.ts";

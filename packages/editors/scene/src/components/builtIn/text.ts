@@ -8,7 +8,7 @@ import {
   type FormRow,
   type SceneComponentKind,
   type SceneComponentSummary
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 import { TEXT_DEFINITION } from "@jolly-pixel/asset.scene/runtime";
 
 // Import Internal Dependencies

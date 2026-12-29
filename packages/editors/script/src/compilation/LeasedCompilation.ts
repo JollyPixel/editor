@@ -1,6 +1,6 @@
 // Import Third-party Dependencies
 import type { ScriptDocument } from "@jolly-pixel/asset.script/client";
-import type { AssetLease } from "@jolly-pixel/editor.host";
+import type { AssetLease } from "@jolly-pixel/asset-server/client";
 
 // Import Internal Dependencies
 import {

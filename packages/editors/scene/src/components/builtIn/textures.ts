@@ -4,7 +4,7 @@ import {
   decodeTexture,
   TEXTURE_DOCUMENT_KIND,
   type SceneAssetSource
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 import type * as THREE from "three/webgpu";
 
 // Import Internal Dependencies

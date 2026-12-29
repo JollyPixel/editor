@@ -3,15 +3,18 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import type { Runtime } from "@jolly-pixel/backend.three";
+import { PeerFollow } from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
 import { StandaloneEditor } from "#src/boot/StandaloneEditor.ts";
+import type { EditorRuntime } from "#src/runtime/EditorRuntime.ts";
 import { CAMERA_PREFERENCES } from "#src/preferences/hostPreferences.ts";
-import { PeerFollow } from "#src/shell/PeerFollow.ts";
 import { EditorVisibility } from "#src/viewport/EditorVisibility.ts";
 import { silentLogger } from "../helpers/logs.ts";
-import { fakeShell } from "../helpers/shell.ts";
+import {
+  ask,
+  fakeShell
+} from "../helpers/shell.ts";
 import {
   ASSET_ID,
   OTHER_ASSET_ID,
@@ -20,6 +23,23 @@ import {
   launching,
   untilReady
 } from "../helpers/standalone.ts";
+
+function hostedRuntime(
+  name: string
+) {
+  const applied: unknown[] = [];
+  const runtime = {
+    profiler: { toggle: () => undefined },
+    widgets: { mounted: () => false },
+    follow: () => undefined,
+    applyOptions: (options: unknown) => applied.push(options),
+    capture: async() => name,
+    snapshot: async() => new TextEncoder().encode(name),
+    dispose: () => undefined
+  } as unknown as EditorRuntime;
+
+  return { applied, runtime };
+}
 
 describe("mountStandalone navigation", () => {
   test("opening another target remounts the editor on the same connection and follows history", async(t) => {
@@ -90,26 +110,16 @@ describe("mountStandalone under a shell", () => {
       };
     }
     const { shell, push } = fakeShell({ project: project("y") });
-    let frames = 0;
-    const world = {
-      context: { runtimeOptions: undefined },
-      invalidate: () => {
-        frames++;
-      }
-    };
+    const { applied, runtime } = hostedRuntime("preview");
     await page.mount({ sources: launching(ASSET_ID, shell) }, () => {
-      return {
-        runtime: {
-          world,
-          compiledFrame: () => Promise.resolve()
-        } as unknown as Runtime
-      };
+      return { hostedRuntime: runtime };
     });
 
-    assert.deepEqual(world.context.runtimeOptions, project("y").runtimeOptions);
     push({ type: "jolly-project", project: project("xy") });
-    assert.deepEqual(world.context.runtimeOptions, project("xy").runtimeOptions);
-    assert.equal(frames, 2);
+    assert.deepEqual(applied, [
+      project("y").runtimeOptions,
+      project("xy").runtimeOptions
+    ]);
 
     const joined: string[] = [];
     PeerFollow.page.onJoin((personId) => joined.push(personId), t.signal);
@@ -125,5 +135,49 @@ describe("mountStandalone under a shell", () => {
     push({ type: "jolly-view", tag: "v1" });
     await untilReady();
     assert.deepEqual(page.contexts.map(({ launch }) => launch.tag), [null, "v1"]);
+  });
+
+  test("captures the runtime the host created, else the handle's, else refuses", async(t) => {
+    const page = await StandalonePage.open(t);
+    const created = hostedRuntime("created");
+    const preview = hostedRuntime("preview");
+    const captured: unknown[] = [];
+    for (const definition of [
+      {
+        ...page.definition(() => {
+          return { hostedRuntime: preview.runtime };
+        }),
+        createRuntime: async() => created.runtime
+      },
+      page.definition(() => {
+        return { hostedRuntime: preview.runtime };
+      }),
+      page.definition()
+    ]) {
+      const { shell, push } = fakeShell();
+      const editor = new StandaloneEditor(definition, silentLogger());
+      page.own(editor);
+      await editor.mount({
+        sources: launching(ASSET_ID, shell),
+        connect: page.connect
+      });
+      captured.push(
+        await ask(push, { type: "jolly-profile-capture", frames: 1 }),
+        await ask(push, { type: "jolly-snapshot", size: 8 })
+      );
+    }
+
+    const refused = {
+      error: "This editor has no runtime: it renders nothing.",
+      result: null
+    };
+    assert.deepEqual(captured, [
+      { error: null, result: "created" },
+      { error: null, result: new TextEncoder().encode("created") },
+      { error: null, result: "preview" },
+      { error: null, result: new TextEncoder().encode("preview") },
+      refused,
+      refused
+    ]);
   });
 });

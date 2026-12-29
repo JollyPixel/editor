@@ -6,11 +6,11 @@ import {
 import {
   EditorRuntime,
   bindPeerStack,
-  mirrorPanes,
   type EditorSession,
   type HostLogger,
   type RuntimeEditorContext
 } from "@jolly-pixel/editor.host";
+import { mirrorPanes } from "@jolly-pixel/ui/network";
 import "@jolly-pixel/editor.host/ui";
 import { type Runtime, BakedRoomEnvironment } from "@jolly-pixel/backend.three";
 import { Teardown } from "@jolly-pixel/utils";

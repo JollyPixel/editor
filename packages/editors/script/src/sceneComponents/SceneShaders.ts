@@ -5,12 +5,12 @@ import {
   textDocumentKind,
   type ScriptDocument
 } from "@jolly-pixel/asset.script/client";
-import type { AssetLease } from "@jolly-pixel/editor.host";
+import type { AssetLease } from "@jolly-pixel/asset-server/client";
 import type {
   SceneAssetContext,
   SceneAssetResolver,
   SceneAssetUpdates
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 import type { Shader } from "@jolly-pixel/backend.three";
 import type { ShaderModule } from "@jolly-pixel/scripting/three";
 

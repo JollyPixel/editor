@@ -8,11 +8,13 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import { FakeRoom } from "@jolly-pixel/network/testing";
+import {
+  FollowedPeer,
+  PeerFollow,
+  PeerWatchers
+} from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
-import { FollowedPeer } from "#src/shell/FollowedPeer.ts";
-import { PeerFollow } from "#src/shell/PeerFollow.ts";
-import { PeerWatchers } from "#src/shell/PeerWatchers.ts";
 import { PeerPointer } from "#src/viewport/PeerPointer.ts";
 
 function createPointer(

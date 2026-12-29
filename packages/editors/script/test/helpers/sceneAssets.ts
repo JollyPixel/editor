@@ -9,7 +9,7 @@ import {
 import type {
   SceneAssetContext,
   SceneAssetUpdates
-} from "@jolly-pixel/editor.host/scene";
+} from "@jolly-pixel/asset.scene/contract";
 import { FakeRoom } from "@jolly-pixel/network/testing";
 
 interface SceneAssetsOptions<T> {

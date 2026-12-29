@@ -3,7 +3,11 @@
 ## Boundaries
 
 - Before adding to the host, check that the host itself or every editor needs
-  it. Otherwise push it down to the lowest package that owns its types.
+  it. Otherwise push it down to the lowest package that owns its types: peer
+  following goes to `@jolly-pixel/ui/network`, what a scene component package
+  implements to `@jolly-pixel/asset.scene/contract`.
+- `boot/` reaches a runtime only through `HostedRuntime`. Importing `runtime/`
+  capture code there puts three.js in editors without a 3D view.
 - The root entry imports `@jolly-pixel/ui`, so it throws in a DOM-free
   `node:test` (`HTMLDialogElement is not defined`). Helpers meant for DOM-free
   models do not go here.

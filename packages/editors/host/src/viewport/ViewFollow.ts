@@ -1,13 +1,15 @@
 // Import Third-party Dependencies
 import type { Room } from "@jolly-pixel/network/client";
 import type { PeerFrustumPose } from "@jolly-pixel/three/network";
+import {
+  FollowedPeer,
+  PeerFollow,
+  PeerWatchers
+} from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
 import { CameraChase } from "./CameraChase.ts";
 import { PeerPointer } from "./PeerPointer.ts";
-import { FollowedPeer } from "../shell/FollowedPeer.ts";
-import { PeerFollow } from "../shell/PeerFollow.ts";
-import { PeerWatchers } from "../shell/PeerWatchers.ts";
 
 export interface ViewFollowOptions {
   room: Room;

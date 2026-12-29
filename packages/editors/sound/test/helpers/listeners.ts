@@ -4,7 +4,7 @@ import type { TestContext } from "node:test";
 // Import Third-party Dependencies
 import { oggContentFromAudio } from "@jolly-pixel/asset.sound";
 import { SoundDocument } from "@jolly-pixel/asset.sound/client";
-import { PeerFollow } from "@jolly-pixel/editor.host";
+import { PeerFollow } from "@jolly-pixel/ui/network";
 import {
   FakeGrants,
   FakeNetwork

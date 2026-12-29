@@ -1,5 +1,5 @@
 // Import Third-party Dependencies
-import { PeerMirror } from "@jolly-pixel/editor.host";
+import { PeerMirror } from "@jolly-pixel/ui/network";
 import type { TerrainDocument } from "@jolly-pixel/asset.terrain/client";
 import type { Room } from "@jolly-pixel/network/client";
 

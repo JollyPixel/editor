@@ -1,6 +1,6 @@
 // Import Third-party Dependencies
 import type * as THREE from "three";
-import type { ContentBounds } from "@jolly-pixel/editor.host/scene";
+import type { ContentBounds } from "@jolly-pixel/asset.scene/contract";
 import type {
   SceneColliderSettings,
   SceneColliderShape

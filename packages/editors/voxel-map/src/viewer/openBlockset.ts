@@ -5,7 +5,7 @@ import {
   blocksetDocumentKind,
   type BlocksetRoom
 } from "@jolly-pixel/asset.voxel-map/client";
-import type { AssetLeases } from "@jolly-pixel/editor.host";
+import type { AssetOpener } from "@jolly-pixel/asset-server/client";
 
 // CONSTANTS
 export const BLOCKSET_DOCUMENT_KIND = blocksetDocumentKind({
@@ -21,7 +21,7 @@ export interface OpenedBlockset {
 }
 
 export function openBlockset(
-  assets: AssetLeases,
+  assets: AssetOpener,
   assetId: string
 ): OpenedBlockset {
   const lease = assets.open(BLOCKSET_DOCUMENT_KIND, assetId);
