@@ -54,6 +54,39 @@ What to expect:
 - Downloading an archived project rebuilds its assets from the log and leaves
   the storage alone.
 
+### S3
+
+`S3AssetStorage` keeps assets in a bucket, under
+`<prefix>/projects/<project id>/assets/`. The caller that opens it closes it,
+after the server:
+
+```ts
+import {
+  JollyServer,
+  S3AssetStorage
+} from "@jolly-pixel/server/node";
+
+await using assetStorage = await S3AssetStorage.open({
+  bucket: "my-assets",
+  prefix: "games",
+  endpoint: "https://s3.example.com",
+  pathStyle: true
+});
+await using server = await JollyServer.open({
+  ...options,
+  backend: {
+    ...options.backend,
+    assetStorage
+  }
+});
+```
+
+- Only `bucket` is required. Without `endpoint`, the service is AWS.
+- The region and the credentials come from the `AWS_*` variables or the shared
+  AWS files, as with the AWS CLI.
+- Two servers must not share a bucket and prefix while they hold copies of one
+  project: they would overwrite each other's assets.
+
 ## Owner and visitors
 
 The first account to register owns the server and is an admin of every project.

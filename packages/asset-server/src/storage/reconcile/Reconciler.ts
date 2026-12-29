@@ -8,6 +8,7 @@ import {
 import type { AssetSource } from "@jolly-pixel/asset-source";
 import {
   asError,
+  mapConcurrently,
   sha256Hex,
   TaskChain
 } from "@jolly-pixel/utils";
@@ -63,6 +64,10 @@ interface ReconcileOperation {
 interface ReadOutcome {
   readonly path: string;
   readonly entry: ObservedEntry | null;
+  /**
+   * Whether the projector was writing the path when it was read.
+   */
+  readonly isWriting: boolean;
 }
 
 interface ObservedPart extends ObservedEntry {
@@ -368,35 +373,29 @@ export class Reconciler {
     const writing = new Set<string>();
     const parts = new Map<string, ObservedPart[]>();
 
-    for (let index = 0; index < paths.length; index += kReadConcurrency) {
-      const batch = paths.slice(
-        index,
-        index + kReadConcurrency
-      );
-
-      const results = await Promise.all(
-        batch.map((path) => this.#read(path))
-      );
-
-      for (const { path, entry } of results) {
-        if (this.#partFiles.owner(path) !== null) {
-          const part = this.#partFiles.part(path);
-          if (part !== null && entry !== null && !this.#projector.isWriting(path)) {
-            parts.set(part.assetPath, [
-              ...parts.get(part.assetPath) ?? [],
-              { ...entry, partId: part.partId }
-            ]);
-          }
+    const results = await mapConcurrently(
+      paths,
+      kReadConcurrency,
+      (path) => this.#read(path)
+    );
+    for (const { path, entry, isWriting } of results) {
+      if (this.#partFiles.owner(path) !== null) {
+        const part = this.#partFiles.part(path);
+        if (part !== null && entry !== null && !isWriting) {
+          parts.set(part.assetPath, [
+            ...parts.get(part.assetPath) ?? [],
+            { ...entry, partId: part.partId }
+          ]);
         }
-        else if (this.#projector.isWriting(path)) {
-          writing.add(path);
-        }
-        else if (entry === null) {
-          unreadable.add(path);
-        }
-        else {
-          entries.push(entry);
-        }
+      }
+      else if (isWriting) {
+        writing.add(path);
+      }
+      else if (entry === null) {
+        unreadable.add(path);
+      }
+      else {
+        entries.push(entry);
       }
     }
 
@@ -412,14 +411,17 @@ export class Reconciler {
     path: string
   ): Promise<ReadOutcome> {
     try {
+      const hash = await sha256Hex(
+        await this.#source.read(path)
+      );
+
       return {
         path,
         entry: {
           path,
-          hash: await sha256Hex(
-            await this.#source.read(path)
-          )
-        }
+          hash
+        },
+        isWriting: this.#projector.isWriting(path)
       };
     }
     catch (error) {
@@ -432,7 +434,8 @@ export class Reconciler {
 
       return {
         path,
-        entry: null
+        entry: null,
+        isWriting: this.#projector.isWriting(path)
       };
     }
   }

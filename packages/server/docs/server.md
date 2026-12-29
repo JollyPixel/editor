@@ -101,7 +101,8 @@ Both classes give the process that embeds them access without an account:
 
 ## Environment variables
 
-Only `ServerSettings` reads the environment. `parse()` throws a `TypeError`
+Only `ServerSettings` reads the environment, except for the `AWS_*` variables,
+which the S3 client reads itself. `parse()` throws a `TypeError`
 listing every invalid variable. Each one sets the property of the same meaning,
 which the example above passes on:
 
@@ -118,5 +119,9 @@ which the example above passes on:
   give.
 - `JOLLY_TRUSTED_SIGN_IN_SECRET`: `trustedSignInSecret`, which opens the
   [trusted sign-in](./trusted-sign-in.md) route.
+- `JOLLY_S3_BUCKET`, `JOLLY_S3_PREFIX`, `JOLLY_S3_ENDPOINT` and
+  `JOLLY_S3_PATH_STYLE`: `s3`, the options of an
+  [`S3AssetStorage`](./projects.md#s3). `assetStorage()` opens it, and returns
+  `undefined` without a bucket.
 
 Relative project folders resolve against `base`.

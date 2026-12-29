@@ -52,6 +52,7 @@ catch (error) {
   - [InFlight](./docs/async/InFlight.md): shares one pending run per key
   - [Delays](./docs/async/delay.md): `delay`, `yieldToEventLoop`
   - [withTimeout](./docs/async/withTimeout.md): rejects when a promise takes too long
+  - [mapConcurrently](./docs/async/mapConcurrently.md): runs a task per item, a few at a time
 - [Teardown](./docs/teardown/Teardown.md): `Teardown`, `AsyncTeardown`, release steps run in reverse
 - [DOM](./docs/dom.md): `saveFile`
 
