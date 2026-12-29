@@ -56,13 +56,26 @@ export async function requireFreeFolder(
   root: string,
   slug: string
 ): Promise<void> {
-  const taken = await fs.lstat(root).then(
+  if (await folderExists(root)) {
+    throw folderTaken(slug);
+  }
+}
+
+export async function clearEmptyFolder(
+  root: string
+): Promise<boolean> {
+  await fs.rmdir(root).catch(() => undefined);
+
+  return !await folderExists(root);
+}
+
+async function folderExists(
+  root: string
+): Promise<boolean> {
+  return fs.lstat(root).then(
     () => true,
     () => false
   );
-  if (taken) {
-    throw folderTaken(slug);
-  }
 }
 
 export function isMissingFile(

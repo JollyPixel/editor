@@ -29,7 +29,7 @@ import {
 } from "#src/projects/api.ts";
 import { ProjectHosting } from "#src/projects/node/ProjectHosting.ts";
 import { JollyServer } from "#src/server/node/JollyServer.ts";
-import type { AssetStorage } from "#src/storage/node/AssetStorage.ts";
+import type { ProjectStorage } from "#src/storage/node/ProjectStorage.ts";
 import {
   browser,
   type Browser
@@ -63,7 +63,7 @@ export interface HostedServerOptions {
    * @default true
    */
   inMemory?: boolean;
-  assetStorage?: AssetStorage;
+  projectStorage?: ProjectStorage;
 }
 
 export interface HostedAccount extends Browser {
@@ -85,7 +85,7 @@ export class HostedServer implements AsyncDisposable {
       trustedSignInSecret,
       single = false,
       inMemory = true,
-      assetStorage
+      projectStorage
     } = options;
     const folder = await TempFolder.create();
     await fs.mkdir(folder.join("projects"));
@@ -122,7 +122,7 @@ export class HostedServer implements AsyncDisposable {
       allowedHosts,
       backend: {
         inMemory,
-        assetStorage,
+        projectStorage,
         trustedSignInSecret,
         seed: await testSeed(),
         preferences: NO_SHELL_PREFERENCES

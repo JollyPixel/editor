@@ -80,7 +80,7 @@ export class SqliteEventLog implements EventLog {
     const { assetId, expectedVersion } = input;
     const record = EventRecord.encode(input);
 
-    const row = this.#database.get(
+    const [row] = this.#database.all(
       kInsertedRowSchema,
       `INSERT INTO events (asset_type, asset_id, event_type, event_data,
            event_bytes, event_version, actor, created_at)

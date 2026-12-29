@@ -72,7 +72,7 @@ describe("S3ObjectStore", () => {
     service.failures.push(conflict, conflict);
     assert.equal(await store.putIfAbsent("a.png", kData), true);
     assert.equal(await store.putIfAbsent("a.png", new Uint8Array([9])), false);
-    assert.deepEqual(new Uint8Array(service.objects.get("a.png") ?? []), kData);
+    assert.deepEqual(new Uint8Array(service.objects.get("a.png")?.body ?? []), kData);
 
     service.failures.push(conflict, conflict, conflict);
     await assert.rejects(store.putIfAbsent("b.png", kData), { name: conflict.code });

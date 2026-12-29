@@ -6,25 +6,28 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import { readAssetArchive } from "@jolly-pixel/asset-server";
-import { MemoryAssetSource } from "@jolly-pixel/asset-source";
 
 // Import Internal Dependencies
 import { HostedServer } from "../../helpers/HostedServer.ts";
-import { MemoryAssetStorage } from "../../helpers/MemoryAssetStorage.ts";
+import {
+  PROJECT_URL_PATH,
+  projectSettingsReplySchema
+} from "#src/project/api.ts";
 import { projectArchive } from "../../helpers/projectArchive.ts";
 import { sendJson } from "../../helpers/requests.ts";
+import { S3Storage } from "../../helpers/S3Storage.ts";
 import { testSeed } from "../../helpers/testProject.ts";
 
 // CONSTANTS
 const kCastleId = randomUUID();
 
-describe("JollyServer — asset storage", () => {
+describe("JollyServer — project storage", () => {
   test("keeps a project's assets by its id, through a rename", async() => {
-    const assetStorage = new MemoryAssetStorage();
+    await using storage = await S3Storage.open();
     await using server = await HostedServer.open({
       projects: { castle: { id: kCastleId } },
       inMemory: false,
-      assetStorage
+      projectStorage: storage.projects
     });
     const alice = await server.signedIn("Alice");
     const seeded = Object.keys(await testSeed()).sort();
@@ -38,8 +41,8 @@ describe("JollyServer — asset storage", () => {
     assert.equal(renamed.status, 204);
     const { assets } = await server.archive(alice, "keep");
 
-    assert.deepEqual([...assetStorage.sources.keys()], [kCastleId]);
-    assert.deepEqual(await assetStorage.open(kCastleId).list(), seeded);
+    assert.deepEqual(storage.projectIds(), [kCastleId]);
+    assert.deepEqual(await storage.projects.assets(kCastleId).list(), seeded);
     assert.deepEqual(assets.map(({ path }) => path).sort(), seeded);
     assert.deepEqual(
       await fs.readdir(server.folder.join("projects", "keep")),
@@ -48,15 +51,15 @@ describe("JollyServer — asset storage", () => {
   });
 
   test("imports nothing changed directly in the storage", async() => {
-    const assetStorage = new MemoryAssetStorage();
+    await using storage = await S3Storage.open();
     await using server = await HostedServer.open({
       projects: { castle: { id: kCastleId } },
       inMemory: false,
-      assetStorage
+      projectStorage: storage.projects
     });
     const alice = await server.signedIn("Alice");
     const { assets } = await server.archive(alice);
-    await assetStorage.open(kCastleId).write("stray.png", new Uint8Array([1]));
+    await storage.projects.assets(kCastleId).write("stray.png", new Uint8Array([1]));
 
     await sendJson(
       alice,
@@ -68,18 +71,17 @@ describe("JollyServer — asset storage", () => {
   });
 
   test("downloads an archived project without its storage", async() => {
-    const assetStorage = new MemoryAssetStorage();
+    await using storage = await S3Storage.open();
     await using server = await HostedServer.open({
       projects: { castle: { id: kCastleId } },
       inMemory: false,
-      assetStorage
+      projectStorage: storage.projects
     });
     const alice = await server.signedIn("Alice");
     const { assets } = await server.archive(alice);
     await sendJson(alice, new URL("castle/archive", server.projectsUrl), {});
     const [{ id }] = (await server.listed(alice)).archives;
-    const emptied = new MemoryAssetSource();
-    assetStorage.sources.set(kCastleId, emptied);
+    storage.service.objects.clear();
 
     const download = await alice.fetch(
       new URL(`archives/${id}/download`, server.projectsUrl)
@@ -89,22 +91,15 @@ describe("JollyServer — asset storage", () => {
       new Uint8Array(await download.arrayBuffer())
     ).unwrap();
     assert.deepEqual(downloaded.assets, assets);
-    assert.equal(await emptied.exists(".jollypixel/.gitignore"), false);
+    assert.equal(storage.service.objects.size, 0);
   });
 
   test("keeps nothing of a failed import", async() => {
-    const assetStorage = new MemoryAssetStorage();
-    const opened: string[] = [];
-    const open = assetStorage.open.bind(assetStorage);
-    assetStorage.open = (projectId) => {
-      opened.push(projectId);
-
-      return open(projectId);
-    };
+    await using storage = await S3Storage.open();
     await using server = await HostedServer.open({
       projects: {},
       inMemory: false,
-      assetStorage
+      projectStorage: storage.projects
     });
     const { client, fetch } = server.rootVisitor();
     await client.register("Alice", "correct horse");
@@ -118,16 +113,60 @@ describe("JollyServer — asset storage", () => {
     });
 
     assert.equal(imported.status, 400);
-    assert.equal(opened.length, 1);
-    assert.equal(assetStorage.sources.size, 0);
+    assert.equal(storage.service.objects.size, 0);
+  });
+
+  test("records each settings change", async() => {
+    await using storage = await S3Storage.open();
+    const links = ["https://jollypixel.com/castle"];
+    {
+      await using server = await HostedServer.open({
+        projects: { castle: { id: kCastleId } },
+        inMemory: false,
+        projectStorage: storage.projects
+      });
+      const alice = await server.signedIn("Alice");
+      const url = server.projectUrl(`${PROJECT_URL_PATH}settings`);
+      const { revision } = projectSettingsReplySchema.parse(
+        await (await alice.fetch(url)).json()
+      );
+      const changed = await sendJson(alice, url, {
+        revision,
+        sections: { links }
+      }, { method: "PUT" });
+      assert.equal(changed.status, 200);
+    }
+
+    const [record] = await storage.projects.records();
+    assert.deepEqual(record.file.links, links);
+  });
+
+  test("closes without its storage, saying which project failed to replicate", async(t) => {
+    const errors = t.mock.method(console, "error", () => undefined);
+    await using storage = await S3Storage.open();
+    storage.service.refuses = /^PUT .*\/events\//;
+    {
+      await using server = await HostedServer.open({
+        projects: { castle: { id: kCastleId } },
+        inMemory: false,
+        projectStorage: storage.projects
+      });
+      await server.archive(await server.signedIn("Alice"));
+    }
+
+    assert.ok(errors.mock.calls.some(
+      ({ arguments: [message, name] }) => /^Replicating/.test(message) && name === "castle"
+    ));
   });
 
   test("leaves its storage alone in memory", async() => {
-    const assetStorage = new MemoryAssetStorage();
-    await using server = await HostedServer.open({ assetStorage });
+    await using storage = await S3Storage.open();
+    await using server = await HostedServer.open({
+      projectStorage: storage.projects
+    });
 
     await server.archive(await server.signedIn("Alice"));
 
-    assert.equal(assetStorage.sources.size, 0);
+    assert.equal(storage.service.objects.size, 0);
   });
 });

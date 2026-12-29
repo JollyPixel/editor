@@ -10,6 +10,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+// Import Third-party Dependencies
+import { SqliteDatabase } from "@jolly-pixel/sqlite";
+
 // Import Internal Dependencies
 import {
   EventTagConflictError,
@@ -145,6 +148,29 @@ describe("SqliteEventStore", () => {
     }
     db.exec("UPDATE events SET event_data = '{\"$bytes\":[0,0]}', event_bytes = NULL");
     await assert.rejects(store.reader.list("a1"), RangeError);
+  });
+
+  test("keeps its events in a database that is already open", async(t) => {
+    const file = databaseFile(t);
+    using db = await SqliteDatabase.open(file);
+    {
+      await using store = await persistence.sqlite(db);
+      await append(store, "a1");
+      assert.strictEqual(db.isOpen, true);
+    }
+
+    await using store = await persistence.sqlite(file);
+    assert.strictEqual((await store.reader.list("a1")).length, 1);
+  });
+
+  test("appends without holding a read that keeps the WAL growing", async(t) => {
+    const file = databaseFile(t);
+    await using store = await persistence.sqlite(file);
+    for (let index = 0; index < 600; index++) {
+      await append(store, "a1", { body: "x".repeat(8_000) });
+    }
+
+    assert.ok(fs.statSync(`${file}-wal`).size < 6 * 1024 * 1024);
   });
 
   test("a tag failure other than a taken name is not reported as a conflict", async(t) => {

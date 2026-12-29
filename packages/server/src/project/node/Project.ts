@@ -189,8 +189,7 @@ export class Project {
         this.file.root,
         {
           ...this.file.data,
-          ...sections,
-          version: 1
+          ...sections
         },
         { inMemory: true }
       ),

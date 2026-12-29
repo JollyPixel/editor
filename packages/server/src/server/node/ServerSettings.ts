@@ -8,9 +8,9 @@ import * as z from "zod";
 import { TRUSTED_SIGN_IN_SECRET_MIN_LENGTH } from "../../accounts/api.ts";
 import { ProjectHosting } from "../../projects/node/ProjectHosting.ts";
 import {
-  S3AssetStorage,
-  type S3AssetStorageOptions
-} from "../../storage/node/S3AssetStorage.ts";
+  S3ProjectStorage,
+  type S3ProjectStorageOptions
+} from "../../storage/node/S3ProjectStorage.ts";
 import type { TrustProxy } from "./ServerApi.ts";
 
 // CONSTANTS
@@ -80,7 +80,7 @@ export interface ServerSettingsData {
   projects?: string;
   masterPassword?: string;
   trustedSignInSecret?: string;
-  s3?: S3AssetStorageOptions;
+  s3?: S3ProjectStorageOptions;
 }
 
 export class ServerSettings {
@@ -91,7 +91,7 @@ export class ServerSettings {
   readonly compression: boolean;
   readonly masterPassword: string | undefined;
   readonly trustedSignInSecret: string | undefined;
-  readonly s3: Readonly<S3AssetStorageOptions> | undefined;
+  readonly s3: Readonly<S3ProjectStorageOptions> | undefined;
 
   #project: string;
   #projects: string | null;
@@ -167,9 +167,9 @@ export class ServerSettings {
       ProjectHosting.folder(path.resolve(base, this.#projects));
   }
 
-  async assetStorage(): Promise<S3AssetStorage | undefined> {
+  async projectStorage(): Promise<S3ProjectStorage | undefined> {
     return this.s3 === undefined ?
       undefined :
-      S3AssetStorage.open(this.s3);
+      S3ProjectStorage.open(this.s3);
   }
 }

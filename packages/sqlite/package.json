@@ -42,6 +42,8 @@
   "author": "GENTILHOMME Thomas <gentilhomme.thomas@gmail.com>",
   "license": "MIT",
   "dependencies": {
+    "@jolly-pixel/utils": "workspace:*",
+    "@platformatic/sqlite-js-stream": "0.12.0",
     "zod": "4.6.7"
   }
 }

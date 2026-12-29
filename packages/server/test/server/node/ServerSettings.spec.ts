@@ -14,7 +14,7 @@ import {
   ServerSettings,
   type ServerSettingsData
 } from "#src/server/node/ServerSettings.ts";
-import { S3AssetStorage } from "#src/storage/node/S3AssetStorage.ts";
+import { S3ProjectStorage } from "#src/storage/node/S3ProjectStorage.ts";
 
 // CONSTANTS
 const kBase = path.resolve("/studio");
@@ -71,7 +71,7 @@ describe("ServerSettings", () => {
   });
 
   test("keeps the assets in a bucket only once one is named", async() => {
-    assert.equal(await ServerSettings.parse({}).assetStorage(), undefined);
+    assert.equal(await ServerSettings.parse({}).projectStorage(), undefined);
 
     const settings = ServerSettings.parse({
       JOLLY_S3_BUCKET: "assets",
@@ -79,9 +79,9 @@ describe("ServerSettings", () => {
       JOLLY_S3_ENDPOINT: "http://localhost:9000",
       JOLLY_S3_PATH_STYLE: "true"
     });
-    await using storage = await settings.assetStorage();
+    await using storage = await settings.projectStorage();
 
-    assert.ok(storage instanceof S3AssetStorage);
+    assert.ok(storage instanceof S3ProjectStorage);
     assert.deepEqual(settings.s3, {
       bucket: "assets",
       prefix: "games",

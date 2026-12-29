@@ -7,6 +7,7 @@ import { PROJECT_SLUG_PATTERN } from "../api.ts";
 import { ArchivedProjects } from "./ArchivedProjects.ts";
 import { UnknownProjectError } from "./errors/UnknownProjectError.ts";
 import {
+  clearEmptyFolder,
   folderTaken,
   heldProjects,
   holdsProject,
@@ -16,7 +17,8 @@ import {
 import type {
   FolderFiller,
   ProjectEntry,
-  ProjectRegistry
+  ProjectRegistry,
+  RecoveredProject
 } from "./ProjectRegistry.ts";
 
 export class ProjectFolder implements ProjectRegistry {
@@ -105,6 +107,15 @@ export class ProjectFolder implements ProjectRegistry {
       recursive: true,
       maxRetries: 3
     });
+  }
+
+  async recover(
+    { id, slug }: RecoveredProject,
+    fill: FolderFiller
+  ): Promise<string> {
+    const isFree = await clearEmptyFolder(this.#root(slug));
+
+    return this.create(isFree ? slug : id, fill);
   }
 
   async #existing(

@@ -134,6 +134,18 @@ describe("ProjectFile — replace", () => {
     assert.strictEqual(reread.revision, file.revision);
   });
 
+  test("tells each change once it is written, and no failed one", async() => {
+    await using directory = await tempDirectory();
+    const file = await ProjectFile.open(directory.root, { version: 1 });
+    const written: unknown[] = [];
+    file.on("changed", () => written.push(file.data.editors));
+
+    await file.replace({ editors: ["editor-a"] });
+    await assert.rejects(file.replace({ kinds: 1 }), TypeError);
+
+    assert.deepEqual(written, [["editor-a"]]);
+  });
+
   test("keeps the document and revision when a section is invalid or the write fails", async() => {
     await using directory = await tempDirectory();
     const file = await ProjectFile.readOrCreate(directory.root, { version: 1 });

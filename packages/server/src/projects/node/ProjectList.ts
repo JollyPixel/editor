@@ -13,6 +13,7 @@ import { PROJECT_SLUG_PATTERN } from "../api.ts";
 import { ProjectFolderError } from "./errors/ProjectFolderError.ts";
 import { UnknownProjectError } from "./errors/UnknownProjectError.ts";
 import {
+  clearEmptyFolder,
   folderTaken,
   heldProjects,
   holdsProject,
@@ -23,7 +24,8 @@ import {
 import type {
   FolderFiller,
   ProjectEntry,
-  ProjectRegistry
+  ProjectRegistry,
+  RecoveredProject
 } from "./ProjectRegistry.ts";
 
 // CONSTANTS
@@ -170,6 +172,16 @@ export class ProjectList extends EventEmitter<ProjectListEvents>
     slug: string
   ): Promise<void> {
     return this.remove(slug);
+  }
+
+  async recover(
+    { id, slug }: RecoveredProject,
+    fill: FolderFiller
+  ): Promise<string> {
+    const isFree = !slugTaken(await readList(this.#file), slug) &&
+      await clearEmptyFolder(projectRoot(this.#folder, slug));
+
+    return this.create(isFree ? slug : id, fill);
   }
 
   async #change<TResult>(

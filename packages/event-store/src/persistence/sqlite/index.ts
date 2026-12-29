@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import type { SqliteDatabase } from "@jolly-pixel/sqlite";
+
 // Import Internal Dependencies
 import type {
   EventDataMap,
@@ -10,9 +13,9 @@ import { SqliteEventLog } from "./log.ts";
 export async function createSqliteEventStore<
   TMap extends EventDataMap = EventDataMap
 >(
-  location?: string
+  database?: string | SqliteDatabase
 ): Promise<TypedEventStore<TMap>> {
   return createEventStore<TMap>(
-    new SqliteEventLog(await openEventDatabase(location))
+    new SqliteEventLog(await openEventDatabase(database))
   );
 }

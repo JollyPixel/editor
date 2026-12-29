@@ -51,6 +51,22 @@ describe("ProjectionState", () => {
     }
   });
 
+  test("rewind forgets the checkpoints past the last event of their asset", () => {
+    const state = new ProjectionState(new MemoryAssetSource());
+    state.advance("behind", 1);
+    state.advance("current", 3);
+    state.advance("ahead", 9);
+    state.advance("unknown", 4);
+
+    const rewound = state.rewind(new Map([["behind", 2], ["current", 3], ["ahead", 5]]));
+
+    assert.strictEqual(rewound, 2);
+    assert.deepEqual({ ...state.toJSON().checkpoints }, {
+      behind: 1,
+      current: 3
+    });
+  });
+
   test("counts the attempts at one event until it advances", () => {
     const state = new ProjectionState(new MemoryAssetSource());
 

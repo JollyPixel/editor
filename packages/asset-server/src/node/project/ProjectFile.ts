@@ -11,6 +11,7 @@ import {
   type Infer
 } from "@jolly-pixel/network";
 import { is } from "@jolly-pixel/utils";
+import { Emitter } from "@openally/emitt";
 import * as z from "zod/mini";
 
 // Import Internal Dependencies
@@ -39,7 +40,11 @@ export interface ProjectFileOpenOptions {
   inMemory?: boolean;
 }
 
-export class ProjectFile {
+export type ProjectFileEventMap = {
+  changed: () => void;
+};
+
+export class ProjectFile extends Emitter<ProjectFileEventMap> {
   readonly root: string;
   readonly path: string;
   readonly inMemory: boolean;
@@ -136,6 +141,7 @@ export class ProjectFile {
     data: ProjectFileData,
     options: ProjectFileOpenOptions = {}
   ) {
+    super();
     this.root = root;
     this.path = path.join(root, PROJECT_FILE_PATH);
     this.inMemory = options.inMemory ?? false;
@@ -143,7 +149,7 @@ export class ProjectFile {
     this.#revision = documentRevision(this.#data);
   }
 
-  get data(): Readonly<Record<string, unknown>> {
+  get data(): ProjectFileData {
     return this.#data;
   }
 
@@ -178,21 +184,20 @@ export class ProjectFile {
     };
     this.#data = structuredClone(result.val);
     this.#revision = documentRevision(this.#data);
-    if (this.inMemory) {
-      return;
-    }
+    if (!this.inMemory) {
+      try {
+        const temporary = `${this.path}.tmp`;
+        await fs.writeFile(temporary, serialize(this.#data));
+        await fs.rename(temporary, this.path);
+      }
+      catch (error) {
+        this.#data = previous.data;
+        this.#revision = previous.revision;
 
-    try {
-      const temporary = `${this.path}.tmp`;
-      await fs.writeFile(temporary, serialize(this.#data));
-      await fs.rename(temporary, this.path);
+        throw error;
+      }
     }
-    catch (error) {
-      this.#data = previous.data;
-      this.#revision = previous.revision;
-
-      throw error;
-    }
+    this.emit("changed");
   }
 
   async isStale(): Promise<boolean> {

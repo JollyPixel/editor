@@ -103,6 +103,15 @@ export class AssetProjector extends Emitter<
       checkpointEventTypes: ASSET_CHECKPOINT_EVENT_TYPES,
       eventTypePrefix: ASSET_EVENT_PREFIX
     });
+    const rewound = this.#state.rewind(
+      new Map(events.map((event) => [event.assetId, event.eventId]))
+    );
+    if (rewound > 0) {
+      this.#stateSave.touch();
+      this.#logger
+        .withMetadata({ assets: rewound })
+        .warn("event log older than the projected files, which are written again");
+    }
     for (const event of events) {
       this.#absorb(event);
     }

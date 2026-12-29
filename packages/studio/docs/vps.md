@@ -176,4 +176,4 @@ $ sudo -u jollypixel git -C /opt/jollypixel/repo.git worktree remove --force /op
 
 ## Backups
 
-Back up `/var/lib/jollypixel/projects`: it holds every project and, in its `.jollypixel/`, the accounts. Copy it while the service is stopped, or take each project's archive from `/p/<slug>/api/project/archive` while it runs; a copy taken under load can catch the SQLite WAL files halfway through a write.
+Back up `/var/lib/jollypixel/projects`: it holds every project and, in its `.jollypixel/`, the accounts. Copy it while the service is stopped, or take each project's archive from `/p/<slug>/api/project/archive` while it runs; a copy taken under load can catch the SQLite WAL files halfway through a write. With [projects in a bucket](./hosting.md#projects-in-a-bucket), the accounts, memberships and audit still need this backup.
