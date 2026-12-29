@@ -6,6 +6,7 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { format } from "node:util";
 
 // Import Third-party Dependencies
 import { PROJECT_FILE_PATH } from "@jolly-pixel/asset-server";
@@ -98,8 +99,8 @@ describe("HostedProjects", () => {
 
     offline = true;
     await assert.rejects(restore(), ProjectUnavailableError);
-    const [message, cause] = logged.mock.calls[0].arguments;
-    assert.match(message, /"castle" left data of the project [\da-f-]{36}$/);
+    const [message, slug, id, cause] = logged.mock.calls[0].arguments;
+    assert.match(format(message, slug, id), /"castle" left data of the project [\da-f-]{36}$/);
     assert.equal(cause, outage);
     assert.deepEqual(await fs.readdir(folder.path), []);
   });

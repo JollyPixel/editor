@@ -311,7 +311,7 @@ implements ProjectHost, AsyncDisposable {
       await this.#forget(id);
     }
     catch (error) {
-      console.error(`The failed import of "${slug}" left data of the project ${id}`, error);
+      console.error("The failed import of \"%s\" left data of the project %s", slug, id, error);
     }
   }
 
