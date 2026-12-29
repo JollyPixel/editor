@@ -2,12 +2,14 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import {
   describe,
   test
 } from "node:test";
 import assert from "node:assert/strict";
+
+// Import Third-party Dependencies
+import { SqliteDatabase } from "@jolly-pixel/sqlite";
 
 // Import Internal Dependencies
 import {
@@ -61,8 +63,8 @@ describe("IdentityStore", () => {
     assert.equal(store.findByEmail(["new@example.com"]), null);
   });
 
-  test("refuses a database written by another schema version", () => {
-    using db = new DatabaseSync(":memory:");
+  test("refuses a database written by another schema version", async() => {
+    using db = await SqliteDatabase.open();
     db.exec("PRAGMA user_version = 2");
 
     assert.throws(() => new IdentityStore(db), /schema version 2, expected 1/);

@@ -33,6 +33,9 @@
       "path": "./packages/resize-handle"
     },
     {
+      "path": "./packages/sqlite"
+    },
+    {
       "path": "./packages/event-store"
     },
     {

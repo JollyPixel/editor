@@ -2,11 +2,12 @@
 import type { SQLInputValue } from "node:sqlite";
 
 // Import Third-party Dependencies
+import type * as EventStore from "@jolly-pixel/event-store";
 import {
+  databaseFiles,
   IN_MEMORY_LOCATION,
   SqliteDatabase
-} from "@jolly-pixel/accounts/node";
-import type * as EventStore from "@jolly-pixel/event-store";
+} from "@jolly-pixel/sqlite";
 import * as z from "zod";
 
 // Import Internal Dependencies
@@ -29,12 +30,7 @@ import {
 
 // CONSTANTS
 export const AUDIT_DATABASE_FILE = "audit.db";
-export const AUDIT_STATE_IGNORES = [
-  AUDIT_DATABASE_FILE,
-  `${AUDIT_DATABASE_FILE}-journal`,
-  `${AUDIT_DATABASE_FILE}-wal`,
-  `${AUDIT_DATABASE_FILE}-shm`
-];
+export const AUDIT_STATE_IGNORES = databaseFiles(AUDIT_DATABASE_FILE);
 const kSchema = `
 CREATE TABLE IF NOT EXISTS audit_rows (
   row_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -92,10 +88,10 @@ export class AuditLog implements Disposable {
   static async open(
     location: string | null
   ): Promise<AuditLog> {
-    const db = await SqliteDatabase.open(location ?? IN_MEMORY_LOCATION);
-    db.exec(kSchema);
-
-    return new AuditLog(db);
+    return SqliteDatabase.open(
+      location ?? IN_MEMORY_LOCATION,
+      (db) => new AuditLog(db)
+    );
   }
 
   #db: SqliteDatabase;
@@ -104,6 +100,7 @@ export class AuditLog implements Disposable {
     db: SqliteDatabase
   ) {
     this.#db = db;
+    this.#db.exec(kSchema);
   }
 
   record(

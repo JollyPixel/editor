@@ -12,7 +12,6 @@ import type {
   EventJournal,
   EventLog
 } from "../EventLog.ts";
-import { EventLogClosedError } from "../errors/EventLogClosedError.ts";
 import { EventRecord } from "../EventRecord.ts";
 import { EventVersionConflictError } from "../errors/EventVersionConflictError.ts";
 import { MemoryTagTable } from "./tags.ts";
@@ -42,7 +41,6 @@ export class MemoryEventLog implements EventLog {
   #nextEventId = 1;
   #versionByAsset = new Map<string, number>();
   #journal: EventJournal;
-  #closed = false;
   readonly tags: MemoryTagTable;
 
   constructor(
@@ -69,8 +67,6 @@ export class MemoryEventLog implements EventLog {
   async insert(
     input: AppendInput
   ): Promise<Event> {
-    this.#assertOpen();
-
     const { assetId, expectedVersion } = input;
 
     const head = this.#versionByAsset.get(assetId) ?? 0;
@@ -102,8 +98,6 @@ export class MemoryEventLog implements EventLog {
     assetId: string,
     eventVersion: number
   ): Promise<Event | undefined> {
-    this.#assertOpen();
-
     const event = this.#find(assetId, eventVersion);
 
     return event === undefined ? undefined : structuredClone(event);
@@ -113,8 +107,6 @@ export class MemoryEventLog implements EventLog {
     assetId: string,
     fromVersion = 0
   ): Promise<Event[]> {
-    this.#assertOpen();
-
     return copyMatching(
       this.#streams.get(assetId) ?? [],
       (event) => event.eventVersion > fromVersion
@@ -124,8 +116,6 @@ export class MemoryEventLog implements EventLog {
   async listAll(
     options: ListAllOptions = {}
   ): Promise<Event[]> {
-    this.#assertOpen();
-
     const {
       fromEventId = 0,
       beforeEventId = Infinity,
@@ -146,8 +136,6 @@ export class MemoryEventLog implements EventLog {
   async listFromCheckpoints(
     options: ListFromCheckpointsOptions
   ): Promise<Event[]> {
-    this.#assertOpen();
-
     const {
       checkpointEventTypes,
       eventTypePrefix,
@@ -165,8 +153,6 @@ export class MemoryEventLog implements EventLog {
   async compact(
     options: CompactOptions
   ): Promise<CompactReport> {
-    this.#assertOpen();
-
     const heads = this.#checkpointHeads(
       options.checkpointEventTypes,
       options.assetId
@@ -206,7 +192,6 @@ export class MemoryEventLog implements EventLog {
     this.tags.close();
     this.#versionByAsset.clear();
     this.#nextEventId = 1;
-    this.#closed = true;
     this.#journal.close();
   }
 
@@ -270,12 +255,6 @@ export class MemoryEventLog implements EventLog {
     }
 
     return heads;
-  }
-
-  #assertOpen(): void {
-    if (this.#closed) {
-      throw new EventLogClosedError();
-    }
   }
 }
 

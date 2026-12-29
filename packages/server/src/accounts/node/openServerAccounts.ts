@@ -1,16 +1,18 @@
 // Import Node.js Dependencies
 import { createHash } from "node:crypto";
-import fs from "node:fs/promises";
 import path from "node:path";
 
 // Import Third-party Dependencies
 import {
   Accounts,
-  IN_MEMORY_LOCATION,
   SessionCookie,
   type AccountsRealm,
   type AccountsThrottleOptions
 } from "@jolly-pixel/accounts/node";
+import {
+  databaseFiles,
+  IN_MEMORY_LOCATION
+} from "@jolly-pixel/sqlite";
 
 // Import Internal Dependencies
 import {
@@ -23,12 +25,7 @@ import { MASTER_PASSWORD_ENV } from "../../server/node/ServerSettings.ts";
 // CONSTANTS
 const kDatabaseFile = "accounts.db";
 const kCookiePrefix = "jolly_session_";
-export const ACCOUNTS_STATE_IGNORES = [
-  kDatabaseFile,
-  `${kDatabaseFile}-journal`,
-  `${kDatabaseFile}-wal`,
-  `${kDatabaseFile}-shm`
-];
+export const ACCOUNTS_STATE_IGNORES = databaseFiles(kDatabaseFile);
 
 export interface ServerAccountsOptions {
   /**
@@ -64,10 +61,6 @@ export async function openServerAccounts(
       `${MASTER_PASSWORD_ENV} is not set: anyone who reaches this server ` +
       "can register, and the first account owns it"
     );
-  }
-
-  if (options.inMemory !== true) {
-    await fs.mkdir(state, { recursive: true });
   }
 
   const digest = createHash("sha256")

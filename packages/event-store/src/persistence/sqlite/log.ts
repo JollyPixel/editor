@@ -2,6 +2,7 @@
 import type { SQLInputValue } from "node:sqlite";
 
 // Import Third-party Dependencies
+import type { SqliteDatabase } from "@jolly-pixel/sqlite";
 import * as z from "zod/mini";
 
 // Import Internal Dependencies
@@ -16,7 +17,6 @@ import type {
 import type { EventLog } from "../EventLog.ts";
 import { EventRecord } from "../EventRecord.ts";
 import { EventVersionConflictError } from "../errors/EventVersionConflictError.ts";
-import type { SqliteDatabase } from "./database.ts";
 import { SqliteTagTable } from "./tags.ts";
 import { escapeGlob } from "./sql.ts";
 
@@ -77,8 +77,6 @@ export class SqliteEventLog implements EventLog {
   async insert(
     input: AppendInput
   ): Promise<Event> {
-    this.#database.assertOpen();
-
     const { assetId, expectedVersion } = input;
     const record = EventRecord.encode(input);
 
@@ -248,7 +246,7 @@ export class SqliteEventLog implements EventLog {
        FROM heads`,
       ...heads.parameters
     );
-    const removed = this.#database.run(
+    const { changes } = this.#database.run(
       `${heads.sql}
        DELETE FROM events
        WHERE event_id IN (
@@ -279,8 +277,9 @@ export class SqliteEventLog implements EventLog {
       ))
     );
 
+    const removed = Number(changes);
     if (reclaim && removed > 0) {
-      this.#database.reclaim();
+      this.#database.exec("PRAGMA incremental_vacuum");
     }
 
     return {

@@ -2,6 +2,9 @@
 import type { IncomingHttpHeaders } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 
+// Import Third-party Dependencies
+import { SqliteDatabase } from "@jolly-pixel/sqlite";
+
 // Import Internal Dependencies
 import type { AccountActivity } from "#src/AccountActivity.ts";
 import { AccountEntity } from "#src/account/AccountEntity.ts";
@@ -23,7 +26,6 @@ import {
   AccountsDatabase,
   AccountsRealm,
   SessionCookie,
-  SqliteDatabase,
   type Requester
 } from "#src/node.ts";
 

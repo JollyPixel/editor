@@ -9,17 +9,28 @@ import type {
 } from "node:sqlite";
 
 // Import Third-party Dependencies
-import * as z from "zod";
+import * as z from "zod/mini";
 
 // CONSTANTS
 export const IN_MEMORY_LOCATION = ":memory:";
 const kOwnerOnlyDirectoryMode = 0o700;
 const kOwnerOnlyFileMode = 0o600;
+const kUserVersionSchema = z.object({
+  user_version: z.number()
+});
 
 export class SqliteDatabase implements Disposable {
   static async open(
-    location: string = IN_MEMORY_LOCATION
-  ): Promise<SqliteDatabase> {
+    location?: string
+  ): Promise<SqliteDatabase>;
+  static async open<TStore>(
+    location: string | undefined,
+    create: (db: SqliteDatabase) => TStore
+  ): Promise<TStore>;
+  static async open(
+    location: string = IN_MEMORY_LOCATION,
+    create: (db: SqliteDatabase) => unknown = (db) => db
+  ): Promise<unknown> {
     const { DatabaseSync } = await import("node:sqlite");
     if (location !== IN_MEMORY_LOCATION) {
       await fs.mkdir(
@@ -37,12 +48,19 @@ export class SqliteDatabase implements Disposable {
       await file.chmod(kOwnerOnlyFileMode);
     }
 
-    const db = new DatabaseSync(location);
-    if (location !== IN_MEMORY_LOCATION) {
-      db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
-    }
+    const db = new SqliteDatabase(new DatabaseSync(location));
+    try {
+      if (location !== IN_MEMORY_LOCATION) {
+        db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
+      }
 
-    return new SqliteDatabase(db);
+      return create(db);
+    }
+    catch (error) {
+      db.close();
+
+      throw error;
+    }
   }
 
   #db: DatabaseSync;
@@ -53,6 +71,14 @@ export class SqliteDatabase implements Disposable {
   ) {
     this.#db = db;
     this.#db.exec("PRAGMA foreign_keys = ON;");
+  }
+
+  get isOpen(): boolean {
+    return this.#db.isOpen;
+  }
+
+  get userVersion(): number {
+    return this.get(kUserVersionSchema, "PRAGMA user_version")?.user_version ?? 0;
   }
 
   exec(
@@ -100,7 +126,9 @@ export class SqliteDatabase implements Disposable {
       return result;
     }
     catch (error) {
-      this.#db.exec("ROLLBACK");
+      if (this.#db.isTransaction) {
+        this.#db.exec("ROLLBACK");
+      }
 
       throw error;
     }
@@ -108,7 +136,7 @@ export class SqliteDatabase implements Disposable {
 
   close(): void {
     this.#statements.clear();
-    if (this.#db.isOpen) {
+    if (this.isOpen) {
       this.#db.close();
     }
   }

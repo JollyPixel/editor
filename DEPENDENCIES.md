@@ -26,7 +26,7 @@ Ships in exported games.
 | [lit](https://www.npmjs.com/package/lit) | BSD-3-Clause | 16 workspaces | Web components for the editors and the in-game overlays |
 | [three](https://www.npmjs.com/package/three) | MIT | 21 workspaces | 3D rendering |
 | [typescript](https://www.npmjs.com/package/typescript) | Apache-2.0 | scripting | Compiles scripts in the browser and powers completion in the script editor |
-| [zod](https://www.npmjs.com/package/zod) | MIT | 34 workspaces | Validates and types data at boundaries |
+| [zod](https://www.npmjs.com/package/zod) | MIT | 35 workspaces | Validates and types data at boundaries |
 
 ## Authoring
 

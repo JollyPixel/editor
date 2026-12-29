@@ -1,9 +1,9 @@
 // Import Third-party Dependencies
 import type { PasswordHash } from "@jolly-pixel/network/node";
+import type { SqliteDatabase } from "@jolly-pixel/sqlite";
 import * as z from "zod";
 
 // Import Internal Dependencies
-import type { SqliteDatabase } from "../store/SqliteDatabase.ts";
 import { AccountEntity } from "./AccountEntity.ts";
 import type { Username } from "./Username.ts";
 

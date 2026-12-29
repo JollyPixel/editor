@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import { SqliteDatabase } from "@jolly-pixel/sqlite";
 import * as z from "zod";
 
 // Import Internal Dependencies
@@ -15,24 +16,14 @@ import {
   SCHEMA_VERSION,
   SQL_SCHEMA
 } from "./schema.ts";
-import {
-  IN_MEMORY_LOCATION,
-  SqliteDatabase
-} from "./SqliteDatabase.ts";
-
-// CONSTANTS
-export { IN_MEMORY_LOCATION } from "./SqliteDatabase.ts";
-
-const kVersionRowSchema = z.object({
-  user_version: z.number()
-});
 
 export class AccountsDatabase implements Disposable {
   static async open(
-    location: string = IN_MEMORY_LOCATION
+    location?: string
   ): Promise<AccountsDatabase> {
-    return new AccountsDatabase(
-      await SqliteDatabase.open(location)
+    return SqliteDatabase.open(
+      location,
+      (db) => new AccountsDatabase(db)
     );
   }
 
@@ -48,7 +39,7 @@ export class AccountsDatabase implements Disposable {
   constructor(
     db: SqliteDatabase
   ) {
-    const version = db.get(kVersionRowSchema, "PRAGMA user_version")?.user_version ?? 0;
+    const version = db.userVersion;
     const written = db.get(
       z.unknown(),
       "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'"

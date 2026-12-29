@@ -15,10 +15,6 @@ export const BACKUP_LEDGER_PATH = `${BACKUP_OBJECTS_PATH}/index.json`;
 
 const kStateGitignoreEntries = [
   "state.json",
-  "events.db",
-  "events.db-journal",
-  "events.db-wal",
-  "events.db-shm",
   "objects"
 ];
 

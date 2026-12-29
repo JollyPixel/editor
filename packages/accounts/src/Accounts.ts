@@ -44,7 +44,7 @@ export interface AccountsOptions {
 
 export interface AccountsOpenOptions extends Omit<AccountsOptions, "database"> {
   /**
-   * @default IN_MEMORY_LOCATION
+   * @default ":memory:"
    */
   location?: string;
 }

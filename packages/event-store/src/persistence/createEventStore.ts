@@ -22,6 +22,7 @@ import type {
 import type {
   EventLog
 } from "./EventLog.ts";
+import { EventLogClosedError } from "./errors/EventLogClosedError.ts";
 
 // CONSTANTS
 const kIteratePageSize = 200;
@@ -43,6 +44,14 @@ export function createEventStore<
 ): TypedEventStore<TMap> {
   const notifications = new Emitter<AppendNotifications>();
   let writes: Promise<unknown> = Promise.resolve();
+  let closed = false;
+  function openLog(): EventLog {
+    if (closed) {
+      throw new EventLogClosedError();
+    }
+
+    return log;
+  }
   function serialize<T>(
     write: () => Promise<T>
   ): Promise<T> {
@@ -53,31 +62,36 @@ export function createEventStore<
   }
 
   const reader: EventReader = {
-    get: (assetId, eventVersion) => log.get(assetId, eventVersion),
-    list: (assetId, fromVersion) => log.list(assetId, fromVersion),
-    listAll: (options) => log.listAll(options),
-    iterateAll: (options) => iterateAll(log, options),
-    listFromCheckpoints: (options) => log.listFromCheckpoints(options)
+    get: async(assetId, eventVersion) => openLog().get(assetId, eventVersion),
+    list: async(assetId, fromVersion) => openLog().list(assetId, fromVersion),
+    listAll: async(options) => openLog().listAll(options),
+    iterateAll: (options) => iterateAll(reader, options),
+    listFromCheckpoints: async(options) => openLog().listFromCheckpoints(options)
   };
   const tags: EventTags = {
     create: (input) => serialize(
-      () => wrapAsync<EventTag, Error>(() => log.tags.insert(input))
+      () => wrapAsync<EventTag, Error>(() => openLog().tags.insert(input))
     ),
-    get: (assetId, name) => log.tags.get(assetId, name),
-    list: (assetId) => log.tags.list(assetId),
+    get: async(assetId, name) => openLog().tags.get(assetId, name),
+    list: async(assetId) => openLog().tags.list(assetId),
     delete: (assetId, name) => serialize(
-      () => log.tags.delete(assetId, name)
+      () => openLog().tags.delete(assetId, name)
     )
   };
 
   function close(): Promise<void> {
-    return serialize(() => log.close());
+    return serialize(async() => {
+      if (!closed) {
+        closed = true;
+        await log.close();
+      }
+    });
   }
 
   return {
     writer: {
       append: (input) => serialize(
-        async() => (await wrapAsync<Event, Error>(() => log.insert(input)))
+        async() => (await wrapAsync<Event, Error>(() => openLog().insert(input)))
           .andTee((event) => notifications.emit("append", event))
           .orTee((error) => notifications.emit("rejection", error, input))
       )
@@ -103,19 +117,19 @@ export function createEventStore<
       "rejection",
       listener
     ),
-    compact: (options) => serialize(() => log.compact(options)),
+    compact: (options) => serialize(() => openLog().compact(options)),
     close,
     [Symbol.asyncDispose]: close
   };
 }
 
 async function* iterateAll(
-  log: EventLog,
+  reader: Pick<EventReader, "listAll">,
   options: IterateAllOptions = {}
 ): AsyncIterableIterator<Event> {
   let { fromEventId, beforeEventId } = options;
   for (;;) {
-    const page = await log.listAll({
+    const page = await reader.listAll({
       ...options,
       fromEventId,
       beforeEventId,

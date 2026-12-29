@@ -143,7 +143,7 @@ describe("AssetServer — source and seed", () => {
 
     assert.strictEqual(server.source, source);
     assert.deepEqual(await source.list(), ["a.counter"]);
-    assert.match(text(await source.read(STATE_GITIGNORE_PATH)), /events\.db/);
+    assert.match(text(await source.read(STATE_GITIGNORE_PATH)), /^events\.db$[^]*^events\.db-wal$/m);
   });
 });
 
