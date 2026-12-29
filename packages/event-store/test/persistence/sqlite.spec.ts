@@ -147,6 +147,16 @@ describe("SqliteEventStore", () => {
     await assert.rejects(store.reader.list("a1"), RangeError);
   });
 
+  test("appends without holding a read that keeps the WAL growing", async(t) => {
+    const file = databaseFile(t);
+    await using store = await persistence.sqlite(file);
+    for (let index = 0; index < 600; index++) {
+      await append(store, "a1", { body: "x".repeat(8_000) });
+    }
+
+    assert.ok(fs.statSync(`${file}-wal`).size < 6 * 1024 * 1024);
+  });
+
   test("a tag failure other than a taken name is not reported as a conflict", async(t) => {
     const file = databaseFile(t);
     await using store = await persistence.sqlite(file);
