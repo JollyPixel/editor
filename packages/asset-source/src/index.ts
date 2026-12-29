@@ -4,5 +4,7 @@ export * from "./errors/AssetPathNotFoundError.ts";
 export * from "./errors/AssetPathEscapeError.ts";
 export * from "./persistence/memory/MemoryAssetSource.ts";
 export * from "./persistence/indexeddb/IndexedDbAssetSource.ts";
+export * from "./persistence/object/ObjectStore.ts";
+export * from "./persistence/object/ObjectAssetSource.ts";
 export * from "./paths/index.ts";
 export * from "./jsonFile.ts";

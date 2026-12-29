@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import {
   IndexedDbAssetSource,
   MemoryAssetSource,
+  ObjectAssetSource,
   type AssetSource
 } from "#src/index.ts";
 import { FilesystemAssetSource } from "#src/node.ts";
@@ -17,6 +18,7 @@ import {
   bytes,
   text
 } from "./helpers/bytes.ts";
+import { MemoryObjectStore } from "./helpers/MemoryObjectStore.ts";
 import { tempWorkspace } from "./helpers/tempWorkspace.ts";
 
 // CONSTANTS
@@ -35,7 +37,11 @@ const kImplementations: Record<
     t.after(() => source.close());
 
     return source;
-  }
+  },
+  ObjectAssetSource: async() => new ObjectAssetSource(
+    new MemoryObjectStore(),
+    { prefix: "projects/castle" }
+  )
 };
 
 for (const [name, create] of Object.entries(kImplementations)) {
@@ -142,6 +148,18 @@ for (const [name, create] of Object.entries(kImplementations)) {
 
       await source.deleteFolder("maps");
       assert.deepEqual(await source.folders(), ["mapsuffix"]);
+    });
+
+    test("deleting a nested folder keeps the one holding it", async(t) => {
+      const source = await create(t);
+      await source.createFolder("maps/draft/deep");
+
+      await source.deleteFolder("maps/draft/deep");
+      assert.deepEqual(await source.folders(), ["maps", "maps/draft"]);
+
+      await source.deleteFolder("maps/draft");
+      await source.deleteFolder("maps/missing");
+      assert.deepEqual(await source.folders(), ["maps"]);
     });
 
     test("every operation rejects a path escaping the root", async(t) => {

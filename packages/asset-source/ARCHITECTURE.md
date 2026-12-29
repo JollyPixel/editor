@@ -13,11 +13,15 @@ flowchart TB
     FS["FilesystemAssetSource"]
     Memory["MemoryAssetSource"]
     IDB["IndexedDbAssetSource"]
+    Object["ObjectAssetSource"]
+    Store["ObjectStore<br/>supplied by the caller"]
 
     Caller --> Contract
     Contract --> FS
     Contract --> Memory
     Contract --> IDB
+    Contract --> Object
+    Object --> Store
 ```
 
 Every operation of the contract except `watch` is required, and only the
@@ -29,9 +33,10 @@ filesystem adapter supplies `watch`. The HTTP handler accepts any
 | `FilesystemAssetSource` | Files below a local root | Persists on disk | Sorted walk; optional `watch()` reports paths |
 | `MemoryAssetSource` | A `Map` owned by one instance | Until the instance is discarded | Sorted keys; no watcher |
 | `IndexedDbAssetSource` | One IndexedDB `files` object store | Persists across page reloads | Keys from the store; no watcher |
+| `ObjectAssetSource` | Keys under one prefix of an `ObjectStore` | Persists in the service | Sorted keys, all pages; no watcher |
 
-The browser-safe main entry exports the contract, the memory and IndexedDB
-adapters, path helpers and JSON helpers. The Node-only
+The browser-safe main entry exports the contract, the memory, IndexedDB and
+object store adapters, path helpers and JSON helpers. The Node-only
 `@jolly-pixel/asset-source/node` entry exports the filesystem adapter and HTTP
 handler.
 
@@ -113,8 +118,8 @@ listing and watching; direct storage operations can still use those paths.
 The watcher reports existing files on startup and provides a path without an
 event kind. Its returned stop function closes the watcher.
 
-Memory and IndexedDB also omit `.jollypixel/` state paths from `list()`, while
-leaving them available to direct operations. Neither adapter emits changes.
+The other adapters also omit `.jollypixel/` state paths from `list()`, while
+leaving them available to direct operations. None of them emits changes.
 
 ## In-memory storage
 
@@ -147,6 +152,14 @@ the same database name see the stored assets. `close()` releases a connection, w
 database and closes the sources still open on it. This adapter has no `watch()`
 implementation.
 
+## Object storage
+
+- An object store has no folders. An empty object whose key ends with `/` marks
+  one; asset paths never end with `/`, so no file can take that key.
+- Files imply their folders, so a marker is only written by `createFolder`, and
+  for the parent of what `delete` and `deleteFolder` remove. It is written
+  first: an interruption leaves an extra marker, never a lost folder.
+
 ## HTTP read path
 
 ```mermaid
@@ -176,5 +189,6 @@ Other read failures return `500`.
 Details: [storage contract](./README.md#assetsource),
 [filesystem](./docs/persistence/Filesystem.md),
 [memory](./docs/persistence/Memory.md),
-[IndexedDB](./docs/persistence/IndexedDb.md), [HTTP](./docs/http/Http.md), and
+[IndexedDB](./docs/persistence/IndexedDb.md),
+[object store](./docs/persistence/Object.md), [HTTP](./docs/http/Http.md), and
 [paths](./docs/Paths.md).
