@@ -4,14 +4,14 @@ import { mapConcurrently } from "@jolly-pixel/utils";
 import type { S3Client } from "@platformatic/fast-s3";
 
 // Import Internal Dependencies
-import type { AssetStorage } from "./AssetStorage.ts";
+import type { ProjectStorage } from "./ProjectStorage.ts";
 import { S3ObjectStore } from "./S3ObjectStore.ts";
 
 // CONSTANTS
 const kResponseTimeoutMs = 60_000;
 const kDeleteConcurrency = 16;
 
-export interface S3AssetStorageOptions {
+export interface S3ProjectStorageOptions {
   bucket: string;
   /**
    * Folder of the bucket holding the projects.
@@ -30,13 +30,13 @@ export interface S3AssetStorageOptions {
   pathStyle?: boolean;
 }
 
-export class S3AssetStorage implements AssetStorage, AsyncDisposable {
+export class S3ProjectStorage implements ProjectStorage, AsyncDisposable {
   static async open(
-    options: S3AssetStorageOptions
-  ): Promise<S3AssetStorage> {
+    options: S3ProjectStorageOptions
+  ): Promise<S3ProjectStorage> {
     const { S3Client } = await import("@platformatic/fast-s3");
 
-    return new S3AssetStorage(
+    return new S3ProjectStorage(
       new S3Client({
         endpoint: options.endpoint,
         forcePathStyle: options.pathStyle,
@@ -53,7 +53,7 @@ export class S3AssetStorage implements AssetStorage, AsyncDisposable {
 
   constructor(
     client: S3Client,
-    options: Pick<S3AssetStorageOptions, "bucket" | "prefix">
+    options: Pick<S3ProjectStorageOptions, "bucket" | "prefix">
   ) {
     const { bucket, prefix = "" } = options;
     this.#client = client;
@@ -61,7 +61,7 @@ export class S3AssetStorage implements AssetStorage, AsyncDisposable {
     this.#folder = prefix.split("/").filter((segment) => segment !== "");
   }
 
-  open(
+  assets(
     projectId: string
   ): ObjectAssetSource {
     return new ObjectAssetSource(this.#store, {

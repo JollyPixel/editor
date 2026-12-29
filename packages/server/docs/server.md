@@ -50,7 +50,7 @@ await server.listen(settings.port, settings.host);
   packages it was compiled with and the editor pages under `editors/<name>/`.
   A project listing a package missing from that manifest does not open.
 - `backend.seed` holds the assets a new project starts with.
-- `backend.assetStorage` keeps the assets outside the project folders. See
+- `backend.projectStorage` keeps the assets outside the project folders. See
   [asset storage](./projects.md#asset-storage).
 - `backend.preferences` holds the shell's preference scopes.
 
@@ -121,7 +121,7 @@ which the example above passes on:
   [trusted sign-in](./trusted-sign-in.md) route.
 - `JOLLY_S3_BUCKET`, `JOLLY_S3_PREFIX`, `JOLLY_S3_ENDPOINT` and
   `JOLLY_S3_PATH_STYLE`: `s3`, the options of an
-  [`S3AssetStorage`](./projects.md#s3). `assetStorage()` opens it, and returns
+  [`S3ProjectStorage`](./projects.md#s3). `projectStorage()` opens it, and returns
   `undefined` without a bucket.
 
 Relative project folders resolve against `base`.

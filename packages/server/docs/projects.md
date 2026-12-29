@@ -34,11 +34,11 @@ neither. Set `idleMs` to change the delay, or to `null` to keep projects open.
 
 ## Asset storage
 
-Assets are files of the project folder unless `assetStorage` keeps them
+Assets are files of the project folder unless `projectStorage` keeps them
 elsewhere. The id it is given stays the same when the project is renamed or
 archived:
 
-- `open(projectId)` returns the `AssetSource` of a project.
+- `assets(projectId)` returns the `AssetSource` of a project.
 - `remove(projectId)` deletes everything kept for a project. It is called when a
   deleted project is removed for good, and tried again at the next daily check
   if it rejects. It is also called once after a failed import, where a rejection
@@ -52,23 +52,23 @@ What to expect:
 - Changes made directly in the storage are not imported. A file deleted there
   stays missing until its asset is next saved.
 - Files already in the project folder are not copied. Open a project that has no
-  event log yet, such as a fresh clone, once without `assetStorage`.
+  event log yet, such as a fresh clone, once without `projectStorage`.
 - Downloading an archived project rebuilds its assets from the log and leaves
   the storage alone.
 
 ### S3
 
-`S3AssetStorage` keeps assets in a bucket, under
+`S3ProjectStorage` keeps assets in a bucket, under
 `<prefix>/projects/<project id>/assets/`. The caller that opens it closes it,
 after the server:
 
 ```ts
 import {
   JollyServer,
-  S3AssetStorage
+  S3ProjectStorage
 } from "@jolly-pixel/server/node";
 
-await using assetStorage = await S3AssetStorage.open({
+await using projectStorage = await S3ProjectStorage.open({
   bucket: "my-assets",
   prefix: "games",
   endpoint: "https://s3.example.com",
@@ -78,7 +78,7 @@ await using server = await JollyServer.open({
   ...options,
   backend: {
     ...options.backend,
-    assetStorage
+    projectStorage
   }
 });
 ```

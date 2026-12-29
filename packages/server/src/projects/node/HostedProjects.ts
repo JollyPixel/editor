@@ -17,7 +17,7 @@ import { Project } from "../../project/node/Project.ts";
 import { ProjectAccess } from "../../project/node/ProjectAccess.ts";
 import type { ProjectArchive } from "../../project/node/ProjectArchive.ts";
 import type { ShellPackages } from "../../project/node/ShellPackages.ts";
-import type { AssetStorage } from "../../storage/node/AssetStorage.ts";
+import type { ProjectStorage } from "../../storage/node/ProjectStorage.ts";
 import { HostedArchives } from "./HostedArchives.ts";
 import { ProjectUnavailableError } from "./errors/ProjectUnavailableError.ts";
 import { ProjectFolderError } from "./errors/ProjectFolderError.ts";
@@ -71,7 +71,7 @@ export interface HostedProjectsOptions<TBackend extends HostedBackend> {
    * rebuilds them from its event log.
    * @default the project root
    */
-  assetStorage?: AssetStorage;
+  projectStorage?: ProjectStorage;
   /**
    * @default DEFAULT_PROJECT_IDLE_MS
    */
@@ -128,7 +128,7 @@ implements ProjectHost, AsyncDisposable {
         ids: this.#ids,
         export: async(root) => exportClosedProject(
           await this.#openFitting(root),
-          options.assetStorage === undefined ?
+          options.projectStorage === undefined ?
             undefined :
             new MemoryAssetSource()
         ),

@@ -61,7 +61,7 @@ import { ProjectSettings } from "../../project/node/ProjectSettings.ts";
 import type { ShellPackages } from "../../project/node/ShellPackages.ts";
 import { ProjectShares } from "../../shares/node/ProjectShares.ts";
 import { SharePage } from "../../shares/node/SharePage.ts";
-import type { AssetStorage } from "../../storage/node/AssetStorage.ts";
+import type { ProjectStorage } from "../../storage/node/ProjectStorage.ts";
 
 // CONSTANTS
 const kRoomGraceMs = 5 * 60_000;
@@ -83,7 +83,7 @@ export interface ProjectBackendOptions {
    * project root.
    * @default the project root
    */
-  assetStorage?: AssetStorage;
+  projectStorage?: ProjectStorage;
   /**
    * Where `/view/<token>` reads each editor's page.
    * @default EditorPageFolders.packages()
@@ -157,7 +157,7 @@ export class ProjectBackend implements AsyncDisposable {
       root: project.file.root,
       ignore: project.assetIgnores(),
       inMemory: options.inMemory,
-      source: options.assetStorage?.open(project.id),
+      source: options.projectStorage?.assets(project.id),
       handlers: project.kinds.handlers(),
       seed: options.seed,
       roomGraceMs: kRoomGraceMs,
@@ -170,7 +170,7 @@ export class ProjectBackend implements AsyncDisposable {
         new StudioRequestExtension()
       ],
       backend: {
-        reconcile: options.assetStorage === undefined ?
+        reconcile: options.projectStorage === undefined ?
           undefined :
           {
             onStart: "once",

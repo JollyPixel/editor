@@ -12,7 +12,7 @@ const kShutdownSignals = ["SIGINT", "SIGTERM"] as const;
 
 const settings = ServerSettings.parse(process.env);
 const hosting = settings.hosting(WORKSPACE_STUDIO.root);
-const assetStorage = await settings.assetStorage();
+const projectStorage = await settings.projectStorage();
 const server = await JollyServer.open({
   hosting,
   openProject: (root) => WORKSPACE_STUDIO.openProject(root),
@@ -21,7 +21,7 @@ const server = await JollyServer.open({
   compression: settings.compression,
   backend: {
     ...await WORKSPACE_STUDIO.backendFiles(),
-    assetStorage,
+    projectStorage,
     trustProxy: settings.trustProxy,
     trustedSignInSecret: settings.trustedSignInSecret,
     accounts: {
@@ -40,7 +40,7 @@ for (const signal of kShutdownSignals) {
   process.once(signal, () => {
     console.info(`${signal} received, closing the studio.`);
     server[Symbol.asyncDispose]()
-      .finally(() => assetStorage?.[Symbol.asyncDispose]())
+      .finally(() => projectStorage?.[Symbol.asyncDispose]())
       .catch((error: unknown) => {
         console.error(error);
         process.exitCode = 1;

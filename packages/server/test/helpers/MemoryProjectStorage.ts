@@ -2,12 +2,12 @@
 import { MemoryAssetSource } from "@jolly-pixel/asset-source";
 
 // Import Internal Dependencies
-import type { AssetStorage } from "#src/storage/node/AssetStorage.ts";
+import type { ProjectStorage } from "#src/storage/node/ProjectStorage.ts";
 
-export class MemoryAssetStorage implements AssetStorage {
+export class MemoryProjectStorage implements ProjectStorage {
   readonly sources = new Map<string, MemoryAssetSource>();
 
-  open(
+  assets(
     projectId: string
   ): MemoryAssetSource {
     const source = this.sources.get(projectId) ?? new MemoryAssetSource();

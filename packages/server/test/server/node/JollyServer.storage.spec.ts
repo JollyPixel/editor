@@ -10,7 +10,7 @@ import { MemoryAssetSource } from "@jolly-pixel/asset-source";
 
 // Import Internal Dependencies
 import { HostedServer } from "../../helpers/HostedServer.ts";
-import { MemoryAssetStorage } from "../../helpers/MemoryAssetStorage.ts";
+import { MemoryProjectStorage } from "../../helpers/MemoryProjectStorage.ts";
 import { projectArchive } from "../../helpers/projectArchive.ts";
 import { sendJson } from "../../helpers/requests.ts";
 import { testSeed } from "../../helpers/testProject.ts";
@@ -20,11 +20,11 @@ const kCastleId = randomUUID();
 
 describe("JollyServer — asset storage", () => {
   test("keeps a project's assets by its id, through a rename", async() => {
-    const assetStorage = new MemoryAssetStorage();
+    const projectStorage = new MemoryProjectStorage();
     await using server = await HostedServer.open({
       projects: { castle: { id: kCastleId } },
       inMemory: false,
-      assetStorage
+      projectStorage
     });
     const alice = await server.signedIn("Alice");
     const seeded = Object.keys(await testSeed()).sort();
@@ -38,8 +38,8 @@ describe("JollyServer — asset storage", () => {
     assert.equal(renamed.status, 204);
     const { assets } = await server.archive(alice, "keep");
 
-    assert.deepEqual([...assetStorage.sources.keys()], [kCastleId]);
-    assert.deepEqual(await assetStorage.open(kCastleId).list(), seeded);
+    assert.deepEqual([...projectStorage.sources.keys()], [kCastleId]);
+    assert.deepEqual(await projectStorage.assets(kCastleId).list(), seeded);
     assert.deepEqual(assets.map(({ path }) => path).sort(), seeded);
     assert.deepEqual(
       await fs.readdir(server.folder.join("projects", "keep")),
@@ -48,15 +48,15 @@ describe("JollyServer — asset storage", () => {
   });
 
   test("imports nothing changed directly in the storage", async() => {
-    const assetStorage = new MemoryAssetStorage();
+    const projectStorage = new MemoryProjectStorage();
     await using server = await HostedServer.open({
       projects: { castle: { id: kCastleId } },
       inMemory: false,
-      assetStorage
+      projectStorage
     });
     const alice = await server.signedIn("Alice");
     const { assets } = await server.archive(alice);
-    await assetStorage.open(kCastleId).write("stray.png", new Uint8Array([1]));
+    await projectStorage.assets(kCastleId).write("stray.png", new Uint8Array([1]));
 
     await sendJson(
       alice,
@@ -68,18 +68,18 @@ describe("JollyServer — asset storage", () => {
   });
 
   test("downloads an archived project without its storage", async() => {
-    const assetStorage = new MemoryAssetStorage();
+    const projectStorage = new MemoryProjectStorage();
     await using server = await HostedServer.open({
       projects: { castle: { id: kCastleId } },
       inMemory: false,
-      assetStorage
+      projectStorage
     });
     const alice = await server.signedIn("Alice");
     const { assets } = await server.archive(alice);
     await sendJson(alice, new URL("castle/archive", server.projectsUrl), {});
     const [{ id }] = (await server.listed(alice)).archives;
     const emptied = new MemoryAssetSource();
-    assetStorage.sources.set(kCastleId, emptied);
+    projectStorage.sources.set(kCastleId, emptied);
 
     const download = await alice.fetch(
       new URL(`archives/${id}/download`, server.projectsUrl)
@@ -93,10 +93,10 @@ describe("JollyServer — asset storage", () => {
   });
 
   test("keeps nothing of a failed import", async() => {
-    const assetStorage = new MemoryAssetStorage();
+    const projectStorage = new MemoryProjectStorage();
     const opened: string[] = [];
-    const open = assetStorage.open.bind(assetStorage);
-    assetStorage.open = (projectId) => {
+    const open = projectStorage.assets.bind(projectStorage);
+    projectStorage.assets = (projectId) => {
       opened.push(projectId);
 
       return open(projectId);
@@ -104,7 +104,7 @@ describe("JollyServer — asset storage", () => {
     await using server = await HostedServer.open({
       projects: {},
       inMemory: false,
-      assetStorage
+      projectStorage
     });
     const { client, fetch } = server.rootVisitor();
     await client.register("Alice", "correct horse");
@@ -119,15 +119,15 @@ describe("JollyServer — asset storage", () => {
 
     assert.equal(imported.status, 400);
     assert.equal(opened.length, 1);
-    assert.equal(assetStorage.sources.size, 0);
+    assert.equal(projectStorage.sources.size, 0);
   });
 
   test("leaves its storage alone in memory", async() => {
-    const assetStorage = new MemoryAssetStorage();
-    await using server = await HostedServer.open({ assetStorage });
+    const projectStorage = new MemoryProjectStorage();
+    await using server = await HostedServer.open({ projectStorage });
 
     await server.archive(await server.signedIn("Alice"));
 
-    assert.equal(assetStorage.sources.size, 0);
+    assert.equal(projectStorage.sources.size, 0);
   });
 });
