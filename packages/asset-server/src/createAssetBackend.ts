@@ -257,6 +257,7 @@ async function assembleAssetBackend(
 
   const sync = new SourceSync({
     ...options.reconcile,
+    isNew,
     source,
     projector,
     writer,

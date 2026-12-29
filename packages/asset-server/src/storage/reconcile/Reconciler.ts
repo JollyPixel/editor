@@ -97,6 +97,12 @@ interface ChangedParts {
   readonly observed: ObservedPart[];
 }
 
+interface SourceDiff {
+  readonly match: RenameMatch;
+  readonly changedParts: ReadonlyMap<string, ChangedParts>;
+  readonly scan: SourceScan;
+}
+
 export interface ReconcilerOptions {
   source: AssetSource;
   projector: AssetProjector;
@@ -137,19 +143,52 @@ export class Reconciler {
     return this.#passes.run(() => this.#reconcile(scope));
   }
 
+  reclaim(): Promise<ReconcileReport> {
+    return this.#passes.run(() => this.#reclaim());
+  }
+
+  async #reclaim(): Promise<ReconcileReport> {
+    const claimed = new Set<string>();
+    for (const { assetId, projection } of this.#projector.projections()) {
+      if (
+        this.#projector.desired(assetId) === projection &&
+        this.#nowClaimed(projection)
+      ) {
+        claimed.add(projection.path);
+      }
+    }
+
+    return this.#record(await this.#diff([...claimed], claimed));
+  }
+
   async #reconcile(
     scope: ReadonlySet<string> | null
   ): Promise<Result<ReconcileReport, Error>> {
-    let scan: SourceScan;
+    let diff: SourceDiff;
     try {
-      scan = await this.#observe(
-        scope === null ? await this.#source.list() : await this.#present(scope)
+      diff = await this.#diff(
+        scope === null ? await this.#source.list() : await this.#present(scope),
+        scope
       );
     }
     catch (error) {
       return Err(asError(error));
     }
+    if (
+      scope !== null &&
+      (diff.match.created.length > 0 || diff.match.deleted.length > 0)
+    ) {
+      return this.#reconcile(null);
+    }
 
+    return Ok(await this.#record(diff));
+  }
+
+  async #diff(
+    paths: readonly string[],
+    scope: ReadonlySet<string> | null
+  ): Promise<SourceDiff> {
+    const scan = await this.#observe(paths);
     const projected: ProjectedEntry[] = [];
     const rekinded: ProjectedEntry[] = [];
     const projectedParts = new Map<string, ProjectedParts>();
@@ -185,16 +224,21 @@ export class Reconciler {
       projected,
       scan.entries
     );
-    const diff: RenameMatch = {
-      ...matched,
-      deleted: [...rekinded, ...matched.deleted]
+
+    return {
+      match: {
+        ...matched,
+        deleted: [...rekinded, ...matched.deleted]
+      },
+      changedParts: changedPartsByAsset(scan, projectedParts),
+      scan
     };
-    if (
-      scope !== null &&
-      (diff.created.length > 0 || diff.deleted.length > 0)
-    ) {
-      return this.#reconcile(null);
-    }
+  }
+
+  async #record(
+    diff: SourceDiff
+  ): Promise<ReconcileReport> {
+    const { match, changedParts, scan } = diff;
     const report: MutableReport = {
       created: 0,
       updated: 0,
@@ -203,8 +247,7 @@ export class Reconciler {
       failed: scan.unreadable.size
     };
 
-    const changedParts = changedPartsByAsset(scan, projectedParts);
-    for (const operation of this.#plan(diff, changedParts, scan.parts)) {
+    for (const operation of this.#plan(match, changedParts, scan.parts)) {
       await this.#apply(operation, report);
     }
 
@@ -214,7 +257,7 @@ export class Reconciler {
         .info("reconciled external changes");
     }
 
-    return Ok(report);
+    return report;
   }
 
   * #plan(
@@ -295,10 +338,12 @@ export class Reconciler {
   }
 
   #nowClaimed(
-    entry: ProjectedEntry
+    entry: Pick<ProjectedEntry, "path" | "kind">
   ): boolean {
-    return entry.kind === BINARY_KIND &&
-      this.#kinds.resolve(entry.path).kind !== BINARY_KIND;
+    return entry.kind === BINARY_KIND && (
+      this.#kinds.resolve(entry.path).kind !== BINARY_KIND ||
+      this.#partFiles.owner(entry.path) !== null
+    );
   }
 
   #withOwners(

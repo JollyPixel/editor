@@ -170,6 +170,12 @@ export class ProjectBackend implements AsyncDisposable {
         new StudioRequestExtension()
       ],
       backend: {
+        reconcile: options.assetStorage === undefined ?
+          undefined :
+          {
+            onStart: "once",
+            watch: false
+          },
         snapshot: project.snapshot,
         stateIgnores: [
           ...ACCOUNTS_STATE_IGNORES,

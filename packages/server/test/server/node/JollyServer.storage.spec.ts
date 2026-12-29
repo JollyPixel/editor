@@ -47,6 +47,26 @@ describe("JollyServer — asset storage", () => {
     );
   });
 
+  test("imports nothing changed directly in the storage", async() => {
+    const assetStorage = new MemoryAssetStorage();
+    await using server = await HostedServer.open({
+      projects: { castle: { id: kCastleId } },
+      inMemory: false,
+      assetStorage
+    });
+    const alice = await server.signedIn("Alice");
+    const { assets } = await server.archive(alice);
+    await assetStorage.open(kCastleId).write("stray.png", new Uint8Array([1]));
+
+    await sendJson(
+      alice,
+      new URL("castle/rename", server.projectsUrl),
+      { slug: "keep" }
+    );
+
+    assert.deepEqual((await server.archive(alice, "keep")).assets, assets);
+  });
+
   test("downloads an archived project without its storage", async() => {
     const assetStorage = new MemoryAssetStorage();
     await using server = await HostedServer.open({

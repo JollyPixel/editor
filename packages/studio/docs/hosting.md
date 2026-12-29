@@ -55,6 +55,8 @@ The credentials need `s3:ListBucket` on the bucket, and `s3:GetObject`, `s3:PutO
 
 The bucket holds a copy of the assets, not the whole project: the disk still keeps the project file, the accounts, the history and the audit, and still needs its backups. When the bucket cannot be reached, open projects keep recording edits on disk and write them to the bucket once it answers. Until then, previews, downloads and exports can fail, and no other project opens.
 
+Change assets through the studio only: edits made directly in the bucket are not imported, and the next save overwrites them. A file deleted from the bucket stays missing until its asset is next saved.
+
 A project whose `.jollypixel/` folder holds an `events.db` fills the bucket when it opens. Without one, as in a fresh clone, open it once without the bucket first.
 
 ## Several projects

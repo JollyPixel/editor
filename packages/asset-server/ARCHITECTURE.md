@@ -42,6 +42,8 @@ flowchart TB
   lands or the backend closes. The next start resumes it from the log.
 - The reconciler compares files with what the projector last wrote, so a
   detected change is never written back.
+- With `onStart: "once"`, a project that has a log opens without that
+  comparison. Only binary assets a kind now claims are read again.
 - Code: `live/SnapshotScheduler.ts`, `storage/reconcile/`.
 
 ## A room lives while someone is in it

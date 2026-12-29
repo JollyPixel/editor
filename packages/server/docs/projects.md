@@ -49,6 +49,8 @@ What to expect:
 - The `.jollypixel/` folder keeps the project file and the event log, which
   also holds the current content of every asset. An empty storage is filled
   from that log when the project opens.
+- Changes made directly in the storage are not imported. A file deleted there
+  stays missing until its asset is next saved.
 - Files already in the project folder are not copied. Open a project that has no
   event log yet, such as a fresh clone, once without `assetStorage`.
 - Downloading an archived project rebuilds its assets from the log and leaves
