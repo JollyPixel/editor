@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import type { SqliteDatabase } from "@jolly-pixel/sqlite";
+
 // Import Internal Dependencies
 import type {
   EventDataMap,
@@ -19,11 +22,11 @@ export const persistence = {
   sqlite: async<
     TMap extends EventDataMap = EventDataMap
   >(
-    location?: string
+    database?: string | SqliteDatabase
   ): Promise<TypedEventStore<TMap>> => {
     const { createSqliteEventStore } = await import("./sqlite/index.ts");
 
-    return createSqliteEventStore<TMap>(location);
+    return createSqliteEventStore<TMap>(database);
   }
 } as const;
 

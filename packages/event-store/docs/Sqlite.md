@@ -4,7 +4,7 @@ File-backed store for Node.js, built on the built-in `node:sqlite` module.
 
 ```ts
 EventStore.persistence.sqlite<TMap>(
-  location?: string
+  database?: string | SqliteDatabase
 ): Promise<TypedEventStore<TMap>>
 ```
 
@@ -20,6 +20,8 @@ await using store = await EventStore.persistence.sqlite(
 
 - A file `location` creates or opens the database, and creates the directories
   leading to it. The default `":memory:"` lasts until the store closes.
+- An open `SqliteDatabase` of `@jolly-pixel/sqlite` is used as is, such as the one
+  of a `ReplicatedDatabase`. The store closes it.
 - On POSIX systems, only the owner can read the database (`0600`, set on every
   open) and the directories it creates (`0700`).
 - File databases run in WAL mode with `synchronous=NORMAL`: a power loss can
