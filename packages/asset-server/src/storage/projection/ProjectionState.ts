@@ -90,6 +90,20 @@ export class ProjectionState {
     this.#failures.delete(assetId);
   }
 
+  rewind(
+    lastEventIds: ReadonlyMap<string, number>
+  ): number {
+    let rewound = 0;
+    for (const [assetId, eventId] of this.#checkpoints) {
+      if (eventId > (lastEventIds.get(assetId) ?? 0)) {
+        this.#checkpoints.delete(assetId);
+        rewound++;
+      }
+    }
+
+    return rewound;
+  }
+
   recordFailure(
     assetId: string,
     eventId: number,
