@@ -8,16 +8,10 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import {
-  ASSET_ARCHIVE_MANIFEST_PATH,
-  ASSET_ARCHIVE_VERSION,
   readAssetArchive,
   type AssetArchive
 } from "@jolly-pixel/asset-server";
 import { DEFAULT_PHYSICS } from "@jolly-pixel/game";
-import {
-  strToU8,
-  zipSync
-} from "fflate";
 
 // Import Internal Dependencies
 import { PROJECT_URL_PATH } from "#src/project/api.ts";
@@ -27,6 +21,7 @@ import {
   HostedServer,
   MAP_EDITOR
 } from "../../helpers/HostedServer.ts";
+import { projectArchive } from "../../helpers/projectArchive.ts";
 import {
   assertFailure,
   sendJson
@@ -52,19 +47,6 @@ function assetIds(
   { assets }: AssetArchive
 ): string[] {
   return assets.map((asset) => asset.id).sort();
-}
-
-function projectArchive(
-  project: object
-): Uint8Array<ArrayBuffer> {
-  return zipSync({
-    [ASSET_ARCHIVE_MANIFEST_PATH]: strToU8(JSON.stringify({
-      version: ASSET_ARCHIVE_VERSION,
-      assets: [],
-      missing: [],
-      project
-    }))
-  });
 }
 
 describe("JollyServer projects", () => {

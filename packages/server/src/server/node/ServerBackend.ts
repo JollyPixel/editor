@@ -142,7 +142,10 @@ export class ServerBackend implements AsyncDisposable {
       assetStorage,
       seed,
       idleMs: options.inMemory === true ? null : idleMs,
-      forget: (projectId) => accounts.forgetRealm(projectId),
+      forget: async(projectId) => {
+        await assetStorage?.remove(projectId);
+        accounts.forgetRealm(projectId);
+      },
       start: (project, startOptions) => ProjectBackend.open(project, {
         ...projectOptions,
         ...startOptions,

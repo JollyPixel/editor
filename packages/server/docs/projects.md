@@ -35,8 +35,16 @@ neither. Set `idleMs` to change the delay, or to `null` to keep projects open.
 ## Asset storage
 
 Assets are files of the project folder unless `assetStorage` keeps them
-elsewhere. Its `open(projectId)` returns the `AssetSource` of a project. The id
-stays the same when the project is renamed or archived.
+elsewhere. The id it is given stays the same when the project is renamed or
+archived:
+
+- `open(projectId)` returns the `AssetSource` of a project.
+- `remove(projectId)` deletes everything kept for a project. It is called when a
+  deleted project is removed for good, and tried again at the next daily check
+  if it rejects. It is also called once after a failed import, where a rejection
+  is only logged. Taking a project off a `list` hosting keeps its assets.
+
+What to expect:
 
 - The `.jollypixel/` folder keeps the project file and the event log, which
   also holds the current content of every asset. An empty storage is filled

@@ -15,4 +15,10 @@ export class MemoryAssetStorage implements AssetStorage {
 
     return source;
   }
+
+  async remove(
+    projectId: string
+  ): Promise<void> {
+    this.sources.delete(projectId);
+  }
 }

@@ -77,9 +77,9 @@ export interface HostedProjectsOptions<TBackend extends HostedBackend> {
    */
   idleMs?: number | null;
   /**
-   * Told the id of each project removed for good.
+   * Told the id of each project removed for good, failed imports included.
    */
-  forget: (projectId: string) => void;
+  forget: (projectId: string) => Promise<void>;
 }
 
 export interface ProjectStatus extends ProjectEntry {
@@ -100,6 +100,7 @@ implements ProjectHost, AsyncDisposable {
   #start: HostedProjectsOptions<TBackend>["start"];
   #seed: AssetSeedMap | undefined;
   #shellPackages: ShellPackages | undefined;
+  #forget: HostedProjectsOptions<TBackend>["forget"];
   #ids: ProjectIds;
   #opened: OpenProjects<TBackend>;
   #archives: HostedArchives | null;
@@ -114,6 +115,7 @@ implements ProjectHost, AsyncDisposable {
     this.#start = options.start;
     this.#seed = options.seed;
     this.#shellPackages = options.shellPackages;
+    this.#forget = options.forget;
     this.#ids = new ProjectIds(options.registry);
     this.#opened = new OpenProjects({
       idleMs: options.idleMs,
@@ -288,9 +290,28 @@ implements ProjectHost, AsyncDisposable {
       await lease.project.archive.restore(account, archive);
     }
     catch (error) {
-      await this.#retire(slug, () => this.#registry.discard(slug));
+      await this.#retire(slug, () => this.#discard(slug));
 
       throw error;
+    }
+  }
+
+  async #discard(
+    slug: string
+  ): Promise<void> {
+    const { root } = await this.#entry(slug);
+    const id = await ProjectFile.read(root)
+      .then((file) => Project.findId(file))
+      .catch(() => null);
+    await this.#registry.discard(slug);
+    if (id === null) {
+      return;
+    }
+    try {
+      await this.#forget(id);
+    }
+    catch (error) {
+      console.error(`The failed import of "${slug}" left data of the project ${id}`, error);
     }
   }
 

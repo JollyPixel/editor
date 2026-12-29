@@ -11,6 +11,7 @@ import { MemoryAssetSource } from "@jolly-pixel/asset-source";
 // Import Internal Dependencies
 import { HostedServer } from "../../helpers/HostedServer.ts";
 import { MemoryAssetStorage } from "../../helpers/MemoryAssetStorage.ts";
+import { projectArchive } from "../../helpers/projectArchive.ts";
 import { sendJson } from "../../helpers/requests.ts";
 import { testSeed } from "../../helpers/testProject.ts";
 
@@ -69,6 +70,36 @@ describe("JollyServer — asset storage", () => {
     ).unwrap();
     assert.deepEqual(downloaded.assets, assets);
     assert.equal(await emptied.exists(".jollypixel/.gitignore"), false);
+  });
+
+  test("keeps nothing of a failed import", async() => {
+    const assetStorage = new MemoryAssetStorage();
+    const opened: string[] = [];
+    const open = assetStorage.open.bind(assetStorage);
+    assetStorage.open = (projectId) => {
+      opened.push(projectId);
+
+      return open(projectId);
+    };
+    await using server = await HostedServer.open({
+      projects: {},
+      inMemory: false,
+      assetStorage
+    });
+    const { client, fetch } = server.rootVisitor();
+    await client.register("Alice", "correct horse");
+
+    const imported = await fetch(new URL("broken/import", server.projectsUrl), {
+      method: "POST",
+      headers: {
+        "content-type": "application/zip"
+      },
+      body: projectArchive({ version: 0 })
+    });
+
+    assert.equal(imported.status, 400);
+    assert.equal(opened.length, 1);
+    assert.equal(assetStorage.sources.size, 0);
   });
 
   test("leaves its storage alone in memory", async() => {
