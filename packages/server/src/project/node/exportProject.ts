@@ -4,6 +4,7 @@ import {
   type ArchiveBackend
 } from "@jolly-pixel/asset-server";
 import { AssetServer } from "@jolly-pixel/asset-server/node";
+import type { AssetSource } from "@jolly-pixel/asset-source";
 
 // Import Internal Dependencies
 import type { Download } from "../../http/node/Download.ts";
@@ -31,10 +32,12 @@ export async function exportProject(
 }
 
 export async function exportClosedProject(
-  project: Project
+  project: Project,
+  source?: AssetSource
 ): Promise<Download> {
   await using assets = await AssetServer.open({
     root: project.file.root,
+    source,
     ignore: project.assetIgnores(),
     handlers: project.kinds.handlers(),
     backend: {

@@ -50,6 +50,8 @@ await server.listen(settings.port, settings.host);
   packages it was compiled with and the editor pages under `editors/<name>/`.
   A project listing a package missing from that manifest does not open.
 - `backend.seed` holds the assets a new project starts with.
+- `backend.assetStorage` keeps the assets outside the project folders. See
+  [asset storage](./projects.md#asset-storage).
 - `backend.preferences` holds the shell's preference scopes.
 
 ## ServerBackend

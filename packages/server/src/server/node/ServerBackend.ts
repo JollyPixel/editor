@@ -124,8 +124,12 @@ export class ServerBackend implements AsyncDisposable {
       trustProxy,
       trustedSignInSecret,
       idleMs,
+      assetStorage: configuredStorage,
       ...projectOptions
     } = options;
+    const assetStorage = options.inMemory === true ?
+      undefined :
+      configuredStorage;
     await using opening = new AsyncDisposableStack();
     const accounts = opening.use(await openServerAccounts(hosting.state, {
       ...accountsOptions,
@@ -135,12 +139,14 @@ export class ServerBackend implements AsyncDisposable {
       registry: hosting.registry,
       openProject,
       shellPackages: options.shellPackages,
+      assetStorage,
       seed,
       idleMs: options.inMemory === true ? null : idleMs,
       forget: (projectId) => accounts.forgetRealm(projectId),
       start: (project, startOptions) => ProjectBackend.open(project, {
         ...projectOptions,
         ...startOptions,
+        assetStorage,
         accounts
       })
     }));

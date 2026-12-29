@@ -26,6 +26,10 @@ export interface AssetSeedEntry {
 
 export type AssetSeedMap = Record<string, AssetSeedFactory | AssetSeedEntry>;
 
+export type AssetSeed =
+  | AssetSeedMap
+  | (() => AssetSeedMap | Promise<AssetSeedMap>);
+
 export interface SeedAssetSourceOptions {
   /**
    * Handlers that build the document of an entry without `content`.

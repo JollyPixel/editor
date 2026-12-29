@@ -5,6 +5,7 @@ import type {
   AssetSeedMap
 } from "@jolly-pixel/asset-server";
 import { ProjectFile } from "@jolly-pixel/asset-server/node";
+import { MemoryAssetSource } from "@jolly-pixel/asset-source";
 
 // Import Internal Dependencies
 import type {
@@ -16,6 +17,7 @@ import { Project } from "../../project/node/Project.ts";
 import { ProjectAccess } from "../../project/node/ProjectAccess.ts";
 import type { ProjectArchive } from "../../project/node/ProjectArchive.ts";
 import type { ShellPackages } from "../../project/node/ShellPackages.ts";
+import type { AssetStorage } from "../../storage/node/AssetStorage.ts";
 import { HostedArchives } from "./HostedArchives.ts";
 import { ProjectUnavailableError } from "./errors/ProjectUnavailableError.ts";
 import { ProjectFolderError } from "./errors/ProjectFolderError.ts";
@@ -64,6 +66,12 @@ export interface HostedProjectsOptions<TBackend extends HostedBackend> {
    * @default every package
    */
   shellPackages?: ShellPackages;
+  /**
+   * Where projects keep their assets. The export of an archived project then
+   * rebuilds them from its event log.
+   * @default the project root
+   */
+  assetStorage?: AssetStorage;
   /**
    * @default DEFAULT_PROJECT_IDLE_MS
    */
@@ -117,7 +125,10 @@ implements ProjectHost, AsyncDisposable {
         projects: options.registry.archives,
         ids: this.#ids,
         export: async(root) => exportClosedProject(
-          await this.#openFitting(root)
+          await this.#openFitting(root),
+          options.assetStorage === undefined ?
+            undefined :
+            new MemoryAssetSource()
         ),
         forget: options.forget
       });

@@ -1,13 +1,12 @@
 // Import Third-party Dependencies
 import {
   createAssetBackend,
-  seedAssetSource,
   silentLogger,
   type AssetBackend,
   type AssetBackendTuning,
   type AssetEventDataMap,
   type AnyAssetKindHandler,
-  type AssetSeedMap,
+  type AssetSeed,
   type SnapshotPolicy
 } from "@jolly-pixel/asset-server";
 import { IndexedDbAssetSource } from "@jolly-pixel/asset-source";
@@ -50,9 +49,7 @@ const kEventLogDatabasePrefix = "jolly-events:";
 
 export type OfflineStorage = "memory" | "indexeddb";
 
-export type OfflineSeed =
-  | AssetSeedMap
-  | (() => AssetSeedMap | Promise<AssetSeedMap>);
+export type OfflineSeed = AssetSeed;
 
 export interface OfflineServerOptions {
   handlers: AnyAssetKindHandler[];
@@ -150,19 +147,13 @@ export class OfflineServer implements OfflineBackend {
           name: `${kEventLogDatabasePrefix}${databaseName}`
         }) :
         EventStore.persistence.memory<AssetEventDataMap>();
-      if (seed !== undefined && (await source.list()).length === 0) {
-        await seedAssetSource(
-          source,
-          typeof seed === "function" ? await seed() : seed,
-          { handlers }
-        );
-      }
 
       backend = await createAssetBackend({
         ...tuning,
         source,
         eventStore,
         handlers,
+        seed,
         snapshot: tuning.snapshot ??
           (persistent ? kPersistentSnapshotPolicy : undefined),
         compaction: {

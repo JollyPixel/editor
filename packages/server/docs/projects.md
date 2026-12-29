@@ -32,6 +32,20 @@ A listed folder without a project file is hidden until the file is back.
 A project opens on its first request or socket and closes after 10 minutes with
 neither. Set `idleMs` to change the delay, or to `null` to keep projects open.
 
+## Asset storage
+
+Assets are files of the project folder unless `assetStorage` keeps them
+elsewhere. Its `open(projectId)` returns the `AssetSource` of a project. The id
+stays the same when the project is renamed or archived.
+
+- The `.jollypixel/` folder keeps the project file and the event log, which
+  also holds the current content of every asset. An empty storage is filled
+  from that log when the project opens.
+- Files already in the project folder are not copied. Open a project that has no
+  event log yet, such as a fresh clone, once without `assetStorage`.
+- Downloading an archived project rebuilds its assets from the log and leaves
+  the storage alone.
+
 ## Owner and visitors
 
 The first account to register owns the server and is an admin of every project.
