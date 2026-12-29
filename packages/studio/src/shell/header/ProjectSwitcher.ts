@@ -35,7 +35,6 @@ export class ProjectSwitcher extends LitElement {
       :host {
         display: flex;
         align-items: center;
-        app-region: no-drag;
       }
 
       jolly-button {

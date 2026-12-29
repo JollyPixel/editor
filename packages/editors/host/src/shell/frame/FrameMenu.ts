@@ -19,14 +19,9 @@ import {
 type ContextAction = HTMLElementEventMap["jolly-context-action"];
 
 registerIcon("menu", `
-  <path
-    class="tone-ink"
-    d="M4 7h16M4 12h16M4 17h16"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    fill="none"
-  />
+  <circle cx="12" cy="5" r="2" fill="currentColor" />
+  <circle cx="12" cy="12" r="2" fill="currentColor" />
+  <circle cx="12" cy="19" r="2" fill="currentColor" />
 `);
 
 export class FrameMenu extends LitElement {
@@ -42,8 +37,8 @@ export class FrameMenu extends LitElement {
     jolly-button {
       app-region: no-drag;
 
-      --jolly-control-height: 30px;
-      --jolly-icon-button-size: 30px;
+      --jolly-control-height: 28px;
+      --jolly-icon-button-size: 28px;
       --jolly-icon-size: 18px;
       --jolly-control-bg: transparent;
       --jolly-control-bg-hover: color-mix(
@@ -80,6 +75,7 @@ export class FrameMenu extends LitElement {
       ></jolly-button>
       <jolly-context-menu
         label="Menu"
+        align="end"
         @jolly-context-action=${(event: ContextAction) => {
           void frame.run(event.detail.id);
         }}

@@ -19,10 +19,10 @@ the account.
 - The account ends the header with the avatar and username of the signed-in
   user. It opens Settings › You › Account, which holds Sign out.
 
-In the desktop app the header is the window's title bar: it moves the window,
-leaves room for the system's window buttons and starts with the frame menu,
-the button listing the app's actions. Pages without the header, such as the
-projects page, put a `<jolly-title-bar>` on top instead.
+In the desktop app a `<jolly-title-bar>` sits above the header, as on the
+projects page: it moves the window and holds the app's name, the frame menu,
+which lists the app's actions, and the system's window buttons. It takes no
+room in a browser.
 
 ## Projects page
 

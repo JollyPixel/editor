@@ -9,6 +9,7 @@ export interface DesktopFrameItem {
 export type DesktopFrameEntry = DesktopFrameItem | "separator";
 
 export interface DesktopFrame {
+  icon?: string;
   menu(): Promise<DesktopFrameEntry[]>;
   run(id: string): Promise<void>;
 }
