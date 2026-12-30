@@ -313,9 +313,12 @@ What is saved:
 - Every actor not pending destruction, those created at runtime included, with
   its name, visibility, layers, local transform and anchor.
 - The `@SceneProperty` fields of a [behavior](../components/behavior.md). Its
-  other fields are not saved.
+  other fields are not saved. A `Sound` field is saved when the game loaded its
+  sound as an asset; with any other sound, the one from the file is kept.
 - Any other component built from the file, with its assets. Its state is saved
   when its definition has a `capture`, otherwise the data it was loaded with.
 - A component added by code, when a definition
-  [owns](component-definition.md) it. It comes back without its assets.
+  [owns](component-definition.md) it. It comes back without its assets, except
+  a behavior, which keeps its script and sounds. A behavior of a script asset is
+  saved once a component of the scene has used that script.
 - A prefab instance as plain actors: the save no longer needs the prefab.

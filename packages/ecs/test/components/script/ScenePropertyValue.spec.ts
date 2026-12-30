@@ -7,7 +7,9 @@ import { Easing } from "@jolly-pixel/math";
 
 // Import Internal Dependencies
 import {
+  convertSceneProperty,
   inferScenePropertyType,
+  SCENE_PROPERTY_TYPES,
   type ScenePropertyType
 } from "../../../src/components/script/ScenePropertyValue.ts";
 import { ValueProperty } from "../../../src/components/script/properties/ValueProperty.ts";
@@ -73,6 +75,49 @@ describe("scene property values", () => {
     ];
     for (const [type, value] of defaults) {
       assert.deepEqual(new ValueProperty(type).resolve(undefined), value, type);
+    }
+  });
+
+  test("convert to the default a game gets when there is no value", () => {
+    for (const type of SCENE_PROPERTY_TYPES) {
+      const property = new ValueProperty(type);
+      assert.deepEqual(
+        convertSceneProperty(null, type),
+        property.capture(property.resolve(undefined)),
+        type
+      );
+    }
+  });
+
+  test("convert to another type, keeping what carries over", () => {
+    const quad = { type: "quad", direction: "out" };
+    const conversions: [value: JSONValue, type: ScenePropertyType, expected: JSONValue][] = [
+      [5, "Vector3", [5, 0, 0]],
+      [[1, 2, 3], "Vector2", [1, 2]],
+      [[7, 8], "number", 7],
+      ["5", "number", 0],
+      [true, "number", 1],
+      [0, "boolean", false],
+      [[1, 2], "string", "1, 2"],
+      ["blue", "Color", "#000000"],
+      [[1, 2, 3], "number[]", [1, 2, 3]],
+      [4, "number[]", [4]],
+      ["a, b", "string[]", ["a", "b"]],
+      [[1, 2], "string[]", ["1", "2"]],
+      [true, "boolean[]", [true]],
+      [2, "boolean[]", [true]],
+      [{ type: "sine", direction: "in" }, "Easing", { type: "sine", direction: "in" }],
+      [{ type: "back", overshoot: 3 }, "Easing", { type: "back", direction: "out", overshoot: 3 }],
+      ["quad", "Easing", quad],
+      [{ type: "quad", direction: "sideways" }, "Easing", quad],
+      [4, "Easing", { type: "linear" }]
+    ];
+    for (const [value, type, expected] of conversions) {
+      assert.deepEqual(
+        convertSceneProperty(value, type),
+        expected,
+        `${JSON.stringify(value)} to ${type}`
+      );
     }
   });
 

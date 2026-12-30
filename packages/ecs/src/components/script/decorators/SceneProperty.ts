@@ -1,12 +1,11 @@
 // Import Internal Dependencies
 import { AssetProperty } from "../properties/AssetProperty.ts";
-import type { BehaviorProperty } from "../properties/BehaviorProperty.ts";
+import type {
+  BehaviorProperty,
+  BehaviorPropertyType
+} from "../properties/BehaviorProperty.ts";
 import { ReferenceProperty } from "../properties/ReferenceProperty.ts";
 import { ValueProperty } from "../properties/ValueProperty.ts";
-import {
-  isAssetPropertyType,
-  type BehaviorPropertyType
-} from "../ScenePropertyValue.ts";
 import {
   declareMember,
   type BehaviorFieldDecorator,
@@ -38,7 +37,7 @@ export function SceneProperty(
   if (ReferenceProperty.isType(type)) {
     property = new ReferenceProperty(type);
   }
-  else if (isAssetPropertyType(type)) {
+  else if (AssetProperty.isType(type)) {
     property = new AssetProperty(type);
   }
   else {

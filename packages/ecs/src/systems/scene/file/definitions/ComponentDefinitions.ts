@@ -42,6 +42,23 @@ function filledSlot(
   };
 }
 
+function replaceFilled<TReference>(
+  stored: Readonly<Record<string, TReference | null>> = {},
+  captured: Readonly<Record<string, TReference | null>> = {}
+): Record<string, TReference | null> {
+  const filled: Record<string, TReference | null> = structuredClone({ ...stored });
+  for (const [slot, reference] of Object.entries(captured)) {
+    if (reference === null) {
+      delete filled[slot];
+    }
+    else {
+      filled[slot] = reference;
+    }
+  }
+
+  return filled;
+}
+
 export interface MissingComponentAsset {
   readonly slot: string;
   readonly reference: AssetReferenceData;
@@ -175,30 +192,41 @@ export class ComponentDefinitions {
   capture(
     component: ActorComponent<any>
   ): SceneComponentFile | null {
-    const built = this.#built.get(component);
-    if (built !== undefined) {
-      const definition = this.#definitions.get(built.type);
-
-      return {
-        id: built.id,
-        type: built.type,
-        data: definition?.capture?.(component, built.data) ?? built.data,
-        assets: { ...built.assets },
-        ...built.connections === undefined ? {} : {
-          connections: structuredClone(built.connections)
-        },
-        ...this.#captureBindings(component, definition, built.bindings)
-      };
+    const stored = this.#built.get(component) ?? this.#ownedEntry(component);
+    if (stored === null) {
+      return null;
     }
 
+    const definition = this.#definitions.get(stored.type);
+    const captured = definition?.captureReferences?.(
+      component,
+      (target) => this.#savedId(target),
+      stored
+    );
+    const bindings = replaceFilled(stored.bindings, captured?.bindings);
+
+    return {
+      id: stored.id,
+      type: stored.type,
+      data: definition?.capture?.(component, stored.data) ?? stored.data,
+      assets: replaceFilled(stored.assets, captured?.assets),
+      ...stored.connections === undefined ? {} : {
+        connections: structuredClone(stored.connections)
+      },
+      ...Object.keys(bindings).length === 0 ? {} : { bindings }
+    };
+  }
+
+  #ownedEntry(
+    component: ActorComponent<any>
+  ): SceneComponentFile | null {
     const owner = this.#owner(component);
 
-    return owner?.capture === undefined ? null : {
+    return owner === undefined ? null : {
       id: component.persistentId,
       type: owner.type,
-      data: owner.capture(component, {}),
-      assets: {},
-      ...this.#captureBindings(component, owner)
+      data: {},
+      assets: {}
     };
   }
 
@@ -217,20 +245,6 @@ export class ComponentDefinitions {
       (this.#built.has(component) || this.#owner(component) !== undefined);
 
     return saved ? this.fileId(component) : null;
-  }
-
-  #captureBindings(
-    component: ActorComponent<any>,
-    definition: AnyComponentDefinition | undefined,
-    built: SceneComponentFile["bindings"] = {}
-  ): Pick<SceneComponentFile, "bindings"> {
-    const bindings = {
-      ...structuredClone(built),
-      ...definition?.captureBindings?.(component, (target) => this.#savedId(target))
-    };
-    const bound = Object.entries(bindings).filter(([, binding]) => binding !== null);
-
-    return bound.length === 0 ? {} : { bindings: Object.fromEntries(bound) };
   }
 
   * assets(
