@@ -1,6 +1,9 @@
 // Import Third-party Dependencies
 import { randomId } from "@jolly-pixel/asset.common";
-import { InstancePath } from "@jolly-pixel/ecs";
+import {
+  InstancePath,
+  Systems
+} from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
 import type {
@@ -121,10 +124,10 @@ export class SceneIdRemap {
       bindings: Object.fromEntries(
         Object.entries(bindings).map(([name, binding]) => [
           name,
-          binding === null ? null : {
-            ...binding,
-            component: this.#componentId(binding.component)
-          }
+          binding === null ? null : Systems.BindingTarget.from(binding).within({
+            actor: (id) => this.#nodeId(id),
+            component: (id) => this.#componentId(id)
+          }).toFile()
         ])
       )
     };
@@ -133,7 +136,7 @@ export class SceneIdRemap {
   #nodeId(
     id: string
   ): string {
-    return this.#nodes.get(id) ?? id;
+    return this.#nodes.get(id) ?? this.#instancePathId(id);
   }
 
   #parentId(
@@ -145,11 +148,12 @@ export class SceneIdRemap {
   #componentId(
     id: string
   ): string {
-    const renewed = this.#components.get(id);
-    if (renewed !== undefined) {
-      return renewed;
-    }
+    return this.#components.get(id) ?? this.#instancePathId(id);
+  }
 
+  #instancePathId(
+    id: string
+  ): string {
     let inner = InstancePath.parse(id);
     while (inner !== null) {
       const { ownerId } = inner;

@@ -167,8 +167,8 @@ interface SceneComponentOverrideFile {
   `door`, `room/lamp` for the actor `lamp` of the nested instance `room`.
 - An override replaces only the fields it sets. An unknown path is ignored.
 - The overrides of the outermost instance win over those of nested ones.
-- A binding in an override names a component of the scene that holds the
-  instance. `null` removes the binding.
+- A binding in an override names an actor or component of the scene that holds
+  the instance. `null` removes the binding.
 
 ## Template instances
 
@@ -251,15 +251,17 @@ interface SceneConnectionFile {
 
 ## Bindings
 
-`bindings` let a component read a field of another one, such as a water shader
-reading the shape of a map. Each is keyed by a name the reading component picks.
+`bindings` point a component at another component or actor. Each is keyed by a
+name the component that holds it picks.
 
 ```ts
-interface SceneBindingFile {
-  component: string; // id of the component that provides the field
-  output: string; // which of its fields
-}
+type SceneBindingFile =
+  | { component: string; output?: string; } // a component, or one of its fields
+  | { actor: string; };
 ```
+
+With `output`, a component reads a field of another one, such as a water shader
+reading the shape of a map:
 
 ```json
 {
@@ -271,8 +273,25 @@ interface SceneBindingFile {
 }
 ```
 
-To read or provide one from your own component, see
+A target can also be a
+[persistent actor](../actor/actor.md#persistent-actors) kept from another scene,
+or one of its components.
+
+To read or provide a field from your own component, see
 [Scalar fields](component-definition.md#scalar-fields).
+
+Without `output`, a `Script` component fills a
+[reference field](../components/behavior.md#sceneproperty), under
+`property:<field>`:
+
+```json
+{
+  "bindings": {
+    "property:target": { "actor": "gate" },
+    "property:door": { "component": "gate-door" }
+  }
+}
+```
 
 ## Saving a running scene
 

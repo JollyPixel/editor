@@ -136,7 +136,10 @@ describe("MeshRenderer fields", () => {
         mode: "play",
         preview: false,
         resolver: { resolve: <TValue>() => shader as TValue },
-        components: { component: (id) => (id === "terrain" ? terrain : null) }
+        scene: {
+          actor: () => null,
+          component: (id) => (id === "terrain" ? terrain : null)
+        }
       }
     );
     assert.ok(mesh instanceof MeshRenderer);

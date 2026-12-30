@@ -228,6 +228,18 @@ export class SceneComponents {
     return kind.signals(...SceneComponents.#read(kind, component, resolver));
   }
 
+  classNames(
+    component: DescribedComponent,
+    resolver: Systems.ComponentAssetResolver
+  ): readonly string[] {
+    const kind = this.find(component.type);
+    if (kind?.classNames !== undefined) {
+      return kind.classNames(...SceneComponents.#read(kind, component, resolver));
+    }
+
+    return kind?.definition.className === undefined ? [] : [kind.definition.className];
+  }
+
   missingRequirements(
     component: DescribedComponent,
     actorTypes: Iterable<string>,

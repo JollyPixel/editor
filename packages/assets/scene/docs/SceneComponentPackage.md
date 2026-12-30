@@ -130,10 +130,11 @@ interface SceneComponentKind<TData extends object = any, TAssets = any> {
   anchorAsset?: string;
   origin?: "center" | "corner";
   signals?: ComponentSignalsDescriber<TData, TAssets>;
-  requires?: ComponentRequirementsDescriber<TData, TAssets>;
+  requires?: ComponentClassNamesDescriber<TData, TAssets>;
+  classNames?: ComponentClassNamesDescriber<TData, TAssets>;
 }
 
-type ComponentRequirementsDescriber<TData, TAssets> = (
+type ComponentClassNamesDescriber<TData, TAssets> = (
   data: TData,
   assets: Systems.ComponentAssets<TAssets>
 ) => readonly string[];
@@ -293,6 +294,10 @@ class no kind builds, such as another script's behavior. The script kind reads
 its requirements from the `@Requires` of the picked behavior, and returns none
 while its outline is loading.
 
+`classNames` lists the class of a component and the classes it extends, which
+`reference` rows match. It defaults to the definition's `className`. The script
+kind reads them from the outline of the picked behavior.
+
 ## FormRows
 
 ```ts
@@ -338,6 +343,9 @@ interface ListItemAction<TItem> {
 - A `binding` row picks a component of the scene that provides a field, stored
   under `slot` in the component's `bindings`. The `unbound` rows show while
   nothing is picked.
+- A `reference` row (`{ control: "reference", slot, label, component? }`) picks an
+  actor of the scene, or a component when `component` gives a class name. It is
+  stored under `slot` in the component's `bindings`.
 - A `layers` row edits a number as a bit mask, one cell per layer, numbered
   from 1 for layer 0. Each cell shows the project's name for its layer, from
   the `set` names (Settings › Project › Game in the studio). The `Camera`

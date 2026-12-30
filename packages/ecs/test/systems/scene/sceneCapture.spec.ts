@@ -32,9 +32,13 @@ class Coin extends Behavior {
 class Patrol extends Behavior {
   speed = 1;
   target: Actor | null = null;
+  leader: Patrol | null = null;
+  loot: Coin | null = null;
 }
 SceneProperty({ type: "number" })(Patrol.prototype, "speed");
 SceneProperty({ type: "Actor" })(Patrol.prototype, "target");
+SceneProperty({ type: () => Patrol })(Patrol.prototype, "leader");
+SceneProperty({ type: Coin })(Patrol.prototype, "loot");
 
 // CONSTANTS
 const kCoinDefinition: ComponentDefinition<number, Coin> = {
@@ -58,10 +62,16 @@ function createLevelFile(): SceneFile {
       createActorFile("hero", {
         components: [
           kMarkers,
-          createComponentFile("patrol", "Script", {
-            behavior: "Patrol",
-            properties: { speed: 2, target: "door" }
-          })
+          {
+            ...createComponentFile("patrol", "Script", {
+              behavior: "Patrol",
+              properties: { speed: 2 }
+            }),
+            bindings: {
+              "property:target": { actor: "door" },
+              "property:leader": { component: "patrol" }
+            }
+          }
         ]
       }),
       createActorFile("hand", {
@@ -130,6 +140,27 @@ describe("FileScene.capture", () => {
     assert.equal(reloaded.hero.findComponentInChildren(Coin)?.value, 3);
     assert.deepEqual(reloaded.scene.capture().actors[0], actors[0]);
   });
+
+  test("writes the targets references hold now, and drops those that are gone", async() => {
+    const { world, scene, hero, door, patrol } = await loadLevel(createLevelFile());
+    const coin = world.createActor("coin", { parent: door }).addComponentAndGet(Coin);
+    patrol.target = hero;
+    patrol.loot = coin;
+    patrol.leader = null;
+    const capture = scene.capture();
+    const [, saved] = capture.actors[0].components;
+    assert.deepEqual(saved.bindings, {
+      "property:target": { actor: "hero" },
+      "property:loot": { component: coin.persistentId }
+    });
+    const reloaded = await loadLevel(capture);
+    assert.equal(reloaded.patrol.target, reloaded.hero);
+    assert.equal(reloaded.patrol.loot, reloaded.door.findComponentInChildren(Coin));
+    assert.equal(reloaded.patrol.leader, null);
+    coin.actor.markDestructionPending();
+    hero.markDestructionPending();
+    assert.equal(scene.capture().actors[0].components[0]?.bindings, undefined);
+  });
 });
 
 describe("ComponentDefinitions", () => {
@@ -149,7 +180,10 @@ describe("ComponentDefinitions", () => {
         mode: "edit",
         preview: false,
         resolver: { resolve: () => null },
-        components: { component: () => null }
+        scene: {
+          actor: () => null,
+          component: () => null
+        }
       });
       assert.ok(label);
       const accepted = outcome === "accepts";

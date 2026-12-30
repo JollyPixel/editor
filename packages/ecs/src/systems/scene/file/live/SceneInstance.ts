@@ -16,7 +16,9 @@ import type {
   SceneActorAnchor,
   SceneAnchorsReader
 } from "../definitions/ComponentAnchors.ts";
+import type { SceneLookup } from "../definitions/ComponentBindings.ts";
 import type { ComponentDefinitions } from "../definitions/ComponentDefinitions.ts";
+import { BindingTarget } from "../BindingTarget.ts";
 import type {
   JSONObject,
   SceneActorFile,
@@ -84,6 +86,10 @@ export class SceneInstance<
   #ids = new Map<Actor<TContext>, string>();
   #components = new Map<string, HeldComponent>();
   #previewed = new Set<string>();
+  #lookup: SceneLookup = {
+    actor: (id) => this.actor(id) ?? this.#world.sceneManager.actors.find(id),
+    component: (id) => this.component(id) ?? this.#findKeptComponent(id)
+  };
   #anchors = new SceneAnchors(
     () => this.emit("anchorsChange")
   );
@@ -404,6 +410,7 @@ export class SceneInstance<
     writeSceneTransform(actor.transform, file.transform);
     this.#actors.set(file.id, actor);
     this.#ids.set(actor, file.id);
+    this.#relinkPreviews(file.id);
     this.#buildComponents(file.id, actor, file.components);
   }
 
@@ -541,7 +548,7 @@ export class SceneInstance<
       mode: this.#mode,
       preview,
       resolver: this.#assets,
-      components: this
+      scene: this.#lookup
     });
     if (component === null) {
       return;
@@ -557,11 +564,45 @@ export class SceneInstance<
     if (held.built.preview) {
       this.#previewed.add(entry.id);
     }
+    this.#relinkPreviews(entry.id);
     const anchors = this.#definitions.anchors(component);
     if (anchors !== null) {
       this.#anchors.provide(entry.id, actor, anchors);
     }
     this.emit("componentBuilt", held.built);
+  }
+
+  #relinkPreviews(
+    targetId: string
+  ): void {
+    for (const id of this.#previewed) {
+      const held = this.#components.get(id);
+      if (held === undefined || held.built === null) {
+        continue;
+      }
+
+      const { built, entry } = held;
+      const refers = Object.values(entry.bindings ?? {}).some(
+        (binding) => binding !== null && BindingTarget.from(binding).id === targetId
+      );
+      if (refers) {
+        this.#definitions.relink(built.component, entry, this.#lookup);
+      }
+    }
+  }
+
+  #findKeptComponent(
+    id: string
+  ): ActorComponent<any> | null {
+    for (const { actor } of this.#world.sceneManager.tree.walk()) {
+      for (const component of actor.components) {
+        if (component.live && this.#definitions.fileId(component) === id) {
+          return component;
+        }
+      }
+    }
+
+    return null;
   }
 
   #previewable(

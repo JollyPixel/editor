@@ -30,6 +30,7 @@ import {
   SceneShaders
 } from "./SceneShaders.ts";
 import {
+  scriptClassNames,
   scriptForm,
   scriptRequirements,
   scriptSignals
@@ -63,8 +64,9 @@ const kScript: SceneComponentKind<ScriptData, ScriptAssets> = {
       script?.compile();
       const module = script?.module ?? null;
 
-      return module === null ? null : kRuntimeScript.createPreview(actor, data, module, context.assets);
+      return module === null ? null : kRuntimeScript.createPreview(actor, data, module, context);
     },
+    relink: (component, bindings) => kRuntimeScript.relink(component, bindings),
     slotType: (slot, reference) => kRuntimeScript.slotType(slot, reference)
   },
   label: "Script",
@@ -72,6 +74,7 @@ const kScript: SceneComponentKind<ScriptData, ScriptAssets> = {
   form: (data, assets) => scriptForm(data, readOutline(assets)),
   signals: (data, assets) => scriptSignals(data, readOutline(assets)),
   requires: (data, assets) => scriptRequirements(data, readOutline(assets)),
+  classNames: (data, assets) => scriptClassNames(data, readOutline(assets)),
   describe: (_data, assets) => {
     return { label: assets.script ?? "Script" };
   }

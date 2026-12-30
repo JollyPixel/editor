@@ -44,6 +44,8 @@ interface ComponentDefinition<TData, TComponent extends ActorComponent, TAssets>
   apply?(component: TComponent, data: TData): boolean | void;
   owns?(component: ActorComponent): component is TComponent;
   capture?(component: TComponent, stored: Readonly<JSONObject>): JSONObject;
+  captureBindings?(component: TComponent, ids: ComponentIds): Record<string, SceneBindingFile | null>;
+  relink?(component: TComponent, bindings: ComponentBindings): void;
   anchors?(component: TComponent): ComponentAnchors;
   slotType?(slot: string, reference: AssetReferenceData): AssetType<unknown> | null;
 }
@@ -71,6 +73,11 @@ interface ComponentContext<TAssets> {
 - `capture` writes the state of a live component as `data`, for
   [saving](scene-file.md#saving-a-running-scene). `stored` is the data it was
   built with, or `{}`.
+- `captureBindings` writes the [bindings](scene-file.md#bindings) to save over
+  those the component was built with; `null` removes one. `ids(target)` gives the
+  saved id of a component, or `null` when it is not saved.
+- `relink` runs in the scene editor on a previewed component when a target of its
+  bindings is built again. Read the binding again if you hold its target.
 - `owns` tells whether a component added by code is one this definition saves.
 - `className` is the class name scripts import. The scene editor needs it to
   check [`@Requires`](../components/behavior.md#requires).
@@ -143,3 +150,7 @@ The reading component calls `context.bindings.field(name)` with the name of its
 [binding](scene-file.md#bindings). It returns `{ source, output }`, or `null`
 when nothing is bound. Call it on each use: the source may be built later or
 removed. Never write to `data`.
+
+`context.bindings.reference(name)` returns a binding as a whole:
+`reference.resolve()` gives the live actor or component, or `null`. Call it once
+the scene is built, such as from `bind()`.

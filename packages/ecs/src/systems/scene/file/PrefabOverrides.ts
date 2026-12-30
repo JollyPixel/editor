@@ -1,5 +1,7 @@
 // Import Internal Dependencies
+import { BindingTarget } from "./BindingTarget.ts";
 import { InstancePath } from "./InstancePath.ts";
+import type { InstanceScope } from "./InstanceScope.ts";
 import type {
   SceneActorFile,
   SceneActorOverrideFile,
@@ -21,16 +23,13 @@ export class PrefabOverrides {
 
   static #scopeBindings(
     bindings: SceneComponentFile["bindings"],
-    instanceId: string
+    scope: InstanceScope
   ): Pick<SceneComponentFile, "bindings"> {
     return bindings === undefined ? {} : {
       bindings: Object.fromEntries(
         Object.entries(bindings).map(([name, binding]) => [
           name,
-          binding === null ? null : {
-            ...binding,
-            component: InstancePath.join(instanceId, binding.component)
-          }
+          binding === null ? null : BindingTarget.from(binding).within(scope).toFile()
         ])
       )
     };
@@ -60,8 +59,9 @@ export class PrefabOverrides {
 
   scope(
     file: Readonly<SceneActorFile>,
-    instanceId: string
+    scope: InstanceScope
   ): SceneActorFile {
+    const { instanceId } = scope;
     const {
       overrides: _overrides,
       anchor,
@@ -72,7 +72,7 @@ export class PrefabOverrides {
     const nested = file.prefab === undefined && file.template === undefined ?
       undefined :
       this.handedDown(file.id).over(
-        PrefabOverrides.from(file.overrides).within(instanceId)
+        PrefabOverrides.from(file.overrides).within(scope)
       ).toFile();
 
     return {
@@ -89,7 +89,7 @@ export class PrefabOverrides {
         ...actor.transform
       },
       components: file.components.map(
-        (component) => this.scopeComponent(component, instanceId)
+        (component) => this.scopeComponent(component, scope)
       ),
       ...anchor === undefined ? {} : {
         anchor: {
@@ -111,7 +111,7 @@ export class PrefabOverrides {
   }
 
   within(
-    instanceId: string
+    scope: InstanceScope
   ): PrefabOverrides {
     return new PrefabOverrides({
       actors: this.#actors,
@@ -120,7 +120,7 @@ export class PrefabOverrides {
           path,
           {
             ...entry,
-            ...PrefabOverrides.#scopeBindings(entry.bindings, instanceId)
+            ...PrefabOverrides.#scopeBindings(entry.bindings, scope)
           }
         ])
       )
@@ -193,23 +193,23 @@ export class PrefabOverrides {
 
   scopeComponent(
     component: Readonly<SceneComponentFile>,
-    instanceId: string
+    scope: InstanceScope
   ): SceneComponentFile {
     const override = this.component(component.id) ?? {};
     const { connections } = component;
     const bindings = {
-      ...PrefabOverrides.#scopeBindings(component.bindings, instanceId).bindings,
+      ...PrefabOverrides.#scopeBindings(component.bindings, scope).bindings,
       ...override.bindings
     };
 
     return {
       ...component,
-      id: InstancePath.join(instanceId, component.id),
+      id: scope.component(component.id),
       ...connections === undefined ? {} : {
         connections: connections.map((connection) => {
           return {
             ...connection,
-            target: InstancePath.join(instanceId, connection.target)
+            target: scope.component(connection.target)
           };
         })
       },

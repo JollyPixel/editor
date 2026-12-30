@@ -186,7 +186,10 @@ describe("Components.MeshDefinition shader slot", () => {
         mode: "play",
         preview: false,
         resolver: { resolve: () => null as never },
-        components: { component: () => null }
+        scene: {
+          actor: () => null,
+          component: () => null
+        }
       }
     );
     assert.ok(mesh);

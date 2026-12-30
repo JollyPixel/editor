@@ -9,7 +9,6 @@ import {
 } from "./decorators/BehaviorMetadata.ts";
 import { INPUT_LISTENER_TARGETS } from "./decorators/InputListener.ts";
 import { BehaviorRequirements } from "./BehaviorRequirements.ts";
-import { bindScenePropertyValue } from "./ScenePropertyValue.ts";
 
 export interface InitializableBehavior {
   actor: Actor<any>;
@@ -105,32 +104,15 @@ export class BehaviorInitializer {
   }
 
   #resolveProperties(): void {
-    const scope = {
-      findActor: (persistentId: string) => this.#resolveActor(persistentId)
-    };
-
-    for (const [propertyName, { type }] of this.#metadata.properties) {
-      this.#behavior[propertyName] = bindScenePropertyValue(
-        type,
-        this.#behavior[propertyName],
-        scope
-      );
+    const { actors } = this.#behavior.actor.world.sceneManager;
+    for (const [propertyName, { property }] of this.#metadata.properties) {
+      const value: unknown = this.#behavior[propertyName] ?? null;
+      const resolved = property.resolve(value, actors);
+      this.#behavior[propertyName] = resolved;
+      if (value !== null && resolved === null && !this.#behavior.previewing) {
+        this.#warnMissing("reference", propertyName);
+      }
     }
-  }
-
-  #resolveActor(
-    persistentId: string
-  ): Actor<any> | null {
-    const actor = this.#behavior.actor.world.sceneManager.actors.find(
-      persistentId
-    );
-    if (actor === null || actor.pendingForDestruction) {
-      this.#warnMissing("actor", persistentId);
-
-      return null;
-    }
-
-    return actor;
   }
 
   #refreshFields(

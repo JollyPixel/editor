@@ -7,18 +7,15 @@ import { Easing } from "@jolly-pixel/math";
 
 // Import Internal Dependencies
 import {
-  bindScenePropertyValue,
   inferScenePropertyType,
-  parseScenePropertyValue,
-  serializeScenePropertyValue,
-  type BehaviorPropertyType
+  type ScenePropertyType
 } from "../../../src/components/script/ScenePropertyValue.ts";
+import { ValueProperty } from "../../../src/components/script/properties/ValueProperty.ts";
 import type { JSONValue } from "../../../src/systems/scene/file/SceneFile.ts";
-import { HeadlessWorld } from "../../../src/systems/HeadlessWorld.ts";
 
 describe("scene property values", () => {
   test("are inferred, parsed and written back unchanged", () => {
-    const values: [value: JSONValue, type: BehaviorPropertyType][] = [
+    const values: [value: JSONValue, type: ScenePropertyType][] = [
       [2, "number"],
       [true, "boolean"],
       ["hello", "string"],
@@ -35,8 +32,8 @@ describe("scene property values", () => {
     ];
     for (const [value, type] of values) {
       assert.equal(inferScenePropertyType(value), type);
-      const parsed = parseScenePropertyValue(type, value);
-      assert.deepEqual(serializeScenePropertyValue(type, parsed), value, type);
+      const parsed = new ValueProperty(type).read({ stored: value });
+      assert.deepEqual(new ValueProperty(type).capture(parsed), value, type);
     }
     for (const value of [null, [1, "a"], { x: 1 }]) {
       assert.equal(inferScenePropertyType(value), null);
@@ -44,7 +41,7 @@ describe("scene property values", () => {
   });
 
   test("are dropped when they hold another type", () => {
-    const wrong: [type: BehaviorPropertyType, value: JSONValue][] = [
+    const wrong: [type: ScenePropertyType, value: JSONValue][] = [
       ["number", "2"],
       ["string", 2],
       ["boolean", 0],
@@ -52,19 +49,18 @@ describe("scene property values", () => {
       ["Vector3", [0, 1]],
       ["Vector3", "up"],
       ["string[]", [1]],
-      ["Easing", { type: "wobble" }],
-      ["Sound", "theme"]
+      ["Easing", { type: "wobble" }]
     ];
     for (const [type, value] of wrong) {
-      assert.equal(parseScenePropertyValue(type, value), undefined, type);
-      assert.equal(serializeScenePropertyValue(type, value), undefined, type);
+      assert.equal(new ValueProperty(type).read({ stored: value }), undefined, type);
+      assert.equal(new ValueProperty(type).capture(value), undefined, type);
     }
-    assert.equal(serializeScenePropertyValue("Vector3", [0, 1, 0]), undefined);
-    assert.equal(serializeScenePropertyValue("Easing", { type: "linear" }), undefined);
+    assert.equal(new ValueProperty("Vector3").capture([0, 1, 0]), undefined);
+    assert.equal(new ValueProperty("Easing").capture({ type: "linear" }), undefined);
   });
 
   test("get a default when a behavior leaves them unset", () => {
-    const defaults: [type: BehaviorPropertyType, value: unknown][] = [
+    const defaults: [type: ScenePropertyType, value: unknown][] = [
       ["number", 0],
       ["string", ""],
       ["boolean", false],
@@ -73,16 +69,10 @@ describe("scene property values", () => {
       ["Easing", Easing.linear],
       ["number[]", []],
       ["string[]", []],
-      ["boolean[]", []],
-      ["Sound", null],
-      ["Actor", null]
+      ["boolean[]", []]
     ];
     for (const [type, value] of defaults) {
-      assert.deepEqual(
-        bindScenePropertyValue(type, undefined, { findActor: () => null }),
-        value,
-        type
-      );
+      assert.deepEqual(new ValueProperty(type).resolve(undefined), value, type);
     }
   });
 
@@ -93,23 +83,15 @@ describe("scene property values", () => {
       z = 3;
       length = () => Math.hypot(this.x, this.y, this.z);
     }
-    assert.deepEqual(serializeScenePropertyValue("Vector3", new Point()), [1, 2, 3]);
+    assert.deepEqual(new ValueProperty("Vector3").capture(new Point()), [1, 2, 3]);
   });
 
   test("read an easing a script can evaluate, a partial one from its type defaults", () => {
-    const easeIn = parseScenePropertyValue("Easing", { type: "quad", direction: "in" });
+    const easeIn = new ValueProperty("Easing").read({ stored: { type: "quad", direction: "in" } });
     assert.ok(easeIn instanceof Easing);
     assert.equal(easeIn.evaluate(0.5), 0.25);
-    const partial = parseScenePropertyValue("Easing", { type: "quad" });
+    const partial = new ValueProperty("Easing").read({ stored: { type: "quad" } });
     assert.ok(partial instanceof Easing);
     assert.deepEqual(partial.toJSON(), { type: "quad", direction: "out" });
-  });
-
-  test("write an actor as its persistent id, null once destroyed", () => {
-    const door = new HeadlessWorld().createActor("door", { persistentId: "door-1" });
-    assert.equal(serializeScenePropertyValue("Actor", door), "door-1");
-    assert.equal(parseScenePropertyValue("Actor", "door-1"), "door-1");
-    door.destroy();
-    assert.equal(serializeScenePropertyValue("Actor", door), null);
   });
 });

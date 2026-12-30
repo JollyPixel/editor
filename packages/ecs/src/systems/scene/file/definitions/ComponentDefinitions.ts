@@ -9,7 +9,6 @@ import {
 import type { Actor } from "../../../../actor/Actor.ts";
 import type { LoadableAssets } from "../../Scene.ts";
 import type { ActorComponent } from "../../../../actor/ActorComponent.ts";
-import { randomPersistentId } from "../../../generators/randomPersistentId.ts";
 import {
   type ComponentAssetResolver,
   type ComponentDefinition,
@@ -19,7 +18,7 @@ import {
 import type { ComponentAnchors } from "./ComponentAnchors.ts";
 import {
   ComponentBindings,
-  type ComponentLookup
+  type SceneLookup
 } from "./ComponentBindings.ts";
 import type {
   JSONObject,
@@ -58,7 +57,7 @@ export interface ComponentBuildOptions {
   readonly mode: SceneMode;
   readonly preview: boolean;
   readonly resolver: ComponentAssetResolver;
-  readonly components: ComponentLookup;
+  readonly scene: SceneLookup;
 }
 
 export class ComponentDefinitions {
@@ -109,7 +108,7 @@ export class ComponentDefinitions {
           entry.assets,
           options.resolver
         ),
-        bindings: new ComponentBindings(entry.bindings, options.components)
+        bindings: new ComponentBindings(entry.bindings, options.scene)
       }
     );
     if (component !== null) {
@@ -143,6 +142,23 @@ export class ComponentDefinitions {
     return true;
   }
 
+  relink(
+    component: ActorComponent<any>,
+    entry: Readonly<SceneComponentFile>,
+    scene: SceneLookup
+  ): void {
+    this.#definitions.get(entry.type)?.relink?.(
+      component,
+      new ComponentBindings(entry.bindings, scene)
+    );
+  }
+
+  fileId(
+    component: ActorComponent<any>
+  ): string {
+    return this.#built.get(component)?.id ?? component.persistentId;
+  }
+
   anchors(
     component: ActorComponent<any>
   ): ComponentAnchors | null {
@@ -171,27 +187,50 @@ export class ComponentDefinitions {
         ...built.connections === undefined ? {} : {
           connections: structuredClone(built.connections)
         },
-        ...built.bindings === undefined ? {} : {
-          bindings: structuredClone(built.bindings)
-        }
+        ...this.#captureBindings(component, definition, built.bindings)
       };
     }
 
-    for (const definition of this.#definitions.values()) {
-      if (
-        definition.capture !== undefined &&
-        definition.owns?.(component)
-      ) {
-        return {
-          id: randomPersistentId(),
-          type: definition.type,
-          data: definition.capture(component, {}),
-          assets: {}
-        };
-      }
-    }
+    const owner = this.#owner(component);
 
-    return null;
+    return owner?.capture === undefined ? null : {
+      id: component.persistentId,
+      type: owner.type,
+      data: owner.capture(component, {}),
+      assets: {},
+      ...this.#captureBindings(component, owner)
+    };
+  }
+
+  #owner(
+    component: ActorComponent<any>
+  ): AnyComponentDefinition | undefined {
+    return [...this.#definitions.values()].find(
+      (definition) => definition.capture !== undefined && definition.owns?.(component)
+    );
+  }
+
+  #savedId(
+    component: ActorComponent<any>
+  ): string | null {
+    const saved = component.live &&
+      (this.#built.has(component) || this.#owner(component) !== undefined);
+
+    return saved ? this.fileId(component) : null;
+  }
+
+  #captureBindings(
+    component: ActorComponent<any>,
+    definition: AnyComponentDefinition | undefined,
+    built: SceneComponentFile["bindings"] = {}
+  ): Pick<SceneComponentFile, "bindings"> {
+    const bindings = {
+      ...structuredClone(built),
+      ...definition?.captureBindings?.(component, (target) => this.#savedId(target))
+    };
+    const bound = Object.entries(bindings).filter(([, binding]) => binding !== null);
+
+    return bound.length === 0 ? {} : { bindings: Object.fromEntries(bound) };
   }
 
   * assets(

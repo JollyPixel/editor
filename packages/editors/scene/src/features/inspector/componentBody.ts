@@ -34,10 +34,12 @@ import {
   type ComponentEntry,
   type InspectedBinding,
   type InspectedField,
-  type InspectedList
+  type InspectedList,
+  type InspectedReference
 } from "../../components/ComponentInspection.ts";
 import { UNKNOWN_COMPONENT_MESSAGE } from "../../components/SceneComponents.ts";
 import type { SceneEditing } from "../../editing/SceneEditing.ts";
+import { ReferenceTargets } from "./ReferenceTargets.ts";
 import "./ScriptPropertiesEditor.ts";
 import type { ScriptPropertiesChangeDetail } from "./ScriptPropertiesEditor.ts";
 import {
@@ -60,6 +62,8 @@ export type ComponentBodyContext = Pick<
   | "assets"
   | "live"
   | "layerNames"
+  | "document"
+  | "isolation"
 >;
 
 interface ListEdit {
@@ -91,6 +95,7 @@ export function renderComponentBody(
   }
 
   const inspection = new ComponentInspection(entry, kind, context.assets);
+  const targets = new ReferenceTargets(context);
   const readOnly = !context.access.can("components", entry.id);
   function preview(change: ComponentChange): void {
     draft.components.edit(entry.id, change);
@@ -119,6 +124,10 @@ export function renderComponentBody(
 
       if (inspected.kind === "binding") {
         return renderBinding(entry, inspected, context);
+      }
+
+      if (inspected.kind === "reference") {
+        return renderReference(entry, inspected, targets, context);
       }
 
       if (inspected.kind === "list") {
@@ -354,8 +363,9 @@ function renderBinding(
     }
   }
 
-  const current = value === null ? "" : `${value.component}#${value.output}`;
-  if (value !== null && !sources.has(current)) {
+  const target = value === null ? null : Systems.BindingTarget.from(value);
+  const current = target === null ? "" : `${target.id}#${target.output ?? ""}`;
+  if (current !== "" && !sources.has(current)) {
     options.push({
       value: current,
       label: "Missing source"
@@ -372,6 +382,33 @@ function renderBinding(
         entry.id,
         { [row.slot]: sources.get(event.detail.value) ?? null }
       )}
+    ></jolly-select>
+  `;
+}
+
+function renderReference(
+  entry: ComponentEntry,
+  { row, value }: InspectedReference,
+  targets: ReferenceTargets,
+  context: ComponentBodyContext
+): TemplateResult {
+  const current = value === null ? "" : Systems.BindingTarget.from(value).id;
+  function change(
+    { detail: { value: id } }: ChangeEvent<string>
+  ): void {
+    const kind = row.component === undefined ? "actor" : "component";
+    context.actions.changeComponentBindings(entry.id, {
+      [row.slot]: id === "" ? null : new Systems.BindingTarget(kind, id).toFile()
+    });
+  }
+
+  return html`
+    <jolly-select
+      label=${row.label}
+      .options=${targets.options(row, value)}
+      .value=${current}
+      ?readonly=${!context.access.can("components", entry.id)}
+      @jolly-change=${change}
     ></jolly-select>
   `;
 }

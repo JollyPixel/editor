@@ -194,7 +194,7 @@ describe("SceneAsset intents", () => {
       [addModel("Model", { model: "models/rock.obj" }), { name: "UnknownAssetError" }],
       [addModel("Modle"), {
         name: "UnknownComponentError",
-        message: /The studio has no "Modle" component\. Its components: Light, Model\./
+        message: /The studio has no "Modle" component\. Its components: Light, Model, Script\./
       }],
       [addModel("Model", { model: "scripts/spin.ts" }), {
         name: "ComponentSlotError",

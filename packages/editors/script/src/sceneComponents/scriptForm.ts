@@ -4,7 +4,8 @@ import type {
   ChoiceOption,
   ComponentSignals,
   DeclaredProperty,
-  FormRow
+  FormRow,
+  ReferenceRow
 } from "@jolly-pixel/asset.scene/contract";
 import {
   ASSET_PROPERTY_TYPES,
@@ -41,7 +42,18 @@ export function scriptForm(
   const behavior = pickedBehavior(data, outline);
   const declared: DeclaredProperty[] = [];
   const assets: AssetRow[] = [];
+  const references: ReferenceRow[] = [];
   for (const property of behavior?.properties ?? []) {
+    if ("component" in property) {
+      references.push({
+        control: "reference",
+        slot: scriptPropertySlot(property.key),
+        label: property.label,
+        component: property.component
+      });
+      continue;
+    }
+
     const type = SCENE_PROPERTY_TYPES.find((known) => known === property.type);
     const assetType = ASSET_PROPERTY_TYPES.find((known) => known === property.type);
     if (type !== undefined) {
@@ -56,6 +68,13 @@ export function scriptForm(
         slot: scriptPropertySlot(property.key),
         label: property.label,
         type: SCRIPT_ASSET_TYPES[assetType]
+      });
+    }
+    else if (property.type === "Actor") {
+      references.push({
+        control: "reference",
+        slot: scriptPropertySlot(property.key),
+        label: property.label
       });
     }
   }
@@ -79,7 +98,8 @@ export function scriptForm(
       label: "Properties",
       declared
     },
-    ...assets
+    ...assets,
+    ...references
   ];
 }
 
@@ -123,4 +143,11 @@ export function scriptRequirements(
   outline: ScriptOutline | null
 ): readonly string[] {
   return pickedBehavior(data, outline)?.requires ?? [];
+}
+
+export function scriptClassNames(
+  data: ScriptData,
+  outline: ScriptOutline | null
+): readonly string[] {
+  return [data.behavior, ...pickedBehavior(data, outline)?.bases ?? []];
 }

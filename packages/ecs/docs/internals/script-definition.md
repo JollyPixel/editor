@@ -18,9 +18,12 @@ interface ScriptData {
 - A `Sound` property is stored in the asset slot `scriptPropertySlot(field)`,
   which is `property:<field>`, not in `properties`.
   `isScriptPropertySlot(slot)` recognizes one.
+- An `Actor` or component class property is stored in the
+  [binding](../systems/scene-file.md#bindings) of the same name. An actor id left
+  in `properties` by an older scene is still read.
 - `owns(component)` accepts instances of a known class, not of a subclass.
 
-### createPreview(actor, data, module, assets): Behavior | null
+### createPreview(actor, data, module, { assets, bindings }): Behavior | null
 
 Builds the behavior for an editor preview, from a script module the caller
 loaded. `null` when the module has no such behavior or it is not marked
@@ -31,6 +34,8 @@ loaded. `null` when the module has no such behavior or it is not marked
 
 - `SCENE_PROPERTY_TYPES`: the types stored as values.
 - `ASSET_PROPERTY_TYPES`: the types stored in an asset slot.
-- `BehaviorPropertyType`: both, and `Actor`.
+- `ReferencePropertyType`: `"Actor"`, a component class, or a function that
+  returns one.
+- `BehaviorPropertyType`: all of them.
 - `inferScenePropertyType(value)` guesses the type of a stored value, or returns
   `null`.

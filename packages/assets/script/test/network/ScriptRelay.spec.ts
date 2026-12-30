@@ -31,7 +31,7 @@ function describeOutline(
   name: string
 ): ScriptOutline {
   return {
-    behaviors: [{ name, requires: [], properties: [], signals: [], methods: [] }]
+    behaviors: [{ name, bases: ["Behavior"], requires: [], properties: [], signals: [], methods: [] }]
   };
 }
 

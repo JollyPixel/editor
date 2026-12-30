@@ -51,12 +51,20 @@ interface ComponentSpec {
   type: string;
   data?: SceneComponentJSON["data"]; // default {}
   assets?: Record<string, AssetRef>; // default {}
+  references?: Record<string, PropertyRef>; // a Script's reference fields, by name
+}
+
+interface PropertyRef {
+  actor: string; // name or id
+  component?: string; // one of its components, by id, type or behavior name
 }
 
 // an asset id, a catalog path such as "models/tree.obj", { id, kind }, or null
 type AssetRef = string | { id: string; kind: string; } | null;
 ```
 
+- `references` name actors already in the scene, not those of the same call. Only
+  a `Script` component takes them; another type throws `ComponentSlotError`.
 - Actors and components get ids from `crypto.randomUUID()`.
 - `parentId` names the actor or folder the specs go under, by name or id; `null`, the default, is the scene root.
 - Each top-level spec becomes one `node-added` command, sent through `apply` in batches of `MAX_BATCH_COMMANDS`.

@@ -1,6 +1,8 @@
 // Import Internal Dependencies
 export * from "./InstancePath.ts";
 export * from "./SceneFile.ts";
+export * from "./BindingTarget.ts";
+export * from "./InstanceScope.ts";
 export * from "./ScenePrefabs.ts";
 export {
   expandedSceneFile,

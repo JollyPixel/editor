@@ -5,11 +5,13 @@ import {
   UnknownAssetError,
   type CatalogReader
 } from "@jolly-pixel/golem.kit";
+import { SCRIPT_COMPONENT_TYPE } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
 import {
   SCENE_ENVIRONMENT_KIND,
   SCENE_KIND,
+  type SceneBindingJSON,
   type SceneComponentJSON,
   type SceneEnvironmentJSON,
   type SceneNodeView,
@@ -21,6 +23,11 @@ import {
 export type AssetReference = NonNullable<SceneComponentJSON["assets"][string]>;
 
 export type AssetRef = string | AssetReference | null;
+
+export interface PropertyRef {
+  actor: string;
+  component?: string;
+}
 
 export interface TemplateRef {
   reference: SceneTemplateReferenceJSON;
@@ -43,6 +50,27 @@ export class SceneRefs {
     nameOrId: string
   ): string {
     return resolveEntry("actor", nameOrId, this.#tree.actors(), (actor) => this.#where(actor)).id;
+  }
+
+  reference(
+    ref: PropertyRef
+  ): SceneBindingJSON {
+    const actor = this.actor(ref.actor);
+    if (ref.component === undefined) {
+      return { actor };
+    }
+
+    const components = this.#tree.actor(actor)?.components ?? [];
+    const { id } = resolveEntry("component", ref.component, components.map(
+      ({ id: componentId, type, data }) => {
+        return {
+          id: componentId,
+          name: type === SCRIPT_COMPONENT_TYPE && typeof data.behavior === "string" ? data.behavior : type
+        };
+      }
+    ));
+
+    return { component: id };
   }
 
   node(

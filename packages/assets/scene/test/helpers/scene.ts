@@ -133,7 +133,16 @@ export function sampleNodes(): SceneNodeJSON[] {
           { ...CONNECTION, id: "inner", target: "light" },
           { ...CONNECTION, id: "outer", target: "bark" }
         ],
-        bindings: { banks: bind("mesh"), foam: bind("bark"), shore: bind("P/room/yard"), none: null }
+        bindings: {
+          banks: bind("mesh"),
+          foam: bind("bark"),
+          shore: bind("P/room/yard"),
+          none: null,
+          near: { actor: "B" },
+          inner: { actor: "P/room" },
+          far: { actor: "T" },
+          whole: { component: "mesh" }
+        }
       }]
     }),
     actor("P", {

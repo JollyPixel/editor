@@ -206,8 +206,10 @@ export class SceneAsset extends GolemAsset<
     commands: readonly SceneCommand[]
   ): void {
     const added = new Map<string, string>();
+    const findType = (id: string) => added.get(id) ?? this.tree.component(id)?.type;
     const check = (component: SceneComponentJSON) => {
       this.#components.assertValid(component.type, component.assets);
+      this.#components.assertBindings(component.type, component.bindings);
       added.set(component.id, component.type);
     };
     for (const command of commands) {
@@ -221,10 +223,16 @@ export class SceneAsset extends GolemAsset<
           check(command.component);
           break;
         case "component-assets-changed": {
-          const type = added.get(command.id) ??
-            this.tree.component(command.id)?.type;
+          const type = findType(command.id);
           if (type !== undefined) {
             this.#components.assertValid(type, command.assets);
+          }
+          break;
+        }
+        case "component-bindings-changed": {
+          const type = findType(command.id);
+          if (type !== undefined) {
+            this.#components.assertBindings(type, command.bindings);
           }
           break;
         }

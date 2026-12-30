@@ -1,5 +1,12 @@
 // Import Internal Dependencies
-import type { BehaviorPropertyType } from "../ScenePropertyValue.ts";
+import { AssetProperty } from "../properties/AssetProperty.ts";
+import type { BehaviorProperty } from "../properties/BehaviorProperty.ts";
+import { ReferenceProperty } from "../properties/ReferenceProperty.ts";
+import { ValueProperty } from "../properties/ValueProperty.ts";
+import {
+  isAssetPropertyType,
+  type BehaviorPropertyType
+} from "../ScenePropertyValue.ts";
 import {
   declareMember,
   type BehaviorFieldDecorator,
@@ -16,6 +23,16 @@ export function SceneProperty(
   options: ScenePropertyOptions
 ): BehaviorFieldDecorator {
   const { type } = options;
+  let property: BehaviorProperty;
+  if (ReferenceProperty.isType(type)) {
+    property = new ReferenceProperty(type);
+  }
+  else if (isAssetPropertyType(type)) {
+    property = new AssetProperty(type);
+  }
+  else {
+    property = new ValueProperty(type);
+  }
 
   return function fn(
     target: object | undefined,
@@ -29,6 +46,7 @@ export function SceneProperty(
 
     metadata.properties.set(name, {
       type,
+      property,
       label,
       description
     });

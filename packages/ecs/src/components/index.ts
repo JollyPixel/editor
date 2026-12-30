@@ -14,10 +14,12 @@ export {
 } from "./script/decorators/InputListener.ts";
 export { Requires } from "./script/decorators/Requires.ts";
 export { SceneActorComponent } from "./script/decorators/SceneActorComponent.ts";
+export type { ScriptAssetTypes } from "./script/properties/BehaviorProperty.ts";
 export {
   SceneProperty,
   type ScenePropertyOptions
 } from "./script/decorators/SceneProperty.ts";
+export type { ReferencePropertyType } from "./script/properties/ReferenceProperty.ts";
 export {
   ASSET_PROPERTY_TYPES,
   SCENE_PROPERTY_TYPES,

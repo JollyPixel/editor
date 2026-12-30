@@ -159,7 +159,9 @@ describe("SceneFootprint", () => {
       "parent:H",
       "lock:H",
       ...actorKeys("E"),
-      ...["banks", "foam", "shore", "none"].map((name) => `component-binding:switch:${name}`),
+      ...["banks", "foam", "shore", "none", "near", "inner", "far", "whole"].map(
+        (name) => `component-binding:switch:${name}`
+      ),
       "connection:switch:inner",
       "connection:switch:outer",
       ...actorKeys("P"),

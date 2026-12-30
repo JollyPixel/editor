@@ -108,7 +108,9 @@ describe("TemplateActions", () => {
           ...component("water", "Patched"),
           bindings: {
             near: { component: "seabed", output: "slice" },
-            far: { component: "nested/terrain", output: "slice" }
+            far: { component: "nested/terrain", output: "slice" },
+            root: { actor: "bay" },
+            island: { actor: "nested" }
           }
         }
       ]
@@ -125,7 +127,9 @@ describe("TemplateActions", () => {
     const [seabed, surface] = water.components;
     assert.deepEqual(surface.bindings, {
       near: { component: seabed.id, output: "slice" },
-      far: { component: `${nested.id}/terrain`, output: "slice" }
+      far: { component: `${nested.id}/terrain`, output: "slice" },
+      root: { actor: instanceId },
+      island: { actor: nested.id }
     });
   });
 

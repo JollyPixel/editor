@@ -80,10 +80,18 @@ export const sceneConnectionSchema = z.object({
   once: z.optional(z.boolean())
 });
 
-export const sceneBindingSchema = z.object({
-  component: kIdSchema,
-  output: kIdSchema
-});
+export const sceneBindingSchema = z.union([
+  z.object({
+    component: kIdSchema,
+    output: kIdSchema
+  }),
+  z.strictObject({
+    component: kIdSchema
+  }),
+  z.strictObject({
+    actor: kIdSchema
+  })
+]);
 
 export const componentBindingsSchema = z.record(
   z.string(),

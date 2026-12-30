@@ -2,6 +2,7 @@
 import type { RenderHintsJSON } from "../../../actor/RenderHints.ts";
 import type { Logger } from "../../Logger.ts";
 import { InstancePath } from "./InstancePath.ts";
+import { InstanceScope } from "./InstanceScope.ts";
 import { PrefabOverrides } from "./PrefabOverrides.ts";
 import type {
   SceneActorFile,
@@ -128,6 +129,7 @@ class Instance {
   actors = new Map<string, SceneActorFile>();
   components = new Map<string, SceneComponentFile>();
 
+  #scope: InstanceScope;
   #overrides: PrefabOverrides;
   #source: InstanceSource | null = null;
   #shape: string | null = null;
@@ -143,6 +145,7 @@ class Instance {
     this.key = key;
     this.cyclic = chain.includes(key);
     this.innerChain = [...chain, key];
+    this.#scope = InstanceScope.from(file);
     this.#overrides = PrefabOverrides.from(file.overrides);
   }
 
@@ -247,7 +250,7 @@ class Instance {
 
   #scopedComponents(): SceneComponentFile[] {
     return (this.#source?.components ?? []).map(
-      (component) => this.#overrides.scopeComponent(component, this.id)
+      (component) => this.#overrides.scopeComponent(component, this.#scope)
     );
   }
 
@@ -255,7 +258,7 @@ class Instance {
     const { sceneId } = this.origin;
 
     return (this.#source?.actors ?? []).map((actor) => {
-      const file = this.#overrides.scope(actor, this.id);
+      const file = this.#overrides.scope(actor, this.#scope);
       const { template } = file;
       if (sceneId === null || template === undefined || template.scene !== undefined) {
         return file;
