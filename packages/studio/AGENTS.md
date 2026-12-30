@@ -32,6 +32,11 @@
   watcher must compare mtime and size before treating an event as a rebuild,
   as `vite/pages/DistSnapshot.ts` does.
 
+## Performance
+
+- Read `perf/README.md` before measuring anything or running an A/B test: it has
+  the protocol, and the mistakes that make a measurement worthless.
+
 ## Project
 
 - `project/` is gitignored. Its `.jollypixel/project.json` is written once from

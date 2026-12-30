@@ -32,7 +32,7 @@ $ pnpm --filter @jolly-pixel/studio build:deps
 
 ## 📖 Using the studio
 
-[docs/shell.md](./docs/shell.md) covers the shell's pages and tabs, [docs/people.md](./docs/people.md) the accounts, the golem chat and the audit, [docs/project.md](./docs/project.md) the project file and its game settings, and [docs/play.md](./docs/play.md) how Play and the game export serve the game.
+[docs/shell.md](./docs/shell.md) covers the shell's pages, tabs and export, [docs/people.md](./docs/people.md) access, agents and the audit, and [docs/project.md](./docs/project.md) the project file and its game settings. How Play and the export serve the game is in `docs/play.md` of `@jolly-pixel/game`.
 
 ## 🌐 Hosting
 
@@ -53,6 +53,8 @@ $ pnpm --filter @jolly-pixel/studio test:e2e
 ```
 
 The unit tests run in four processes, and all but the bundle specs share theirs: undo what a spec changes on `window`, `document` or a timer.
+
+[perf/README.md](./perf/README.md) explains how to measure the studio and A/B a change.
 
 ## Contributors Guide
 

@@ -71,6 +71,9 @@ source the game set:
 const load = this.actor.world.sceneManager.loadSceneAsset("levels/level-2");
 ```
 
+In a JollyPixel project, the ref is the scene's asset ID, or its project path with
+or without `.scene.json`. A path stops matching once the scene is renamed or moved.
+
 It takes the options of `loadScene()` and throws when no source is set. The
 source turns the ref into a `Scene`:
 

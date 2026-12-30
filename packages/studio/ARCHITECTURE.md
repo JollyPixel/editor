@@ -72,7 +72,7 @@ flowchart TB
 ```
 
 - Assets reach the browser through the rooms only. Vite never serves the asset files.
-- Offline there are no accounts, and every project right is false.
+- Offline there are no accounts, and exporting the game is the only project right.
 - Code: `src/accounts/`, and `@jolly-pixel/server` for the server side. See [people](./docs/people.md).
 
 ## Preferences follow the account
