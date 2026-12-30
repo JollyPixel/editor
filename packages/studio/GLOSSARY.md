@@ -9,8 +9,7 @@ asset build and snapshot by `@jolly-pixel/asset-server`; role and right by
 
 Each term below describes the idea first. The *In code* line names where it
 shows up. What the pages and settings do is in [the shell](./docs/shell.md),
-[the project file](./docs/project.md), [Play](./docs/play.md) and
-[accounts](./docs/accounts.md).
+[the project file](./docs/project.md) and [people](./docs/people.md).
 
 ## Project
 

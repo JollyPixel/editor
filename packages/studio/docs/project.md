@@ -1,57 +1,39 @@
 # The project file
 
-A project's settings live in `.jollypixel/project.json`, beside its assets.
-Only the server writes it: Settings › Project edits it. Terms are defined in
-the [glossary](../GLOSSARY.md).
+A project's settings live in `.jollypixel/project.json`, beside its assets. The
+server writes it when someone edits Settings › Project. Its `access` section is
+documented in `docs/access.md` of `@jolly-pixel/server`.
 
-The `JOLLY_PROJECT` environment variable picks the project, defaulting to
-`packages/studio/project/`; `JOLLY_PROJECTS` picks a folder of them instead,
-each served under `/p/<slug>/`, its folder name. `pnpm dev` hosts
-`packages/studio/projects/` when neither is set. A project's packages resolve
-from its own `node_modules` before the studio's. [Hosting](./hosting.md)
-covers the rest of the server's environment, and
-[accounts](./accounts.md#roles) the `access` section.
+Packages resolve from the project's own `node_modules` before the studio's.
 
 ## Editors
 
-`editors` and `kinds` list the editor and asset kind packages the project uses.
-A new project lists every package of the studio it is created with. When a
-studio update brings a new editor, existing projects get it from Settings ›
-Project › General › **Available editors**, which lists the packages the studio
-has and the project lacks. Adding an editor also adds the packages of the kinds
-it opens and of their companions.
+`editors` and `kinds` list the packages the project uses. A new project lists
+every package of the studio that creates it. When a studio update brings a new
+editor, add it to an existing project from Settings › Project › General ›
+**Available editors**, which also adds the kinds it needs.
 
-It takes a role that can edit the project settings. The project restarts:
-everyone in it is disconnected for a moment, then reconnects, and sees the
-addition after reloading the page. Files of the new kind already in the project
-become assets of that kind. Settings cannot remove a package.
+Adding one restarts the project: everyone is disconnected for a moment and sees
+the new editor after reloading the page. Files of the new kind already in the
+project become assets. Settings cannot remove a package.
 
 ## Game
 
-Settings › Project › Game sets how the game starts and runs.
+Set in Settings › Project › Game. Offline, these settings are kept per browser.
 
-- `game.start`: the default scene. Play and F5 run it; without one, they run
-  the scene of the active tab.
-- `physics`: the physics engine and the gravity, `y = -9.81` by default. The
-  engine is Rapier (default), Box3D, or a [package](#physics-packages) the
-  project installs. The player loads the engine before the
-  first scene, prefabs included, that holds a component that uses physics: a
-  RigidBody, or a voxel map with Collision on. A RigidBody a script adds while
-  no loaded scene uses physics throws.
+- `game.start`: the default scene. Without one, Play and F5 run the scene of the
+  active tab.
+- `physics`: the gravity, `y = -9.81` by default, and the engine: Rapier
+  (default), Box3D or a [package](#physics-packages). The engine loads only for
+  scenes that hold a RigidBody or a voxel map with Collision on. A script that adds
+  a RigidBody while no loaded scene uses physics throws.
 - `loop`:
-  - Simulation rate: fixed updates per second, 60 by default. Physics steps at
-    this rate.
-  - Frame rate: Adaptive (default) renders at the display rate and halves it
-    while frames keep missing the refresh. Display rate never halves. Capped
-    renders at most Max FPS.
+  - Simulation rate: fixed updates and physics steps per second, 60 by default.
+  - Frame rate: Adaptive (default) halves the display rate while frames keep
+    missing the refresh. Display rate never halves. Capped stops at Max FPS.
   - Smooth pacing: snaps frame times to the display refresh, off by default.
 - `layers`: names for render layers 1 to 20 and collision layers 1 to 16, 32
-  characters at most, stored by index with `""` for an unnamed layer. Every
-  editor frame receives them at launch and on each change, and the scene
-  editor shows them on its layer grids. They stay out of the game.
-
-Offline, these settings are kept per browser, in `localStorage`, and every tab
-of the offline data sees them.
+  characters at most. Only the editors show them.
 
 ### Physics packages
 
@@ -61,23 +43,16 @@ Install a physics backend in the project folder, next to `.jollypixel/`:
 $ pnpm add @acme/physics.jolt
 ```
 
-Settings lists it by its label the next time it opens, and changing the engine
-takes a role that can edit the project settings. Installing takes access to the
-folder, because the package's code runs in Play and in exported games. When the
-selected package is missing, as after importing an archive on another server,
-Settings marks it "not installed", scenes that use physics fail to load and the
-export is refused. Offline, only Rapier and Box3D are available.
+It then appears in Settings, except offline. Its code runs in Play and in exported
+games, so installing one takes access to the folder.
+
+When the selected package is missing, as after importing an archive on another
+server, scenes that use physics fail to load and the export is refused.
 
 Writing one is covered by `docs/backends.md` of `@jolly-pixel/physics`.
 
 ## Storage
 
-The `snapshot` section, set in Settings › Project › Storage: how long the
-server waits after the last edit before writing an asset to disk (2 s by
-default), and the longest it waits while the asset keeps changing (30 s). One
-policy covers every asset kind.
-
-## Kind filter
-
-The `kindFilter` section lists the kinds the asset browser's kind filter
-hides, set in Settings › Project › General › Editors & kinds.
+`snapshot`, in Settings › Project › Storage, sets when the server writes an asset
+to disk: 2 s after its last edit by default, and at least every 30 s while it keeps
+changing.

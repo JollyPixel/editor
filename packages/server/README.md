@@ -54,10 +54,21 @@ console.info(`Listening on ${url}`);
 
 ## 📚 Documentation
 
-- [Server](./docs/server.md): `JollyServer`, `ServerBackend` inside another
-  HTTP server, and the environment variables.
-- [Projects](./docs/projects.md): hosting one or several projects, who manages
-  them, and what archiving and deleting do.
+Running a server:
+
+- [Hosting](./docs/hosting.md): build, environment variables, reverse proxy and
+  backups.
+- [VPS](./docs/vps.md): the same on Linux, with systemd and Caddy.
+- [Storage](./docs/storage.md): keeping projects in an S3 bucket.
+- [Projects](./docs/projects.md): hosting one or several projects, and what
+  archiving and deleting do.
+- [Access](./docs/access.md): the owner, roles, invitations, share links and agent
+  tokens.
+
+Building on it:
+
+- [Server](./docs/server.md): `JollyServer`, and `ServerBackend` inside another
+  HTTP server.
 - [Trusted sign-in](./docs/trusted-sign-in.md): letting an identity portal open
   sessions.
 

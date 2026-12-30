@@ -65,6 +65,8 @@ engine the project installs. Any static HTTP server can serve the unzipped game.
 
 - [Architecture](./ARCHITECTURE.md): the folders, the two player builds and
   offline Play.
+- [Play and export](./docs/play.md): the manifest, the import map and the URLs a
+  game is served from.
 
 ## ✨ Contributors guide
 

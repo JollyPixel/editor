@@ -72,8 +72,8 @@ flowchart TB
 ```
 
 - Assets reach the browser through the rooms only. Vite never serves the asset files.
-- Offline there are no accounts, and every project right is false.
-- Code: `src/accounts/`, and `@jolly-pixel/server` for the server side. See [accounts](./docs/accounts.md).
+- Offline there are no accounts, and exporting the game is the only project right.
+- Code: `src/accounts/`, and `@jolly-pixel/server` for the server side. See [people](./docs/people.md).
 
 ## Preferences follow the account
 
@@ -151,4 +151,4 @@ flowchart TB
 - The studio's other pages live in `pages/`: `pages/<route>.html` is served and built at `<route>/index.html`, like a compiled editor page. The preview frame page, `pages/preview.html` (`src/preview/`), reads the same scene contributions to render 3D asset previews. It starts a render 400 ms after the request, once no editor tab is booting, so a double-click opens the editor without a second runtime starting beside it.
 - `test/vite/studio.bundle.spec.ts` guards the shared chunks.
 - `vite/compileHints.ts` starts each chunk mostly made of `kCompileHintModules` (the UI kit, three's WebGPU renderer and TSL, the editor packages) with `//# allFunctionsCalledOnLoad`, so V8 compiles it on a background thread as it loads instead of function by function on the main thread. V8 ignores the comment below the first line, and Vite adds its preload map after every `generateBundle` hook, so the plugin rewrites the written files before `precompress` reads them. The hint is part of the file hash. Pick the modules with `perf/open/coverage.ts`.
-- Code: `vite/pages/editorPages.ts`, and `@jolly-pixel/server` for the editor packages. See [hosting](./docs/hosting.md).
+- Code: `vite/pages/editorPages.ts`, and `@jolly-pixel/server` for the editor packages.
