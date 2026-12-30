@@ -16,7 +16,6 @@ import {
   type ComponentRefOptions
 } from "./LiveRef.ts";
 import { ActorSearch } from "./ActorSearch.ts";
-import { liveAncestors } from "./liveAncestors.ts";
 import type { World, WorldDefaultContext } from "../systems/World.ts";
 import type { BackendActorNode } from "../systems/SceneBackend.ts";
 import type {
@@ -59,7 +58,7 @@ export class Actor<
   readonly persistentId: string;
   persistent: boolean;
 
-  readonly components = new ActorComponents();
+  readonly components: ActorComponents;
   readonly render: RenderHints;
   readonly node: BackendActorNode;
   readonly transform: Transform;
@@ -100,6 +99,7 @@ export class Actor<
     this.#parent = parent;
     this.persistentId = persistentId ?? actors.newPersistentId();
     this.persistent = persistent;
+    this.components = new ActorComponents(this, parent?.components.containsErrors ?? false);
     this.render = render;
 
     this.node = graph.createNode(this);
@@ -208,9 +208,8 @@ export class Actor<
     ...args: ComponentOptionsArgs<T>
   ): InstanceType<T> {
     const component: HookedComponent = new componentClass(this, args[0]);
-    if (this.#awoken && component.live) {
-      component.bind?.();
-      component.awake?.();
+    if (this.#awoken) {
+      this.components.awakeOne(component);
     }
 
     return component as InstanceType<T>;
@@ -297,7 +296,7 @@ export class Actor<
   * findComponentsInParent<T extends ActorComponent<any>>(
     componentClass: ComponentClass<T>
   ): IterableIterator<T> {
-    for (const ancestor of liveAncestors(this)) {
+    for (const ancestor of new ActorSearch(this, "ancestors")) {
       yield* ancestor.components.matching(componentClass);
     }
   }
@@ -305,7 +304,7 @@ export class Actor<
   findAncestor(
     name: string
   ): Actor<TContext> | null {
-    for (const ancestor of liveAncestors(this)) {
+    for (const ancestor of new ActorSearch(this, "ancestors")) {
       if (ancestor.name === name) {
         return ancestor;
       }

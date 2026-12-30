@@ -29,7 +29,6 @@ import {
   RefBinding,
   type BindingSetup
 } from "./RefBinding.ts";
-import { whileLive } from "./whileLive.ts";
 
 export interface ActorComponentOptions<
   TContext = WorldDefaultContext
@@ -161,7 +160,10 @@ export class ActorComponent<
     listener: (this: this, ...args: T) => void,
     options: SignalConnectOptions = {}
   ): SignalConnection {
-    const connection = signal.connect(whileLive(this, listener), options);
+    const connection = signal.connect(
+      this.actor.components.whileLive(this, listener),
+      options
+    );
     this.addTeardown(() => connection.disconnect());
 
     return connection;
@@ -191,7 +193,7 @@ export class ActorComponent<
   ): void {
     this.bindTo(ref, (target) => {
       const connection = selectSignal(target).connect(
-        whileLive(this, (...args) => {
+        this.actor.components.whileLive(this, (...args) => {
           if (ref.current === target) {
             listener.apply(this, args);
           }
@@ -207,7 +209,7 @@ export class ActorComponent<
     callback: () => void,
     options: TimerOptions = {}
   ): Timer {
-    const run = whileLive(this, () => callback());
+    const run = this.actor.components.whileLive(this, () => callback());
     const timer = this.actor.world.timers.schedule(seconds, () => {
       if (!timer.active) {
         this.#timers.delete(timer);
@@ -266,16 +268,17 @@ export class ActorComponent<
       return;
     }
     this.#status = "destroyed";
-    this.actor.world.sceneManager.actors.detachComponent(this);
+    const { components, world } = this.actor;
+    world.sceneManager.actors.detachComponent(this);
 
-    this.onDestroy();
+    components.run(this, this.onDestroy);
     for (const timer of this.#timers) {
       timer.cancel();
     }
     this.#timers.clear();
     this.#driven = [];
     for (const teardown of this.#teardowns.splice(0).reverse()) {
-      teardown();
+      components.run(this, teardown);
     }
 
     this.needUpdate = false;

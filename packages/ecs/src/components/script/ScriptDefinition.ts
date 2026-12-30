@@ -71,9 +71,6 @@ export type ScriptPropertySources = Pick<PropertySources, "assets" | "bindings">
 export const SCRIPT_COMPONENT_TYPE = "Script";
 export const SCRIPT_MODULE_ASSET = new AssetType<ScriptModule>("script");
 
-const kPreviewHooks = ["awake", "start", "update", "fixedStep"] as const;
-const kPreviewBehaviors = new WeakMap<BehaviorConstructor, BehaviorConstructor>();
-
 export class ScriptDefinition implements ComponentDefinition<
   ScriptData,
   Behavior<any>,
@@ -151,59 +148,10 @@ export class ScriptDefinition implements ComponentDefinition<
       return null;
     }
 
-    const { name } = behavior;
-    function stop(
-      owner: Actor<any>,
-      error: unknown
-    ): void {
-      owner.world.logger.child({
-        namespace: "ecs.behavior"
-      }).error("Preview behavior stopped", {
-        behavior: name,
-        actor: owner.name,
-        error
-      });
-    }
-
-    let contained = kPreviewBehaviors.get(behavior);
-    if (contained === undefined) {
-      contained = class extends behavior {};
-      Object.defineProperty(contained, "name", {
-        value: name
-      });
-      for (const hook of kPreviewHooks) {
-        const run: unknown = Reflect.get(behavior.prototype, hook);
-        if (typeof run === "function") {
-          Object.defineProperty(contained.prototype, hook, {
-            configurable: true,
-            writable: true,
-            value(this: Behavior<any>, ...args: unknown[]): void {
-              try {
-                run.apply(this, args);
-              }
-              catch (error) {
-                this.needUpdate = false;
-                this.markDestructionPending();
-                stop(this.actor, error);
-              }
-            }
-          });
-        }
-      }
-      kPreviewBehaviors.set(behavior, contained);
-    }
-
-    try {
-      return actor.addComponentAndGet(contained, {
-        properties: this.#properties(behavior, data, sources),
-        previewing: true
-      });
-    }
-    catch (error) {
-      stop(actor, error);
-
-      return null;
-    }
+    return actor.components.contain(behavior.name, () => actor.addComponentAndGet(behavior, {
+      properties: this.#properties(behavior, data, sources),
+      previewing: true
+    }));
   }
 
   slotType(

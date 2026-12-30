@@ -350,7 +350,7 @@ export class ActorRegistry<
       if (component.actor.awoken && component.prepareHooks()) {
         this.#componentsToStart.delete(component);
         this.requireUpdate(component);
-        component.start?.();
+        component.actor.components.run(component, component.start);
       }
     }
   }

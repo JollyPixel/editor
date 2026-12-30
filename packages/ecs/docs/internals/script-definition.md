@@ -27,7 +27,14 @@ interface ScriptData {
 
 Builds the behavior for an editor preview, from a script module the caller
 loaded. `null` when the module has no such behavior or it is not marked
-`@EditorPreview`. A hook that throws removes the behavior and logs an error.
+`@EditorPreview`.
+
+It sets `containsErrors` on `actor.components`: from then on, an error in code the engine
+calls on one of its components (hooks, driven steps, timers, signal listeners,
+bindings, cleanup) removes that component and is logged. An actor created under
+it starts with the same value. The flag stays set once the preview ends. It is
+`false` in play, where the error goes through.
+
 `isEditorPreview(BehaviorClass)` reads the mark.
 
 ## Property types

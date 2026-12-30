@@ -273,7 +273,9 @@ A previewed behavior runs in the editor's world, and `previewing` is `true`:
 - `@InputListener` methods are not bound. Check `previewing` before reading
   `world.input`, playing a sound, loading a scene or creating actors.
 - What it writes to its actor, such as the transform, is never saved.
-- A hook that throws stops that behavior only and logs an error.
+- An error in a hook, a timer, a signal listener or a
+  [binding](../actor/live-ref.md#reacting-to-a-new-target) stops that behavior
+  only and is logged. The same goes for the other components of its actor.
 
 ## Properties
 

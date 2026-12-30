@@ -8,6 +8,10 @@ export type PathMatcher = (segments: string[]) => boolean;
 export function compileWildcard(
   pattern: string
 ): NameMatcher {
+  if (pattern === "*") {
+    return () => true;
+  }
+
   const source = pattern
     .replace(kRegExpSyntax, "\\$&")
     .replaceAll("*", ".*")

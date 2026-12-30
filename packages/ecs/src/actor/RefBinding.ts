@@ -38,12 +38,12 @@ export class RefBinding<T extends RefTarget> {
     }
 
     this.#target = started;
-    const cleanup = this.#setup(started) ?? null;
+    const cleanup = this.#run(() => this.#setup(started)) ?? null;
     if (this.#target === started) {
       this.#cleanup = cleanup;
     }
     else {
-      cleanup?.();
+      this.#run(cleanup);
     }
   }
 
@@ -57,6 +57,12 @@ export class RefBinding<T extends RefTarget> {
     const cleanup = this.#cleanup;
     this.#target = null;
     this.#cleanup = null;
-    cleanup?.();
+    this.#run(cleanup);
+  }
+
+  #run<TResult>(
+    callback: (() => TResult) | null
+  ): TResult | undefined {
+    return this.#observer.actor.components.run(this.#observer, callback);
   }
 }
