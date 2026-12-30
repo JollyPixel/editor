@@ -16,7 +16,7 @@ All three load as UTF-8. The room edits the text with LF line endings and refuse
 
 When a room opens, it reads the `.editorconfig` files from the file's folder up to the project root, stopping at one with `root = true`. The snapshot carries the resulting `TextFormat`: `indent_style`, `indent_size` and `tab_width`, which the document exposes as `format`. Without a setting the indent is two spaces. `end_of_line` (`lf` or `crlf`) applies when the room saves. Other properties are ignored, `insert_final_newline` and `trim_trailing_whitespace` included: changing the text on save would break the replay of later edits. A change to an `.editorconfig` reaches a room the next time it opens.
 
-Scripts have an outline: each `Behavior` class with its `@SceneProperty` fields. Request it with `ScriptOutlineFeed.request()`; only a Node server answers.
+Scripts have an outline: each `Behavior` class with its `@SceneProperty` fields. Request it with `ScriptOutlineFeed.request()`; `answered` settles on the first answer, and `outline` stays `null` when the server runs in the browser or cannot read the script.
 
 Scripts and shaders can be linted with oxlint. `ScriptLintFeed.request()` asks the server to lint the room's current text, and `change` fires only when the diagnostics are for the text the peer holds. The server runs one lint at a time per room and answers everyone who asked while it ran. It lints with the asset's path and the rules of the project's root `.oxlintrc.json`, read again at each lint, so a config change applies from the next request.
 

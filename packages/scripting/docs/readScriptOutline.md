@@ -14,7 +14,7 @@ export class Player extends Behavior {
   tags = ["hero"];
 }
 `);
-// { behaviors: [{ name: "Player", bases: ["Behavior"], requires: [], properties: [{ key: "tags", type: "string[]", label: "tags", description: "", default: ["hero"] }], signals: [], methods: [] }] }
+// { behaviors: [{ name: "Player", certain: true, bases: ["Behavior"], requires: [], properties: [{ key: "tags", type: "string[]", label: "tags", description: "", default: ["hero"] }], signals: [], methods: [] }] }
 ```
 
 ## readScriptOutline(text: string): Promise\<ScriptOutline | null\>
@@ -22,7 +22,24 @@ export class Player extends Behavior {
 Parses the text with [ts-morph](https://github.com/dsherret/ts-morph) and runs
 nothing. The browser build always answers `null`.
 
-A named class is a behavior when it extends `Behavior` or has a scene property.
+A behavior is a class a scene can create: exported under a name other than
+`default`, not abstract, and extending `Behavior`, directly or through classes
+of the same script. A class exported under two names is listed twice.
+
+`certain` is `false` when the class has no scene property and the outline cannot
+follow its parent: one another script declares, or an expression such as
+`movable(Behavior)`. Such a class may not be a behavior. A class that extends one
+from a package, such as `THREE.Object3D`, is left out unless it has a scene
+property.
+
+```ts
+import { Enemy } from "./enemy.ts";
+
+export class Orc extends Behavior {} // certain: true
+export class Boss extends Enemy {} // certain: false
+class Helper extends Behavior {} // left out
+```
+
 A scene property is a field decorated with `@SceneProperty({ type })`, where
 `type` is a string literal, or a class the script declares or imports. A class,
 also written `() => Door`, gives its exported name in `component` instead of a
@@ -115,6 +132,7 @@ interface ScriptMember {
 
 interface ScriptBehavior {
   name: string;
+  certain: boolean;
   bases: string[];
   requires: string[];
   properties: ScriptProperty[];

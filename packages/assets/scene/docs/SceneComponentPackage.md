@@ -132,6 +132,21 @@ interface SceneComponentKind<TData extends object = any, TAssets = any> {
   signals?: ComponentSignalsDescriber<TData, TAssets>;
   requires?: ComponentClassNamesDescriber<TData, TAssets>;
   classNames?: ComponentClassNamesDescriber<TData, TAssets>;
+  problems?: ComponentProblemsDescriber<TData, TAssets>;
+}
+
+type ComponentProblemsDescriber<TData, TAssets> = (
+  data: TData,
+  assets: Systems.ComponentAssets<TAssets>
+) => readonly ComponentProblem<TData>[];
+
+interface ComponentProblem<TData> {
+  message: string;
+  fix?: {
+    label: string;
+    data: Partial<TData>; // top-level fields the fix writes
+    automatic?: boolean; // default false
+  };
 }
 
 type ComponentClassNamesDescriber<TData, TAssets> = (
@@ -255,7 +270,7 @@ inspector renders again once it has loaded.
 It receives the data parsed by `definition.parse()` and the catalog name of
 each `definition.assets` slot that holds an asset. `detail` shows muted after
 the label in the hierarchy. A camera returns `{ label: "Orthographic camera" }`;
-a script returns its asset name as the label. Without `describe`, the summary
+a script returns its asset name as the label and its behavior as the detail. Without `describe`, the summary
 is `label`, with the name of the first slot that holds an asset as `detail`.
 
 When several components of one actor share a label and detail, the hierarchy
@@ -297,6 +312,21 @@ while its outline is loading.
 `classNames` lists the class of a component and the classes it extends, which
 `reference` rows match. It defaults to the definition's `className`. The script
 kind reads them from the outline of the picked behavior.
+
+`problems` lists what keeps a component from working in the game. The hierarchy
+marks the component and its actor with a warning, and the inspector shows each
+message above the fields, with a button when the problem has a `fix`. Return
+`[]` while an asset is loading: `assets.has(slot)` tells an empty slot from one
+that has not loaded. The hierarchy calls it for every component of the scene, so
+an asset it resolves is opened with the scene. The script kind reports a missing
+script or behavior, and offers the script's only behavior.
+
+The editor applies an `automatic` fix by itself when someone picks an asset for a
+`definition.assets` slot, on a new component or an existing one. It first waits
+up to 3 seconds for the `ready()` of the asset's [resolver](#sceneassetsource),
+then calls `problems` with the new asset, even if `resolve()` still returns
+`null`. One undo reverts the asset and the fix. The script kind marks its fix
+`automatic` when the outline is certain the class is a behavior.
 
 ## FormRows
 
@@ -447,7 +477,8 @@ opens.
 - `ready()` settles once the value for that reference is complete: its leases
   are ready and its images decoded. It rejects when the asset fails to load.
   The studio's asset preview waits on it before it reads the pixels back, and
-  renders no preview for a kind whose resolver lacks it.
+  renders no preview for a kind whose resolver lacks it. The scene editor waits
+  on it before it applies automatic fixes.
 
 ## SharedSceneViewers
 

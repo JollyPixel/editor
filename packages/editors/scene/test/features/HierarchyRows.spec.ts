@@ -19,8 +19,12 @@ import {
   lampLevel
 } from "../helpers/levels.ts";
 import { readRows } from "../helpers/hierarchy/hierarchyRows.ts";
-import { createProbeBinding } from "../helpers/probeComponents.ts";
+import {
+  createProbeBinding,
+  SCRIPTED_COMPONENTS
+} from "../helpers/probeComponents.ts";
 import { TestSceneAccess } from "../helpers/sceneAccess.ts";
+import { createSceneComponents } from "../helpers/sceneComponents.ts";
 
 // CONSTANTS
 const { componentRowId } = HierarchyRows;
@@ -138,6 +142,33 @@ describe("HierarchyRows", () => {
       "A component's asset is gone; the game skips it.",
       undefined
     ]);
+  });
+
+  test("warns on a component with a problem and on its actor, after a missing asset", () => {
+    const document = new SceneDocument();
+    function scripted(
+      id: string,
+      scriptId = "Hero"
+    ) {
+      return component(id, "Scripted", {}, { script: { id: scriptId, kind: "script" } });
+    }
+    document.addActor({ name: "One", components: [scripted("a")] });
+    document.addActor({ name: "Two", components: [scripted("b"), scripted("c")] });
+    document.addActor({ name: "Gone", components: [scripted("d", "gone"), scripted("e")] });
+
+    const { roots } = readRows(document.tree, {
+      components: createSceneComponents(SCRIPTED_COMPONENTS),
+      assets: { resolve: ({ id }) => (id === "gone" ? null : id as any) },
+      loadable: { canLoad: ({ id }) => id.value !== "gone" }
+    });
+
+    assert.deepEqual(roots.map(({ warning }) => warning), [
+      "Scripted: No behavior picked.",
+      "2 components have a problem.",
+      "A component's asset is gone; the game skips it."
+    ]);
+    assert.strictEqual(roots[0].children?.[0].warning, "No behavior picked.");
+    assert.match(roots[2].children?.[0].warning ?? "", /asset is gone/);
   });
 
   test("lists the expanded actors under their instance and refuses a drop into or out of them", () => {

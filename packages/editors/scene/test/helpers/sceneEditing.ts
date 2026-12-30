@@ -11,7 +11,10 @@ import { Emitter } from "@openally/emitt";
 // Import Internal Dependencies
 import { ActorWrites } from "#src/editing/ActorWrites.ts";
 import { InstanceOverrides } from "#src/editing/InstanceOverrides.ts";
-import { SceneActions } from "#src/editing/SceneActions.ts";
+import {
+  SceneActions,
+  type SceneActionsOptions
+} from "#src/editing/SceneActions.ts";
 import type {
   SceneAssetSlots,
   SceneEditing
@@ -36,6 +39,7 @@ import { createSceneComponents } from "./sceneComponents.ts";
 export interface TestEditingOptions extends TestBindingOptions {
   components?: SceneEditing["components"];
   picked?: AssetReferenceData | null;
+  assets?: SceneActionsOptions["assets"];
   shell?: boolean;
 }
 
@@ -46,6 +50,10 @@ export function createSceneEditing(
   const {
     components = createSceneComponents(ANCHORED_COMPONENTS),
     picked = null,
+    assets = {
+      resolve: () => null,
+      ready: () => Promise.resolve()
+    },
     shell = true
   } = options;
   const bound = createProbeBinding(document, options);
@@ -89,12 +97,13 @@ export function createSceneEditing(
     prefabs,
     isolation,
     libraries,
-    assetSlots
+    assetSlots,
+    assets
   };
   const editing = {
     ...shared,
     overrides: new InstanceOverrides(shared),
-    actions: new SceneActions({ ...shared, anchors: live, content: live }),
+    actions: new SceneActions(shared),
     templates: new TemplateActions(shared),
     draft: new SceneDraft({ document, view: live, writes }),
     anchorPicks: new Emitter<AnchorPicksEvents>(),

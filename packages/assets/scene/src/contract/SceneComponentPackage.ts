@@ -60,6 +60,7 @@ export interface SceneComponentKind<
    */
   requires?: ComponentClassNamesDescriber<TData, TAssets>;
   classNames?: ComponentClassNamesDescriber<TData, TAssets>;
+  problems?: ComponentProblemsDescriber<TData, TAssets>;
   /**
    * Where the actor origin sits on the rendered content. `"corner"` when the
    * content grows from the origin toward the positive axes.
@@ -112,6 +113,25 @@ export type ComponentClassNamesDescriber<
   data: TData,
   assets: Systems.ComponentAssets<TAssets>
 ) => readonly string[];
+
+export interface ComponentProblem<TData extends object = any> {
+  message: string;
+  fix?: ComponentFix<TData>;
+}
+
+export interface ComponentFix<TData extends object = any> {
+  label: string;
+  data: Partial<TData>;
+  automatic?: boolean;
+}
+
+export type ComponentProblemsDescriber<
+  TData extends object = any,
+  TAssets extends Systems.ComponentAssetValues = any
+> = (
+  data: TData,
+  assets: Systems.ComponentAssets<TAssets>
+) => readonly ComponentProblem<TData>[];
 
 export interface SceneComponentSummary {
   label: string;

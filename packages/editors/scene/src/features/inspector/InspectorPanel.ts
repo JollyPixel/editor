@@ -8,13 +8,17 @@ import {
 } from "lit";
 import type { DirectiveResult } from "lit/directive.js";
 import { keyed } from "lit/directives/keyed.js";
-import type {
-  AssetReferenceJSON,
-  SceneActorView,
-  SceneComponentView,
-  SceneTemplateReferenceJSON
+import {
+  ComponentChange,
+  type AssetReferenceJSON,
+  type SceneActorView,
+  type SceneComponentView,
+  type SceneTemplateReferenceJSON
 } from "@jolly-pixel/asset.scene/client";
-import type { SceneComponentKind } from "@jolly-pixel/asset.scene/contract";
+import type {
+  ComponentFix,
+  SceneComponentKind
+} from "@jolly-pixel/asset.scene/contract";
 import { Systems } from "@jolly-pixel/ecs";
 import {
   SubscriptionController,
@@ -85,6 +89,10 @@ export class InspectorPanel extends LitElement {
 
     jolly-transform {
       --jolly-gutter-width: 0px;
+    }
+
+    .fix {
+      align-self: start;
     }
 
     .unknown {
@@ -352,6 +360,10 @@ export class InspectorPanel extends LitElement {
     component: SceneComponentView
   ): TemplateResult {
     const { label } = editing.components.summary(component, editing.assetSlots);
+    const problems = editing.components.problems(component, {
+      assets: editing.assets,
+      loadable: editing.assetSlots
+    });
 
     return html`
       <jolly-folder
@@ -361,6 +373,13 @@ export class InspectorPanel extends LitElement {
         flush
       >
         ${this.#renderComponentAction(editing, component.id)}
+        ${problems.map(({ message, fix }) => html`
+          <jolly-message
+            tone="warning"
+            flush
+          >${message}</jolly-message>
+          ${fix === undefined ? nothing : this.#renderFix(editing, component.id, fix)}
+        `)}
         ${this.#missingRequirements(editing, ownerId, component).map((missing) => html`
           <jolly-message
             tone="warning"
@@ -371,6 +390,20 @@ export class InspectorPanel extends LitElement {
           ${renderComponentBody(component, ownerId, editing)}
         </jolly-show-more>
       </jolly-folder>
+    `;
+  }
+
+  #renderFix(
+    { access, draft }: SceneEditing,
+    id: string,
+    { label, data }: ComponentFix
+  ): TemplateResult {
+    return html`
+      <jolly-button
+        class="fix"
+        ?disabled=${!access.can("components", id)}
+        @click=${() => draft.components.commit(id, new ComponentChange({ data }))}
+      >${label}</jolly-button>
     `;
   }
 

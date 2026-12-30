@@ -119,7 +119,7 @@ describe("SceneBinding prefab instances", () => {
     writes.rename("home", "Mansion");
     writes.changeVisibility("home/door", false);
     writes.changeComponent("home/knob", new ComponentChange({ unset: ["label"] }));
-    writes.changeComponentAssets("home/knob", { map: null });
+    writes.writeComponent("home/knob", { assets: { map: null } });
 
     assert.deepEqual(commands, [
       { action: "node-renamed", id: "home", name: "Mansion" },

@@ -231,8 +231,8 @@ export class SceneEditorScene extends Systems.Scene {
       selection,
       components,
       assetSlots,
-      anchors: binding,
-      content: binding,
+      assets,
+      live: binding,
       access
     });
     const templates = new TemplateActions({

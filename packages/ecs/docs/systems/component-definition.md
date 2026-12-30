@@ -91,6 +91,10 @@ interface ComponentContext<TAssets> {
 The loaded asset of a slot listed in `assets`. `null` when the slot is empty or
 the asset is still loading in an editor.
 
+### context.assets.has(slot): boolean
+
+Whether the slot refers to an asset, loaded or not.
+
 ### context.assets.resolveSlot(slot, type): TValue | null
 
 The same for a slot `assets` does not list. `null` when it holds another kind of

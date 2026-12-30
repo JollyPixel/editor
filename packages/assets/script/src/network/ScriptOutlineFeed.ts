@@ -19,6 +19,7 @@ export class ScriptOutlineFeed extends Emitter<ScriptOutlineFeedEvents> {
   #room: Room;
   #outline: ScriptOutline | null = null;
   #serialized = "";
+  #answered = Promise.withResolvers<void>();
 
   #onMessage = (
     message: unknown
@@ -28,11 +29,17 @@ export class ScriptOutlineFeed extends Emitter<ScriptOutlineFeedEvents> {
       return;
     }
 
-    const serialized = JSON.stringify(parsed.data.outline);
+    const { outline } = parsed.data;
+    this.#answered.resolve();
+    if (outline === null) {
+      return;
+    }
+
+    const serialized = JSON.stringify(outline);
     if (serialized !== this.#serialized) {
-      this.#outline = parsed.data.outline;
+      this.#outline = outline;
       this.#serialized = serialized;
-      this.emit("change", parsed.data.outline);
+      this.emit("change", outline);
     }
   };
 
@@ -46,6 +53,10 @@ export class ScriptOutlineFeed extends Emitter<ScriptOutlineFeedEvents> {
 
   get outline(): ScriptOutline | null {
     return this.#outline;
+  }
+
+  get answered(): Promise<void> {
+    return this.#answered.promise;
   }
 
   request(): void {

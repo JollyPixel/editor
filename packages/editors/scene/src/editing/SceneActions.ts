@@ -3,7 +3,6 @@ import type { AssetReferenceData } from "@jolly-pixel/asset";
 import {
   ownedCopy,
   type AddActorOptions,
-  type AssetReferenceJSON,
   type ConnectOptions,
   type SceneActorPlacement,
   type SceneAnchorJSON,
@@ -14,15 +13,18 @@ import {
   type SceneRenderHintsJSON
 } from "@jolly-pixel/asset.scene/client";
 import { fitContent } from "@jolly-pixel/asset.scene/contract";
-import type { Systems } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
 import type { SceneAccess } from "../access/SceneAccess.ts";
-import type { SceneComponents } from "../components/SceneComponents.ts";
+import type {
+  AssetChange,
+  SceneComponents
+} from "../components/SceneComponents.ts";
 import {
   SCENE_HISTORY_SCOPE,
   type SceneHistory
 } from "../features/history/sceneHistory.ts";
+import type { EditAssets } from "../scene/EditAssets.ts";
 import { rebaseTransform } from "../scene/sceneTransform.ts";
 import type {
   ComponentFocus,
@@ -39,6 +41,10 @@ const kActorName = "Actor";
 const kFolderName = "Folder";
 
 type PickedAssets = Record<string, AssetReferenceData>;
+type ActionComponents = Pick<
+  SceneComponents,
+  "requiredAssetSlots" | "find" | "checkedAssets" | "automaticData"
+>;
 
 export interface ActorMove extends SceneActorPlacement {
   id: string;
@@ -49,10 +55,10 @@ export interface SceneActionsOptions {
   document: SceneDocument;
   history: Pick<SceneHistory, "record" | "undo" | "redo">;
   selection: SelectionStore;
-  components: Pick<SceneComponents, "requiredAssetSlots" | "find">;
+  components: ActionComponents;
   assetSlots: Pick<SceneAssetSlots, "name" | "pick" | "pickScene">;
-  anchors: Pick<Systems.SceneAnchorsReader, "findAnchor">;
-  content: Pick<SceneLiveView, "contentBounds">;
+  assets: Pick<EditAssets, "resolve" | "ready">;
+  live: Pick<SceneLiveView, "findAnchor" | "contentBounds" | "componentEntry">;
   access: Pick<SceneAccess, "can" | "readOnly">;
 }
 
@@ -61,10 +67,10 @@ export class SceneActions {
   #access: Pick<SceneAccess, "can" | "readOnly">;
   #history: Pick<SceneHistory, "record" | "undo" | "redo">;
   #selection: SelectionStore;
-  #components: Pick<SceneComponents, "requiredAssetSlots" | "find">;
+  #components: ActionComponents;
   #assetSlots: Pick<SceneAssetSlots, "name" | "pick" | "pickScene">;
-  #anchors: Pick<Systems.SceneAnchorsReader, "findAnchor">;
-  #content: Pick<SceneLiveView, "contentBounds">;
+  #assets: Pick<EditAssets, "resolve" | "ready">;
+  #live: Pick<SceneLiveView, "findAnchor" | "contentBounds" | "componentEntry">;
   #writes: ActorWrites;
 
   constructor(
@@ -75,8 +81,8 @@ export class SceneActions {
     this.#selection = options.selection;
     this.#components = options.components;
     this.#assetSlots = options.assetSlots;
-    this.#anchors = options.anchors;
-    this.#content = options.content;
+    this.#assets = options.assets;
+    this.#live = options.live;
     this.#access = options.access;
     this.#writes = new ActorWrites(options.document, options.access);
   }
@@ -149,20 +155,28 @@ export class SceneActions {
     }
 
     const assets = await this.#pickAssets(type);
+    if (assets === null) {
+      return null;
+    }
+
+    await this.#assets.ready(this.#components.checkedAssets(type, assets));
     if (
-      assets === null ||
       !this.#access.can("components") ||
       !this.#document.tree.has(actorId)
     ) {
       return null;
     }
 
+    const data = fitContent(
+      this.#components.find(type)?.initialData ?? {},
+      this.#live.contentBounds(actorId)
+    );
     const id = this.#document.addComponent(actorId, {
       type,
-      data: fitContent(
-        this.#components.find(type)?.initialData ?? {},
-        this.#content.contentBounds(actorId)
-      ),
+      data: {
+        ...data,
+        ...this.#components.automaticData({ type, data, assets }, this.#assets)
+      },
       assets
     });
     if (id !== null) {
@@ -253,7 +267,7 @@ export class SceneActions {
       for (const { id, beforeId, ...placement } of movable) {
         if (tree.folder(id) === undefined) {
           this.#document.move(id, placement, {
-            transform: rebaseTransform(tree, this.#anchors, id, placement),
+            transform: rebaseTransform(tree, this.#live, id, placement),
             ...beforeId === undefined ? {} : { beforeId }
           });
         }
@@ -294,11 +308,40 @@ export class SceneActions {
       this.#document.lock(id, locked);
   }
 
-  changeComponentAssets(
+  async changeComponentAssets(
     id: string,
-    assets: Record<string, AssetReferenceJSON | null>
-  ): boolean {
-    return this.#writes.changeComponentAssets(id, assets);
+    assets: AssetChange
+  ): Promise<boolean> {
+    const replaced = this.#live.componentEntry(id);
+    const checked = replaced === null ?
+      [] :
+      this.#components.checkedAssets(replaced.type, assets);
+    if (replaced === null || checked.length === 0) {
+      return this.#writes.writeComponent(id, { assets });
+    }
+
+    await this.#assets.ready(checked);
+    const current = this.#live.componentEntry(id);
+    if (
+      current === null ||
+      Object.keys(assets).some((slot) => current.assets[slot]?.id !== replaced.assets[slot]?.id)
+    ) {
+      return false;
+    }
+
+    const data = this.#components.automaticData({
+      ...current,
+      assets: {
+        ...current.assets,
+        ...assets
+      }
+    }, this.#assets);
+
+    return this.#history.record(
+      SCENE_HISTORY_SCOPE,
+      "Change component asset",
+      () => this.#writes.writeComponent(id, { data, assets })
+    );
   }
 
   changeComponentBindings(
@@ -386,7 +429,7 @@ export class SceneActions {
     const transforms = keepsActorParent ? [] : Array.from(tree.childActors(id), (actor) => {
       return {
         id: actor.id,
-        transform: rebaseTransform(tree, this.#anchors, actor.id, { parentId })
+        transform: rebaseTransform(tree, this.#live, actor.id, { parentId })
       };
     });
 

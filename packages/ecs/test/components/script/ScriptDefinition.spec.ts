@@ -130,6 +130,19 @@ function createScripts(
   };
 }
 
+test("component assets tell an empty slot from one that has not loaded", () => {
+  const assets = new ComponentAssets(new ScriptDefinition().assets, {
+    script: { id: "player-script", kind: "script" },
+    "property:sound": null
+  }, { resolve: () => null });
+
+  assert.deepEqual(
+    ["script", "property:sound", "property:other"].map((slot) => assets.has(slot)),
+    [true, false, false]
+  );
+  assert.strictEqual(assets.resolve("script"), null);
+});
+
 describe("ScriptDefinition create", () => {
   test("builds the registered behavior with its declared properties converted", () => {
     const { actor, create } = createScripts();

@@ -9,6 +9,7 @@ import type { ScriptOutline } from "@jolly-pixel/scripting";
 import {
   scriptClassNames,
   scriptForm,
+  scriptProblems,
   scriptRequirements,
   scriptSignals
 } from "#src/sceneComponents/scriptForm.ts";
@@ -22,6 +23,7 @@ const kOutline: ScriptOutline = {
   behaviors: [
     {
       name: "Player",
+      certain: true,
       bases: ["Walker", "Behavior"],
       requires: ["RigidBody"],
       properties: [
@@ -34,6 +36,7 @@ const kOutline: ScriptOutline = {
     },
     {
       name: "Idle",
+      certain: true,
       bases: ["Behavior"],
       requires: [],
       properties: [],
@@ -100,4 +103,35 @@ test("scriptRequirements lists what the picked behavior requires, and nothing it
   assert.deepEqual(scriptRequirements(picked("Player"), kOutline), ["RigidBody"]);
   assert.deepEqual(scriptRequirements(picked("Removed"), kOutline), []);
   assert.deepEqual(scriptRequirements(picked("Player"), null), []);
+});
+
+describe("a script without a working behavior", () => {
+  const [, idle] = kOutline.behaviors;
+  const onlyIdle: ScriptOutline = { behaviors: [idle] };
+  const unsure: ScriptOutline = { behaviors: [{ ...idle, certain: false }] };
+
+  test("is reported, with a fix when the script has a single behavior, automatic when it is certain", () => {
+    const useIdle = { label: "Use Idle", data: { behavior: "Idle" }, automatic: true };
+    const cases: Array<[behavior: string, outline: ScriptOutline | null, problem?: RegExp, fix?: object]> = [
+      ["Idle", kOutline],
+      ["Idle", unsure],
+      ["", null],
+      ["Removed", null],
+      ["", kOutline, /^No behavior picked/],
+      ["Removed", kOutline, /has no "Removed" behavior/],
+      ["", onlyIdle, /^No behavior picked/, useIdle],
+      ["Removed", unsure, /has no "Removed" behavior/, { ...useIdle, automatic: false }],
+      ["Removed", { behaviors: [] }, /Export a class that extends Behavior/]
+    ];
+
+    for (const [behavior, outline, message, fix] of cases) {
+      const problems = scriptProblems(picked(behavior), outline);
+
+      assert.equal(problems.length, message === undefined ? 0 : 1, behavior);
+      if (message !== undefined) {
+        assert.match(problems[0].message, message);
+        assert.deepEqual(problems[0].fix, fix);
+      }
+    }
+  });
 });

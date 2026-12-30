@@ -46,10 +46,16 @@ export class ComponentAssets<
     this.#resolver = resolver;
   }
 
+  has(
+    slot: string
+  ): boolean {
+    return this.#reference(slot) !== null;
+  }
+
   resolve<TSlot extends keyof TAssets & string>(
     slot: TSlot
   ): TAssets[TSlot] | null {
-    const reference = this.#references[slot] ?? null;
+    const reference = this.#reference(slot);
 
     return reference === null ?
       null :
@@ -60,11 +66,17 @@ export class ComponentAssets<
     slot: string,
     type: AssetType<TValue>
   ): TValue | null {
-    const reference = this.#references[slot] ?? null;
+    const reference = this.#reference(slot);
 
     return reference === null || reference.kind !== type.kind.value ?
       null :
       this.#resolver.resolve(reference, type);
+  }
+
+  #reference(
+    slot: string
+  ): AssetReferenceData | null {
+    return this.#references[slot] ?? null;
   }
 }
 

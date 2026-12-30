@@ -38,28 +38,33 @@ export class ScriptOutlineRelay implements AssetRelay<ScriptOutlineRequest> {
     _message: ScriptOutlineRequest,
     room: RoomBroadcast
   ): void {
-    void this.#outline().then(
-      (outline) => {
-        if (outline !== null) {
-          room.broadcast({
-            type: SCRIPT_OUTLINE,
-            outline
-          } satisfies ScriptOutlineMessage);
-        }
-      },
-      (error: unknown) => console.error("Script outline failed", error)
-    );
+    void this.#outline().then((outline) => {
+      room.broadcast({
+        type: SCRIPT_OUTLINE,
+        outline
+      } satisfies ScriptOutlineMessage);
+    });
   }
 
   #outline(): Promise<ScriptOutline | null> {
     const { text } = this.#state;
-    if (this.#last?.text !== text) {
-      this.#last = {
-        text,
-        outline: this.#read(text)
-      };
+    if (this.#last?.text === text) {
+      return this.#last.outline;
     }
 
-    return this.#last.outline;
+    const last: ReadOutline = {
+      text,
+      outline: this.#read(text).catch((error: unknown) => {
+        console.error("Script outline failed", error);
+        if (this.#last === last) {
+          this.#last = null;
+        }
+
+        return null;
+      })
+    };
+    this.#last = last;
+
+    return last.outline;
   }
 }

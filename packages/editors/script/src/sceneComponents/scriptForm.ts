@@ -2,6 +2,7 @@
 import type {
   AssetRow,
   ChoiceOption,
+  ComponentProblem,
   ComponentSignals,
   DeclaredProperty,
   FormRow,
@@ -22,6 +23,9 @@ import type {
 } from "@jolly-pixel/scripting";
 
 // CONSTANTS
+export const MISSING_SCRIPT: ComponentProblem<ScriptData> = {
+  message: "No script picked; the game skips this component."
+};
 const kNoBehavior: ChoiceOption = {
   value: "",
   label: "None"
@@ -143,6 +147,40 @@ export function scriptRequirements(
   outline: ScriptOutline | null
 ): readonly string[] {
   return pickedBehavior(data, outline)?.requires ?? [];
+}
+
+export function scriptProblems(
+  data: ScriptData,
+  outline: ScriptOutline | null
+): ComponentProblem<ScriptData>[] {
+  if (outline === null || pickedBehavior(data, outline) !== null) {
+    return [];
+  }
+
+  const [only, ...others] = outline.behaviors;
+  if (only === undefined) {
+    return [
+      {
+        message: "The script has no behavior; the game skips this component. " +
+          "Export a class that extends Behavior."
+      }
+    ];
+  }
+
+  const message = data.behavior === "" ?
+    "No behavior picked; the game skips this component." :
+    `The script has no "${data.behavior}" behavior; the game skips this component.`;
+
+  return [
+    others.length > 0 ? { message } : {
+      message,
+      fix: {
+        label: `Use ${only.name}`,
+        data: { behavior: only.name },
+        automatic: only.certain
+      }
+    }
+  ];
 }
 
 export function scriptClassNames(

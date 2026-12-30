@@ -1,10 +1,10 @@
 // Import Third-party Dependencies
 import type {
-  AssetReferenceJSON,
   ComponentChange,
   OverrideEntry,
   SceneActorOverrideJSON,
   SceneBindingJSON,
+  SceneComponentOverrideJSON,
   SceneDocument,
   SceneRenderHintsJSON,
   SceneTransformPatch
@@ -109,11 +109,11 @@ export class ActorWrites {
     return this.canWriteComponent(id) && this.#document.changeComponent(id, change);
   }
 
-  changeComponentAssets(
+  writeComponent(
     id: string,
-    assets: Record<string, AssetReferenceJSON | null>
+    entry: SceneComponentOverrideJSON
   ): boolean {
-    return this.canWriteComponent(id) && this.#document.changeComponentAssets(id, assets);
+    return this.canWriteComponent(id) && this.#document.writeComponent(id, entry);
   }
 
   changeComponentBindings(

@@ -1,6 +1,10 @@
 // Import Node.js Dependencies
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { setImmediate } from "node:timers/promises";
+
+// Import Third-party Dependencies
+import type { AssetReferenceData } from "@jolly-pixel/asset";
 
 // Import Internal Dependencies
 import {
@@ -8,6 +12,8 @@ import {
   component,
   MAP_ASSET
 } from "../helpers/levels.ts";
+import { SCRIPTED_COMPONENTS } from "../helpers/probeComponents.ts";
+import { createSceneComponents } from "../helpers/sceneComponents.ts";
 import {
   actorNames,
   createSceneEditing,
@@ -32,6 +38,108 @@ function rigEditing(
     components: (id: string) => document.tree.actor(id)?.components ?? []
   };
 }
+
+function scriptEditing() {
+  const loads: PromiseWithResolvers<void>[] = [];
+  const loaded = new Set<string>();
+  const scene = rigEditing({
+    components: createSceneComponents(SCRIPTED_COMPONENTS),
+    picked: script("hero"),
+    assets: {
+      resolve: <TValue>({ id }: AssetReferenceData) => (loaded.has(id) ? id as TValue : null),
+      ready: () => {
+        const load = Promise.withResolvers<void>();
+        loads.push(load);
+
+        return load.promise;
+      }
+    }
+  });
+  scene.document.addComponent("rig", component("logic", "Scripted", { behavior: "door" }, {
+    script: script("door")
+  }));
+
+  return {
+    ...scene,
+    logic: () => scene.document.tree.component("logic"),
+    settle: async(
+      index: number,
+      id?: string
+    ) => {
+      if (id !== undefined) {
+        loaded.add(id);
+      }
+      loads[index].resolve();
+      await setImmediate();
+    }
+  };
+}
+
+function script(
+  id: string
+): AssetReferenceData {
+  return { id, kind: "script" };
+}
+
+describe("SceneActions on components whose asset fixes their data", () => {
+  test("adds the component once its asset is ready, with the data it fixes", async() => {
+    const { actions, components, settle } = scriptEditing();
+
+    const added = actions.addComponent("empty", "Scripted");
+    await setImmediate();
+    assert.deepEqual(components("empty"), []);
+    await settle(0, "hero");
+    await added;
+
+    assert.deepEqual(components("empty")[0].data, { behavior: "hero" });
+    actions.undo();
+    assert.deepEqual(components("empty"), []);
+  });
+
+  test("adds the component without that data when the asset does not load in time", async() => {
+    const { actions, components, settle } = scriptEditing();
+
+    const added = actions.addComponent("empty", "Scripted");
+    await setImmediate();
+    await settle(0);
+    await added;
+
+    assert.deepEqual(components("empty")[0].data, {});
+    assert.deepEqual(components("empty")[0].assets, { script: script("hero") });
+  });
+
+  test("changes the asset and the data it fixes in one undo step", async() => {
+    const { actions, logic, settle } = scriptEditing();
+
+    const changed = actions.changeComponentAssets("logic", { script: script("hero") });
+    await settle(0, "hero");
+
+    assert.strictEqual(await changed, true);
+    assert.deepEqual([logic()?.data, logic()?.assets], [{ behavior: "hero" }, { script: script("hero") }]);
+    actions.undo();
+    assert.deepEqual([logic()?.data, logic()?.assets], [{ behavior: "door" }, { script: script("door") }]);
+  });
+
+  test("keeps the last pick when an earlier one is ready after it", async() => {
+    const { actions, logic, settle } = scriptEditing();
+
+    const slow = actions.changeComponentAssets("logic", { script: script("hero") });
+    const fast = actions.changeComponentAssets("logic", { script: script("lamp") });
+    await settle(1, "lamp");
+    await settle(0, "hero");
+
+    assert.deepEqual(await Promise.all([slow, fast]), [false, true]);
+    assert.deepEqual([logic()?.data, logic()?.assets], [{ behavior: "lamp" }, { script: script("lamp") }]);
+  });
+
+  test("clears the asset at once and keeps the data", () => {
+    const { actions, logic } = scriptEditing();
+
+    void actions.changeComponentAssets("logic", { script: null });
+
+    assert.deepEqual([logic()?.data, logic()?.assets], [{ behavior: "door" }, { script: null }]);
+  });
+});
 
 describe("SceneActions on components", () => {
   test("adds a component with its picked asset, and none when the pick is cancelled", async() => {
