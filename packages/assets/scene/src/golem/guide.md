@@ -15,6 +15,7 @@ A scene is a tree of actors and folders, read as `nodes`. Each actor has an `id`
 
 - The intents name actors by name or id. When several actors share a name, the error lists their ids: retry with one. Component asset slots take an asset id or a catalog path, such as `{ "model": "models/tree.obj" }`.
 - A `Script` field declared with `@SceneProperty({ type: "Actor" })` or `@SceneProperty({ type: Door })` refers to another actor or component. Fill it with `references` in the component spec, such as `{ "target": { "actor": "Gate" }, "door": { "actor": "Gate", "component": "Door" } }`. The target must already be in the scene: add it first. On an existing component, send `{ "action": "component-bindings-changed", "id": "…", "bindings": { "property:target": { "actor": "…" }, "property:door": { "component": "…" } } }` with ids; `null` clears a field.
+- A `Script` field declared with `@SceneProperty({ type: "Sound" })` is an asset slot named `property:<field>`, such as `"assets": { "script": "scripts/door.ts", "property:opened": "sounds/creak.ogg" }`.
 - `transformActors` changes only the transform fields you give. `moveActors` keeps each actor's transform relative to its new parent, so move first, then transform when the actor should stay in place.
 - `removeActors` removes the actors with their children; `addComponents` adds components to one actor. The script methods have the same names.
 - `useEnvironment` points the scene at an `environment` asset, by id or path; `null` goes back to the default environment.

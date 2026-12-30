@@ -11,6 +11,7 @@ import { ComponentSlotError } from "./errors/ComponentSlotError.ts";
 import { UnknownComponentError } from "./errors/UnknownComponentError.ts";
 
 // CONSTANTS
+const kSlotWildcard = "*";
 const kDeclarationSchema = z.object({
   type: z.string(),
   assets: z.record(z.string(), z.string())
@@ -57,8 +58,12 @@ export class SceneComponentTypes {
     }
 
     for (const [slot, reference] of Object.entries(assets)) {
-      const kind = Object.hasOwn(slots, slot) ? slots[slot] : undefined;
-      if (kind === undefined) {
+      const declared = Object.hasOwn(slots, slot) ?
+        slot :
+        Object.keys(slots).find((name) => (
+          name.endsWith(kSlotWildcard) && slot.startsWith(name.slice(0, -1))
+        ));
+      if (declared === undefined) {
         const names = Object.keys(slots);
 
         throw new ComponentSlotError(
@@ -67,6 +72,7 @@ export class SceneComponentTypes {
           `does not exist; its slots: ${names.join(", ") || "none"}`
         );
       }
+      const kind = slots[declared];
       if (reference !== null && reference.kind !== kind) {
         throw new ComponentSlotError(
           type,

@@ -32,7 +32,8 @@
     "sceneComponents": {
       "Script": {
         "assets": {
-          "script": "script"
+          "script": "script",
+          "property:*": "sound"
         }
       }
     }

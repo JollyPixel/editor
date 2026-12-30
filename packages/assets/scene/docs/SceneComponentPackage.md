@@ -31,7 +31,9 @@ root or an export subpath, and names that entry in its manifest:
 The scene editor loads the package when the project file lists it under
 `editors` or `kinds`. Component types and their engine definitions belong to
 the asset kind package's `runtime` contribution, which also declares them in
-`jollypixel.sceneComponents` for Node clients such as golem. The editor's
+`jollypixel.sceneComponents` for Node clients such as golem. A slot name ending
+in `*` declares every slot with that prefix, such as `"property:*": "sound"` for
+the `Sound` fields of a `Script`. The editor's
 `scene` contribution adds only the forms, labels and live viewers. The studio
 refuses an editor manifest that sets `jollypixel.runtime` or
 `jollypixel.sceneComponents`.
