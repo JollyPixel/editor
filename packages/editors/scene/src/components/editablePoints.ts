@@ -3,17 +3,17 @@ import type {
   ComponentChange,
   Vector3JSON
 } from "@jolly-pixel/asset.scene/client";
-import { Systems } from "@jolly-pixel/ecs";
+import {
+  convertSceneProperty,
+  Systems
+} from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
 import type {
   ComponentInspection,
   InspectedList
 } from "./ComponentInspection.ts";
-import {
-  propertyValue,
-  vectorProperty
-} from "./scriptProperties.ts";
+import { propertyValue } from "./scriptProperties.ts";
 
 export interface EditablePoint {
   key: string;
@@ -65,7 +65,7 @@ export function* editablePoints(
       }
 
       const { key } = property;
-      const [x, y, z] = vectorProperty(propertyValue(properties, property), 3);
+      const [x, y, z] = convertSceneProperty(propertyValue(properties, property), "Vector3");
       yield {
         key,
         position: { x, y, z },

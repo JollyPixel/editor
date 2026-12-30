@@ -14,6 +14,7 @@ import type {
 } from "@jolly-pixel/asset.scene/client";
 import type { DeclaredProperty } from "@jolly-pixel/asset.scene/contract";
 import {
+  convertSceneProperty,
   SCENE_PROPERTY_TYPES,
   Systems,
   type ScenePropertyType
@@ -29,8 +30,6 @@ import "@jolly-pixel/ui/elements/text";
 // Import Internal Dependencies
 import {
   addProperty,
-  convertProperty,
-  easingProperty,
   listText,
   parseList,
   removeProperty,
@@ -224,7 +223,7 @@ export class ScriptPropertiesEditor extends LitElement {
       head: this.#renderKey(property, key, {
         readOnly,
         rename: (next) => this.#rename(key, next),
-        retype: (type) => edit.commit(convertProperty(property.value, type))
+        retype: (type) => edit.commit(convertSceneProperty(property.value, type))
       }),
       action: readOnly ? nothing : renderAction("trash", "Remove property", remove)
     });
@@ -245,7 +244,7 @@ export class ScriptPropertiesEditor extends LitElement {
         retype: (type) => this.#editDraft({
           ...draft,
           type,
-          value: convertProperty(draft.value, type)
+          value: convertSceneProperty(draft.value, type)
         })
       }),
       action: nothing
@@ -411,7 +410,7 @@ function renderValue(
     case "Color":
       return colorField("", String(value), edit);
     case "Easing":
-      return easingField("", easingProperty(value), edit);
+      return easingField("", convertSceneProperty(value, type), edit);
     case "string":
       return textField("", String(value), edit, { placeholder: "value" });
     case "Vector2":
