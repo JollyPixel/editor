@@ -2,6 +2,7 @@
 import { randomId } from "@jolly-pixel/asset.common";
 import {
   LayerMask,
+  scriptPropertySlot,
   Systems
 } from "@jolly-pixel/ecs";
 import * as z from "zod/mini";
@@ -34,7 +35,16 @@ export const componentSpecSchema = z.object({
     z.string(),
     z.nullable(z.union([z.string(), assetReferenceSchema]))
   ).check(z.describe("Asset slots, such as { \"model\": \"models/tree.obj\" }: " +
-    "an asset id or catalog path. Default {}.")))
+    "an asset id or catalog path. Default {}."))),
+  references: z.optional(z.record(
+    z.string(),
+    z.object({
+      actor: z.string(),
+      component: z.optional(z.string())
+    })
+  ).check(z.describe("What a Script's reference fields point at, by field name: an actor " +
+    "already in the scene, by name or id, and with component, one of its components, by id, " +
+    "type or behavior name. Default {}.")))
 });
 
 export const actorSpecSchema = z.object({
@@ -118,6 +128,8 @@ export function componentJSON(
   spec: ComponentSpec,
   refs: SceneRefs
 ): SceneComponentJSON {
+  const references = Object.entries(spec.references ?? {});
+
   return {
     id: randomId(),
     type: spec.type,
@@ -126,6 +138,11 @@ export function componentJSON(
       Object.entries(spec.assets ?? {}).map(
         ([slot, ref]) => [slot, refs.asset(ref)]
       )
-    )
+    ),
+    ...references.length === 0 ? {} : {
+      bindings: Object.fromEntries(references.map(
+        ([field, ref]) => [scriptPropertySlot(field), refs.reference(ref)]
+      ))
+    }
   };
 }

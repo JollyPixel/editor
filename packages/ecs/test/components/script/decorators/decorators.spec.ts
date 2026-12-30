@@ -88,10 +88,16 @@ describe("behavior decorators", () => {
       const base = getBehaviorMetadata(Base.prototype);
       assert.ok(player);
       assert.ok(base);
-      assert.deepEqual([...player.properties], [
-        ["speed", { type: "number", label: "speed", description: "" }],
-        ["name", { type: "string", label: "Name", description: "Shown above the head" }]
-      ]);
+      assert.deepEqual(
+        Array.from(
+          player.properties,
+          ([key, { property: _property, ...described }]) => [key, described]
+        ),
+        [
+          ["speed", { type: "number", label: "speed", description: "" }],
+          ["name", { type: "string", label: "Name", description: "Shown above the head" }]
+        ]
+      );
       assert.deepEqual([...player.components], [["sibling", Sibling]]);
       assert.deepEqual(player.inputListeners, [
         { device: "keyboard", event: "down", methodName: "onKeyDown" }

@@ -190,11 +190,19 @@ export interface BindingRow<TData = unknown> {
   unbound: readonly (FieldRow<TData> | AssetRow)[];
 }
 
+export interface ReferenceRow {
+  control: "reference";
+  slot: string;
+  label: string;
+  component?: string;
+}
+
 export type FormRow<TData = unknown> =
   | FieldRow<TData>
   | ListRow
   | AssetRow
-  | BindingRow<TData>;
+  | BindingRow<TData>
+  | ReferenceRow;
 
 export type ComponentForm<
   TData,

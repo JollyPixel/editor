@@ -1,7 +1,6 @@
 // Import Third-party Dependencies
 import {
   isSceneFolder,
-  isSceneInstance,
   isSceneTemplate,
   type SceneActorView,
   type SceneComponentView,
@@ -27,6 +26,10 @@ import {
 } from "../../components/SceneComponents.ts";
 import type { ActorMove } from "../../editing/SceneActions.ts";
 import type { SceneLiveView } from "../../editing/SceneEditing.ts";
+import {
+  expandedNodes,
+  withInstanceComponents
+} from "../../scene/expandedNodes.ts";
 import type { TemplateLibraries } from "../../scene/TemplateLibraries.ts";
 import {
   actorAnchor,
@@ -104,17 +107,20 @@ export class HierarchyRows {
     sources: RowSources
   ): HierarchyRows {
     const rows = new HierarchyRows();
-    for (const node of tree.scopedNodes(sources.scope)) {
-      if (isSceneFolder(node)) {
-        rows.#addFolder(tree, node, sources);
-        continue;
+    for (const { node, instance } of expandedNodes(tree, sources.live, sources.scope)) {
+      if (instance !== null) {
+        rows.#add(tree, node, true, sources);
       }
-
-      rows.#add(tree, withInstanceComponents(node, sources), !tree.canContain(node.id), sources);
-      if (isSceneInstance(node)) {
-        for (const inner of sources.live.expandedActors(node.id)) {
-          rows.#add(tree, inner, true, sources);
-        }
+      else if (isSceneFolder(node)) {
+        rows.#addFolder(tree, node, sources);
+      }
+      else {
+        rows.#add(
+          tree,
+          withInstanceComponents(node, sources.live),
+          !tree.canContain(node.id),
+          sources
+        );
       }
     }
     rows.#seal();
@@ -540,20 +546,6 @@ function anchorNode(
       detail: found.kind,
       renamable: false
     };
-}
-
-function withInstanceComponents(
-  actor: SceneActorView,
-  { live }: Pick<RowSources, "live">
-): SceneActorView {
-  if (actor.template === undefined) {
-    return actor;
-  }
-
-  return {
-    ...actor,
-    components: [...live.instanceComponents(actor.id), ...actor.components]
-  };
 }
 
 function actorIcon(

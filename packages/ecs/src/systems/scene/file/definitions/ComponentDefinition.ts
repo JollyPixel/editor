@@ -7,7 +7,10 @@ import type {
 // Import Internal Dependencies
 import type { Actor } from "../../../../actor/Actor.ts";
 import type { ActorComponent } from "../../../../actor/ActorComponent.ts";
-import type { JSONObject } from "../SceneFile.ts";
+import type {
+  JSONObject,
+  SceneBindingFile
+} from "../SceneFile.ts";
 import type { ComponentAnchors } from "./ComponentAnchors.ts";
 import type { ComponentBindings } from "./ComponentBindings.ts";
 
@@ -74,6 +77,10 @@ export interface ComponentContext<
   readonly bindings: ComponentBindings;
 }
 
+export type ComponentIds = (
+  component: ActorComponent<any>
+) => string | null;
+
 export interface ComponentDefinition<
   TData = unknown,
   TComponent extends ActorComponent = ActorComponent,
@@ -106,6 +113,14 @@ export interface ComponentDefinition<
     component: TComponent,
     stored: Readonly<JSONObject>
   ): JSONObject;
+  captureBindings?(
+    component: TComponent,
+    ids: ComponentIds
+  ): Record<string, SceneBindingFile | null>;
+  relink?(
+    component: TComponent,
+    bindings: ComponentBindings
+  ): void;
   slotType?(
     slot: string,
     reference: AssetReferenceData

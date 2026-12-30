@@ -11,13 +11,23 @@ export const scriptPropertyValueSchema = z.union([
   z.record(z.string(), kScalarSchema)
 ]);
 
-export const scriptPropertySchema = z.object({
+const kPropertyShape = {
   key: z.string(),
-  type: z.string(),
   label: z.string(),
   description: z.string(),
   default: z.nullable(scriptPropertyValueSchema)
-});
+};
+
+export const scriptPropertySchema = z.union([
+  z.object({
+    ...kPropertyShape,
+    type: z.string()
+  }),
+  z.object({
+    ...kPropertyShape,
+    component: z.string()
+  })
+]);
 
 export const scriptParameterSchema = z.object({
   name: z.string(),
@@ -31,6 +41,7 @@ export const scriptMemberSchema = z.object({
 
 export const scriptBehaviorSchema = z.object({
   name: z.string(),
+  bases: z.array(z.string()),
   requires: z.array(z.string()),
   properties: z.array(scriptPropertySchema),
   signals: z.array(scriptMemberSchema),

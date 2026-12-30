@@ -6,6 +6,7 @@ import type {
   Node,
   ObjectLiteralExpression,
   PropertyDeclaration,
+  SourceFile,
   TypeNode
 } from "ts-morph";
 
@@ -62,9 +63,10 @@ export async function readScriptOutline(
     overwrite: true
   });
 
+  const names = new ClassNames(morph, sourceFile);
   const behaviors: ScriptBehavior[] = [];
   for (const declaration of sourceFile.getClasses()) {
-    const behavior = readBehavior(morph, declaration);
+    const behavior = readBehavior(morph, declaration, names);
     if (behavior !== null) {
       behaviors.push(behavior);
     }
@@ -73,9 +75,78 @@ export async function readScriptOutline(
   return { behaviors };
 }
 
+interface NamedClass {
+  name: string;
+  known: boolean;
+}
+
+class ClassNames {
+  #morph: TsMorph;
+  #sourceFile: SourceFile;
+  #imported = new Map<string, string>();
+  #namespaces = new Set<string>();
+
+  constructor(
+    morph: TsMorph,
+    sourceFile: SourceFile
+  ) {
+    this.#morph = morph;
+    this.#sourceFile = sourceFile;
+    for (const imported of sourceFile.getImportDeclarations()) {
+      for (const specifier of imported.getNamedImports()) {
+        const name = specifier.getName();
+        this.#imported.set(specifier.getAliasNode()?.getText() ?? name, name);
+      }
+      const namespace = imported.getNamespaceImport()?.getText();
+      if (namespace !== undefined) {
+        this.#namespaces.add(namespace);
+      }
+    }
+  }
+
+  find(
+    node: Node | undefined
+  ): NamedClass | null {
+    const is = this.#morph.Node;
+    if (is.isIdentifier(node)) {
+      const local = node.getText();
+      const imported = this.#imported.get(local);
+
+      return {
+        name: imported ?? local,
+        known: imported !== undefined || this.#sourceFile.getClass(local) !== undefined
+      };
+    }
+
+    return is.isPropertyAccessExpression(node) ? {
+      name: node.getName(),
+      known: this.#namespaces.has(node.getExpression().getText())
+    } : null;
+  }
+
+  bases(
+    declaration: ClassDeclaration
+  ): string[] {
+    const bases = new Set<string>();
+    let current: ClassDeclaration | undefined = declaration;
+    while (current !== undefined) {
+      const base: Node | undefined = current.getExtends()?.getExpression();
+      const found = this.find(base);
+      if (base === undefined || found === null || bases.has(found.name)) {
+        break;
+      }
+      bases.add(found.name);
+      current = this.#sourceFile.getClass(base.getText());
+    }
+
+    return [...bases];
+  }
+}
+
 function readBehavior(
   morph: TsMorph,
-  declaration: ClassDeclaration
+  declaration: ClassDeclaration,
+  names: ClassNames
 ): ScriptBehavior | null {
   const name = declaration.getName();
   if (name === undefined) {
@@ -85,7 +156,7 @@ function readBehavior(
   const properties: ScriptProperty[] = [];
   const signals: ScriptMember[] = [];
   for (const property of declaration.getProperties()) {
-    const read = readProperty(morph, property);
+    const read = readProperty(morph, property, names);
     if (read !== null) {
       properties.push(read);
     }
@@ -101,7 +172,8 @@ function readBehavior(
 
   return {
     name,
-    requires: readRequirements(morph, declaration),
+    bases: names.bases(declaration),
+    requires: readRequirements(declaration, names),
     properties,
     signals,
     methods: declaration.getMethods().flatMap(
@@ -111,37 +183,23 @@ function readBehavior(
 }
 
 function readRequirements(
-  morph: TsMorph,
-  declaration: ClassDeclaration
+  declaration: ClassDeclaration,
+  names: ClassNames
 ): string[] {
-  const is = morph.Node;
-  const importedNames = new Map<string, string>();
-  for (const imported of declaration.getSourceFile().getImportDeclarations()) {
-    for (const specifier of imported.getNamedImports()) {
-      const alias = specifier.getAliasNode();
-      if (alias !== undefined) {
-        importedNames.set(alias.getText(), specifier.getName());
-      }
-    }
-  }
-
-  const names = new Set<string>();
+  const requirements = new Set<string>();
   for (const decorator of declaration.getDecorators()) {
     if (decorator.getName() !== kRequiresDecorator) {
       continue;
     }
     for (const argument of decorator.getArguments()) {
-      if (is.isIdentifier(argument)) {
-        const name = argument.getText();
-        names.add(importedNames.get(name) ?? name);
-      }
-      else if (is.isPropertyAccessExpression(argument)) {
-        names.add(argument.getName());
+      const found = names.find(argument);
+      if (found !== null) {
+        requirements.add(found.name);
       }
     }
   }
 
-  return [...names];
+  return [...requirements];
 }
 
 function readSignal(
@@ -225,7 +283,8 @@ function readMethod(
 
 function readProperty(
   morph: TsMorph,
-  property: PropertyDeclaration
+  property: PropertyDeclaration,
+  names: ClassNames
 ): ScriptProperty | null {
   const decorator = property.getDecorator(kPropertyDecorator);
   const [options] = decorator?.getArguments() ?? [];
@@ -234,14 +293,19 @@ function readProperty(
   }
   const literal: ObjectLiteralExpression = options;
 
+  function findInitializer(
+    key: string
+  ): Expression | undefined {
+    const assignment = literal.getProperty(key);
+
+    return morph.Node.isPropertyAssignment(assignment) ?
+      assignment.getInitializer() :
+      undefined;
+  }
   function option(
     key: string
   ): string | null {
-    const assignment = literal.getProperty(key);
-    if (!morph.Node.isPropertyAssignment(assignment)) {
-      return null;
-    }
-    const value = assignment.getInitializer();
+    const value = findInitializer(key);
 
     return morph.Node.isStringLiteral(value) ||
       morph.Node.isNoSubstitutionTemplateLiteral(value) ?
@@ -249,20 +313,29 @@ function readProperty(
       null;
   }
 
+  const typeNode = findInitializer("type");
+  const classNode = morph.Node.isArrowFunction(typeNode) ? typeNode.getBody() : typeNode;
+  const found = names.find(classNode);
   const type = option("type");
-  if (type === null) {
-    return null;
-  }
   const key = property.getName();
   const initializer = property.getInitializer();
-
-  return {
+  const described = {
     key,
-    type,
     label: option("label") ?? key,
     description: option("description") ?? "",
     default: initializer === undefined ? null : readValue(morph, initializer)
   };
+  if (type !== null) {
+    return {
+      ...described,
+      type
+    };
+  }
+
+  return found?.known === true ? {
+    ...described,
+    component: found.name
+  } : null;
 }
 
 function readValue(

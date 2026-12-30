@@ -2,9 +2,9 @@
 import { Easing } from "@jolly-pixel/math";
 
 // Import Internal Dependencies
-import { Actor } from "../../actor/Actor.ts";
 import type { JSONValue } from "../../systems/scene/file/SceneFile.ts";
 import { isHexColor } from "../../systems/scene/file/definitions/ComponentData.ts";
+import type { ReferencePropertyType } from "./properties/ReferenceProperty.ts";
 
 // CONSTANTS
 const kPropertySlotPrefix = "property:";
@@ -54,45 +54,26 @@ const kScenePropertyKinds = {
     serialize: (value) => parseArray(value, isBoolean)
   }
 } satisfies Record<string, ScenePropertyKind>;
-const kAssetPropertyKind: ScenePropertyKind = {
-  parse: () => undefined,
-  createDefault: () => null,
-  serialize: () => undefined
-};
-const kBehaviorPropertyKinds: Record<BehaviorPropertyType, ScenePropertyKind> = {
-  ...kScenePropertyKinds,
-  Sound: kAssetPropertyKind,
-  Actor: {
-    parse: (value) => (isString(value) || value === null ? value : undefined),
-    createDefault: () => null,
-    serialize: (value) => (
-      value instanceof Actor && !value.pendingForDestruction ? value.persistentId : null
-    ),
-    bind: (value, scope) => (isString(value) ? scope.findActor(value) : value ?? null)
-  }
-};
 const kVectorTypes: Readonly<Record<number, ScenePropertyType>> = {
   2: "Vector2",
   3: "Vector3",
   4: "Vector4"
 };
 
-export interface ScenePropertyScope {
-  findActor(persistentId: string): Actor<any> | null;
-}
-
 type VectorComponent = "x" | "y" | "z" | "w";
 
-interface ScenePropertyKind {
+export interface ScenePropertyKind {
   parse(value: JSONValue): unknown;
   createDefault(): unknown;
   serialize(value: unknown): JSONValue | undefined;
-  bind?(value: unknown, scope: ScenePropertyScope): unknown;
 }
 
 export type ScenePropertyType = keyof typeof kScenePropertyKinds;
 export type AssetPropertyType = typeof ASSET_PROPERTY_TYPES[number];
-export type BehaviorPropertyType = ScenePropertyType | AssetPropertyType | "Actor";
+export type BehaviorPropertyType =
+  | ScenePropertyType
+  | AssetPropertyType
+  | ReferencePropertyType;
 
 export const ASSET_PROPERTY_TYPES = ["Sound"] as const;
 
@@ -113,6 +94,10 @@ export function isScriptPropertySlot(
 ): boolean {
   return slot.startsWith(kPropertySlotPrefix);
 }
+
+export const SCENE_PROPERTY_KINDS: Readonly<
+  Record<ScenePropertyType, ScenePropertyKind>
+> = kScenePropertyKinds;
 
 export const SCENE_PROPERTY_TYPES = Object.keys(
   kScenePropertyKinds
@@ -141,32 +126,6 @@ export function inferScenePropertyType(
   }
 
   return value.every(isBoolean) ? "boolean[]" : null;
-}
-
-export function parseScenePropertyValue(
-  type: BehaviorPropertyType,
-  value: JSONValue
-): unknown {
-  return kBehaviorPropertyKinds[type].parse(value);
-}
-
-export function bindScenePropertyValue(
-  type: BehaviorPropertyType,
-  value: unknown,
-  scope: ScenePropertyScope
-): unknown {
-  const kind = kBehaviorPropertyKinds[type];
-
-  return kind.bind ?
-    kind.bind(value, scope) :
-    value ?? kind.createDefault();
-}
-
-export function serializeScenePropertyValue(
-  type: BehaviorPropertyType,
-  value: unknown
-): JSONValue | undefined {
-  return kBehaviorPropertyKinds[type].serialize(value);
 }
 
 function parseArray<T extends JSONValue>(

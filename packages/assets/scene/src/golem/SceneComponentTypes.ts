@@ -1,7 +1,12 @@
 // Import Third-party Dependencies
+import {
+  isScriptPropertySlot,
+  SCRIPT_COMPONENT_TYPE
+} from "@jolly-pixel/ecs";
 import * as z from "zod/mini";
 
 // Import Internal Dependencies
+import type { SceneComponentJSON } from "../network/client.ts";
 import { ComponentSlotError } from "./errors/ComponentSlotError.ts";
 import { UnknownComponentError } from "./errors/UnknownComponentError.ts";
 
@@ -69,6 +74,22 @@ export class SceneComponentTypes {
           `takes a "${kind}" asset, not a "${reference.kind}"`
         );
       }
+    }
+  }
+
+  assertBindings(
+    type: string,
+    bindings: SceneComponentJSON["bindings"] = {}
+  ): void {
+    const field = type === SCRIPT_COMPONENT_TYPE ?
+      undefined :
+      Object.keys(bindings).find(isScriptPropertySlot);
+    if (field !== undefined) {
+      throw new ComponentSlotError(
+        type,
+        field,
+        `is a script field; only a "${SCRIPT_COMPONENT_TYPE}" component has references`
+      );
     }
   }
 }

@@ -17,6 +17,7 @@ import {
   type FormRow,
   type ListItemAction,
   type ListRow,
+  type ReferenceRow,
   type SceneComponentKind
 } from "@jolly-pixel/asset.scene/contract";
 import { Systems } from "@jolly-pixel/ecs";
@@ -48,11 +49,18 @@ export interface InspectedBinding {
   value: SceneBindingJSON | null;
 }
 
+export interface InspectedReference {
+  kind: "reference";
+  row: ReferenceRow;
+  value: SceneBindingJSON | null;
+}
+
 export type InspectedRow =
   | InspectedField
   | InspectedList
   | InspectedAsset
-  | InspectedBinding;
+  | InspectedBinding
+  | InspectedReference;
 
 export type ComponentEntry = Pick<
   SceneComponentJSON,
@@ -83,11 +91,20 @@ export class ComponentInspection {
     this.#stored = entry.data;
     this.#data = data;
     this.rows = rows.flatMap((row): InspectedRow[] => {
-      if (row.control !== "binding") {
+      if (row.control !== "binding" && row.control !== "reference") {
         return [inspectRow(row, data, defaults)];
       }
 
       const value = entry.bindings?.[row.slot] ?? null;
+      if (row.control === "reference") {
+        return [
+          {
+            kind: "reference",
+            row,
+            value
+          }
+        ];
+      }
 
       return [
         {
@@ -201,7 +218,7 @@ function readItems(
 }
 
 function inspectRow(
-  row: Exclude<FormRow, BindingRow>,
+  row: Exclude<FormRow, BindingRow | ReferenceRow>,
   data: ParsedData,
   defaults: ParsedData
 ): InspectedRow {
@@ -285,7 +302,11 @@ function variantsSource(
 ): JSONObject {
   let source: JSONObject = {};
   for (const row of rows) {
-    if (row.control === "asset" || row.control === "binding") {
+    if (
+      row.control === "asset" ||
+      row.control === "binding" ||
+      row.control === "reference"
+    ) {
       continue;
     }
     if (row.control === "list") {

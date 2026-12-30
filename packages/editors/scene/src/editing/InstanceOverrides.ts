@@ -163,6 +163,7 @@ export class InstanceOverrides {
   #sourceEntries(
     instance: SceneActorView
   ): OverrideEntry[] | null {
+    const scope = Systems.InstanceScope.from(instance);
     const entries: OverrideEntry[] = [];
     for (const override of overrideEntries(instance.overrides)) {
       if (override.group === "actors" || override.entry.bindings === undefined) {
@@ -177,14 +178,11 @@ export class InstanceOverrides {
           continue;
         }
 
-        const source = Systems.InstancePath.parse(binding.component);
-        if (source?.instanceId !== instance.id) {
+        const source = scope.toSource(Systems.BindingTarget.from(binding));
+        if (source === null) {
           return null;
         }
-        bindings[name] = {
-          ...binding,
-          component: source.path
-        };
+        bindings[name] = source.toFile();
       }
       entries.push({
         ...override,

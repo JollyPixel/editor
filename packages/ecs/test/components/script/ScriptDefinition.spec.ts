@@ -122,7 +122,10 @@ function createScripts(
       actor,
       definition.parse({ behavior, properties: { speed: 4 } }),
       kModule,
-      { resolveSlot: () => null }
+      {
+        assets: { resolveSlot: () => null },
+        bindings: ComponentBindings.NONE
+      }
     )
   };
 }
@@ -162,12 +165,12 @@ describe("ScriptDefinition create", () => {
     assert.equal(definition.owns(follower), true);
     assert.deepEqual(definition.capture(follower), {
       behavior: "Follower",
-      properties: { target: null }
+      properties: {}
     });
   });
 
-  test("resolves an Actor property to the live actor holding that persistent id", () => {
-    const { world, definition, create, warnings } = createScripts();
+  test("resolves an Actor property an older save stored as a persistent id", () => {
+    const { world, create, warnings } = createScripts();
     const door = world.createActor("door", { persistentId: "door-1" });
     const follower = create("Follower", { target: "door-1" });
     const lost = create("Follower", { target: "gone" });
@@ -176,10 +179,6 @@ describe("ScriptDefinition create", () => {
     assert.equal(follower.target, door);
     assert.equal(lost.target, null);
     assert.equal(warnings.length, 1);
-    assert.deepEqual(definition.capture(follower), {
-      behavior: "Follower",
-      properties: { target: "door-1" }
-    });
   });
 
   test("loads an asset property from its slot once its asset type is known", () => {

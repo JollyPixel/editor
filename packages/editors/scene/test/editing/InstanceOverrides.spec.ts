@@ -132,6 +132,22 @@ describe("InstanceOverrides", () => {
     assert.strictEqual(level.tree.actor("home")?.overrides, undefined);
   });
 
+  test("applies a reference to an actor inside the instance, or to the template root", () => {
+    const { document, overrides } = createSceneEditing(lampLevel());
+    document.changeComponentBindings("lamp-1/glow", {
+      root: { actor: "lamp-1" },
+      bulb: { actor: "lamp-1/bulb" }
+    });
+    overrides.applyToSource("lamp-1");
+    assert.deepEqual(document.tree.component("glow")?.bindings, {
+      root: { actor: "lamp" },
+      bulb: { actor: "bulb" }
+    });
+
+    document.changeComponentBindings("lamp-1/glow", { bulb: { actor: "elsewhere" } });
+    assert.strictEqual(overrides.canApplyToSource("lamp-1"), false);
+  });
+
   test("applies nothing while either scene refuses it, and tells when the prefab's access changes", () => {
     const { level, house, access, houseAccess, overrides } = overriddenHouse();
     access.withhold("instances");

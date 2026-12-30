@@ -65,7 +65,14 @@ describe("SceneTree.apply", () => {
       [
         { action: "component-bindings-changed", id: "switch", bindings: { banks: null } },
         () => tree.component("switch")?.bindings,
-        { foam: bind("bark"), shore: bind("P/room/yard") }
+        {
+          foam: bind("bark"),
+          shore: bind("P/room/yard"),
+          near: { actor: "B" },
+          inner: { actor: "P/room" },
+          far: { actor: "T" },
+          whole: { component: "mesh" }
+        }
       ],
       [
         { action: "component-bindings-changed", id: "light", bindings: { foam: null } },
@@ -247,7 +254,11 @@ describe("SceneTree.copySubtree", () => {
       banks: bind(mesh.id),
       foam: bind("bark"),
       shore: bind(`${p.id}/room/yard`),
-      none: null
+      none: null,
+      near: { actor: b.id },
+      inner: { actor: `${p.id}/room` },
+      far: { actor: "T" },
+      whole: { component: mesh.id }
     });
     assert.deepEqual(p.anchor, { ...ANCHOR, component: mesh.id });
     assert.deepEqual(p.overrides, {

@@ -92,14 +92,37 @@ heightAt(progress: number): number {
 A field left `undefined` gets the type default: `""`, `0`, `false`, an empty
 array, a zero vector, `"#000000"` or `Easing.linear`.
 
-The `Actor` type references another actor. It is `null` when that actor does not
-exist. It is not cleared when the target is destroyed: check
-`pendingForDestruction` before using it.
+A field can also refer to something else in the scene, picked in the scene
+editor. `"Actor"` refers to an actor. A component class refers to a component of
+that class or of a subclass:
 
 ```ts
-@SceneProperty({ type: "Actor" })
-target: Actor | null = null;
+import { Door } from "./door.ts";
+
+export class Lever extends Behavior {
+  @SceneProperty({ type: "Actor" })
+  target: Actor | null = null;
+
+  @SceneProperty({ type: Door })
+  door: Door | null = null;
+
+  start() {
+    this.door?.open();
+  }
+}
 ```
+
+- The field holds the actor or component itself. It is set before `awake()`, but
+  its target may not have awoken yet: use it from `start()`.
+- It is `null` when nothing is picked. It is `null` with a warning when the
+  target no longer exists or has another class.
+- In an [editor preview](#editorpreview), a target that is built again replaces
+  the old one in the field.
+- It is not cleared when the target is destroyed: check `pendingForDestruction`
+  before using it.
+- Write `type: () => Door` when the two scripts import each other.
+- The picker follows `extends` within one script file: a subclass whose parent
+  is in another file is offered for that parent, not for the parent's own.
 
 The `Sound` type references a sound asset, loaded before the behavior awakes. It
 is `null` when no sound is picked.

@@ -14,7 +14,7 @@ export class Player extends Behavior {
   tags = ["hero"];
 }
 `);
-// { behaviors: [{ name: "Player", requires: [], properties: [{ key: "tags", type: "string[]", label: "tags", description: "", default: ["hero"] }], signals: [], methods: [] }] }
+// { behaviors: [{ name: "Player", bases: ["Behavior"], requires: [], properties: [{ key: "tags", type: "string[]", label: "tags", description: "", default: ["hero"] }], signals: [], methods: [] }] }
 ```
 
 ## readScriptOutline(text: string): Promise\<ScriptOutline | null\>
@@ -24,7 +24,9 @@ nothing. The browser build always answers `null`.
 
 A named class is a behavior when it extends `Behavior` or has a scene property.
 A scene property is a field decorated with `@SceneProperty({ type })`, where
-`type` is a string literal.
+`type` is a string literal, or a class the script declares or imports. A class,
+also written `() => Door`, gives its exported name in `component` instead of a
+`type`.
 
 - `label`: the `label` option, or the field name.
 - `description`: the `description` option, or `""`.
@@ -48,6 +50,9 @@ A `new` expression or a call is read from its arguments: a single object
 literal of literal values gives that object, a single string gives that
 string, and other literal arguments give an array. Any other argument makes
 the default `null`.
+
+`bases` lists the classes a behavior extends, nearest first, under the name they
+are exported with. It stops at the first class declared in another file.
 
 `requires` lists the classes given to `@Requires`, under the name they are
 exported with. Requirements of a parent class are left out.
@@ -88,13 +93,12 @@ type ScriptPropertyValue =
   | (number | string | boolean)[]
   | Record<string, number | string | boolean>;
 
-interface ScriptProperty {
+type ScriptProperty = {
   key: string;
-  type: string;
   label: string;
   description: string;
   default: ScriptPropertyValue | null;
-}
+} & ({ type: string; } | { component: string; });
 
 interface ScriptParameter {
   name: string;
@@ -108,6 +112,7 @@ interface ScriptMember {
 
 interface ScriptBehavior {
   name: string;
+  bases: string[];
   requires: string[];
   properties: ScriptProperty[];
   signals: ScriptMember[];

@@ -21,7 +21,8 @@ import {
 // CONSTANTS
 const kSceneComponents: SceneComponentDeclaration[] = [
   { type: "Light", assets: {} },
-  { type: "Model", assets: { model: "model" } }
+  { type: "Model", assets: { model: "model" } },
+  { type: "Script", assets: { script: "script" } }
 ];
 const kRecords = [
   { id: "tree-model", kind: "model", path: "models/tree.obj" },

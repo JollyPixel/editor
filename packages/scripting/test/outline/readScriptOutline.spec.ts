@@ -30,6 +30,7 @@ describe("readScriptOutline", () => {
       behaviors: [
         {
           name: "Player",
+          bases: ["Behavior"],
           requires: [],
           properties: [
             {
@@ -52,6 +53,7 @@ describe("readScriptOutline", () => {
         },
         {
           name: "Idle",
+          bases: ["Behavior"],
           requires: [],
           properties: [],
           signals: [],
@@ -146,6 +148,49 @@ describe("readScriptOutline", () => {
       outline?.behaviors.map(({ name, requires }) => [name, requires]),
       [["Player", ["RigidBody", "ModelRenderer", "Health"]], ["Idle", []]]
     );
+  });
+
+  test("names the component class a property refers to", async() => {
+    const outline = await readScriptOutline(`
+      import { Door as Gate } from "./Door.ts";
+      import * as three from "@jolly-pixel/backend.three";
+
+      export class Lever extends Behavior {
+        @SceneProperty({ type: "Actor" }) owner: Actor | null = null;
+        @SceneProperty({ type: Gate, label: "Opens" }) door: Gate | null = null;
+        @SceneProperty({ type: () => Lever }) next: Lever | null = null;
+        @SceneProperty({ type: three.ModelRenderer }) model = null;
+        @SceneProperty({ type: kType }) unknown = null;
+      }
+    `);
+
+    assert.deepEqual(
+      outline?.behaviors[0].properties.map(({ key: _key, description: _description, ...rest }) => rest),
+      [
+        { type: "Actor", label: "owner", default: null },
+        { component: "Door", label: "Opens", default: null },
+        { component: "Lever", label: "next", default: null },
+        { component: "ModelRenderer", label: "model", default: null }
+      ]
+    );
+  });
+
+  test("lists the classes a behavior extends, nearest first", async() => {
+    const outline = await readScriptOutline(`
+      import { Door as Gate } from "./Door.ts";
+
+      class IronDoor extends Gate {
+        @SceneProperty({ type: "number" }) weight = 1;
+      }
+      export class Vault extends IronDoor {
+        @SceneProperty({ type: "string" }) code = "";
+      }
+    `);
+
+    assert.deepEqual(outline?.behaviors.map(({ name, bases }) => [name, bases]), [
+      ["IronDoor", ["Door"]],
+      ["Vault", ["IronDoor", "Door"]]
+    ]);
   });
 
   test("still reads the valid part of a script with syntax errors", async() => {

@@ -9,28 +9,21 @@ import assert from "node:assert/strict";
 // Import Third-party Dependencies
 import type {
   ComponentChange,
-  SceneBindingJSON,
-  SceneComponentJSON
+  SceneBindingJSON
 } from "@jolly-pixel/asset.scene/client";
 import {
   FormRows,
   type NamedSceneComponentPackage
 } from "@jolly-pixel/asset.scene/contract";
-import { LayerNames } from "@jolly-pixel/editor.host";
 import type {
   NumberField,
   Select
 } from "@jolly-pixel/ui";
-import { render } from "lit";
 import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
-import {
-  renderComponentBody,
-  type ComponentBodyContext
-} from "#src/features/inspector/componentBody.ts";
+import { renderBody } from "../helpers/componentBody.ts";
 import { component } from "../helpers/levels.ts";
-import { TestSceneAccess } from "../helpers/sceneAccess.ts";
 import { createSceneComponents } from "../helpers/sceneComponents.ts";
 
 // CONSTANTS
@@ -58,35 +51,6 @@ const kLimits: NamedSceneComponentPackage = ["limits", {
     }
   ]
 }];
-
-function renderBody(
-  entry: SceneComponentJSON,
-  context: object = {}
-) {
-  const container = document.createElement("div");
-  document.body.append(container);
-  render(renderComponentBody(entry, "actor", {
-    access: new TestSceneAccess(),
-    assets: { resolve: () => null },
-    assetSlots: { name: () => "Water" },
-    components: createSceneComponents(kLimits),
-    draft: { component: (stored: unknown) => stored },
-    layerNames: { names: LayerNames.NONE },
-    ...context
-  } as unknown as ComponentBodyContext), container);
-
-  return {
-    query: <TElement extends Element>(selector: string) => container.querySelector<TElement>(selector),
-    change(
-      selector: string,
-      value: unknown
-    ): void {
-      const field = container.querySelector(selector);
-      assert.ok(field);
-      field.dispatchEvent(new CustomEvent("jolly-change", { detail: { value } }));
-    }
-  };
-}
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -157,10 +121,15 @@ describe("renderComponentBody bindings", () => {
   });
 
   test("keeps showing a source that is gone", () => {
-    const { select } = renderWater({ component: "reef", output: "slice" });
-
-    assert.strictEqual(select.value, "reef#slice");
-    assert.deepEqual(select.options.at(-1), { value: "reef#slice", label: "Missing source" });
+    for (const [banks, value] of [
+      [{ component: "reef", output: "slice" }, "reef#slice"],
+      [{ component: "terrain" }, "terrain#"],
+      [{ actor: "island" }, "island#"]
+    ] as const) {
+      const { select } = renderWater(banks);
+      assert.strictEqual(select.value, value);
+      assert.deepEqual(select.options.at(-1), { value, label: "Missing source" });
+    }
   });
 });
 
@@ -171,6 +140,7 @@ test("an automatic number shows once set to its lower bound, and is unset to fol
   ] as const) {
     const commits: unknown[] = [];
     const { query, change } = renderBody(component("limit", "Limit", data), {
+      components: createSceneComponents(kLimits),
       draft: {
         component: (stored: unknown) => stored,
         components: {

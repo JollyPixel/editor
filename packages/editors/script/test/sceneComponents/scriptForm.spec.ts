@@ -7,6 +7,7 @@ import type { ScriptOutline } from "@jolly-pixel/scripting";
 
 // Import Internal Dependencies
 import {
+  scriptClassNames,
   scriptForm,
   scriptRequirements,
   scriptSignals
@@ -21,16 +22,19 @@ const kOutline: ScriptOutline = {
   behaviors: [
     {
       name: "Player",
+      bases: ["Walker", "Behavior"],
       requires: ["RigidBody"],
       properties: [
         { key: "speed", type: "number", label: "Speed", description: "", default: 2 },
         { key: "target", type: "Actor", label: "target", description: "", default: null },
+        { key: "door", component: "Door", label: "Door", description: "", default: null },
         { key: "jump", type: "Sound", label: "Jump sound", description: "", default: null }
       ],
       ...kSignals
     },
     {
       name: "Idle",
+      bases: ["Behavior"],
       requires: [],
       properties: [],
       signals: [],
@@ -49,7 +53,7 @@ function picked(
 }
 
 describe("scriptForm", () => {
-  test("offers the behaviors, and the properties and asset slots of the picked one", () => {
+  test("offers the behaviors, and the properties, asset slots and references of the picked one", () => {
     const [behavior, properties, jump, ...rest] = scriptForm(picked("Player"), kOutline);
 
     assert.ok(behavior.control === "choice");
@@ -61,7 +65,10 @@ describe("scriptForm", () => {
       [jump.slot, jump.label, jump.type.kind.value],
       ["property:jump", "Jump sound", "sound"]
     );
-    assert.deepEqual(rest, []);
+    assert.deepEqual(rest, [
+      { control: "reference", slot: "property:target", label: "target" },
+      { control: "reference", slot: "property:door", label: "Door", component: "Door" }
+    ]);
   });
 
   test("keeps a behavior the script no longer declares visible as missing", () => {
@@ -82,6 +89,11 @@ describe("scriptSignals", () => {
     assert.deepEqual(scriptSignals(picked("Removed"), kOutline), { signals: [], methods: [] });
     assert.equal(scriptSignals(picked("Player"), null), null);
   });
+});
+
+test("scriptClassNames gives the picked behavior and the classes it extends", () => {
+  assert.deepEqual(scriptClassNames(picked("Player"), kOutline), ["Player", "Walker", "Behavior"]);
+  assert.deepEqual(scriptClassNames(picked("Player"), null), ["Player"]);
 });
 
 test("scriptRequirements lists what the picked behavior requires, and nothing it does not know", () => {

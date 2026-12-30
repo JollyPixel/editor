@@ -51,10 +51,23 @@ export interface SceneConnectionFile {
   once?: boolean;
 }
 
-export interface SceneBindingFile {
+export interface SceneFieldBindingFile {
   component: string;
   output: string;
 }
+
+export interface SceneComponentBindingFile {
+  component: string;
+}
+
+export interface SceneActorBindingFile {
+  actor: string;
+}
+
+export type SceneBindingFile =
+  | SceneFieldBindingFile
+  | SceneComponentBindingFile
+  | SceneActorBindingFile;
 
 export interface SceneComponentFile {
   id: string;

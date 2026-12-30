@@ -11,26 +11,33 @@ import {
   isJSONObject
 } from "../../systems/scene/file/definitions/ComponentData.ts";
 import type {
-  ComponentAssets,
   ComponentAssetTypes,
   ComponentContext,
-  ComponentDefinition
+  ComponentDefinition,
+  ComponentIds
 } from "../../systems/scene/file/definitions/ComponentDefinition.ts";
-import type { JSONObject } from "../../systems/scene/file/SceneFile.ts";
+import type { ComponentBindings } from "../../systems/scene/file/definitions/ComponentBindings.ts";
+import type {
+  JSONObject,
+  SceneBindingFile
+} from "../../systems/scene/file/SceneFile.ts";
 import type { ActorComponent } from "../../actor/ActorComponent.ts";
 import {
   Behavior,
   type BehaviorOptions
 } from "./Behavior.ts";
-import { getBehaviorMetadata } from "./decorators/BehaviorMetadata.ts";
-import { isEditorPreview } from "./decorators/EditorPreview.ts";
 import {
-  isAssetPropertyType,
+  getBehaviorMetadata,
+  type BehaviorPropertyMetadata
+} from "./decorators/BehaviorMetadata.ts";
+import { isEditorPreview } from "./decorators/EditorPreview.ts";
+import type {
+  PropertySources,
+  ScriptAssetTypes
+} from "./properties/BehaviorProperty.ts";
+import {
   isScriptPropertySlot,
-  parseScenePropertyValue,
-  scriptPropertySlot,
-  serializeScenePropertyValue,
-  type AssetPropertyType
+  scriptPropertySlot
 } from "./ScenePropertyValue.ts";
 
 export type BehaviorConstructor = new (
@@ -49,8 +56,6 @@ export interface ScriptData {
   properties: Readonly<JSONObject>;
 }
 
-export type ScriptAssetTypes = Readonly<Record<AssetPropertyType, AssetType<unknown>>>;
-
 export interface ScriptDefinitionOptions {
   /**
    * Asset type each asset property type loads, such as `SoundAssetType` for
@@ -60,7 +65,10 @@ export interface ScriptDefinitionOptions {
   assetTypes?: ScriptAssetTypes;
 }
 
+export type ScriptPropertySources = Pick<PropertySources, "assets" | "bindings">;
+
 // CONSTANTS
+export const SCRIPT_COMPONENT_TYPE = "Script";
 export const SCRIPT_MODULE_ASSET = new AssetType<ScriptModule>("script");
 
 const kPreviewHooks = ["awake", "start", "update", "fixedStep"] as const;
@@ -71,7 +79,7 @@ export class ScriptDefinition implements ComponentDefinition<
   Behavior<any>,
   ScriptAssets
 > {
-  readonly type = "Script";
+  readonly type = SCRIPT_COMPONENT_TYPE;
   readonly assets: ComponentAssetTypes<ScriptAssets> = {
     script: SCRIPT_MODULE_ASSET
   };
@@ -128,7 +136,7 @@ export class ScriptDefinition implements ComponentDefinition<
     }
 
     return actor.addComponentAndGet(behavior, {
-      properties: this.#properties(behavior, data, context.assets)
+      properties: this.#properties(behavior, data, context)
     });
   }
 
@@ -136,7 +144,7 @@ export class ScriptDefinition implements ComponentDefinition<
     actor: Actor<any>,
     data: ScriptData,
     module: ScriptModule,
-    assets: Pick<ComponentAssets, "resolveSlot">
+    sources: ScriptPropertySources
   ): Behavior<any> | null {
     const behavior = this.#behavior(data.behavior, module);
     if (behavior === null || !isEditorPreview(behavior)) {
@@ -187,7 +195,7 @@ export class ScriptDefinition implements ComponentDefinition<
 
     try {
       return actor.addComponentAndGet(contained, {
-        properties: this.#properties(behavior, data, assets),
+        properties: this.#properties(behavior, data, sources),
         previewing: true
       });
     }
@@ -220,16 +228,9 @@ export class ScriptDefinition implements ComponentDefinition<
   capture(
     component: Behavior<any>
   ): JSONObject {
-    const declared = getBehaviorMetadata(
-      Object.getPrototypeOf(component)
-    )?.properties ?? [];
     const properties: JSONObject = {};
-    for (const [name, { type }] of declared) {
-      if (typeof name !== "string") {
-        continue;
-      }
-
-      const value = serializeScenePropertyValue(type, Reflect.get(component, name));
+    for (const [name, { property }] of this.#declared(Object.getPrototypeOf(component))) {
+      const value = property.capture?.(Reflect.get(component, name));
       if (value !== undefined) {
         properties[name] = value;
       }
@@ -241,32 +242,63 @@ export class ScriptDefinition implements ComponentDefinition<
     };
   }
 
+  captureBindings(
+    component: Behavior<any>,
+    ids: ComponentIds
+  ): Record<string, SceneBindingFile | null> {
+    const bindings: Record<string, SceneBindingFile | null> = {};
+    for (const [name, { property }] of this.#declared(Object.getPrototypeOf(component))) {
+      const binding = property.captureBinding?.(Reflect.get(component, name), ids);
+      if (binding !== undefined) {
+        bindings[scriptPropertySlot(name)] = binding;
+      }
+    }
+
+    return bindings;
+  }
+
+  relink(
+    component: Behavior<any>,
+    bindings: Pick<ComponentBindings, "reference">
+  ): void {
+    for (const [name, { property }] of this.#declared(Object.getPrototypeOf(component))) {
+      const target = property.relink?.(
+        Reflect.get(component, name),
+        scriptPropertySlot(name),
+        bindings
+      );
+      if (target !== undefined) {
+        Reflect.set(component, name, target);
+      }
+    }
+  }
+
+  * #declared(
+    prototype: object
+  ): IterableIterator<[name: string, metadata: BehaviorPropertyMetadata]> {
+    for (const [name, metadata] of getBehaviorMetadata(prototype)?.properties ?? []) {
+      if (typeof name === "string") {
+        yield [name, metadata];
+      }
+    }
+  }
+
   #properties(
     behavior: BehaviorConstructor,
     data: ScriptData,
-    assets: Pick<ComponentAssets, "resolveSlot">
+    { assets, bindings }: ScriptPropertySources
   ): Record<string, unknown> {
-    const declared = getBehaviorMetadata(
-      behavior.prototype
-    )?.properties ?? [];
     const properties: Record<string, unknown> = Object.create(null);
-
-    for (const [name, { type }] of declared) {
-      if (typeof name !== "string") {
-        continue;
-      }
-
-      const assetType = isAssetPropertyType(type) ?
-        this.#assetTypes[type] :
-        undefined;
-      if (assetType !== undefined) {
-        properties[name] = assets.resolveSlot(scriptPropertySlot(name), assetType);
-      }
-      else if (Object.hasOwn(data.properties, name)) {
-        const value = parseScenePropertyValue(type, data.properties[name]);
-        if (value !== undefined) {
-          properties[name] = value;
-        }
+    for (const [name, { property }] of this.#declared(behavior.prototype)) {
+      const value = property.read({
+        slot: scriptPropertySlot(name),
+        stored: Object.hasOwn(data.properties, name) ? data.properties[name] : undefined,
+        assets,
+        assetTypes: this.#assetTypes,
+        bindings
+      });
+      if (value !== undefined) {
+        properties[name] = value;
       }
     }
 

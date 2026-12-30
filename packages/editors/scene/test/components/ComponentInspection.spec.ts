@@ -66,6 +66,7 @@ function rowKey(
     case "asset":
       return inspected.row.slot;
     case "binding":
+    case "reference":
       return `bindings.${inspected.row.slot}`;
     default:
       return inspected.row.path.join(".");
