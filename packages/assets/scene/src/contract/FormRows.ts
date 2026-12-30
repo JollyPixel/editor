@@ -75,6 +75,7 @@ export interface TextRow<TData = unknown> extends RowBase<TData> {
 export interface DeclaredProperty {
   key: string;
   type: ScenePropertyType;
+  gizmo?: "point";
   label: string;
   description: string;
   default: Systems.JSONValue | null;

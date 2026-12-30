@@ -377,7 +377,9 @@ interface ListItemAction<TItem> {
 - A `properties` row edits a JSON object of named values. Its optional
   `declared` list (`key`, `type`, `label`, `description`, `default`) shows
   those properties first with a fixed key and type; a declared property
-  without a stored value shows its default.
+  without a stored value shows its default. `gizmo: "point"` on a `Vector3`
+  one also shows it in the viewport, as a point to drag. The point is an
+  offset from the actor, in its parent's axes.
 
 ### shaderInputRows(shader): FormRow[]
 

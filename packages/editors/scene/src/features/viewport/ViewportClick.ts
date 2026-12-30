@@ -35,10 +35,15 @@ export interface AnchorResolver {
   pick(ray: THREE.Ray): ActorAnchor | null;
 }
 
+export interface PointPicker {
+  pick(ray: THREE.Ray): boolean;
+}
+
 export interface ViewportClickOptions {
   camera: Pick<OrbitFlyCamera, "camera" | "enterOrbitFocus">;
   targets: ActorResolver;
   locks: Pick<SceneTreeReader, "isLocked">;
+  points: PointPicker;
   anchors: AnchorResolver;
   anchorPicks: AnchorPicks;
   selection: SelectionStore;
@@ -147,6 +152,10 @@ export class ViewportClick extends ActorComponent {
     if (InputCombination.Alt.evaluate(input)) {
       camera.enterOrbitFocus(pivotPoint(aimed, scene, targets));
 
+      return;
+    }
+
+    if (this.#options.points.pick(aimed.ray)) {
       return;
     }
 

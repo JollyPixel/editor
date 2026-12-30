@@ -6,6 +6,22 @@ import assert from "node:assert/strict";
 import { readScriptOutline } from "#src/outline/outliner/node.ts";
 
 describe("readScriptOutline", () => {
+  test("reads point gizmos and vector literals in axis order", async() => {
+    const outline = await readScriptOutline(`
+      export class Platform extends Behavior {
+        @SceneProperty({ type: "Vector3", gizmo: "point" })
+        end = { z: 2, x: -9, y: 1 };
+
+        @SceneProperty({ type: "number", gizmo: "point" })
+        speed = { x: 1, z: 2 };
+      }
+    `);
+    assert.deepEqual(outline?.behaviors[0].properties, [
+      { key: "end", label: "end", description: "", default: [-9, 1, 2], type: "Vector3", gizmo: "point" },
+      { key: "speed", label: "speed", description: "", default: null, type: "number" }
+    ]);
+  });
+
   test("lists behaviors with their declared scene properties", async() => {
     const outline = await readScriptOutline(`
       export class Player extends Behavior {

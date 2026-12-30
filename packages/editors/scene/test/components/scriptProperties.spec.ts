@@ -11,7 +11,7 @@ import {
   removeProperty,
   renameProperty,
   scriptProperties
-} from "#src/features/inspector/scriptProperties.ts";
+} from "#src/components/scriptProperties.ts";
 
 describe("scriptProperties", () => {
   test("types each stored value, as a string when no property type parses it", () => {

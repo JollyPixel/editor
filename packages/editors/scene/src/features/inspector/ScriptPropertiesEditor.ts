@@ -38,7 +38,7 @@ import {
   scriptProperties,
   type ListedProperty,
   type PropertyEntry
-} from "./scriptProperties.ts";
+} from "../../components/scriptProperties.ts";
 import {
   checkboxField,
   colorField,

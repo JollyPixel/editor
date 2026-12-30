@@ -13,11 +13,22 @@ import {
   type BehaviorKey
 } from "./BehaviorMetadata.ts";
 
-export interface ScenePropertyOptions {
-  type: BehaviorPropertyType;
+interface PropertyText {
   label?: string;
   description?: string;
 }
+
+interface PointPropertyOptions extends PropertyText {
+  type: "Vector3";
+  gizmo?: "point";
+}
+
+interface PlainPropertyOptions extends PropertyText {
+  type: BehaviorPropertyType;
+  gizmo?: never;
+}
+
+export type ScenePropertyOptions = PointPropertyOptions | PlainPropertyOptions;
 
 export function SceneProperty(
   options: ScenePropertyOptions

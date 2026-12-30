@@ -189,6 +189,65 @@ onKeyDown(event: KeyboardEvent) {
 }
 ```
 
+### Editable destinations
+
+Use `gizmo: "point"` on a `Vector3` property to edit a destination in the
+scene viewport. Select the actor, click the diamond and drag a translation
+handle. The line starts at the saved actor position. Grid snapping uses the
+scene's move step. Escape cancels a drag. A completed drag is one undo step.
+The inspector edits the same three numbers.
+
+The vector is an offset in the parent's coordinate system, in scene units.
+The actor's own rotation and scale do not change the offset. Moving or
+duplicating the actor carries its destination along. Use a numeric literal
+for the default so the editor can display it without running the script.
+A missing or unreadable default displays at zero until overridden.
+Only a `Vector3` property accepts a point gizmo. The actor's own gizmo covers
+a point left at zero: pick the script under the actor in the hierarchy to
+reach it.
+
+For a moving platform, place the actor at the starting dock and capture
+that position once. The existing model and kinematic body stay on the
+actor. This example replaces the Start and End siblings and their container.
+
+```ts
+import { Behavior, Easing, EditorPreview, SceneProperty, Tween } from "@jolly-pixel/ecs";
+
+@EditorPreview()
+export class MovingPlatform extends Behavior {
+  @SceneProperty({ type: "Vector3", gizmo: "point" })
+  destination = { x: 9, y: 0, z: 0 };
+
+  @SceneProperty({ type: "number" })
+  duration = 4;
+
+  @SceneProperty({ type: "number" })
+  pause = 1;
+
+  @SceneProperty({ type: "Easing" })
+  easing = Easing.from({ type: "sine", direction: "inOut" });
+
+  start() {
+    const { local } = this.actor.transform;
+    const origin = { ...local.position };
+    const { x, y, z } = this.destination;
+    const travel = new Tween({
+      duration: Math.max(0.01, this.duration),
+      easing: this.easing,
+      apply: (value) => {
+        const t = Math.min(1, Math.max(0, value));
+        local.position = {
+          x: origin.x + x * t,
+          y: origin.y + y * t,
+          z: origin.z + z * t
+        };
+      }
+    });
+    this.drive(travel).pingPong({ hold: Math.max(0, this.pause) });
+  }
+}
+```
+
 ### `@EditorPreview`
 
 Lets the scene editor run the behavior in its viewport, with its
