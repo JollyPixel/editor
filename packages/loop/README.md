@@ -16,6 +16,20 @@ $ yarn add @jolly-pixel/loop
 
 ## 👀 Usage example
 
+A JollyPixel game already runs a loop. Its behaviors reach it as `world.loop`:
+
+```ts
+import { Behavior } from "@jolly-pixel/ecs";
+
+export class SlowMotion extends Behavior {
+  start() {
+    this.actor.world.loop.timeScale = 0.5;
+  }
+}
+```
+
+Create one only without the engine:
+
 ```ts
 import { GameLoop } from "@jolly-pixel/loop";
 
@@ -41,7 +55,7 @@ loop.start({
 });
 ```
 
-for a host with its own frame pump:
+For a host with its own frame pump:
 
 ```ts
 import { FrameScheduler } from "@jolly-pixel/loop";
@@ -89,27 +103,23 @@ source.run([16, 16, 5000, 16]);
 
 ## 📚 API
 
-### Core
-
-What runs the loop. Start with `GameLoop`.
-
-- [GameLoop](./docs/gameloop.md): the ready-made loop, its callbacks and events.
-- [FrameScheduler](./docs/framescheduler.md): the scheduler under `GameLoop`, for hosts with their own frame pump.
-- [FrameSource](./docs/framesource.md): where frames come from.
-  - [RequestAnimationFrameSource](./docs/sources/requestanimationframesource.md): browsers, the default.
-  - [AnimationLoopFrameSource](./docs/sources/animationloopframesource.md): renderers with `setAnimationLoop()`.
-  - [ManualFrameSource](./docs/sources/manualframesource.md): tests and replays.
-
-### Utilities
-
-Optional helpers. Use them only when you need them.
-
+- [GameLoop](./docs/gameloop.md): pause, slow down or watch the running game.
+- [FrameScheduler](./docs/framescheduler.md): the rates and limits of a loop.
 - [Interpolated](./docs/interpolated.md): smooth rendering between two fixed steps.
 - [FrameBudget](./docs/framebudget.md): a time limit for optional work inside a frame.
-- [FrameRateGovernor](./docs/framerategovernor.md): render at half rate while frames keep missing their refresh.
-- [FrameCadence](./docs/framecadence.md): tell a throttled frame rate from an overloaded one.
-- [suspendWhenHidden](./docs/suspendwhenhidden.md): stop a loop while its canvas is off screen.
 - [Clock](./docs/clock.md): `PerformanceClock` and `ManualClock`, for `FrameBudget` and tests.
+
+### 📦 Internals
+
+For runtimes, editors and pages that run their own loop:
+
+- [FrameSource](./docs/internals/framesource.md): where frames come from.
+  - [RequestAnimationFrameSource](./docs/internals/sources/requestanimationframesource.md): browsers, the default.
+  - [AnimationLoopFrameSource](./docs/internals/sources/animationloopframesource.md): renderers with `setAnimationLoop()`.
+  - [ManualFrameSource](./docs/internals/sources/manualframesource.md): tests and replays.
+- [FrameRateGovernor](./docs/internals/framerategovernor.md): render at half rate while frames keep missing their refresh.
+- [FrameCadence](./docs/internals/framecadence.md): tell a throttled frame rate from an overloaded one.
+- [suspendWhenHidden](./docs/internals/suspendwhenhidden.md): stop a loop while its canvas is off screen.
 
 See [GLOSSARY.md](./GLOSSARY.md) for the timing terms used by the package and
 [ROADMAP.md](./ROADMAP.md) for what is left to do.

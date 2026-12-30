@@ -1786,6 +1786,9 @@ importers:
       '@jolly-pixel/ecs':
         specifier: workspace:*
         version: link:../ecs
+      '@jolly-pixel/loop':
+        specifier: workspace:*
+        version: link:../loop
       '@jolly-pixel/physics':
         specifier: workspace:*
         version: link:../physics
@@ -2172,6 +2175,9 @@ importers:
       '@jolly-pixel/ecs':
         specifier: workspace:*
         version: link:../ecs
+      '@jolly-pixel/loop':
+        specifier: workspace:*
+        version: link:../loop
       '@jolly-pixel/network':
         specifier: workspace:*
         version: link:../network

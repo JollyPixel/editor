@@ -97,6 +97,25 @@ describe("Loop.suspendWhenHidden", () => {
     }
   });
 
+  test("keeps the loop paused, unless it is resumed while hidden", () => {
+    loop.timeScale = 0.5;
+    loop.start().pause();
+
+    show(false);
+    show(true);
+    assert.deepEqual([loop.running, loop.paused, loop.scheduler.timeScale], [true, true, 0]);
+
+    show(false);
+    loop.resume();
+    show(true);
+    assert.deepEqual([loop.running, loop.paused, loop.scheduler.timeScale], [true, false, 0.5]);
+
+    show(false);
+    loop.pause();
+    show(true);
+    assert.deepEqual([loop.running, loop.paused], [true, true]);
+  });
+
   test("never starts a loop that was stopped by its owner", () => {
     show(false);
     show(true);

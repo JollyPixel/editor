@@ -5,7 +5,8 @@ import type {
 } from "@jolly-pixel/asset";
 import type {
   FrameSchedule,
-  FrameSource
+  FrameSource,
+  GameLoop
 } from "@jolly-pixel/loop";
 import type { MetricSource } from "@jolly-pixel/profiler";
 
@@ -36,6 +37,7 @@ export interface RuntimeWorld {
   readonly animating: boolean;
   readonly input: RuntimeInput;
   readonly assetCoordinator: AssetCoordinator;
+  loop: GameLoop;
 
   tick(
     schedule: FrameSchedule

@@ -20,9 +20,9 @@ Sources only supply timestamps. They never cap the frame rate.
 
 | Source | Frames come from | Use for |
 | --- | --- | --- |
-| [RequestAnimationFrameSource](./docs/sources/requestanimationframesource.md) | `requestAnimationFrame` | browsers, the default |
-| [AnimationLoopFrameSource](./docs/sources/animationloopframesource.md) | a renderer's `setAnimationLoop()` | renderers that own the frame pump |
-| [ManualFrameSource](./docs/sources/manualframesource.md) | `step()` and `run()` on a `ManualClock` | tests and replays |
+| [RequestAnimationFrameSource](./docs/internals/sources/requestanimationframesource.md) | `requestAnimationFrame` | browsers, the default |
+| [AnimationLoopFrameSource](./docs/internals/sources/animationloopframesource.md) | a renderer's `setAnimationLoop()` | renderers that own the frame pump |
+| [ManualFrameSource](./docs/internals/sources/manualframesource.md) | `step()` and `run()` on a `ManualClock` | tests and replays |
 
 ## Utilities
 
@@ -32,9 +32,9 @@ None of these are required by the core.
 | --- | --- |
 | [Interpolated](./docs/interpolated.md) | push a sample after each `fixedUpdate`, read `at(alpha)` in `update` |
 | [FrameBudget](./docs/framebudget.md) | a deadline for optional work inside a frame, timed by a `Clock` |
-| [FrameRateGovernor](./docs/framerategovernor.md) | reads each `FrameSchedule` from `frame`, sets `scheduler.maxFps` |
-| [FrameCadence](./docs/framecadence.md) | reads each `FrameSchedule` and the host's frame cost from `frame`, emits a state |
-| [suspendWhenHidden](./docs/suspendwhenhidden.md) | stops and restarts a `GameLoop` as its element leaves and enters view |
+| [FrameRateGovernor](./docs/internals/framerategovernor.md) | reads each `FrameSchedule` from `frame`, sets `scheduler.maxFps` |
+| [FrameCadence](./docs/internals/framecadence.md) | reads each `FrameSchedule` and the host's frame cost from `frame`, emits a state |
+| [suspendWhenHidden](./docs/internals/suspendwhenhidden.md) | stops and restarts a `GameLoop` as its element leaves and enters view |
 | [Clock](./docs/clock.md) | time for `FrameBudget` and `ManualFrameSource` |
 
 ## One frame

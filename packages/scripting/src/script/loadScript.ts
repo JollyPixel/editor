@@ -19,6 +19,7 @@ const kScriptNamespaces = new Map<string, () => Promise<object>>([
   ["@jolly-pixel/ecs", () => import("@jolly-pixel/ecs")],
   ["@jolly-pixel/backend.three", () => import("@jolly-pixel/backend.three")],
   ["@jolly-pixel/controls", () => import("@jolly-pixel/controls")],
+  ["@jolly-pixel/loop", () => import("@jolly-pixel/loop")],
   ["@jolly-pixel/physics", () => import("@jolly-pixel/physics")],
   ["@jolly-pixel/physics/ecs", () => import("@jolly-pixel/physics/ecs")],
   ["three", () => import("three/webgpu")],

@@ -1,7 +1,10 @@
 // Import Third-party Dependencies
 import type { AssetCoordinator } from "@jolly-pixel/asset";
 import { Input } from "@jolly-pixel/controls";
-import type { FrameSchedule } from "@jolly-pixel/loop";
+import type {
+  FrameSchedule,
+  GameLoop
+} from "@jolly-pixel/loop";
 import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
@@ -86,6 +89,7 @@ export class World<
   readonly time = new WorldTime();
   readonly timers = new Timers();
 
+  #loop: GameLoop | null = null;
   #worldLogger: Logger;
   #running = false;
   #keepAlives = new Set<KeepAliveEntry>();
@@ -124,6 +128,20 @@ export class World<
     this.sceneManager = new SceneManager(this, graph);
 
     this.keepAlive(() => this.timers.pending);
+  }
+
+  get loop(): GameLoop {
+    if (this.#loop === null) {
+      throw new Error("No game loop drives this world: only a runtime sets world.loop.");
+    }
+
+    return this.#loop;
+  }
+
+  set loop(
+    value: GameLoop
+  ) {
+    this.#loop = value;
   }
 
   createActor(

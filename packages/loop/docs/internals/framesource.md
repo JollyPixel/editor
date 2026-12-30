@@ -1,6 +1,6 @@
 # FrameSource
 
-Supplies frame timestamps to a [`GameLoop`](./gameloop.md).
+Supplies frame timestamps to a [`GameLoop`](../gameloop.md).
 
 ## Pick a source
 
@@ -36,4 +36,4 @@ Rules for an implementation:
 > [!IMPORTANT]
 > Never skip frames to cap the frame rate. Skipped frames hide their time from
 > the scheduler, so a 30fps cap built this way runs fixed steps in pairs. Cap
-> with [`maxFps`](./framescheduler.md#options) instead.
+> with [`maxFps`](../framescheduler.md#options) instead.

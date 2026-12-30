@@ -10,14 +10,24 @@ export function suspendWhenHidden(
   let intersecting = true;
   let sized = true;
 
+  function keepingPause(
+    change: () => void
+  ): void {
+    const { paused } = loop;
+    change();
+    if (paused) {
+      loop.pause();
+    }
+  }
+
   function follow(): void {
     const visible = intersecting && sized;
     if (!visible && loop.running) {
-      loop.stop();
+      keepingPause(() => loop.stop());
       suspended = true;
     }
     else if (visible && suspended) {
-      loop.start();
+      keepingPause(() => loop.start());
     }
   }
 

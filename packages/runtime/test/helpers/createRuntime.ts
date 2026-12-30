@@ -7,7 +7,10 @@ import {
   AssetCoordinator,
   AssetLoaderRegistry
 } from "@jolly-pixel/asset";
-import { ManualFrameSource } from "@jolly-pixel/loop";
+import {
+  ManualFrameSource,
+  type GameLoop
+} from "@jolly-pixel/loop";
 
 // Import Internal Dependencies
 import {
@@ -27,6 +30,7 @@ export const MISSED_FRAMES = Array.from(
 );
 
 class FakeWorld implements RuntimeWorld {
+  loop!: GameLoop;
   animating = false;
   exit = false;
   assetCoordinator = new AssetCoordinator({

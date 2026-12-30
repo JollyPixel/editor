@@ -80,6 +80,12 @@ describe("RuntimeCore", () => {
     assert.equal(runtime.loop.sleeping, false);
   });
 
+  test("gives its loop to the world of any backend", (t) => {
+    const { runtime, world } = createRuntime(t);
+
+    assert.strictEqual(world.loop, runtime.loop);
+  });
+
   test("renders continuously by default", (t) => {
     const { runtime, source } = createRuntime(t);
     runtime.start();

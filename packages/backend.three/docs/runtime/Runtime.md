@@ -129,6 +129,7 @@ runtime.loop.timeScale = 0.5;
 - `FrameRate.display()` always renders at the display rate.
 - `FrameRate.capped(maxFps)` renders at most `maxFps` frames per second.
 - `fixedFps` is the rate of `fixedUpdate()`, whatever the render rate.
+- A behavior reaches the same loop as `this.actor.world.loop`.
 - `timeScale` slows the game down; `0` pauses it. Read
   `world.time.unscaledDelta` in what must keep moving, such as a pause menu.
 

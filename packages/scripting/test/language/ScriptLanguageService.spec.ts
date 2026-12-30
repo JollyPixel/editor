@@ -15,6 +15,7 @@ import { ScriptLanguageService } from "#src/language/ScriptLanguageService.ts";
 // CONSTANTS
 const kScript = `import { Behavior, Easing, SceneProperty } from "@jolly-pixel/ecs";
 import { InputCombination, type InputCondition } from "@jolly-pixel/controls";
+import { Interpolated, lerpNumber } from "@jolly-pixel/loop";
 import type { ColliderShape } from "@jolly-pixel/physics";
 import { RigidBody } from "@jolly-pixel/physics/ecs";
 import { Vector3 } from "three";
@@ -31,6 +32,15 @@ export class Player extends Behavior {
   enemy?: Enemy;
   shape?: ColliderShape;
   jump: InputCondition = InputCombination.key("Space.pressed");
+  #height = new Interpolated(0, lerpNumber);
+
+  start() {
+    const { loop } = this.actor.world;
+    loop.timeScale = 0.5;
+    loop.scheduler.fixedFps = 120;
+    this.height = this.#height.at(0.5);
+    loop.on("panic", ({ droppedMs }) => this.#height.reset(droppedMs));
+  }
 
   update() {
     if (!this.jump.evaluate(this.actor.world.input)) {

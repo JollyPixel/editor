@@ -2,8 +2,19 @@
 
 Turns frame timestamps into fixed simulation steps plus a render decision.
 
-**Use it when** you already own the frame pump. Otherwise use
-[`GameLoop`](./gameloop.md), which wraps it.
+In a game, change its [options](#options) through `world.loop.scheduler`:
+
+```ts
+const { scheduler } = this.actor.world.loop;
+
+scheduler.fixedFps = 120;
+scheduler.maxStepsPerFrame = 10;
+```
+
+Set the speed with [`loop.timeScale`](./gameloop.md#properties) instead, and
+leave `advance()`, `reset()` and `skipGap()` to the loop.
+
+**Create one** only when you own the frame pump:
 
 ```ts
 import { FrameScheduler } from "@jolly-pixel/loop";
@@ -154,14 +165,14 @@ motion stutters even though the frame rate is steady.
   their jitter, but steps keep alternating unevenly.
 - A locked 59.94 Hz display runs game time 0.1% slower than the clock.
 
-[`FrameRateGovernor`](./framerategovernor.md) halves the render rate when
-frames keep missing their refresh. [`FrameCadence`](./framecadence.md) tells
+[`FrameRateGovernor`](./internals/framerategovernor.md) halves the render rate when
+frames keep missing their refresh. [`FrameCadence`](./internals/framecadence.md) tells
 a throttled frame rate from an overloaded one.
 
 ## Gotchas
 
 > [!WARNING]
-> Keep calling `advance()` on frames you won't draw. A [frame source](./framesource.md)
+> Keep calling `advance()` on frames you won't draw. A [frame source](./internals/framesource.md)
 > that skips frames to cap the frame rate makes steps arrive in bursts. Use
 > `maxFps` instead.
 

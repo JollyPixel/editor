@@ -7,7 +7,11 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { FrameScheduler } from "@jolly-pixel/loop";
+import {
+  FrameScheduler,
+  GameLoop,
+  ManualFrameSource
+} from "@jolly-pixel/loop";
 
 // Import Internal Dependencies
 import type { WorldEvents } from "../../src/systems/World.ts";
@@ -217,6 +221,14 @@ describe("Systems.World", () => {
     assert.equal(world.animating, false);
     first = true;
     assert.equal(world.animating, true);
+  });
+
+  test("gives the loop its runtime set, and throws without one", () => {
+    const { world } = createWorld();
+    assert.throws(() => world.loop, /No game loop drives this world/);
+    const loop = new GameLoop({ source: new ManualFrameSource() });
+    world.loop = loop;
+    assert.strictEqual(world.loop, loop);
   });
 
   test("logs through the logger it is given, else writes everything in debug only", () => {
