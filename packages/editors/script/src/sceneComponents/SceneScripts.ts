@@ -60,6 +60,10 @@ export class SceneScript {
     );
   }
 
+  get ready(): Promise<void> {
+    return this.#options.lease.ready.then(() => this.#feed.answered);
+  }
+
   get outline(): ScriptOutline | null {
     return this.#feed.outline;
   }
@@ -126,6 +130,12 @@ export class SceneScripts implements SceneAssetResolver<SceneScript> {
     }
 
     return script;
+  }
+
+  ready(
+    reference: AssetReferenceData
+  ): Promise<void> {
+    return this.resolve(reference).ready;
   }
 
   dispose(): void {

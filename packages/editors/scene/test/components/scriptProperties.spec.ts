@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import {
   addProperty,
-  convertProperty,
   listText,
   parseList,
   removeProperty,
@@ -37,32 +36,6 @@ describe("scriptProperties", () => {
       properties.map(({ key, type, value }) => [key, type, value]),
       [["speed", "number", 4], ["spawn", "Vector3", [0, 2, 0]], ["extra", "string", "kept"]]
     );
-  });
-
-  test("converts a value to another type, keeping what carries over", () => {
-    const quad = { type: "quad", direction: "out" };
-    for (const [value, type, expected] of [
-      [5, "Vector3", [5, 0, 0]],
-      [[1, 2, 3], "Vector2", [1, 2]],
-      [[7, 8], "number", 7],
-      [true, "number", 1],
-      [0, "boolean", false],
-      ["blue", "Color", "#ffffff"],
-      [[1, 2, 3], "number[]", [1, 2, 3]],
-      ["a, b", "string[]", ["a", "b"]],
-      [true, "boolean[]", [true]],
-      [{ type: "sine", direction: "in" }, "Easing", { type: "sine", direction: "in" }],
-      [{ type: "back", overshoot: 3 }, "Easing", { type: "back", direction: "out", overshoot: 3 }],
-      ["quad", "Easing", quad],
-      [{ type: "quad", direction: "sideways" }, "Easing", quad],
-      [4, "Easing", { type: "linear" }]
-    ] as const) {
-      assert.deepEqual(
-        convertProperty(value as Parameters<typeof convertProperty>[0], type),
-        expected,
-        `${JSON.stringify(value)} to ${type}`
-      );
-    }
   });
 
   test("edits a list as comma-separated text", () => {

@@ -116,6 +116,7 @@ export function layersField(
   return html`
     <jolly-layer-grid
       label=${label}
+      label-position="top"
       title=${view.title ?? nothing}
       .count=${view.count ?? LayerGrid.Defaults.count}
       .columns=${view.columns ?? LayerGrid.Defaults.columns}

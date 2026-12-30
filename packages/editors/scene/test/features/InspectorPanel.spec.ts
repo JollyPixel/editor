@@ -105,6 +105,7 @@ describe("InspectorPanel", () => {
     const isStatic = query<Select<string>>("jolly-select[label=\"Static\"]");
     const layers = query<LayerGrid>("jolly-layer-grid[label=\"Layers\"]");
     assert.deepEqual([isStatic.value, layers.value], ["inherit", 1]);
+    assert.equal(layers.labelPosition, "top");
     assert.deepEqual([name.readonly, layers.readonly], [false, false]);
 
     await change(isStatic, "on");

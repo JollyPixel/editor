@@ -8,7 +8,6 @@ import type { Actor } from "./Actor.ts";
 import type { ActorComponent } from "./ActorComponent.ts";
 import type { ActorSearchScope } from "./LiveRef.ts";
 import type { ComponentClass } from "../components/types.ts";
-import { liveAncestors } from "./liveAncestors.ts";
 
 export class ActorSearch<TContext> implements Iterable<Actor<TContext>> {
   #origin: Actor<TContext>;
@@ -54,16 +53,22 @@ export class ActorSearch<TContext> implements Iterable<Actor<TContext>> {
         }
         break;
       case "ancestors":
-        for (const ancestor of liveAncestors(this.#origin)) {
-          if (this.#matches(ancestor.name)) {
-            yield ancestor;
-          }
-        }
+        yield* this.#liveAncestors();
         break;
       case "descendants":
       case "scene":
         yield* this.#exact ? this.#named() : this.#walk();
         break;
+    }
+  }
+
+  * #liveAncestors(): IterableIterator<Actor<TContext>> {
+    let ancestor = this.#origin.parent;
+    while (ancestor !== null) {
+      if (!ancestor.pendingForDestruction && this.#matches(ancestor.name)) {
+        yield ancestor;
+      }
+      ancestor = ancestor.parent;
     }
   }
 

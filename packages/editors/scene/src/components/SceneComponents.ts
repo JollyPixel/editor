@@ -5,6 +5,7 @@ import type { SceneComponentView } from "@jolly-pixel/asset.scene/client";
 import {
   requiredAssetSlots,
   type AssetSlots,
+  type ComponentProblem,
   type ComponentSignals,
   type NamedSceneComponentPackage,
   type SceneAssetSource,
@@ -18,8 +19,6 @@ import { Systems } from "@jolly-pixel/ecs";
 
 // CONSTANTS
 export const EMPTY_ACTOR_ICON = "actor-empty";
-export const UNKNOWN_COMPONENT_MESSAGE =
-  "No package of this project provides this component. Its data is kept.";
 const kNoSlots: KindSlots = {
   optional: new Set(),
   required: {},
@@ -28,6 +27,10 @@ const kNoSlots: KindSlots = {
 const kNoSignals: ComponentSignals = {
   signals: [],
   methods: []
+};
+const kUnknownComponent: FoundProblem = {
+  cause: "unknown",
+  message: "No package of this project provides this component. Its data is kept."
 };
 
 export type AssetChange = Record<string, AssetReferenceData | null>;
@@ -48,6 +51,15 @@ export type DescribedComponent = Pick<
   SceneComponentView,
   "type" | "data" | "assets"
 >;
+
+export interface FoundProblem extends ComponentProblem {
+  cause: "unknown" | "asset" | "data";
+}
+
+export interface ProblemSources {
+  assets: Systems.ComponentAssetResolver;
+  loadable: Systems.LoadableAssets;
+}
 
 export class SceneComponents {
   static #claim(
@@ -260,11 +272,56 @@ export class SceneComponents {
       .flatMap((name) => this.kinds.find(({ definition }) => definition.className === name) ?? []);
   }
 
-  missingAsset(
-    component: Pick<DescribedComponent, "type" | "assets">,
-    loadable: Systems.LoadableAssets
-  ): string | null {
-    return this.#definitions.missingAsset(component, loadable)?.slot ?? null;
+  problems(
+    component: DescribedComponent,
+    { assets, loadable }: ProblemSources
+  ): FoundProblem[] {
+    if (this.find(component.type) === undefined) {
+      return [kUnknownComponent];
+    }
+
+    const missing = this.#definitions.missingAsset(component, loadable);
+    if (missing !== null) {
+      return [
+        {
+          cause: "asset",
+          message: `Its "${missing.slot}" asset is gone or of another kind. ` +
+            "Pick another one in the inspector; the game skips this component."
+        }
+      ];
+    }
+
+    return this.#dataProblems(component, assets).map((problem) => {
+      return {
+        cause: "data",
+        ...problem
+      };
+    });
+  }
+
+  automaticData(
+    component: DescribedComponent,
+    resolver: Systems.ComponentAssetResolver
+  ): Systems.JSONObject {
+    const fixes = this.#dataProblems(component, resolver).map(
+      ({ fix }) => (fix?.automatic === true ? fix.data : {})
+    );
+
+    return Object.assign({}, ...fixes);
+  }
+
+  checkedAssets(
+    type: string,
+    assets: AssetChange
+  ): AssetReferenceData[] {
+    const kind = this.find(type);
+    if (kind?.problems === undefined) {
+      return [];
+    }
+
+    return Object.keys(kind.definition.assets ?? {}).flatMap(
+      (slot) => assets[slot] ?? []
+    );
   }
 
   actorOrigin(
@@ -321,6 +378,17 @@ export class SceneComponents {
     return new Systems.ComponentDefinitions().register(
       ...this.kinds.map((kind) => kind.definition)
     );
+  }
+
+  #dataProblems(
+    component: DescribedComponent,
+    resolver: Systems.ComponentAssetResolver
+  ): readonly ComponentProblem[] {
+    const kind = this.find(component.type);
+
+    return kind?.problems === undefined ?
+      [] :
+      kind.problems(...SceneComponents.#read(kind, component, resolver));
   }
 
   #findSlots(

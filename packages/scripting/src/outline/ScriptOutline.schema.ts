@@ -42,6 +42,7 @@ export const scriptMemberSchema = z.object({
 
 export const scriptBehaviorSchema = z.object({
   name: z.string(),
+  certain: z.boolean(),
   bases: z.array(z.string()),
   requires: z.array(z.string()),
   properties: z.array(scriptPropertySchema),

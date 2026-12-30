@@ -44,10 +44,15 @@ interface ComponentDefinition<TData, TComponent extends ActorComponent, TAssets>
   apply?(component: TComponent, data: TData): boolean | void;
   owns?(component: ActorComponent): component is TComponent;
   capture?(component: TComponent, stored: Readonly<JSONObject>): JSONObject;
-  captureBindings?(component: TComponent, ids: ComponentIds): Record<string, SceneBindingFile | null>;
+  captureReferences?(component: TComponent, ids: ComponentIds, stored: Readonly<SceneComponentFile>): ComponentReferences;
   relink?(component: TComponent, bindings: ComponentBindings): void;
   anchors?(component: TComponent): ComponentAnchors;
   slotType?(slot: string, reference: AssetReferenceData): AssetType<unknown> | null;
+}
+
+interface ComponentReferences {
+  readonly assets: Record<string, AssetReferenceData | null>;
+  readonly bindings: Record<string, SceneBindingFile | null>;
 }
 
 interface ComponentContext<TAssets> {
@@ -73,9 +78,12 @@ interface ComponentContext<TAssets> {
 - `capture` writes the state of a live component as `data`, for
   [saving](scene-file.md#saving-a-running-scene). `stored` is the data it was
   built with, or `{}`.
-- `captureBindings` writes the [bindings](scene-file.md#bindings) to save over
-  those the component was built with; `null` removes one. `ids(target)` gives the
-  saved id of a component, or `null` when it is not saved.
+- `captureReferences` writes the asset slots and the
+  [bindings](scene-file.md#bindings) to save over those the component was built
+  with; `null` removes one, and a name left out is kept. `ids(target)` gives the
+  saved id of a component, or `null` when it is not saved. `stored` is the entry
+  the component was built from, with empty `data` and `assets` for one added by
+  code.
 - `relink` runs in the scene editor on a previewed component when a target of its
   bindings is built again. Read the binding again if you hold its target.
 - `owns` tells whether a component added by code is one this definition saves.
@@ -90,6 +98,14 @@ interface ComponentContext<TAssets> {
 
 The loaded asset of a slot listed in `assets`. `null` when the slot is empty or
 the asset is still loading in an editor.
+
+### context.assets.has(slot): boolean
+
+Whether the slot refers to an asset, loaded or not.
+
+### context.assets.reference(slot): AssetReferenceData | null
+
+The `{ id, kind }` stored in the slot, or `null` when it is empty.
 
 ### context.assets.resolveSlot(slot, type): TValue | null
 

@@ -11,7 +11,7 @@ import type {
 } from "./BehaviorProperty.ts";
 
 export class ValueProperty implements BehaviorProperty {
-  readonly #kind: ScenePropertyKind;
+  readonly #kind: ScenePropertyKind<JSONValue>;
 
   constructor(
     type: ScenePropertyType

@@ -46,6 +46,7 @@ describe("readScriptOutline", () => {
       behaviors: [
         {
           name: "Player",
+          certain: true,
           bases: ["Behavior"],
           requires: [],
           properties: [
@@ -69,6 +70,7 @@ describe("readScriptOutline", () => {
         },
         {
           name: "Idle",
+          certain: true,
           bases: ["Behavior"],
           requires: [],
           properties: [],
@@ -104,7 +106,7 @@ describe("readScriptOutline", () => {
       ([initializer], index) => `@SceneProperty({ type: "any" }) p${index} = ${initializer};`
     );
 
-    const outline = await readScriptOutline(`class Defaults { ${properties.join("\n")} }`);
+    const outline = await readScriptOutline(`export class Defaults { ${properties.join("\n")} }`);
 
     assert.deepEqual(
       outline?.behaviors[0].properties.map((property, index) => [cases[index][0], property.default]),
@@ -195,17 +197,55 @@ describe("readScriptOutline", () => {
     const outline = await readScriptOutline(`
       import { Door as Gate } from "./Door.ts";
 
-      class IronDoor extends Gate {
-        @SceneProperty({ type: "number" }) weight = 1;
-      }
-      export class Vault extends IronDoor {
-        @SceneProperty({ type: "string" }) code = "";
-      }
+      class IronDoor extends Gate {}
+      export class Vault extends IronDoor {}
     `);
 
     assert.deepEqual(outline?.behaviors.map(({ name, bases }) => [name, bases]), [
-      ["IronDoor", ["Door"]],
       ["Vault", ["IronDoor", "Door"]]
+    ]);
+  });
+
+  test("lists only the classes a scene can create, under their exported names", async() => {
+    const outline = await readScriptOutline(`
+      import { Behavior as Base } from "@jolly-pixel/ecs";
+
+      class Helper extends Base {}
+      export abstract class Enemy extends Base {}
+      export class Orc extends Enemy {}
+      export default class Main extends Base {}
+      class Late extends Base {}
+      class Hidden extends Base {}
+      export { Late as Boss, Late as default };
+      export type { Hidden };
+    `);
+
+    assert.deepEqual(outline?.behaviors.map(({ name }) => name), ["Orc", "Boss"]);
+  });
+
+  test("is not certain of a class whose parent it cannot read, and skips the others", async() => {
+    const outline = await readScriptOutline(`
+      import { Object3D } from "three";
+      import * as three from "three";
+      import { Enemy } from "./enemy.ts";
+      import * as doors from "./doors.ts";
+
+      export class Boss extends Enemy {}
+      export class Gate extends doors.Door {}
+      export class Mixed extends movable(Behavior) {}
+      export class Lamp extends Enemy {
+        @SceneProperty({ type: "number" }) power = 1;
+      }
+      export class Tree extends Object3D {}
+      export class Rock extends three.Mesh {}
+      export class Score {}
+    `);
+
+    assert.deepEqual(outline?.behaviors.map(({ name, certain }) => [name, certain]), [
+      ["Boss", false],
+      ["Gate", false],
+      ["Mixed", false],
+      ["Lamp", true]
     ]);
   });
 

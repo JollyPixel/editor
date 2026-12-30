@@ -8,6 +8,10 @@ export interface DeclaredComponentDefinition {
   readonly assets?: Readonly<Record<string, {
     readonly kind: { readonly value: string; };
   }>>;
+  slotType?(
+    slot: string,
+    reference: { id: string; kind: string; }
+  ): unknown;
 }
 
 export interface DeclaredComponentPackage {
@@ -23,20 +27,24 @@ export function assertDeclaresSceneComponents(
   components: DeclaredComponentPackage
 ): void {
   const manifest = fs.readFileSync(path.join(packageDir, "package.json"), "utf8");
-  const { jollypixel } = JSON.parse(manifest);
+  const { sceneComponents } = JSON.parse(manifest).jollypixel;
 
   const declarations = Object.fromEntries(components.definitions.map((definition) => {
-    const slots = Object.entries(definition.assets ?? {});
+    const declared: SceneComponentManifestEntry = sceneComponents[definition.type] ?? {};
+    const patterns = Object.entries(declared.assets ?? {}).filter(([slot, kind]) => (
+      slot.endsWith("*") &&
+      (definition.slotType?.(slot, { id: slot, kind }) ?? null) !== null
+    ));
+    const slots = [
+      ...Object.entries(definition.assets ?? {}).map(([slot, type]) => [slot, type.kind.value]),
+      ...patterns
+    ];
     const entry: SceneComponentManifestEntry = slots.length === 0 ?
       {} :
-      {
-        assets: Object.fromEntries(
-          slots.map(([slot, type]) => [slot, type.kind.value])
-        )
-      };
+      { assets: Object.fromEntries(slots) };
 
     return [definition.type, entry];
   }));
 
-  assert.deepEqual(declarations, jollypixel.sceneComponents);
+  assert.deepEqual(declarations, sceneComponents);
 }

@@ -62,6 +62,8 @@ const kAnchored: ProbeDefinition = {
   }
 };
 
+const kScriptType = new AssetType<string>("script");
+
 export const ANCHORED_COMPONENTS: NamedSceneComponentPackage = [
   "probe",
   {
@@ -76,6 +78,41 @@ export const ANCHORED_COMPONENTS: NamedSceneComponentPackage = [
         icon: "actor",
         form: () => [],
         anchorAsset: "map"
+      }
+    ]
+  }
+];
+
+export const SCRIPTED_COMPONENTS: NamedSceneComponentPackage = [
+  "scripted",
+  {
+    components: [
+      {
+        definition: {
+          type: "Scripted",
+          assets: { script: kScriptType },
+          parse: ({ behavior }) => {
+            return { behavior: typeof behavior === "string" ? behavior : "" };
+          },
+          create: () => null
+        },
+        label: "Scripted",
+        category: "logic",
+        form: () => [],
+        problems: ({ behavior }, assets) => {
+          const only = assets.resolve("script");
+
+          return only === null || behavior === only ? [] : [
+            {
+              message: "No behavior picked.",
+              fix: {
+                label: `Use ${only}`,
+                data: { behavior: only },
+                automatic: true
+              }
+            }
+          ];
+        }
       }
     ]
   }

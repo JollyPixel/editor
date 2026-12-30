@@ -11,6 +11,7 @@ import type {
 } from "ts-morph";
 
 // Import Internal Dependencies
+import { isRelativeSpecifier } from "../../imports/ScriptImportPolicy.ts";
 import type {
   ScriptBehavior,
   ScriptMember,
@@ -31,7 +32,8 @@ interface Outliner {
 const kSourceFileName = "script.ts";
 const kPropertyDecorator = "SceneProperty";
 const kRequiresDecorator = "Requires";
-const kBehaviorBase = /(?:^|\.)Behavior$/;
+const kBehaviorClass = "Behavior";
+const kDefaultExport = "default";
 const kVectorAxes = ["x", "y", "z", "w"] as const;
 const kSignalClass = /(?:^|\.)SignalEvent$/;
 const kLifecycleMethods = new Set([
@@ -68,24 +70,43 @@ export async function readScriptOutline(
   const behaviors: ScriptBehavior[] = [];
   for (const declaration of sourceFile.getClasses()) {
     const behavior = readBehavior(morph, declaration, names);
-    if (behavior !== null) {
-      behaviors.push(behavior);
+    if (behavior === null) {
+      continue;
+    }
+    for (const name of names.exported(declaration)) {
+      behaviors.push({
+        name,
+        ...behavior
+      });
     }
   }
 
   return { behaviors };
 }
 
+type ImportOrigin = "script" | "package";
+
 interface NamedClass {
   name: string;
-  known: boolean;
+  origin: ImportOrigin | "local" | "unknown";
+}
+
+interface ImportedClass {
+  name: string;
+  origin: ImportOrigin;
+}
+
+interface Lineage {
+  bases: string[];
+  family: "behavior" | "other" | "unknown";
 }
 
 class ClassNames {
   #morph: TsMorph;
   #sourceFile: SourceFile;
-  #imported = new Map<string, string>();
-  #namespaces = new Set<string>();
+  #imported = new Map<string, ImportedClass>();
+  #namespaces = new Map<string, ImportOrigin>();
+  #aliases = new Map<string, string[]>();
 
   constructor(
     morph: TsMorph,
@@ -94,15 +115,49 @@ class ClassNames {
     this.#morph = morph;
     this.#sourceFile = sourceFile;
     for (const imported of sourceFile.getImportDeclarations()) {
+      const origin = isRelativeSpecifier(imported.getModuleSpecifierValue()) ?
+        "script" :
+        "package";
       for (const specifier of imported.getNamedImports()) {
         const name = specifier.getName();
-        this.#imported.set(specifier.getAliasNode()?.getText() ?? name, name);
+        this.#imported.set(specifier.getAliasNode()?.getText() ?? name, {
+          name,
+          origin
+        });
       }
       const namespace = imported.getNamespaceImport()?.getText();
       if (namespace !== undefined) {
-        this.#namespaces.add(namespace);
+        this.#namespaces.set(namespace, origin);
       }
     }
+    for (const exported of sourceFile.getExportDeclarations()) {
+      if (exported.hasModuleSpecifier() || exported.isTypeOnly()) {
+        continue;
+      }
+      for (const specifier of exported.getNamedExports()) {
+        const name = specifier.getName();
+        const aliases = this.#aliases.get(name) ?? [];
+        aliases.push(specifier.getAliasNode()?.getText() ?? name);
+        this.#aliases.set(name, aliases);
+      }
+    }
+  }
+
+  exported(
+    declaration: ClassDeclaration
+  ): string[] {
+    const name = declaration.getName();
+    if (name === undefined || declaration.isAbstract()) {
+      return [];
+    }
+
+    const names = new Set(this.#aliases.get(name));
+    if (declaration.hasExportKeyword() && !declaration.hasDefaultKeyword()) {
+      names.add(name);
+    }
+    names.delete(kDefaultExport);
+
+    return [...names];
   }
 
   find(
@@ -111,49 +166,70 @@ class ClassNames {
     const is = this.#morph.Node;
     if (is.isIdentifier(node)) {
       const local = node.getText();
-      const imported = this.#imported.get(local);
 
-      return {
-        name: imported ?? local,
-        known: imported !== undefined || this.#sourceFile.getClass(local) !== undefined
+      return this.#imported.get(local) ?? {
+        name: local,
+        origin: this.#sourceFile.getClass(local) === undefined ? "unknown" : "local"
       };
     }
 
     return is.isPropertyAccessExpression(node) ? {
       name: node.getName(),
-      known: this.#namespaces.has(node.getExpression().getText())
+      origin: this.#namespaces.get(node.getExpression().getText()) ?? "unknown"
     } : null;
   }
 
-  bases(
+  lineage(
     declaration: ClassDeclaration
-  ): string[] {
+  ): Lineage {
     const bases = new Set<string>();
     let current: ClassDeclaration | undefined = declaration;
+    let family: Lineage["family"] = "other";
     while (current !== undefined) {
       const base: Node | undefined = current.getExtends()?.getExpression();
-      const found = this.find(base);
-      if (base === undefined || found === null || bases.has(found.name)) {
+      if (base === undefined) {
         break;
       }
+
+      const found = this.find(base);
+      if (found === null) {
+        family = "unknown";
+        break;
+      }
+      if (bases.has(found.name)) {
+        break;
+      }
+
       bases.add(found.name);
-      current = this.#sourceFile.getClass(base.getText());
+      if (found.origin !== "local") {
+        family = externalFamily(found);
+        break;
+      }
+      current = this.#sourceFile.getClass(found.name);
     }
 
-    return [...bases];
+    return {
+      bases: [...bases],
+      family
+    };
   }
+}
+
+function externalFamily(
+  { name, origin }: NamedClass
+): Lineage["family"] {
+  if (name === kBehaviorClass) {
+    return "behavior";
+  }
+
+  return origin === "package" ? "other" : "unknown";
 }
 
 function readBehavior(
   morph: TsMorph,
   declaration: ClassDeclaration,
   names: ClassNames
-): ScriptBehavior | null {
-  const name = declaration.getName();
-  if (name === undefined) {
-    return null;
-  }
-
+): Omit<ScriptBehavior, "name"> | null {
   const properties: ScriptProperty[] = [];
   const signals: ScriptMember[] = [];
   for (const property of declaration.getProperties()) {
@@ -166,14 +242,15 @@ function readBehavior(
       signals.push(signal);
     }
   }
-  const base = declaration.getExtends()?.getExpression().getText() ?? "";
-  if (properties.length === 0 && !kBehaviorBase.test(base)) {
+  const { bases, family } = names.lineage(declaration);
+  const certain = family === "behavior" || properties.length > 0;
+  if (!certain && family === "other") {
     return null;
   }
 
   return {
-    name,
-    bases: names.bases(declaration),
+    certain,
+    bases,
     requires: readRequirements(declaration, names),
     properties,
     signals,
@@ -340,10 +417,10 @@ function readProperty(
     };
   }
 
-  return found?.known === true ? {
+  return found === null || found.origin === "unknown" ? null : {
     ...described,
     component: found.name
-  } : null;
+  };
 }
 
 function readValue(

@@ -64,6 +64,16 @@ export class AssetStore {
     return entry.value;
   }
 
+  * findIds(
+    value: unknown
+  ): IterableIterator<string> {
+    for (const [id, entry] of this.#entries) {
+      if (entry.status === "ready" && entry.value === value) {
+        yield id;
+      }
+    }
+  }
+
   async load<TValue>(
     reference: AssetReference<TValue>,
     load: () => Promise<TValue>

@@ -48,6 +48,18 @@ describe("AssetCoordinator", () => {
     assert.equal(coordinator.evict(GREETING), undefined);
   });
 
+  test("finds the reference a loaded value came from, until it is evicted", async() => {
+    const coordinator = createCoordinator();
+    const value = await coordinator.load(FAREWELL);
+
+    assert.equal(coordinator.findReference(value, FAREWELL.type)?.equals(FAREWELL), true);
+    assert.equal(coordinator.findReference(value, new AssetType<string>("model")), null);
+    assert.equal(coordinator.findReference("memory:unknown", FAREWELL.type), null);
+
+    coordinator.evict(FAREWELL);
+    assert.equal(coordinator.findReference(value, FAREWELL.type), null);
+  });
+
   test("loads the assets a loader depends on into the same coordinator", async() => {
     const coordinator = createCoordinator(async(record, { assets }) => {
       if (record.id.equals(FAREWELL.id)) {

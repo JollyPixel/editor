@@ -58,6 +58,7 @@ The engine logs on children of `world.logger`:
 - `ecs.scene-manager`: scene changes.
 - `ecs.file-scene` and `ecs.scene-instance`: what a scene file could not build.
 - `ecs.behavior`: unknown behaviors and missing components.
+- `ecs.component`: components an error stopped in an editor preview.
 - `scene.<name>`: the `logger` of the scene named `<name>`.
 
 ## Children

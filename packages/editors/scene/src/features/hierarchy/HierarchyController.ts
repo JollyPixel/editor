@@ -86,6 +86,7 @@ export class HierarchyController {
         marks: editing.presence.selections,
         components: editing.components,
         naming: editing.assetSlots,
+        assets: editing.assets,
         loadable: editing.assetSlots,
         live: editing.live,
         access: editing.access,

@@ -46,8 +46,10 @@ describe("SceneScripts", () => {
     assert.equal(room.sent.length, 1);
 
     const outline = { behaviors: [] };
+    const ready = assets.ready(kReference);
     room.receive({ type: "outline", outline });
     await nextLoad();
+    await ready;
     assert.deepEqual(script.outline, outline);
 
     assets.dispose();

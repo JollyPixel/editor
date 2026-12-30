@@ -64,7 +64,7 @@ export const outlineRequestedSchema = z.object({
 
 export const outlineMessageSchema = z.object({
   type: z.literal(SCRIPT_OUTLINE),
-  outline: scriptOutlineSchema
+  outline: z.nullable(scriptOutlineSchema)
 });
 
 export const lintRequestedSchema = z.object({

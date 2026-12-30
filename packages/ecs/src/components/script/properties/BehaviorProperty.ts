@@ -1,5 +1,9 @@
 // Import Third-party Dependencies
-import type { AssetType } from "@jolly-pixel/asset";
+import type {
+  AssetCoordinator,
+  AssetReferenceData,
+  AssetType
+} from "@jolly-pixel/asset";
 
 // Import Internal Dependencies
 import type { RefTarget } from "../../../actor/LiveRef.ts";
@@ -13,7 +17,14 @@ import type {
   JSONValue,
   SceneBindingFile
 } from "../../../systems/scene/file/SceneFile.ts";
-import type { AssetPropertyType } from "../ScenePropertyValue.ts";
+import type { ScenePropertyType } from "../ScenePropertyValue.ts";
+import type { AssetPropertyType } from "../scriptSlots.ts";
+import type { ReferencePropertyType } from "./ReferenceProperty.ts";
+
+export type BehaviorPropertyType =
+  | ScenePropertyType
+  | AssetPropertyType
+  | ReferencePropertyType;
 
 export type ScriptAssetTypes = Readonly<Record<AssetPropertyType, AssetType<unknown>>>;
 
@@ -27,6 +38,11 @@ export interface PropertySources {
   bindings: PropertyBindings;
 }
 
+export interface CapturedAssetSources {
+  assetTypes: Partial<ScriptAssetTypes>;
+  loaded: Pick<AssetCoordinator, "findReference">;
+}
+
 export interface BehaviorProperty {
   read(
     sources: PropertySources
@@ -38,6 +54,10 @@ export interface BehaviorProperty {
   capture?(
     value: unknown
   ): JSONValue | undefined;
+  captureAsset?(
+    value: unknown,
+    sources: CapturedAssetSources
+  ): AssetReferenceData | null | undefined;
   captureBinding?(
     value: unknown,
     ids: ComponentIds

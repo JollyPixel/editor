@@ -1,6 +1,7 @@
 // Import Node.js Dependencies
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { setImmediate } from "node:timers/promises";
 
 // Import Third-party Dependencies
 import {
@@ -162,6 +163,60 @@ describe("EditAssets", () => {
 
     assert.deepEqual(opened, [kFont.id]);
     assert.notEqual(text().font, null);
+  });
+
+  test("is ready once the assets loaded, failed or took too long", async(context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const loads = new Map(["loaded", "failed", "slow"].map(
+      (id) => [id, Promise.withResolvers<void>()]
+    ));
+    const assets = new EditAssets({
+      components: {
+        assetSource: (kind) => (kind === "script" ? {
+          descriptor: { kind, label: "Script", extension: ".ts" },
+          documentKinds: [],
+          open: () => {
+            return {
+              resolve: () => null,
+              ready: async({ id }) => loads.get(id)?.promise,
+              dispose: () => undefined
+            };
+          }
+        } : undefined)
+      },
+      session: {} as SceneAssetContext,
+      slots: {
+        canLoad: () => true,
+        name: ({ id }) => id,
+        subscribe: () => () => undefined
+      },
+      log: { push: () => "" }
+    });
+    const settled: string[] = [];
+    async function wait(
+      id: string,
+      kind = "script"
+    ): Promise<void> {
+      await assets.ready([{ id, kind }]);
+      settled.push(id);
+    }
+
+    await wait("unknown", "nothing");
+    const waits = ["loaded", "failed", "slow"].map((id) => wait(id));
+    await setImmediate();
+    assert.deepEqual(settled, ["unknown"]);
+
+    loads.get("loaded")?.resolve();
+    await waits[0];
+    loads.get("failed")?.reject(new Error("The script is gone."));
+    await waits[1];
+    context.mock.timers.tick(2_999);
+    await setImmediate();
+    assert.deepEqual(settled, ["unknown", "loaded", "failed"]);
+
+    context.mock.timers.tick(1);
+    await waits[2];
+    assert.deepEqual(settled, ["unknown", "loaded", "failed", "slow"]);
   });
 
   test("builds the component without its asset and logs once when the asset fails to open", () => {

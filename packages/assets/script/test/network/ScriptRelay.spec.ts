@@ -31,7 +31,17 @@ function describeOutline(
   name: string
 ): ScriptOutline {
   return {
-    behaviors: [{ name, bases: ["Behavior"], requires: [], properties: [], signals: [], methods: [] }]
+    behaviors: [
+      {
+        name,
+        certain: true,
+        bases: ["Behavior"],
+        requires: [],
+        properties: [],
+        signals: [],
+        methods: []
+      }
+    ]
   };
 }
 
@@ -90,7 +100,7 @@ describe("script outline", () => {
 
     assert.deepEqual([await request(), await request()], [[1, 1], [1, 1]]);
     session.state.replace("");
-    assert.deepEqual(await request(), [0, 0]);
+    assert.deepEqual(await request(), [1, 1]);
     session.state.replace("B");
     await request();
 
@@ -103,6 +113,51 @@ describe("script outline", () => {
     session.state.replace("C");
     await request();
     assert.deepEqual(feeds.map(({ outline }) => outline), [describeOutline("C"), describeOutline("B")]);
+  });
+
+  test("answers without an outline when the server cannot read one", async() => {
+    const session = new ScriptSession("A", { readOutline: () => Promise.resolve(null) });
+    const peer = await session.join("A");
+    const feed = new ScriptOutlineFeed(peer.room);
+
+    feed.request();
+    await session.upload(peer);
+    await setImmediate();
+    session.deliver(peer);
+    await feed.answered;
+
+    assert.equal(feed.outline, null);
+  });
+
+  test("answers without an outline when reading fails, and reads the same text again", async(context) => {
+    const logged = context.mock.method(console, "error", () => undefined);
+    let reads = 0;
+    const session = new ScriptSession("A", {
+      readOutline: async(text) => {
+        reads++;
+        if (reads === 1) {
+          throw new Error("The parser crashed.");
+        }
+
+        return describeOutline(text);
+      }
+    });
+    const peer = await session.join("A");
+    const feed = new ScriptOutlineFeed(peer.room);
+    async function request(): Promise<void> {
+      feed.request();
+      await session.upload(peer);
+      await setImmediate();
+      session.deliver(peer);
+    }
+
+    await request();
+    await feed.answered;
+    assert.equal(feed.outline, null);
+    assert.equal(logged.mock.callCount(), 1);
+
+    await request();
+    assert.deepEqual(feed.outline, describeOutline("A"));
   });
 });
 

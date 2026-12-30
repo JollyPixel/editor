@@ -3,8 +3,10 @@ import type { InputListenerType } from "@jolly-pixel/controls";
 
 // Import Internal Dependencies
 import type { ComponentClass } from "../../types.ts";
-import type { BehaviorProperty } from "../properties/BehaviorProperty.ts";
-import type { BehaviorPropertyType } from "../ScenePropertyValue.ts";
+import type {
+  BehaviorProperty,
+  BehaviorPropertyType
+} from "../properties/BehaviorProperty.ts";
 
 export type BehaviorKey = string | symbol;
 

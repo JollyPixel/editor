@@ -26,7 +26,6 @@ import "@jolly-pixel/ui/elements/folder";
 import "@jolly-pixel/ui/elements/reference";
 import "@jolly-pixel/ui/elements/select";
 import "@jolly-pixel/ui/elements/separator";
-import "@jolly-pixel/ui/elements/message";
 
 // Import Internal Dependencies
 import {
@@ -37,7 +36,6 @@ import {
   type InspectedList,
   type InspectedReference
 } from "../../components/ComponentInspection.ts";
-import { UNKNOWN_COMPONENT_MESSAGE } from "../../components/SceneComponents.ts";
 import type { SceneEditing } from "../../editing/SceneEditing.ts";
 import { ReferenceTargets } from "./ReferenceTargets.ts";
 import "./ScriptPropertiesEditor.ts";
@@ -86,12 +84,7 @@ export function renderComponentBody(
   const entry = draft.component(stored);
   const kind = components.find(entry.type);
   if (kind === undefined) {
-    return html`
-      <jolly-message flush>
-        ${UNKNOWN_COMPONENT_MESSAGE}
-      </jolly-message>
-      <pre class="unknown">${JSON.stringify(entry.data, null, 2)}</pre>
-    `;
+    return html`<pre class="unknown">${JSON.stringify(entry.data, null, 2)}</pre>`;
   }
 
   const inspection = new ComponentInspection(entry, kind, context.assets);
@@ -303,7 +296,7 @@ function renderAssetSlot(
   } = context;
   const reference = entry.assets[slot] ?? null;
   function change(next: AssetReferenceData | null): void {
-    actions.changeComponentAssets(
+    void actions.changeComponentAssets(
       entry.id,
       components.assetChange(entry, slot, next)
     );

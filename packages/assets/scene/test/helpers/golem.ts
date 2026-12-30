@@ -22,11 +22,12 @@ import {
 const kSceneComponents: SceneComponentDeclaration[] = [
   { type: "Light", assets: {} },
   { type: "Model", assets: { model: "model" } },
-  { type: "Script", assets: { script: "script" } }
+  { type: "Script", assets: { script: "script", "property:*": "sound" } }
 ];
 const kRecords = [
   { id: "tree-model", kind: "model", path: "models/tree.obj" },
   { id: "spin-script", kind: "script", path: "scripts/spin.ts" },
+  { id: "creak", kind: "sound", path: "sounds/creak.ogg" },
   { id: "dusk", kind: "environment", path: "environments/dusk.environment.json" },
   { id: "forest", kind: "scene", path: "scenes/forest.scene.json" }
 ];

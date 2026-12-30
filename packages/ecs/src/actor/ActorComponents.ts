@@ -1,13 +1,37 @@
 // Import Internal Dependencies
+import type { Actor } from "./Actor.ts";
 import type {
   ActorComponent,
   HookedComponent
 } from "./ActorComponent.ts";
 import type { ComponentClass } from "../components/types.ts";
 
+export type ComponentCallback<
+  TOwner,
+  TArgs extends unknown[],
+  TResult = unknown
+> = (
+  this: TOwner,
+  ...args: TArgs
+) => TResult;
+
 export class ActorComponents implements Iterable<HookedComponent> {
   #all: HookedComponent[] = [];
   #updating: readonly HookedComponent[] = [];
+  #actor: Actor<any>;
+  #containsErrors: boolean;
+
+  constructor(
+    actor: Actor<any>,
+    containsErrors: boolean
+  ) {
+    this.#actor = actor;
+    this.#containsErrors = containsErrors;
+  }
+
+  get containsErrors(): boolean {
+    return this.#containsErrors;
+  }
 
   get updating(): boolean {
     return this.#updating.length > 0;
@@ -81,13 +105,71 @@ export class ActorComponents implements Iterable<HookedComponent> {
     }
   }
 
+  contain<T extends ActorComponent<any>>(
+    name: string,
+    create: () => T
+  ): T | null {
+    this.#containsErrors = true;
+    const existing = new Set(this.#all);
+    try {
+      return create();
+    }
+    catch (error) {
+      for (const component of this.#all.filter((added) => !existing.has(added))) {
+        component.destroy();
+      }
+      this.#logStopped(name, error);
+
+      return null;
+    }
+  }
+
+  run<TOwner extends ActorComponent<any>, TArgs extends unknown[], TResult>(
+    component: TOwner,
+    callback: ComponentCallback<TOwner, TArgs, TResult> | null | undefined,
+    ...args: TArgs
+  ): TResult | undefined {
+    if (!this.#containsErrors) {
+      return callback?.apply(component, args);
+    }
+
+    try {
+      return callback?.apply(component, args);
+    }
+    catch (error) {
+      component.needUpdate = false;
+      component.markDestructionPending();
+      this.#logStopped(component.constructor.name, error);
+
+      return undefined;
+    }
+  }
+
+  whileLive<TOwner extends ActorComponent<any>, TArgs extends unknown[]>(
+    component: TOwner,
+    callback: ComponentCallback<TOwner, TArgs>
+  ): (...args: TArgs) => void {
+    return (...args) => {
+      if (component.live) {
+        this.run(component, callback, ...args);
+      }
+    };
+  }
+
   awake(): void {
     for (let i = 0; i < this.#all.length; i++) {
-      const component = this.#all[i];
-      if (component.live) {
-        component.bind?.();
-        component.awake?.();
-      }
+      this.awakeOne(this.#all[i]);
+    }
+  }
+
+  awakeOne(
+    component: HookedComponent
+  ): void {
+    if (component.live) {
+      this.run(component, component.bind);
+    }
+    if (component.live) {
+      this.run(component, component.awake);
     }
   }
 
@@ -95,6 +177,16 @@ export class ActorComponents implements Iterable<HookedComponent> {
     deltaTime: number,
     alpha: number
   ): void {
+    if (this.#containsErrors) {
+      this.#runUpdating((component) => {
+        if (component.prepareHooks()) {
+          component.update?.(deltaTime, alpha);
+        }
+      });
+
+      return;
+    }
+
     for (const component of this.#updating) {
       if (component.prepareHooks()) {
         component.update?.(deltaTime, alpha);
@@ -106,9 +198,36 @@ export class ActorComponents implements Iterable<HookedComponent> {
     deltaTime: number,
     stepIndex: number
   ): void {
+    if (this.#containsErrors) {
+      this.#runUpdating((component) => component.fixedStep(deltaTime, stepIndex));
+
+      return;
+    }
+
     for (const component of this.#updating) {
       component.fixedStep(deltaTime, stepIndex);
     }
+  }
+
+  #runUpdating(
+    step: (component: HookedComponent) => void
+  ): void {
+    for (const component of this.#updating) {
+      this.run(component, step, component);
+    }
+  }
+
+  #logStopped(
+    component: string,
+    error: unknown
+  ): void {
+    this.#actor.world.logger.child({
+      namespace: "ecs.component"
+    }).error("Component stopped by an error", {
+      component,
+      actor: this.#actor.name,
+      error
+    });
   }
 
   destroy(): void {

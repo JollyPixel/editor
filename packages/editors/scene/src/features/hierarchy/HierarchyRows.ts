@@ -20,8 +20,9 @@ import {
 import type { SceneAccess } from "../../access/SceneAccess.ts";
 import {
   EMPTY_ACTOR_ICON,
-  UNKNOWN_COMPONENT_MESSAGE,
   type AssetNaming,
+  type FoundProblem,
+  type ProblemSources,
   type SceneComponents
 } from "../../components/SceneComponents.ts";
 import type { ActorMove } from "../../editing/SceneActions.ts";
@@ -50,14 +51,13 @@ type ActorAnchors = Pick<Systems.SceneAnchorsReader, "anchors">;
 type LiveActors = ActorAnchors & Pick<SceneLiveView, "expandedActors" | "instanceComponents">;
 type RowComponents = Pick<
   SceneComponents,
-  "find" | "icon" | "summary" | "missingAsset"
+  "icon" | "summary" | "problems"
 >;
 
-export interface RowSources {
+export interface RowSources extends ProblemSources {
   marks: PeerMarks<string>;
   components: RowComponents;
   naming: AssetNaming;
-  loadable: Systems.LoadableAssets;
   live: LiveActors;
   access: Pick<SceneAccess, "can">;
   templates: Pick<TemplateLibraries, "status">;
@@ -79,6 +79,11 @@ export type HierarchyRow =
   | { kind: "anchor"; anchor: ActorAnchor; inner: boolean; };
 
 type RowLocks = Pick<SceneTreeReader, "isLocked" | "holdsLock">;
+
+interface ComponentRow {
+  node: TreeNode;
+  problem: FoundProblem | null;
+}
 
 interface NodeSection {
   components: TreeNode[];
@@ -316,20 +321,14 @@ export class HierarchyRows {
     if (actor.template !== undefined && sources.templates.status(actor.template) === "missing") {
       node.warning = kMissingTemplate;
     }
-    const missing = actor.components.filter(
-      (component) => sources.components.missingAsset(
-        component,
-        sources.loadable
-      ) !== null
-    ).length;
-    if (missing > 0) {
-      node.warning ??= missing === 1 ?
-        "A component's asset is gone; the game skips it." :
-        `${missing} components have assets that are gone; the game skips them.`;
-    }
-    const components = actor.components.map(
-      (component) => this.#componentNode(actor.id, component, sources)
+    const rows = actor.components.map(
+      (component) => this.#addComponent(actor.id, component, sources)
     );
+    const warning = actorWarning(rows);
+    if (warning !== null) {
+      node.warning ??= warning;
+    }
+    const components = rows.map((row) => row.node);
     numberTwins(components);
     const section: NodeSection = {
       components,
@@ -413,21 +412,22 @@ export class HierarchyRows {
     parent.actors.push(node);
   }
 
-  #componentNode(
+  #addComponent(
     ownerId: string,
     component: SceneComponentView,
-    { components, naming, loadable }: RowSources
-  ): TreeNode {
+    sources: RowSources
+  ): ComponentRow {
+    const { components, naming } = sources;
     const id = HierarchyRows.componentRowId(component.id);
     const { label, detail } = components.summary(component, naming);
-    const warning = componentWarning(component, { components, loadable });
+    const [problem = null] = components.problems(component, sources);
     const node: TreeNode = {
       id,
       label,
       icon: components.icon(component.type),
       renamable: false,
       ...detail === undefined ? {} : { detail },
-      ...warning === null ? {} : { warning }
+      ...problem === null ? {} : { warning: problem.message }
     };
     this.#nodes.set(id, node);
     this.#parents.set(id, ownerId);
@@ -440,7 +440,10 @@ export class HierarchyRows {
       inner: isInner(component.id)
     });
 
-    return node;
+    return {
+      node,
+      problem
+    };
   }
 
   #anchorNode(
@@ -509,20 +512,26 @@ function numberTwins(
   }
 }
 
-function componentWarning(
-  component: SceneComponentView,
-  sources: Pick<RowSources, "components" | "loadable">
+function actorWarning(
+  rows: readonly ComponentRow[]
 ): string | null {
-  if (sources.components.find(component.type) === undefined) {
-    return UNKNOWN_COMPONENT_MESSAGE;
+  const missing = rows.filter(({ problem }) => problem?.cause === "asset").length;
+  if (missing > 0) {
+    return missing === 1 ?
+      "A component's asset is gone; the game skips it." :
+      `${missing} components have assets that are gone; the game skips them.`;
   }
 
-  const slot = sources.components.missingAsset(component, sources.loadable);
+  const [first, ...others] = rows.flatMap(({ node, problem }) => (
+    problem?.cause === "data" ? [`${node.label}: ${problem.message}`] : []
+  ));
+  if (first === undefined) {
+    return null;
+  }
 
-  return slot === null ?
-    null :
-    `Its "${slot}" asset is gone or of another kind. ` +
-    "Pick another one in the inspector; the game skips this component.";
+  return others.length === 0 ?
+    first :
+    `${others.length + 1} components have a problem.`;
 }
 
 function anchorNode(

@@ -9,7 +9,8 @@ import type { Actor } from "../../../../actor/Actor.ts";
 import type { ActorComponent } from "../../../../actor/ActorComponent.ts";
 import type {
   JSONObject,
-  SceneBindingFile
+  SceneBindingFile,
+  SceneComponentFile
 } from "../SceneFile.ts";
 import type { ComponentAnchors } from "./ComponentAnchors.ts";
 import type { ComponentBindings } from "./ComponentBindings.ts";
@@ -46,10 +47,22 @@ export class ComponentAssets<
     this.#resolver = resolver;
   }
 
+  has(
+    slot: string
+  ): boolean {
+    return this.reference(slot) !== null;
+  }
+
+  reference(
+    slot: string
+  ): AssetReferenceData | null {
+    return this.#references[slot] ?? null;
+  }
+
   resolve<TSlot extends keyof TAssets & string>(
     slot: TSlot
   ): TAssets[TSlot] | null {
-    const reference = this.#references[slot] ?? null;
+    const reference = this.reference(slot);
 
     return reference === null ?
       null :
@@ -60,7 +73,7 @@ export class ComponentAssets<
     slot: string,
     type: AssetType<TValue>
   ): TValue | null {
-    const reference = this.#references[slot] ?? null;
+    const reference = this.reference(slot);
 
     return reference === null || reference.kind !== type.kind.value ?
       null :
@@ -80,6 +93,11 @@ export interface ComponentContext<
 export type ComponentIds = (
   component: ActorComponent<any>
 ) => string | null;
+
+export interface ComponentReferences {
+  readonly assets: Readonly<Record<string, AssetReferenceData | null>>;
+  readonly bindings: Readonly<Record<string, SceneBindingFile | null>>;
+}
 
 export interface ComponentDefinition<
   TData = unknown,
@@ -113,10 +131,11 @@ export interface ComponentDefinition<
     component: TComponent,
     stored: Readonly<JSONObject>
   ): JSONObject;
-  captureBindings?(
+  captureReferences?(
     component: TComponent,
-    ids: ComponentIds
-  ): Record<string, SceneBindingFile | null>;
+    ids: ComponentIds,
+    stored: Readonly<SceneComponentFile>
+  ): ComponentReferences;
   relink?(
     component: TComponent,
     bindings: ComponentBindings

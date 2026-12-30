@@ -14,12 +14,14 @@ import type {
   ComponentAssetTypes,
   ComponentContext,
   ComponentDefinition,
-  ComponentIds
+  ComponentIds,
+  ComponentReferences
 } from "../../systems/scene/file/definitions/ComponentDefinition.ts";
 import type { ComponentBindings } from "../../systems/scene/file/definitions/ComponentBindings.ts";
 import type {
   JSONObject,
-  SceneBindingFile
+  SceneBindingFile,
+  SceneComponentFile
 } from "../../systems/scene/file/SceneFile.ts";
 import type { ActorComponent } from "../../actor/ActorComponent.ts";
 import {
@@ -37,8 +39,9 @@ import type {
 } from "./properties/BehaviorProperty.ts";
 import {
   isScriptPropertySlot,
+  SCRIPT_COMPONENT_TYPE,
   scriptPropertySlot
-} from "./ScenePropertyValue.ts";
+} from "./scriptSlots.ts";
 
 export type BehaviorConstructor = new (
   actor: Actor<any>,
@@ -67,12 +70,13 @@ export interface ScriptDefinitionOptions {
 
 export type ScriptPropertySources = Pick<PropertySources, "assets" | "bindings">;
 
-// CONSTANTS
-export const SCRIPT_COMPONENT_TYPE = "Script";
-export const SCRIPT_MODULE_ASSET = new AssetType<ScriptModule>("script");
+interface BehaviorOrigin {
+  readonly name: string;
+  readonly script: AssetReferenceData | null;
+}
 
-const kPreviewHooks = ["awake", "start", "update", "fixedStep"] as const;
-const kPreviewBehaviors = new WeakMap<BehaviorConstructor, BehaviorConstructor>();
+// CONSTANTS
+export const SCRIPT_MODULE_ASSET = new AssetType<ScriptModule>("script");
 
 export class ScriptDefinition implements ComponentDefinition<
   ScriptData,
@@ -85,8 +89,8 @@ export class ScriptDefinition implements ComponentDefinition<
   };
 
   #registered: ScriptModule;
-  #names = new WeakMap<object, string>();
   #assetTypes: Partial<ScriptAssetTypes>;
+  #origins = new WeakMap<object, BehaviorOrigin>();
 
   constructor(
     behaviors: Readonly<Record<string, BehaviorConstructor>> = {},
@@ -94,9 +98,7 @@ export class ScriptDefinition implements ComponentDefinition<
   ) {
     this.#registered = { ...behaviors };
     this.#assetTypes = { ...options.assetTypes };
-    for (const [name, behavior] of Object.entries(behaviors)) {
-      this.#names.set(behavior, name);
-    }
+    this.#remember(this.#registered, null);
   }
 
   parse(
@@ -120,10 +122,13 @@ export class ScriptDefinition implements ComponentDefinition<
       return null;
     }
 
-    const behavior = this.#behavior(
-      data.behavior,
-      context.assets.resolve("script") ?? this.#registered
-    );
+    const { assets } = context;
+    const module = assets.resolve("script");
+    if (module !== null) {
+      this.#remember(module, assets.reference("script"));
+    }
+
+    const behavior = this.#findBehavior(module ?? this.#registered, data.behavior);
     if (behavior === null) {
       actor.world.logger.child({
         namespace: "ecs.behavior"
@@ -146,64 +151,15 @@ export class ScriptDefinition implements ComponentDefinition<
     module: ScriptModule,
     sources: ScriptPropertySources
   ): Behavior<any> | null {
-    const behavior = this.#behavior(data.behavior, module);
+    const behavior = this.#findBehavior(module, data.behavior);
     if (behavior === null || !isEditorPreview(behavior)) {
       return null;
     }
 
-    const { name } = behavior;
-    function stop(
-      owner: Actor<any>,
-      error: unknown
-    ): void {
-      owner.world.logger.child({
-        namespace: "ecs.behavior"
-      }).error("Preview behavior stopped", {
-        behavior: name,
-        actor: owner.name,
-        error
-      });
-    }
-
-    let contained = kPreviewBehaviors.get(behavior);
-    if (contained === undefined) {
-      contained = class extends behavior {};
-      Object.defineProperty(contained, "name", {
-        value: name
-      });
-      for (const hook of kPreviewHooks) {
-        const run: unknown = Reflect.get(behavior.prototype, hook);
-        if (typeof run === "function") {
-          Object.defineProperty(contained.prototype, hook, {
-            configurable: true,
-            writable: true,
-            value(this: Behavior<any>, ...args: unknown[]): void {
-              try {
-                run.apply(this, args);
-              }
-              catch (error) {
-                this.needUpdate = false;
-                this.markDestructionPending();
-                stop(this.actor, error);
-              }
-            }
-          });
-        }
-      }
-      kPreviewBehaviors.set(behavior, contained);
-    }
-
-    try {
-      return actor.addComponentAndGet(contained, {
-        properties: this.#properties(behavior, data, sources),
-        previewing: true
-      });
-    }
-    catch (error) {
-      stop(actor, error);
-
-      return null;
-    }
+    return actor.components.contain(behavior.name, () => actor.addComponentAndGet(behavior, {
+      properties: this.#properties(behavior, data, sources),
+      previewing: true
+    }));
   }
 
   slotType(
@@ -222,14 +178,15 @@ export class ScriptDefinition implements ComponentDefinition<
   owns(
     component: ActorComponent<any>
   ): component is Behavior<any> {
-    return this.#names.has(component.constructor);
+    return this.#origins.has(component.constructor);
   }
 
   capture(
-    component: Behavior<any>
+    component: Behavior<any>,
+    stored: Readonly<JSONObject> = {}
   ): JSONObject {
     const properties: JSONObject = {};
-    for (const [name, { property }] of this.#declared(Object.getPrototypeOf(component))) {
+    for (const [name, { property }] of this.#declared(component)) {
       const value = property.capture?.(Reflect.get(component, name));
       if (value !== undefined) {
         properties[name] = value;
@@ -237,31 +194,51 @@ export class ScriptDefinition implements ComponentDefinition<
     }
 
     return {
-      behavior: this.#names.get(component.constructor) ?? "",
+      behavior: new ComponentData(stored).string(
+        "behavior",
+        this.#origins.get(component.constructor)?.name ?? ""
+      ),
       properties
     };
   }
 
-  captureBindings(
+  captureReferences(
     component: Behavior<any>,
-    ids: ComponentIds
-  ): Record<string, SceneBindingFile | null> {
+    ids: ComponentIds,
+    stored: Pick<SceneComponentFile, "assets">
+  ): ComponentReferences {
+    const { assetCoordinator } = component.actor.world;
+    const script = stored.assets.script ??
+      this.#origins.get(component.constructor)?.script ??
+      null;
+    const assets: Record<string, AssetReferenceData | null> = script === null ? {} : { script };
     const bindings: Record<string, SceneBindingFile | null> = {};
-    for (const [name, { property }] of this.#declared(Object.getPrototypeOf(component))) {
-      const binding = property.captureBinding?.(Reflect.get(component, name), ids);
+    for (const [name, { property }] of this.#declared(component)) {
+      const value: unknown = Reflect.get(component, name);
+      const asset = property.captureAsset?.(value, {
+        assetTypes: this.#assetTypes,
+        loaded: assetCoordinator
+      });
+      const binding = property.captureBinding?.(value, ids);
+      if (asset !== undefined) {
+        assets[scriptPropertySlot(name)] = asset;
+      }
       if (binding !== undefined) {
         bindings[scriptPropertySlot(name)] = binding;
       }
     }
 
-    return bindings;
+    return {
+      assets,
+      bindings
+    };
   }
 
   relink(
     component: Behavior<any>,
     bindings: Pick<ComponentBindings, "reference">
   ): void {
-    for (const [name, { property }] of this.#declared(Object.getPrototypeOf(component))) {
+    for (const [name, { property }] of this.#declared(component)) {
       const target = property.relink?.(
         Reflect.get(component, name),
         scriptPropertySlot(name),
@@ -269,16 +246,6 @@ export class ScriptDefinition implements ComponentDefinition<
       );
       if (target !== undefined) {
         Reflect.set(component, name, target);
-      }
-    }
-  }
-
-  * #declared(
-    prototype: object
-  ): IterableIterator<[name: string, metadata: BehaviorPropertyMetadata]> {
-    for (const [name, metadata] of getBehaviorMetadata(prototype)?.properties ?? []) {
-      if (typeof name === "string") {
-        yield [name, metadata];
       }
     }
   }
@@ -305,19 +272,39 @@ export class ScriptDefinition implements ComponentDefinition<
     return properties;
   }
 
-  #behavior(
-    name: string,
-    module: ScriptModule
+  #remember(
+    module: ScriptModule,
+    script: AssetReferenceData | null
+  ): void {
+    for (const name of Object.keys(module)) {
+      const behavior = this.#findBehavior(module, name);
+      if (behavior !== null && !this.#origins.has(behavior)) {
+        this.#origins.set(behavior, {
+          name,
+          script
+        });
+      }
+    }
+  }
+
+  * #declared(
+    behavior: Behavior<any>
+  ): IterableIterator<[name: string, metadata: BehaviorPropertyMetadata]> {
+    for (const [name, metadata] of getBehaviorMetadata(behavior)?.properties ?? []) {
+      if (typeof name === "string") {
+        yield [name, metadata];
+      }
+    }
+  }
+
+  #findBehavior(
+    module: ScriptModule,
+    name: string
   ): BehaviorConstructor | null {
     const exported: unknown = Object.hasOwn(module, name) ? module[name] : undefined;
-    if (
-      typeof exported !== "function" ||
-      !(exported.prototype instanceof Behavior)
-    ) {
-      return null;
-    }
-    this.#names.set(exported, name);
 
-    return exported as BehaviorConstructor;
+    return typeof exported === "function" && exported.prototype instanceof Behavior ?
+      exported as BehaviorConstructor :
+      null;
   }
 }

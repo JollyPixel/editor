@@ -65,6 +65,7 @@ type AssetRef = string | { id: string; kind: string; } | null;
 
 - `references` name actors already in the scene, not those of the same call. Only
   a `Script` component takes them; another type throws `ComponentSlotError`.
+- A `Script`'s `Sound` field is the asset slot `property:<field>` of `assets`.
 - Actors and components get ids from `crypto.randomUUID()`.
 - `parentId` names the actor or folder the specs go under, by name or id; `null`, the default, is the scene root.
 - Each top-level spec becomes one `node-added` command, sent through `apply` in batches of `MAX_BATCH_COMMANDS`.

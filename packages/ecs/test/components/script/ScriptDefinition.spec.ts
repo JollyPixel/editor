@@ -59,46 +59,21 @@ class Platform extends Mover {
 InputListener("keyboard.down")(Platform.prototype, "onKeyDown");
 EditorPreview()(Platform);
 
-class BrokenUpdate extends Behavior {
-  update() {
-    throw new Error("boom");
-  }
-}
-class BrokenAwake extends Behavior {
-  awake() {
-    throw new Error("boom");
-  }
-}
-class BrokenDriven extends Behavior {
-  awake() {
-    this.drive({
-      step() {
-        throw new Error("boom");
-      }
-    });
-  }
-}
-class BrokenConstructor extends Behavior {
-  field = Reflect.construct(Symbol as any, []);
-}
-
 // CONSTANTS
 const kSoundAsset = new AssetType<string>("sound");
-const kModule = {
-  Mover, Follower, Platform, BrokenUpdate, BrokenAwake, BrokenDriven, BrokenConstructor, speed: 3
-};
+const kModule = { Mover, Follower, Platform, speed: 3 };
 const kMoverDefaults = { speed: 5, label: "idle", offset: [0, 0, 0], tint: "#ffffff" };
 
 function createScripts(
   definition = new ScriptDefinition({ Mover, Follower })
 ) {
-  const { logger, warnings, errors } = createCaptureLogger();
+  const { logger, warnings } = createCaptureLogger();
   const world = new HeadlessWorld({ logger });
   const actor = world.createActor("player");
   actor.awake();
 
   return {
-    world, actor, definition, warnings, errors,
+    world, actor, definition, warnings,
     create(
       behavior: string,
       properties: Record<string, any> = {},
@@ -117,18 +92,22 @@ function createScripts(
           resolve: ({ id, kind }) => (kind === "script" ? kModule : id) as any
         })
       });
-    },
-    preview: (behavior: string) => definition.createPreview(
-      actor,
-      definition.parse({ behavior, properties: { speed: 4 } }),
-      kModule,
-      {
-        assets: { resolveSlot: () => null },
-        bindings: ComponentBindings.NONE
-      }
-    )
+    }
   };
 }
+
+test("component assets tell an empty slot from one that has not loaded", () => {
+  const assets = new ComponentAssets(new ScriptDefinition().assets, {
+    script: { id: "player-script", kind: "script" },
+    "property:sound": null
+  }, { resolve: () => null });
+
+  assert.deepEqual(
+    ["script", "property:sound", "property:other"].map((slot) => assets.has(slot)),
+    [true, false, false]
+  );
+  assert.strictEqual(assets.resolve("script"), null);
+});
 
 describe("ScriptDefinition create", () => {
   test("builds the registered behavior with its declared properties converted", () => {
@@ -220,38 +199,4 @@ describe("ScriptDefinition capture", () => {
       properties: { ...kMoverDefaults, tag: "red" }
     });
   });
-});
-
-describe("ScriptDefinition createPreview", () => {
-  test("builds a marked behavior from one class per behavior, without input listeners", () => {
-    const { world, actor, preview, warnings } = createScripts();
-    world.input = {} as any;
-    const platform = preview("Platform");
-    const again = preview("Platform");
-    assert.ok(platform instanceof Platform);
-    assert.equal(platform.previewing, true);
-    assert.equal(platform.speed, 4);
-    assert.equal(platform.constructor.name, "Platform");
-    assert.equal(again?.constructor, platform.constructor);
-    assert.deepEqual([...actor.components], [platform, again]);
-    assert.equal(preview("Mover"), null);
-    assert.equal(preview("Jumper"), null);
-    assert.equal(warnings.length, 0);
-  });
-
-  for (const broken of [BrokenUpdate, BrokenAwake, BrokenDriven, BrokenConstructor]) {
-    test(`stops a behavior that throws and reports the error: ${broken.name}`, () => {
-      EditorPreview()(broken);
-      const { world: { sceneManager }, preview, errors } = createScripts();
-      const component = preview(broken.name);
-      sceneManager.beginFrame();
-      sceneManager.fixedUpdate(0.5);
-      sceneManager.update(0.5);
-      sceneManager.update(0.5);
-      assert.equal(component?.pendingForDestruction ?? true, true);
-      assert.equal(component?.needUpdate ?? false, false);
-      assert.equal(component === null, broken === BrokenConstructor);
-      assert.equal(errors.length, 1);
-    });
-  }
 });

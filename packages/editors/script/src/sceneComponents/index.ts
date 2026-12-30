@@ -30,8 +30,10 @@ import {
   SceneShaders
 } from "./SceneShaders.ts";
 import {
+  MISSING_SCRIPT,
   scriptClassNames,
   scriptForm,
+  scriptProblems,
   scriptRequirements,
   scriptSignals
 } from "./scriptForm.ts";
@@ -71,19 +73,25 @@ const kScript: SceneComponentKind<ScriptData, ScriptAssets> = {
   },
   label: "Script",
   category: "logic",
-  form: (data, assets) => scriptForm(data, readOutline(assets)),
-  signals: (data, assets) => scriptSignals(data, readOutline(assets)),
-  requires: (data, assets) => scriptRequirements(data, readOutline(assets)),
-  classNames: (data, assets) => scriptClassNames(data, readOutline(assets)),
-  describe: (_data, assets) => {
-    return { label: assets.script ?? "Script" };
+  form: fromOutline(scriptForm),
+  signals: fromOutline(scriptSignals),
+  requires: fromOutline(scriptRequirements),
+  classNames: fromOutline(scriptClassNames),
+  problems: (data, assets) => (assets.has("script") ?
+    fromOutline(scriptProblems)(data, assets) :
+    [MISSING_SCRIPT]),
+  describe: ({ behavior }, assets) => {
+    return {
+      label: assets.script ?? "Script",
+      ...behavior === "" ? {} : { detail: behavior }
+    };
   }
 };
 
-function readOutline(
-  assets: Systems.ComponentAssets<ScriptAssets>
-): ScriptOutline | null {
-  return assets.resolve("script")?.outline ?? null;
+function fromOutline<TResult>(
+  read: (data: ScriptData, outline: ScriptOutline | null) => TResult
+): (data: ScriptData, assets: Systems.ComponentAssets<ScriptAssets>) => TResult {
+  return (data, assets) => read(data, assets.resolve("script")?.outline ?? null);
 }
 
 export const SCENE_COMPONENTS: SceneComponentPackage = {

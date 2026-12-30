@@ -51,3 +51,31 @@ test("points script fields at actors and components of the scene", async() => {
     bindings: { "property:owner": { actor: door.id } }
   }]), { name: "ComponentSlotError", slot: "property:owner" });
 });
+
+test("sets a script's asset field, and refuses its slot elsewhere or with another kind", async() => {
+  const { scene, actorNamed } = await openScene();
+  await scene.addActors({
+    actors: [{
+      name: "Door",
+      components: [{
+        type: "Script",
+        data: { behavior: "Hinge" },
+        assets: { script: "scripts/spin.ts", "property:opened": "sounds/creak.ogg" }
+      }]
+    }]
+  });
+  await scene.settled();
+
+  assert.deepEqual(actorNamed("Door").components[0].assets, {
+    script: { id: "spin-script", kind: "script" },
+    "property:opened": { id: "creak", kind: "sound" }
+  });
+  await assert.rejects(scene.addComponents({
+    actor: "Door",
+    components: [{ type: "Script", assets: { "property:opened": "models/tree.obj" } }]
+  }), { name: "ComponentSlotError", message: /takes a "sound" asset, not a "model"/ });
+  await assert.rejects(scene.addComponents({
+    actor: "Door",
+    components: [{ type: "Light", assets: { "property:opened": "sounds/creak.ogg" } }]
+  }), { name: "ComponentSlotError", message: /does not exist/ });
+});
