@@ -23,6 +23,11 @@ class AssetCoordinator {
 
   get<TValue>(reference: AssetReference<TValue>): TValue;
 
+  findReference<TValue>(
+    value: TValue,
+    type: AssetType<TValue>
+  ): AssetReference<TValue> | null;
+
   load<TValue>(reference: AssetReference<TValue>): Promise<TValue>;
 
   loadBatch(
@@ -56,6 +61,12 @@ Resolves the reference and returns its prepared value synchronously. It throws
 
 Use this method after startup or another asynchronous boundary has prepared
 the reference.
+
+## `findReference(value, type)`
+
+The reverse of `get()`: the reference of the asset of that kind that loaded as
+`value`, compared by identity. It returns `null` for a value the coordinator did
+not load, or whose asset was evicted or removed from the catalog.
 
 ## `load(reference)`
 

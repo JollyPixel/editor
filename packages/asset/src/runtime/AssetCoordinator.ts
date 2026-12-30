@@ -9,7 +9,8 @@ import {
 import type { AssetLoadContext } from "./AssetLoader.ts";
 import type { AssetLoaderRegistry } from "./AssetLoaderRegistry.ts";
 import type { AssetRecord } from "../AssetRecord.ts";
-import type { AssetReference } from "../AssetReference.ts";
+import { AssetReference } from "../AssetReference.ts";
+import type { AssetType } from "../AssetType.ts";
 import { AssetStore } from "./AssetStore.ts";
 
 export interface AssetCoordinatorOptions {
@@ -60,6 +61,19 @@ export class AssetCoordinator {
     this.#resolve(reference);
 
     return this.#store.get(reference);
+  }
+
+  findReference<TValue>(
+    value: TValue,
+    type: AssetType<TValue>
+  ): AssetReference<TValue> | null {
+    for (const id of this.#store.findIds(value)) {
+      if (this.#catalog.find(id)?.hasKind(type.kind) === true) {
+        return new AssetReference(id, type);
+      }
+    }
+
+    return null;
   }
 
   async load<TValue>(
