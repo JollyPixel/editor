@@ -6,7 +6,7 @@ One project, its assets and one editor per tab
 
 ## 📌 About
 
-Private app that opens each asset of one project in its editor page. Its back-end, `@jolly-pixel/server`, runs one asset back-end (`@jolly-pixel/asset-server`) for every editor, with the accounts and the HTTP API. Design notes live in [ARCHITECTURE.md](./ARCHITECTURE.md) and the [ADRs](./docs/adr/README.md).
+Private app that opens each asset of one project in its editor page. Its back-end, `@jolly-pixel/server`, runs one asset back-end (`@jolly-pixel/asset-server`) for every editor, with the accounts and the HTTP API. Design notes live in [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 ## 🚀 Running the studio
 
@@ -30,17 +30,17 @@ The dev server compiles each editor page from source and bundles the workspace p
 $ pnpm --filter @jolly-pixel/studio build:deps
 ```
 
-## 👤 Accounts
-
-The online studio asks everyone to sign in. [docs/accounts.md](./docs/accounts.md) covers roles, the master password and how admins manage accounts.
-
 ## 📖 Using the studio
 
-[docs/shell.md](./docs/shell.md) covers the shell's pages and tabs, [docs/project.md](./docs/project.md) the project file and its game settings, and [docs/play.md](./docs/play.md) how Play and the game export serve the game.
+[docs/shell.md](./docs/shell.md) covers the shell's pages and tabs, [docs/people.md](./docs/people.md) the accounts, the golem chat and the audit, [docs/project.md](./docs/project.md) the project file and its game settings, and [docs/play.md](./docs/play.md) how Play and the game export serve the game.
 
 ## 🌐 Hosting
 
-The studio ships as a static build without accounts, or as a Node.js server hosting one or several projects behind a TLS reverse proxy. [docs/hosting.md](./docs/hosting.md) covers both builds and the server's environment variables.
+The studio ships as a Node.js server hosting one or several projects, documented in the `docs/` of `@jolly-pixel/server` (`hosting.md`, `vps.md`), or as a static build without a server or accounts. Build the static one and serve `dist/`:
+
+```bash
+$ pnpm --filter @jolly-pixel/studio build:static
+```
 
 ## 🧪 Tests and checks
 

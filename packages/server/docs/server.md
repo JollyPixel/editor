@@ -51,7 +51,7 @@ await server.listen(settings.port, settings.host);
   A project listing a package missing from that manifest does not open.
 - `backend.seed` holds the assets a new project starts with.
 - `backend.projectStorage` keeps the assets outside the project folders, and
-  copies the rest of each project. See [project storage](./projects.md#project-storage).
+  copies the rest of each project. See [storage](./storage.md#embedding).
 - `backend.preferences` holds the shell's preference scopes.
 
 ## ServerBackend
@@ -101,27 +101,12 @@ Both classes give the process that embeds them access without an account:
 
 ## Environment variables
 
-Only `ServerSettings` reads the environment, except for the `AWS_*` variables,
-which the S3 client reads itself. `parse()` throws a `TypeError`
-listing every invalid variable. Each one sets the property of the same meaning,
-which the example above passes on:
+`ServerSettings.parse(env)` reads the
+[environment variables](./hosting.md#environment-variables) into typed properties,
+which the first example passes on. It throws a `TypeError` listing every invalid
+variable.
 
-- `PORT`: `port`, `3000` by default.
-- `HOST`: `host`, `127.0.0.1` by default.
-- `JOLLY_PROJECT`: `hosting(base)` serves this one folder, `project` by default.
-- `JOLLY_PROJECTS`: `hosting(base)` serves a folder of projects instead. Set one
-  of the two, not both.
-- `JOLLY_ALLOWED_HOSTS`: `allowedHosts`, comma-separated, none by default.
-- `JOLLY_TRUST_PROXY`: `trustProxy`, `true` or comma-separated addresses and
-  CIDR ranges, `false` by default.
-- `JOLLY_SOCKET_COMPRESSION`: `compression`, `true` by default.
-- `JOLLY_MASTER_PASSWORD`: `masterPassword`, which the first registration must
-  give.
-- `JOLLY_TRUSTED_SIGN_IN_SECRET`: `trustedSignInSecret`, which opens the
-  [trusted sign-in](./trusted-sign-in.md) route.
-- `JOLLY_S3_BUCKET`, `JOLLY_S3_PREFIX`, `JOLLY_S3_ENDPOINT` and
-  `JOLLY_S3_PATH_STYLE`: `s3`, the options of an
-  [`S3ProjectStorage`](./projects.md#s3). `projectStorage()` opens it, and returns
-  `undefined` without a bucket.
-
-Relative project folders resolve against `base`.
+- `hosting(base)` returns the `ProjectHosting`. Relative folders resolve against
+  `base`.
+- `projectStorage()` opens the `S3ProjectStorage`, or returns `undefined` without a
+  bucket. The S3 client reads the `AWS_*` variables itself.

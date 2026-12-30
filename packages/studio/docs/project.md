@@ -4,13 +4,10 @@ A project's settings live in `.jollypixel/project.json`, beside its assets.
 Only the server writes it: Settings › Project edits it. Terms are defined in
 the [glossary](../GLOSSARY.md).
 
-The `JOLLY_PROJECT` environment variable picks the project, defaulting to
-`packages/studio/project/`; `JOLLY_PROJECTS` picks a folder of them instead,
-each served under `/p/<slug>/`, its folder name. `pnpm dev` hosts
-`packages/studio/projects/` when neither is set. A project's packages resolve
-from its own `node_modules` before the studio's. [Hosting](./hosting.md)
-covers the rest of the server's environment, and
-[accounts](./accounts.md#roles) the `access` section.
+A project's packages resolve from its own `node_modules` before the studio's. The
+`access` section, with the roles and the join mode, belongs to
+`@jolly-pixel/server`; the [Users pane and Settings](./people.md#managing-accounts)
+edit it.
 
 ## Editors
 

@@ -32,8 +32,19 @@ on Listed in Settings › Project › General. Joining a listed project is how a
 newcomer creates an account; the project's join mode decides whether it opens
 at once or waits for an admin. While the server has no owner, the page offers
 only to create the owner account, with the master password when the server
-has one. [Hosting](./hosting.md#several-projects) covers how the owner manages
-projects there.
+has one.
+
+The server owner sees every project there and manages them:
+
+- New project starts from the studio's project file and seed assets.
+- Import… takes a project archive. It restores the assets and the settings, except
+  roles, join mode, listing, snapshot delays and audit retention.
+- Each project's ⋯ menu renames, archives or deletes it. Renaming changes its URL.
+- The Archived list, at the bottom, holds archived projects until the owner
+  restores or deletes them, and deleted ones for 30 days. Download gives the
+  project archive.
+
+A project that cannot open shows the reason instead of an Open button.
 
 ## Home
 
