@@ -1,6 +1,6 @@
 # Benchmarking editor opens
 
-How to measure what it costs to open an editor from the studio, what an open editor costs while it sits there, and how to A/B a change against either. The tools live in `packages/studio/perf/`, on top of the CDP recorder, page scripts and profile readers of `@jolly-pixel/cdp`, starting with [`perf/open/measure.ts`](../../perf/open/measure.ts); the latest results are in [Three.js editors, 9 December 2026](./three-editors-2026-12-09.md).
+How to measure what it costs to open an editor from the studio, what an open editor costs while it sits there, and how to A/B a change against either. The tools live in `packages/studio/perf/`, on top of the CDP recorder, page scripts and profile readers of `@jolly-pixel/cdp`, starting with [`perf/open/measure.ts`](../../perf/open/measure.ts).
 
 ## What is measured
 
@@ -104,7 +104,7 @@ A plan file lists the `editors`, `modes` and follow-up `phases` as arrays, plus 
 Put the change behind a `localStorage` flag that defaults to off, so control and variant run the same bundle. Apply the patch to the main checkout, rebuild the changed workspaces and the studio shell, serve it, run `perf:ab`, then `git apply -R` the patch:
 
 ```bash
-$ git apply packages/studio/docs/performance/three-editors-2026-12-09.patch
+$ git apply <experiment>.patch
 $ pnpm run build
 $ cd packages/studio
 $ pnpm exec vite build --sourcemap
@@ -118,8 +118,6 @@ $ node perf/serve/build.ts --port 3014 --compression
 ```
 
 To compare two commits, build the other commit's shell in a worktree and serve it with `--shell`. On Windows keep the worktree path short, as deep scratch paths exceed `MAX_PATH` during the build.
-
-[`three-editors-2026-12-09.patch`](./three-editors-2026-12-09.patch) holds the experiments of the [9 December report](./three-editors-2026-12-09.md). It is measurement scaffolding, not a fix to merge, and applies to `83fa12891`.
 
 Do not build or run tests while a measurement runs.
 
@@ -258,9 +256,3 @@ $ node perf/open/coverage.ts --editors voxel-map,scene,pixel-art
 ```
 
 Opens each editor in a new browser, from a shell that has not loaded it, and records which functions of each chunk run during the open and `--settle`. A chunk the shell ran before the open counts only the functions the open ran, so its share is a floor. Prints the `--top` largest chunks with the share of their bytes that ran, least and most across the editors that loaded them, and whether the build gives them V8's compile hint. A hinted chunk is compiled whole, so keep the hint on chunks most of which run. `--mode`, `--settle` and `--base` work as for `perf:open`; every chunk's numbers per editor go to `--out` (default `perf-results/coverage.json`).
-
-## Environment of the 9 December 2026 run
-
-- Windows 11 Pro 26200, Intel Core Ultra 9 285HX laptop with 32 GB, integrated Intel Graphics (Xe-LPG) only.
-- Playwright 1.65.0 with Chromium 158.0.8127.18, headed. WebGL runs through ANGLE on Direct3D 11, WebGPU through Dawn on Direct3D 12.
-- Node.js 24.18, studio built from `83fa12891` and served by `perf/serve/build.ts`.
