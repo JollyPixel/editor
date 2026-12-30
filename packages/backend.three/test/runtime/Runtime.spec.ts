@@ -136,6 +136,19 @@ describe("Runtime", () => {
     ]);
   });
 
+  test("gives behaviors its running loop through the world", () => {
+    using context = createRuntime();
+    const { runtime, tick } = context;
+    runtime.start();
+    tick();
+    runtime.world.loop.timeScale = 0.5;
+    tick();
+
+    assert.strictEqual(runtime.world.loop, runtime.loop);
+    assert.strictEqual(runtime.world.time.delta, 0.008);
+    assert.strictEqual(runtime.world.time.unscaledDelta, 0.016);
+  });
+
   test("latches the renderer counters on every draw until disposed", () => {
     const context = createRuntime();
     const { runtime, renderer } = context;

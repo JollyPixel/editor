@@ -4,7 +4,7 @@
 
 On battery, frames often arrive at 30 Hz: Chrome's Energy Saver, a GPU driver
 power mode (NVIDIA Battery Boost) or a display that lowers its refresh rate.
-[`FrameCadence`](./docs/framecadence.md) tells this apart from an overload,
+[`FrameCadence`](./docs/internals/framecadence.md) tells this apart from an overload,
 and the runtime exposes it as `runtime.cadence`.
 
 The rest is outside this package: the loop stays free of platform APIs.

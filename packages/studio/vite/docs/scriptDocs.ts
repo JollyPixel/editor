@@ -43,6 +43,10 @@ const kScriptDocPackages: readonly DocumentedPackage[] = [
     label: "Controls"
   },
   {
+    dir: "loop",
+    label: "Loop"
+  },
+  {
     dir: "physics",
     label: "Physics"
   }

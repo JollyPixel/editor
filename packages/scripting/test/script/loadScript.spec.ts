@@ -8,6 +8,7 @@ import {
   isEditorPreview
 } from "@jolly-pixel/ecs";
 import {
+  SCRIPT_IMPORTS,
   ScriptImportError,
   SourceError
 } from "@jolly-pixel/scripting";
@@ -15,16 +16,7 @@ import { loadScript } from "@jolly-pixel/scripting/three";
 
 // CONSTANTS
 const kName = "scripts/moving-platform.ts";
-const kModules = [
-  "@jolly-pixel/ecs",
-  "@jolly-pixel/backend.three",
-  "@jolly-pixel/controls",
-  "@jolly-pixel/physics",
-  "@jolly-pixel/physics/ecs",
-  "three",
-  "three/webgpu",
-  "three/tsl"
-];
+const kModules = [...SCRIPT_IMPORTS.modules];
 
 describe("loadScript", () => {
   test("loads behaviors built on the page's own engine", async() => {

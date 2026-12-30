@@ -9,7 +9,7 @@ export interface Clock {
 ```
 
 Used by [`FrameBudget`](./framebudget.md) and
-[`ManualFrameSource`](./sources/manualframesource.md).
+[`ManualFrameSource`](./internals/sources/manualframesource.md).
 
 ## PerformanceClock
 

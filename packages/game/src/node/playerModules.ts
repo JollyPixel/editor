@@ -28,6 +28,7 @@ export const PLAYER_MODULES: Readonly<Record<string, string>> = {
   "@jolly-pixel/ecs": "ecs.ts",
   "@jolly-pixel/backend.three": "backend.three.ts",
   "@jolly-pixel/controls": "controls.ts",
+  "@jolly-pixel/loop": "loop.ts",
   "@jolly-pixel/physics": "physics.ts",
   "@jolly-pixel/physics/ecs": "physics-ecs.ts",
   ...Object.fromEntries(BUILT_IN_PHYSICS_ENGINES.map(

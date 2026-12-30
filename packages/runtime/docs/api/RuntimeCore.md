@@ -285,6 +285,7 @@ interface RuntimeWorld {
     readonly gamepad: GamepadPoller;
   };
   readonly assetCoordinator: AssetCoordinator;
+  loop: GameLoop;
 
   tick(schedule: FrameSchedule): boolean;
   invalidate(): void;
@@ -293,6 +294,7 @@ interface RuntimeWorld {
 }
 ```
 
+- `loop` is set to `runtime.loop` when the runtime is created.
 - `tick()` runs once per scheduled frame. Returning `true` stops the runtime.
 - An `invalidate` event wakes a sleeping loop.
 - `nextFrame()` resolves on the next `afterUpdate`.

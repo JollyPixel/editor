@@ -1,69 +1,32 @@
 # GameLoop
 
-Runs your callbacks on every frame: fixed simulation steps, then a render.
+Runs the game: fixed simulation steps, then a render, on every frame.
 
-**Use it when** you want a ready-made loop. It owns a
-[`FrameSource`](./framesource.md) and a [`FrameScheduler`](./framescheduler.md),
-and extends `Emitter`.
+A game already has one, started by its runtime. Reach it from a behavior as
+`world.loop`:
 
 ```ts
-import { GameLoop } from "@jolly-pixel/loop";
+import { Behavior } from "@jolly-pixel/ecs";
 
-const loop = new GameLoop({
-  fixedFps: 60,
-  maxFps: 144
-});
+export class PauseMenu extends Behavior {
+  toggle() {
+    const { loop } = this.actor.world;
 
-loop.on("panic", ({ droppedMs }) => {
-  console.warn(`dropped ${droppedMs}ms`);
-});
-
-loop.start({
-  fixedUpdate: (fixedDeltaMs) => {
-    return world.step(fixedDeltaMs / 1000);
-  },
-  update: (renderDeltaMs, alpha) => {
-    return renderer.draw(alpha);
+    if (loop.paused) {
+      loop.resume();
+    }
+    else {
+      loop.pause();
+    }
   }
-});
+}
 ```
 
-## Options
-
-```ts
-new GameLoop(options?: GameLoopOptions);
-```
-
-Takes every [`FrameScheduler` option](./framescheduler.md#options), plus:
-
-| Option | Default | What it does |
-| --- | --- | --- |
-| `source` | `new RequestAnimationFrameSource()` | Where frames come from. |
-| `keepAlive` | `() => true` | Return `false` to let the loop sleep. See [Rendering on demand](#rendering-on-demand). |
-| `trailingRenders` | `2` | Extra frames to render before sleeping. Integer `>= 0`, else `RangeError`. |
-| `idleDelay` | `0` | Milliseconds to keep rendering after the last activity before sleeping. Finite and `>= 0`, else `RangeError`. |
-
-## Callbacks
-
-Passed to `start()`. All optional. Deltas are **milliseconds**.
-
-| Callback | When it runs |
-| --- | --- |
-| `frame(schedule, now)` | Every frame, first. Gets the full [`FrameSchedule`](./framescheduler.md#frameschedule). |
-| `fixedUpdate(fixedDeltaMs, stepIndex)` | `schedule.steps` times. `stepIndex` restarts at `0` each frame. |
-| `update(renderDeltaMs, alpha)` | Last, only when `schedule.render` is `true`. Gets `schedule.renderDelta`: the time since the previous `update`, capped frames included. |
+- `loop.timeScale` sets the speed of the game.
+- `loop.scheduler` holds the [rates and limits](./framescheduler.md#options).
+- Leave `start()` and `stop()` to the runtime.
 
 ## Methods
-
-### `start(callbacks?): this`
-
-Resets the scheduler and starts the source. Throws `Error` if already running.
-
-Callbacks stick across `stop()`/`start()`. Omit them to reuse the last set.
-
-### `stop(): this`
-
-Stops the source and clears `paused`. Does nothing when already stopped.
 
 ### `pause(): this` / `resume(): this`
 
@@ -120,6 +83,70 @@ stopped loop.
 
 `clamp` and `panic` fire before the `frame` callback.
 
+## Creating a loop
+
+Only without a runtime, for a page or tool of your own.
+
+It owns a [`FrameSource`](./internals/framesource.md) and a
+[`FrameScheduler`](./framescheduler.md), and extends `Emitter`.
+
+```ts
+import { GameLoop } from "@jolly-pixel/loop";
+
+const loop = new GameLoop({
+  fixedFps: 60,
+  maxFps: 144
+});
+
+loop.on("panic", ({ droppedMs }) => {
+  console.warn(`dropped ${droppedMs}ms`);
+});
+
+loop.start({
+  fixedUpdate: (fixedDeltaMs) => {
+    return world.step(fixedDeltaMs / 1000);
+  },
+  update: (renderDeltaMs, alpha) => {
+    return renderer.draw(alpha);
+  }
+});
+```
+
+### Options
+
+```ts
+new GameLoop(options?: GameLoopOptions);
+```
+
+Takes every [`FrameScheduler` option](./framescheduler.md#options), plus:
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `source` | `new RequestAnimationFrameSource()` | Where frames come from. |
+| `keepAlive` | `() => true` | Return `false` to let the loop sleep. See [Rendering on demand](#rendering-on-demand). |
+| `trailingRenders` | `2` | Extra frames to render before sleeping. Integer `>= 0`, else `RangeError`. |
+| `idleDelay` | `0` | Milliseconds to keep rendering after the last activity before sleeping. Finite and `>= 0`, else `RangeError`. |
+
+### Callbacks
+
+Passed to `start()`. All optional. Deltas are **milliseconds**.
+
+| Callback | When it runs |
+| --- | --- |
+| `frame(schedule, now)` | Every frame, first. Gets the full [`FrameSchedule`](./framescheduler.md#frameschedule). |
+| `fixedUpdate(fixedDeltaMs, stepIndex)` | `schedule.steps` times. `stepIndex` restarts at `0` each frame. |
+| `update(renderDeltaMs, alpha)` | Last, only when `schedule.render` is `true`. Gets `schedule.renderDelta`: the time since the previous `update`, capped frames included. |
+
+### `start(callbacks?): this`
+
+Resets the scheduler and starts the source. Throws `Error` if already running.
+
+Callbacks stick across `stop()`/`start()`. Omit them to reuse the last set.
+
+### `stop(): this`
+
+Stops the source and clears `paused`. Does nothing when already stopped.
+
 ## Rendering on demand
 
 Give the loop a `keepAlive` predicate and it stops its source while nothing
@@ -151,4 +178,4 @@ canvas.addEventListener(
 - On wake, the idle time is skipped: the first frame has a zero delta.
 
 The loop stays `running` while asleep, so
-[`suspendWhenHidden`](./suspendwhenhidden.md) still works.
+[`suspendWhenHidden`](./internals/suspendwhenhidden.md) still works.

@@ -1,6 +1,6 @@
 # suspendWhenHidden
 
-Stops a [`GameLoop`](./gameloop.md) while an element is off screen or has no
+Stops a [`GameLoop`](../gameloop.md) while an element is off screen or has no
 size, and starts it again when the element shows.
 
 **Use it when** a canvas can scroll out of view or sit in a hidden frame.
@@ -39,6 +39,8 @@ Aborting `signal` disconnects the helper.
   such as a canvas in a `display: none` frame.
 - Visible again: the loop is restarted with its existing callbacks. The
   scheduler is reset, so there is no catch-up delta.
+- A paused loop comes back paused. Calling `pause()` or `resume()` while hidden
+  decides how it comes back.
 - It only restarts loops it stopped itself. If you call `loop.start()` while
   the target is hidden, the loop keeps running.
 

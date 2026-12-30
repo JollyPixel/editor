@@ -27,7 +27,7 @@ source.run([100, 16, 16]);    // one hitch, then two normal frames
 new ManualFrameSource(clock?: ManualClock);
 ```
 
-Creates its own [`ManualClock`](../clock.md#manualclock) when none is given.
+Creates its own [`ManualClock`](../../clock.md#manualclock) when none is given.
 
 ## Members
 

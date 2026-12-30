@@ -36,8 +36,13 @@ interface World<T, TContext> {
   readonly time: WorldTime;
   readonly timers: Timers;
   readonly logger: Logger;
+  loop: GameLoop; // set by the runtime
 }
 ```
+
+Reading `loop` throws when no runtime drives the world, as in a
+[`HeadlessWorld`](#headlessworld) or a world you
+[run yourself](#running-a-world-yourself).
 
 ### createActor(name, options?): Actor
 
@@ -74,13 +79,28 @@ class Mover extends Behavior {
 }
 ```
 
-The runtime sets the rates and the speed of time:
+`world.loop`, the `GameLoop` of `@jolly-pixel/loop`, sets the rates and the speed
+of time:
 
 ```ts
-runtime.loop.scheduler.fixedFps = 60; // fixed updates per second
-runtime.loop.scheduler.maxFps = 144; // cap on drawn frames
-runtime.loop.timeScale = 0.5; // slow motion; 0 pauses the game
+const { loop } = this.actor.world;
+
+loop.scheduler.fixedFps = 120; // fixed updates per second, 60 by default
+loop.timeScale = 0.5; // slow motion
+loop.pause(); // until loop.resume()
 ```
+
+The loop outlives the scene: what you set stays in the next one, and so does a
+listener unless the component removes it:
+
+```ts
+this.addTeardown(
+  loop.subscribe("panic", ({ droppedMs }) => console.warn(`dropped ${droppedMs}ms`))
+);
+```
+
+In an `@EditorPreview` behavior it is the scene editor's own loop, so check
+`previewing` before changing it.
 
 ## Time
 

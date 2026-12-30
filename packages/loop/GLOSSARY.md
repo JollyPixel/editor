@@ -66,7 +66,7 @@ How often frames arrive. The display and the machine set it, not the game:
 usually the monitor's refresh rate, less when the machine struggles, none at
 all in a hidden tab.
 
-*In code:* decided by the [frame source](./docs/framesource.md). No option sets
+*In code:* decided by the [frame source](./docs/internals/framesource.md). No option sets
 it; `maxFps` limits renders, not frames.
 
 ### Step
@@ -175,7 +175,7 @@ frame count instead of the clock, and each frame runs the same number of steps.
 Rendering on every other refresh while frames keep missing, so each render
 advances by the same number of steps.
 
-*In code:* [`FrameRateGovernor`](./docs/framerategovernor.md).
+*In code:* [`FrameRateGovernor`](./docs/internals/framerategovernor.md).
 
 ### Throttle
 
@@ -184,7 +184,7 @@ Something outside the game caps them: a browser energy saver, a power mode, a
 display that lowers its refresh rate on battery. The refresh period then
 measures the capped rate, not the display.
 
-*In code:* [`FrameCadence`](./docs/framecadence.md) reports `"throttled"`.
+*In code:* [`FrameCadence`](./docs/internals/framecadence.md) reports `"throttled"`.
 
 ## Overload
 

@@ -5,26 +5,25 @@ Keeps the last two fixed-step values so rendering can blend between them.
 **Use it when** motion stutters because the render rate and `fixedFps` differ.
 
 ```ts
-import {
-  Interpolated,
-  lerpNumber,
-} from "@jolly-pixel/loop";
+import { Behavior } from "@jolly-pixel/ecs";
+import { Interpolated, lerpNumber } from "@jolly-pixel/loop";
 
-const height = new Interpolated(0, lerpNumber);
+export class Elevator extends Behavior {
+  speed = 2;
+  #height = new Interpolated(0, lerpNumber);
 
-loop.start({
-  fixedUpdate: (fixedDeltaMs) => {
-    simulate(fixedDeltaMs / 1000);
-    height.push(player.y);
-  },
-  update: (_frameDeltaMs, alpha) => {
-    sprite.y = height.at(alpha);
+  fixedUpdate(deltaTime: number) {
+    this.#height.push(this.#height.current + (this.speed * deltaTime));
   }
-});
+
+  update(_deltaTime: number, alpha: number) {
+    this.actor.transform.local.position = { x: 0, y: this.#height.at(alpha), z: 0 };
+  }
+}
 ```
 
-1. `push()` after each fixed step.
-2. `at(alpha)` when rendering.
+1. `push()` in `fixedUpdate`.
+2. `at(alpha)` in `update`.
 
 The rendered value lags the simulation by up to one fixed step.
 

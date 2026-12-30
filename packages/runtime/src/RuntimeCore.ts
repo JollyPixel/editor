@@ -110,6 +110,7 @@ export class RuntimeCore<
         () => this.world.animating || this.world.input.wasActive :
         undefined
     });
+    this.world.loop = this.loop;
     this.governor = frameRate.mode === "adaptive" ?
       new FrameRateGovernor(this.loop.scheduler) :
       null;
