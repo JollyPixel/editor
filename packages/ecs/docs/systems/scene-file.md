@@ -319,6 +319,7 @@ What is saved:
   when its definition has a `capture`, otherwise the data it was loaded with.
 - A component added by code, when a definition
   [owns](component-definition.md) it. It comes back without its assets, except
-  a behavior, which keeps its script and sounds. A behavior of a script asset is
-  saved once a component of the scene has used that script.
+  a behavior, which keeps its script and sounds, and a model, which keeps its
+  model and shader. A behavior of a script asset is saved once a component of
+  the scene has used that script, a model once its asset is loaded.
 - A prefab instance as plain actors: the save no longer needs the prefab.

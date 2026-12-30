@@ -42,6 +42,15 @@ export class AudioZoneShape {
     };
   }
 
+  toBox3(): THREE.Box3 {
+    const { shape, size, radius } = this.settings;
+    const extent = shape === "box" ?
+      new THREE.Vector3().copy(size) :
+      new THREE.Vector3().setScalar(radius * 2);
+
+    return new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(), extent);
+  }
+
   distanceTo(
     point: Readonly<THREE.Vector3>,
     matrixWorld: Readonly<THREE.Matrix4>
@@ -50,33 +59,6 @@ export class AudioZoneShape {
     this.#clampInside(kLocal);
 
     return kLocal.applyMatrix4(matrixWorld).distanceTo(point);
-  }
-
-  outline(): THREE.BufferGeometry {
-    const { shape, size, radius } = this.settings;
-    if (shape === "box") {
-      const box = new THREE.BoxGeometry(size.x, size.y, size.z);
-      const edges = new THREE.EdgesGeometry(box);
-      box.dispose();
-
-      return edges;
-    }
-
-    const circle = new THREE.EllipseCurve(0, 0, radius, radius).getPoints(48);
-    const points: THREE.Vector3[] = [];
-    for (const [index, point] of circle.entries()) {
-      const next = circle[(index + 1) % circle.length];
-      points.push(
-        new THREE.Vector3(point.x, point.y, 0),
-        new THREE.Vector3(next.x, next.y, 0),
-        new THREE.Vector3(point.x, 0, point.y),
-        new THREE.Vector3(next.x, 0, next.y),
-        new THREE.Vector3(0, point.x, point.y),
-        new THREE.Vector3(0, next.x, next.y)
-      );
-    }
-
-    return new THREE.BufferGeometry().setFromPoints(points);
   }
 
   #clampInside(

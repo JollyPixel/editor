@@ -8,7 +8,7 @@ import type {
   ShaderUniformValues
 } from "../../../assets/Shader.ts";
 import type { ResourceLease } from "../../../rendering/resources/SharedResources.ts";
-import type { MeshResources } from "./MeshResources.ts";
+import type { FieldTextures } from "./FieldTextures.ts";
 
 // CONSTANTS
 const kWorldToSource = new THREE.Matrix4();
@@ -17,7 +17,7 @@ const kOrigin = new THREE.Vector3();
 export class FieldSlot {
   readonly input: ShaderField;
 
-  #resources: MeshResources;
+  #textures: FieldTextures;
   #field: Systems.ScalarField | null = null;
   #texture: ResourceLease<THREE.DataTexture> | null = null;
   #worldToSource = new THREE.Matrix4();
@@ -25,10 +25,10 @@ export class FieldSlot {
 
   constructor(
     input: ShaderField,
-    resources: MeshResources
+    textures: FieldTextures
   ) {
     this.input = input;
-    this.#resources = resources;
+    this.#textures = textures;
   }
 
   get uniforms(): ShaderUniformValues | null {
@@ -80,7 +80,7 @@ export class FieldSlot {
   ): ShaderUniformValues {
     if (this.#texture === null || field !== this.#field) {
       const previous = this.#texture;
-      this.#texture = this.#resources.fieldTexture(field);
+      this.#texture = this.#textures.lease(field);
       this.#field = field;
       previous?.release();
     }

@@ -57,11 +57,11 @@ function createGizmo() {
   threeCamera.position.set(5, 4, 7);
   threeCamera.lookAt(0, 0, 0);
   threeCamera.updateMatrixWorld(true);
-  const camera = { threeCamera, enabled: true };
+  const flyControls = { camera: { threeCamera }, enabled: true };
   const canvas = document.createElement("canvas");
   canvas.getBoundingClientRect = () => new window.DOMRect(0, 0, kViewport, kViewport);
   const gizmo = new TransformGizmo({
-    camera,
+    flyControls,
     canvas,
     scene: model.scene,
     blocks: model.blocks,
@@ -103,10 +103,10 @@ function createGizmo() {
         altKey
       }) as unknown as Event);
       if (type === "pointermove") {
-        assert.deepEqual([gizmo.dragging, camera.enabled], [true, false], "the drag holds the camera");
+        assert.deepEqual([gizmo.dragging, flyControls.enabled], [true, false], "the drag holds the camera");
       }
     }
-    assert.deepEqual([gizmo.dragging, camera.enabled], [false, true]);
+    assert.deepEqual([gizmo.dragging, flyControls.enabled], [false, true]);
     const transform = committed.at(-1);
     assert.ok(transform, "the drag committed nothing");
 

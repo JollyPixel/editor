@@ -4,6 +4,7 @@ import {
 } from "@jolly-pixel/ecs";
 import {
   Camera3DControls,
+  CameraComponent,
   AudioBackground,
   SoundAssetType,
   TextRenderer,
@@ -40,6 +41,7 @@ class RenderersScene extends Systems.Scene {
     );
 
     const { transform } = this.world.createActor("camera")
+      .addComponent(CameraComponent, { addAudioListener: true })
       .addComponent(Camera3DControls);
     transform.local.position = { x: 10, y: 10, z: 5 };
     transform.lookAt({ x: 0, y: 0, z: 0 });

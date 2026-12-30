@@ -1,5 +1,9 @@
 // Import Third-party Dependencies
-import { OrbitFlyCamera, Runtime } from "@jolly-pixel/backend.three";
+import {
+  CameraComponent,
+  OrbitFlyControls,
+  Runtime
+} from "@jolly-pixel/backend.three";
 import {
   loadBlocksets,
   ViewDistance,
@@ -70,17 +74,20 @@ const cameraDistance = Math.min(
   settings.size / 4,
   settings.viewDistance * settings.chunkSize / 2
 );
-const flyCamera = world.createActor("camera")
-  .addComponentAndGet(OrbitFlyCamera, {
-    position: { x: center, y: kCameraHeight, z: center + cameraDistance },
-    yaw: 0,
-    pitch: Math.atan2(kCameraTargetHeight - kCameraHeight, cameraDistance),
-    far: settings.size * 4,
-    moveSpeed: kCameraSpeed,
-    maxMoveSpeed: kCameraSpeed * 12
-  });
-const daylight = flyCamera.actor.addComponentAndGet(Daylight, {
-  camera: flyCamera.camera,
+const cameraActor = world.createActor("camera");
+const camera = cameraActor.addComponentAndGet(CameraComponent, {
+  fov: 60,
+  far: settings.size * 4
+});
+const flyControls = cameraActor.addComponentAndGet(OrbitFlyControls, {
+  position: { x: center, y: kCameraHeight, z: center + cameraDistance },
+  yaw: 0,
+  pitch: Math.atan2(kCameraTargetHeight - kCameraHeight, cameraDistance),
+  moveSpeed: kCameraSpeed,
+  maxMoveSpeed: kCameraSpeed * 12
+});
+const daylight = cameraActor.addComponentAndGet(Daylight, {
+  camera: camera.threeCamera,
   scene,
   renderer: world.renderer.source,
   fog: {
@@ -90,15 +97,15 @@ const daylight = flyCamera.actor.addComponentAndGet(Daylight, {
   }
 });
 daylight.shadows = settings.shadows;
-const flight = flyCamera.actor.addComponentAndGet(OrbitFlight, {
-  camera: flyCamera,
+const flight = cameraActor.addComponentAndGet(OrbitFlight, {
+  flyControls,
   center: { x: center, y: 0, z: center },
   radius: settings.size / 4
 });
 
 const voxelMap = world.createActor("map")
   .addComponentAndGet(VoxelRenderer, {
-    focus: flyCamera.actor.node.object3D,
+    focus: cameraActor.node.object3D,
     document: {
       chunkSize: settings.chunkSize,
       layers: [kTerrainLayer],
@@ -181,7 +188,7 @@ const controls = {
 const pipelines = settings.blendedWater ?
   blendedWaterPipelines() :
   opaqueWaterPipelines();
-flyCamera.postProcessing = settings.traa ?
+camera.postProcessing = settings.traa ?
   pipelines.antialiased :
   pipelines.aliased;
 
@@ -455,7 +462,7 @@ function setTemporalAntialiasing(
   value: boolean
 ): void {
   controls.traa = value;
-  flyCamera.postProcessing = value ?
+  camera.postProcessing = value ?
     pipelines.antialiased :
     pipelines.aliased;
 }

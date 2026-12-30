@@ -23,7 +23,7 @@ describe("BlockFraming", () => {
     const { blocks, selection, addBlock } = createModelFixture();
     const frames: FrameCall[] = [];
     const framing = new BlockFraming({
-      camera: {
+      flyControls: {
         frame: (bounds, options = {}) => {
           frames.push([bounds.getCenter(new THREE.Vector3()).toArray(), options.forward]);
         }

@@ -51,7 +51,7 @@ Returns a `KeyBindingSettings` that follows a `defineKeyBindings` scope:
 - `LANTERN_PREFERENCES` (`lantern`): `seen`, the finished tours.
 - `CAMERA_PREFERENCES` (`camera`): `lookSensitivity` and `flySpeed`
   multipliers (0.25 to 4), `invertY`, `touchpadSwipe` (`look` or `pan`), and
-  one key field per `OrbitFlyCamera` action, `forward` to `lookRight`.
+  one key field per `OrbitFlyControls` action, `forward` to `lookRight`.
 - `COLOR_PICKER_PREFERENCES` (`color-picker`): the colour picker settings.
   Every picker on the page follows them unless it sets its own property.
 

@@ -1,5 +1,8 @@
 // Import Third-party Dependencies
-import { followCameraPreferences } from "@jolly-pixel/editor.host/viewport";
+import {
+  EDITOR_LENS,
+  followCameraPreferences
+} from "@jolly-pixel/editor.host/viewport";
 import {
   Systems,
   type Actor
@@ -7,7 +10,8 @@ import {
 import {
   MESH_GEOMETRY_DEFAULTS,
   MeshRenderer,
-  OrbitFlyCamera,
+  CameraComponent,
+  OrbitFlyControls,
   type MeshGeometry,
   type Shader
 } from "@jolly-pixel/backend.three";
@@ -65,7 +69,7 @@ export class ShaderPreviewScene extends Systems.Scene {
   #teardown = new Teardown();
   #actor: Actor | null = null;
   #setup: ShaderPreviewSetup;
-  #camera: OrbitFlyCamera | null = null;
+  #flyControls: OrbitFlyControls | null = null;
   #renderer: MeshRenderer<unknown> | null = null;
   #shader: Shader | null = null;
 
@@ -83,23 +87,24 @@ export class ShaderPreviewScene extends Systems.Scene {
     const environment = world.sceneManager.graph.createEnvironment(world);
     environment.apply(Systems.ENVIRONMENT_PRESETS.studio);
 
-    this.#camera = world
+    this.#flyControls = world
       .createActor("preview-camera")
-      .addComponentAndGet(OrbitFlyCamera, kCameraPreset);
+      .addComponent(CameraComponent, EDITOR_LENS)
+      .addComponentAndGet(OrbitFlyControls, kCameraPreset);
     this.#scaleCamera(1);
     this.#actor = world.createActor("preview-mesh");
     this.#present();
 
     const teardown = this.#teardown;
     teardown.defer(() => environment.dispose());
-    teardown.defer(followCameraPreferences(this.#camera, this.#preferences));
+    teardown.defer(followCameraPreferences(this.#flyControls, this.#preferences));
   }
 
   async build(
     shader: Shader
   ): Promise<ShaderBuild> {
-    const camera = this.#camera;
-    if (camera === null) {
+    const flyControls = this.#flyControls;
+    if (flyControls === null) {
       throw new Error("ShaderPreviewScene: the scene is not awake.");
     }
 
@@ -110,7 +115,7 @@ export class ShaderPreviewScene extends Systems.Scene {
     );
     try {
       const { fragmentShader, vertexShader } = await world.renderer.source
-        .debug.getShaderAsync(world.sceneManager.graph.scene, camera.threeCamera, probe);
+        .debug.getShaderAsync(world.sceneManager.graph.scene, flyControls.camera.threeCamera, probe);
 
       return {
         fragment: fragmentShader,
@@ -153,13 +158,13 @@ export class ShaderPreviewScene extends Systems.Scene {
   #scaleCamera(
     from: number
   ): void {
-    const camera = this.#camera;
-    if (camera === null) {
+    const flyControls = this.#flyControls;
+    if (flyControls === null) {
       return;
     }
 
-    camera.worldScale = this.#setup.size;
-    camera.teleport(this.#setup.cameraPose(camera.actor.transform, from));
+    flyControls.worldScale = this.#setup.size;
+    flyControls.teleport(this.#setup.cameraPose(flyControls.actor.transform, from));
   }
 
   #present(): void {

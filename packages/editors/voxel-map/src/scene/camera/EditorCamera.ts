@@ -1,5 +1,8 @@
 // Import Third-party Dependencies
-import { followCameraPreferences } from "@jolly-pixel/editor.host/viewport";
+import {
+  EDITOR_LENS,
+  followCameraPreferences
+} from "@jolly-pixel/editor.host/viewport";
 import type { Preferences } from "@jolly-pixel/preferences";
 import * as THREE from "three";
 import {
@@ -7,8 +10,9 @@ import {
 } from "@jolly-pixel/ecs";
 import {
   bindOrbitFocus,
+  CameraComponent,
   type CameraPose,
-  OrbitFlyCamera
+  OrbitFlyControls
 } from "@jolly-pixel/backend.three";
 import { clientToNdc } from "@jolly-pixel/three";
 import type { LogQueue } from "@jolly-pixel/ui";
@@ -47,7 +51,7 @@ export interface EditorCameraOptions {
 
 export class EditorCamera {
   #world: Systems.World;
-  #controls: OrbitFlyCamera;
+  #controls: OrbitFlyControls;
   #viewRay: ViewRay;
   #postProcessing: CameraPostProcessing;
   #disposables: Array<() => void>;
@@ -69,14 +73,17 @@ export class EditorCamera {
 
     const controls = world
       .createActor("camera")
-      .addComponentAndGet(OrbitFlyCamera, {
-        focusMode: "lock",
+      .addComponent(CameraComponent, {
+        ...EDITOR_LENS,
         postProcessing: this.#postProcessing.select(false)
+      })
+      .addComponentAndGet(OrbitFlyControls, {
+        focusMode: "lock"
       });
     controls.frame(new THREE.Box3(), kSpawnFraming);
     this.#controls = controls;
     this.#viewRay = new ViewRay({
-      camera: controls.camera
+      camera: this.camera
     });
 
     this.#disposables = [
@@ -92,17 +99,17 @@ export class EditorCamera {
   }
 
   get camera(): THREE.PerspectiveCamera {
-    return this.#controls.camera;
+    return this.#controls.camera.projection.requirePerspective();
   }
 
   get glow(): boolean {
-    return this.#controls.postProcessing === this.#postProcessing.glow;
+    return this.#controls.camera.postProcessing === this.#postProcessing.glow;
   }
 
   set glow(
     enabled: boolean
   ) {
-    this.#controls.postProcessing = this.#postProcessing.select(
+    this.#controls.camera.postProcessing = this.#postProcessing.select(
       enabled
     );
   }

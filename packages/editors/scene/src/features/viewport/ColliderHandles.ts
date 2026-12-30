@@ -4,7 +4,6 @@ import {
   ActorComponent,
   type Actor
 } from "@jolly-pixel/ecs";
-import type { OrbitFlyCamera } from "@jolly-pixel/backend.three";
 import {
   ColliderFill,
   ColliderOutline
@@ -30,6 +29,7 @@ import {
 } from "@jolly-pixel/three";
 
 // Import Internal Dependencies
+import type { ViewportFlyControls } from "./ViewportFlyControls.ts";
 import type { SceneAccess } from "../../access/SceneAccess.ts";
 import {
   colliderBounds,
@@ -64,7 +64,7 @@ const kRay = new THREE.Ray();
 type Colliders = readonly Readonly<SceneColliderSettings>[];
 
 export interface ColliderHandlesOptions {
-  camera: Pick<OrbitFlyCamera, "camera" | "enabled">;
+  flyControls: Pick<ViewportFlyControls, "camera" | "enabled">;
   binding: Pick<
     SceneBinding,
     "component" | "componentEntry" | "components" | "subscribe"
@@ -192,7 +192,7 @@ export class ColliderHandles extends ActorComponent {
 
     const { canvas } = actor.world.renderer;
     this.#controls = new BoxControls<MarqueeBox>(
-      options.camera.camera,
+      options.flyControls.camera.threeCamera,
       canvas,
       {
         snap: null,
@@ -202,7 +202,7 @@ export class ColliderHandles extends ActorComponent {
       }
     );
     this.#gesture = new DraftGesture({
-      camera: options.camera,
+      flyControls: options.flyControls,
       document: options.document,
       channel: options.draft.components,
       onInterrupt: () => this.#controls.cancel()
@@ -403,7 +403,7 @@ export class ColliderHandles extends ActorComponent {
     colliders: Colliders
   ): number | null {
     const caster = castPointer(
-      this.#options.camera.camera,
+      this.#options.flyControls.camera.threeCamera,
       this.actor.world.renderer.canvas,
       event,
       this.#raycaster

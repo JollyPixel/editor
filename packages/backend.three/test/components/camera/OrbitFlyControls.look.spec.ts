@@ -21,7 +21,7 @@ function assertLook(
   );
 }
 
-describe("OrbitFlyCamera look", () => {
+describe("OrbitFlyControls look", () => {
   test("turns or orbits on a middle drag or an Alt+left drag only", () => {
     for (const [button, codes, turns] of [
       ["middle", [], true],
@@ -43,11 +43,11 @@ describe("OrbitFlyCamera look", () => {
     }
   });
 
-  test("a swipe turns the camera, or orbits its pivot at the same distance", () => {
+  test("a swipe turns the controls, or orbits its pivot at the same distance", () => {
     const harness = new CameraHarness({ pitch: 0 });
     harness.swipe(-1, -1);
     assertLook(harness, -0.36, 0.36);
-    assert.equal(harness.camera.moveSpeed, 18);
+    assert.equal(harness.controls.moveSpeed, 18);
 
     const locked = CameraHarness.locked();
     locked.swipe(-1, 0, 30);
@@ -65,14 +65,14 @@ describe("OrbitFlyCamera look", () => {
 
   test("applies the look settings, also when changed after construction", () => {
     const harness = new CameraHarness({ pitch: 0, invertY: true });
-    harness.camera.touchpadLookSensitivity = 0.1;
+    harness.controls.touchpadLookSensitivity = 0.1;
     harness.swipe(-1, -1);
     assertLook(harness, -0.1, -0.1);
 
-    harness.camera.invertY = false;
+    harness.controls.invertY = false;
     harness.swipe(0, -1);
     assertLook(harness, -0.1, 0);
-    harness.camera.mouseSensitivity = 0;
+    harness.controls.mouseSensitivity = 0;
     harness.drag("middle");
     assertLook(harness, -0.1, 0);
   });

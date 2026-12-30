@@ -52,7 +52,7 @@ export interface LightOptions {
    */
   decay?: number;
   /**
-   * Cone angle of a spot light in degrees.
+   * Cone angle of a spot light in degrees, in [0, 90].
    * @default 60
    */
   angle?: number;
@@ -179,7 +179,7 @@ export class LightComponent<
       typeName: "Light"
     });
 
-    this.#settings = mergeDefined<LightSettings>(LIGHT_DEFAULTS, options);
+    this.#settings = resolveSettings(LIGHT_DEFAULTS, options);
     this.#rig = this.#mountRig();
     this.addTeardown(() => this.#unmountRig());
   }
@@ -200,7 +200,7 @@ export class LightComponent<
     options: LightOptions
   ): this {
     const previousKind = this.#settings.kind;
-    this.#settings = mergeDefined(this.#settings, options);
+    this.#settings = resolveSettings(this.#settings, options);
 
     if (this.#settings.kind === previousKind) {
       this.#rig.write(this.#settings);
@@ -225,6 +225,19 @@ export class LightComponent<
     this.actor.node.object3D.remove(this.#rig.light);
     this.#rig.light.dispose();
   }
+}
+
+function resolveSettings(
+  current: Readonly<LightSettings>,
+  options: LightOptions
+): LightSettings {
+  const settings = mergeDefined<LightSettings>(current, options);
+
+  return {
+    ...settings,
+    angle: THREE.MathUtils.clamp(settings.angle, 0, 90),
+    penumbra: THREE.MathUtils.clamp(settings.penumbra, 0, 1)
+  };
 }
 
 function writeColor(

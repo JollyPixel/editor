@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import * as THREE from "three";
-import type { OrbitFlyCamera } from "@jolly-pixel/backend.three";
+import type { OrbitFlyControls } from "@jolly-pixel/backend.three";
 import { Systems } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
@@ -28,7 +28,7 @@ describe("BlockPicker", () => {
     threeCamera.updateMatrixWorld(true);
     const gizmo = { dragging: false };
     const picker = new BlockPicker(world.createActor("Picker") as PickerActor, {
-      camera: { threeCamera } as unknown as OrbitFlyCamera,
+      flyControls: { camera: { threeCamera } } as unknown as OrbitFlyControls,
       blocks,
       selection,
       gizmo: gizmo as TransformGizmo

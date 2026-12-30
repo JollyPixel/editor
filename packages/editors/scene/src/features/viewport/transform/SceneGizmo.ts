@@ -1,7 +1,6 @@
 // Import Third-party Dependencies
 import type { Preferences } from "@jolly-pixel/preferences";
 import type * as THREE from "three";
-import type { OrbitFlyCamera } from "@jolly-pixel/backend.three";
 import type {
   SceneDocument,
   SceneTransformPatch
@@ -14,6 +13,7 @@ import {
 } from "@jolly-pixel/three";
 
 // Import Internal Dependencies
+import type { ViewportFlyControls } from "../ViewportFlyControls.ts";
 import type { SceneAccess } from "../../../access/SceneAccess.ts";
 import type { SceneComponents } from "../../../components/SceneComponents.ts";
 import type { ActorWrites } from "../../../editing/ActorWrites.ts";
@@ -38,7 +38,7 @@ const kPatchFields: Readonly<Record<GizmoMode, keyof SceneTransformPatch>> = {
 };
 
 export interface SceneGizmoOptions {
-  camera: Pick<OrbitFlyCamera, "camera" | "enabled">;
+  flyControls: Pick<ViewportFlyControls, "camera" | "enabled">;
   canvas: HTMLCanvasElement;
   scene: THREE.Scene;
   binding: Pick<SceneBinding, "actor" | "actorEntry">;
@@ -121,7 +121,7 @@ export class SceneGizmo {
   ) {
     this.#options = options;
     this.#controls = new TransformControls(
-      options.camera.camera,
+      options.flyControls.camera.threeCamera,
       options.canvas,
       {
         appearance: {
@@ -134,7 +134,7 @@ export class SceneGizmo {
       }
     );
     this.#gesture = new DraftGesture({
-      camera: options.camera,
+      flyControls: options.flyControls,
       document: options.document,
       channel: options.draft,
       onInterrupt: () => this.#controls.cancel()

@@ -24,7 +24,7 @@ interface LightOptions {
   intensity?: number; // 1
   distance?: number; // 0 (no limit), point and spot
   decay?: number; // 2, point and spot
-  angle?: number; // 60 degrees, spot
+  angle?: number; // 60 degrees, in [0, 90], spot
   penumbra?: number; // 0, in [0, 1], spot
   castShadow?: boolean; // false, not for ambient and hemisphere
   shadowMapSize?: number; // 1024 texels

@@ -5,7 +5,7 @@ import {
   type Actor
 } from "@jolly-pixel/ecs";
 import {
-  type OrbitFlyCamera
+  type OrbitFlyControls
 } from "@jolly-pixel/backend.three";
 
 // Import Internal Dependencies
@@ -14,14 +14,14 @@ import type { BlockSelectionStore } from "../../state/index.ts";
 import type { TransformGizmo } from "../transform/gizmo/TransformGizmo.ts";
 
 export interface BlockPickerOptions {
-  camera: OrbitFlyCamera;
+  flyControls: OrbitFlyControls;
   blocks: ModelBlocks;
   selection: BlockSelectionStore;
   gizmo: TransformGizmo;
 }
 
 export class BlockPicker extends ActorComponent {
-  #camera: OrbitFlyCamera;
+  #flyControls: OrbitFlyControls;
   #blocks: ModelBlocks;
   #selection: BlockSelectionStore;
   #gizmo: TransformGizmo;
@@ -42,7 +42,7 @@ export class BlockPicker extends ActorComponent {
       actor,
       typeName: "BlockPicker"
     });
-    this.#camera = options.camera;
+    this.#flyControls = options.flyControls;
     this.#blocks = options.blocks;
     this.#selection = options.selection;
     this.#gizmo = options.gizmo;
@@ -64,7 +64,7 @@ export class BlockPicker extends ActorComponent {
     const { x, y } = mouse.viewportPosition;
     this.#raycaster.setFromCamera(
       this.#pointer.set(x, y),
-      this.#camera.threeCamera
+      this.#flyControls.camera.threeCamera
     );
 
     const hit = this.#raycaster

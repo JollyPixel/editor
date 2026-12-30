@@ -1,7 +1,14 @@
 // Import Third-party Dependencies
-import { followCameraPreferences } from "@jolly-pixel/editor.host/viewport";
+import {
+  EDITOR_LENS,
+  followCameraPreferences
+} from "@jolly-pixel/editor.host/viewport";
 import { Systems } from "@jolly-pixel/ecs";
-import { OrbitFlyCamera, type BakedRoomEnvironment } from "@jolly-pixel/backend.three";
+import {
+  CameraComponent,
+  OrbitFlyControls,
+  type BakedRoomEnvironment
+} from "@jolly-pixel/backend.three";
 import {
   ShortcutLabels,
   type KeyBindingSettings,
@@ -177,9 +184,10 @@ export class ModelEditorScene extends Systems.Scene {
     const grid = createModelGrid();
     scene.add(grid);
 
-    const camera = this.world
+    const flyControls = this.world
       .createActor("camera")
-      .addComponentAndGet(OrbitFlyCamera, {
+      .addComponent(CameraComponent, EDITOR_LENS)
+      .addComponentAndGet(OrbitFlyControls, {
         focusMode: "elastic",
         position: { x: 0, y: 1, z: 5 },
         pivotPosition: { x: 0, y: 2, z: 0 },
@@ -192,7 +200,7 @@ export class ModelEditorScene extends Systems.Scene {
         initialTrailDistance: 12
       });
     this.#disposables.push(followCameraPreferences(
-      camera,
+      flyControls,
       this.#options.preferences
     ));
 
@@ -271,8 +279,8 @@ export class ModelEditorScene extends Systems.Scene {
         liveView: animation.liveView
       },
       world: this.world,
-      camera: camera.camera,
-      teleport: (pose) => camera.teleport(pose)
+      camera: flyControls.camera.projection.requirePerspective(),
+      teleport: (pose) => flyControls.teleport(pose)
     });
     const hierarchy = new ModelHierarchy({
       document,
@@ -298,7 +306,7 @@ export class ModelEditorScene extends Systems.Scene {
       tool
     });
     const gizmo = new TransformGizmo({
-      camera,
+      flyControls,
       canvas: this.world.renderer.canvas,
       scene,
       blocks,
@@ -311,14 +319,14 @@ export class ModelEditorScene extends Systems.Scene {
     this.world
       .createActor("block-picker")
       .addComponentAndGet(BlockPicker, {
-        camera,
+        flyControls,
         blocks,
         selection,
         gizmo
       });
 
     const framing = new BlockFraming({
-      camera,
+      flyControls,
       blocks,
       selection
     });
@@ -334,12 +342,12 @@ export class ModelEditorScene extends Systems.Scene {
       requestFrame: () => this.world.invalidate()
     });
 
-    const viewport = new ViewportRenderer(camera);
+    const viewport = new ViewportRenderer(flyControls.camera);
     this.#viewport = viewport;
     const highlight = new HighlightBridge({
       renderer: this.world.renderer.source,
       scene,
-      camera: camera.threeCamera,
+      camera: flyControls.camera.threeCamera,
       blocks,
       selection,
       presence

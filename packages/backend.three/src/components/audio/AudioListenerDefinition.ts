@@ -28,6 +28,10 @@ export class AudioListenerDefinition implements Systems.ComponentDefinition<
   owns(
     component: ActorComponent<any>
   ): component is AudioListenerComponent<any> {
-    return component instanceof AudioListenerComponent;
+    return component.constructor === AudioListenerComponent;
+  }
+
+  capture(): Systems.JSONObject {
+    return {};
   }
 }

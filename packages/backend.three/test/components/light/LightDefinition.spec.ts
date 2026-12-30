@@ -117,4 +117,16 @@ describe("Components.LightDefinition", () => {
       intensity: 2
     });
   });
+
+  test("keeps the angle and the penumbra within what a spot light takes", () => {
+    const light = createTestWorld().createActor().addComponentAndGet(LightComponent, {
+      kind: "spot",
+      angle: 120,
+      penumbra: 2
+    });
+    assert.partialDeepStrictEqual(light.settings, { angle: 90, penumbra: 1 });
+
+    light.configure({ angle: -5, penumbra: -1 });
+    assert.partialDeepStrictEqual(light.settings, { angle: 0, penumbra: 0 });
+  });
 });

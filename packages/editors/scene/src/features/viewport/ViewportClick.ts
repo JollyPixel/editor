@@ -5,12 +5,10 @@ import {
   InputCombination,
   type Actor
 } from "@jolly-pixel/ecs";
-import {
-  type OrbitFlyCamera
-} from "@jolly-pixel/backend.three";
 import type { SceneTreeReader } from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
+import type { ViewportFlyControls } from "./ViewportFlyControls.ts";
 import type {
   ActorAnchor,
   AnchorPicks
@@ -40,7 +38,7 @@ export interface PointPicker {
 }
 
 export interface ViewportClickOptions {
-  camera: Pick<OrbitFlyCamera, "camera" | "enterOrbitFocus">;
+  flyControls: Pick<ViewportFlyControls, "camera" | "enterOrbitFocus">;
   targets: ActorResolver;
   locks: Pick<SceneTreeReader, "isLocked">;
   points: PointPicker;
@@ -146,11 +144,11 @@ export class ViewportClick extends ActorComponent {
 
   #click(): void {
     const { input } = this.actor.world;
-    const { camera, targets, selection } = this.#options;
+    const { flyControls, targets, selection } = this.#options;
     const scene = this.actor.world.sceneManager.graph.scene;
     const aimed = this.#aim();
     if (InputCombination.Alt.evaluate(input)) {
-      camera.enterOrbitFocus(pivotPoint(aimed, scene, targets));
+      flyControls.enterOrbitFocus(pivotPoint(aimed, scene, targets));
 
       return;
     }
@@ -196,7 +194,7 @@ export class ViewportClick extends ActorComponent {
     const { mouse } = this.actor.world.input;
     this.#raycaster.setFromCamera(
       mouse.viewportPositionTo(this.#pointer),
-      this.#options.camera.camera
+      this.#options.flyControls.camera.threeCamera
     );
 
     return this.#raycaster;

@@ -1,5 +1,6 @@
 // Import Third-party Dependencies
 import {
+  EDITOR_LENS,
   followCameraPreferences,
   PeerFrustums
 } from "@jolly-pixel/editor.host/viewport";
@@ -8,7 +9,8 @@ import {
 } from "@jolly-pixel/ecs";
 import {
   bindOrbitFocus,
-  OrbitFlyCamera
+  CameraComponent,
+  OrbitFlyControls
 } from "@jolly-pixel/backend.three";
 import type { Room } from "@jolly-pixel/network/client";
 import { Teardown } from "@jolly-pixel/utils";
@@ -42,7 +44,7 @@ export interface ModelViewerSceneOptions {
 }
 
 interface ModelViewerParts {
-  camera: OrbitFlyCamera;
+  flyControls: OrbitFlyControls;
   frustums: PeerFrustums;
 }
 
@@ -70,33 +72,34 @@ export class ModelViewerScene extends Systems.Scene {
     const environment = world.sceneManager.graph.createEnvironment(world);
     environment.apply(Systems.ENVIRONMENT_PRESETS.studio);
 
-    const camera = world
+    const flyControls = world
       .createActor("viewer-camera")
-      .addComponentAndGet(OrbitFlyCamera, kCameraPreset);
+      .addComponent(CameraComponent, EDITOR_LENS)
+      .addComponentAndGet(OrbitFlyControls, kCameraPreset);
     const frustums = world
       .createActor("peer-frustums")
       .addComponentAndGet(PeerFrustums, {
         room: this.#options.room,
-        camera: camera.camera,
-        teleport: (pose) => camera.teleport(pose)
+        camera: flyControls.camera.projection.requirePerspective(),
+        teleport: (pose) => flyControls.teleport(pose)
       });
     world
       .createActor("model")
       .addComponent(ModelStage, {
         preview: this.#options.preview,
         player: this.#options.player,
-        camera,
+        flyControls,
         frustums
       });
     this.#parts = {
-      camera,
+      flyControls,
       frustums
     };
 
     const teardown = this.#teardown;
     teardown.defer(() => environment.dispose());
-    teardown.defer(bindOrbitFocus(camera, world.input.keyboard));
-    teardown.defer(followCameraPreferences(camera, this.#options.preferences));
+    teardown.defer(bindOrbitFocus(flyControls, world.input.keyboard));
+    teardown.defer(followCameraPreferences(flyControls, this.#options.preferences));
   }
 
   override destroy(): void {

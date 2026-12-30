@@ -6,6 +6,7 @@ import { describe, test } from "node:test";
 import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
+import { CameraComponent } from "../../../src/components/camera/Camera.ts";
 import { frameBounds } from "../../../src/components/camera/orbit-fly/cameraFraming.ts";
 import { NumberRange } from "../../../src/components/camera/orbit-fly/NumberRange.ts";
 import { CameraHarness } from "../../helpers/camera/orbitFlyHarness.ts";
@@ -37,27 +38,27 @@ describe("NumberRange", () => {
   });
 });
 
-describe("OrbitFlyCamera teleport", () => {
+describe("OrbitFlyControls teleport", () => {
   test("adopts the pose for good, dropping its momentum and its locked pivot", () => {
     const quaternion = look(-0.3, 1.2);
     const flying = new CameraHarness();
     flying.hold(["KeyW"]);
     flying.hold([], 0);
     for (const harness of [flying, CameraHarness.locked()]) {
-      harness.camera.teleport({ position: kPosition, quaternion });
+      harness.controls.teleport({ position: kPosition, quaternion });
       for (const frames of [0, 10]) {
         harness.advance(frames);
 
         assert.deepEqual(harness.position.toArray(), [4, 5, 6]);
         assert.ok(harness.orientation.angleTo(quaternion) < 1e-6);
       }
-      assert.equal(harness.camera.isOrbiting, false);
+      assert.equal(harness.controls.isOrbiting, false);
     }
   });
 
   test("clamps a pitch steeper than the camera allows", () => {
     const harness = new CameraHarness();
-    harness.camera.teleport({ position: kPosition, quaternion: look(-1.57, 0) });
+    harness.controls.teleport({ position: kPosition, quaternion: look(-1.57, 0) });
     const { x } = new THREE.Euler().setFromQuaternion(harness.orientation, "YXZ");
 
     assert.ok(Math.abs(x + (Math.PI / 2) - 0.01) < 1e-6, `the pitch is ${x}`);
@@ -66,7 +67,7 @@ describe("OrbitFlyCamera teleport", () => {
   test("an elastic camera stays at the pose, its pivot moved ahead at the same trail", () => {
     const harness = new CameraHarness({ focusMode: "elastic", initialTrailDistance: 12 });
     const quaternion = look(-0.3, 1.2);
-    harness.camera.teleport({ position: kPosition, quaternion });
+    harness.controls.teleport({ position: kPosition, quaternion });
     harness.advance(5);
     const ahead = new THREE.Vector3(0, 0, -12).applyQuaternion(quaternion).add(kPosition);
 
@@ -75,7 +76,7 @@ describe("OrbitFlyCamera teleport", () => {
   });
 });
 
-describe("OrbitFlyCamera frame", () => {
+describe("OrbitFlyControls frame", () => {
   test("frameBounds sees the bounds whole along the forward direction", () => {
     const { position, quaternion } = frameBounds(box([4, -1, -1], [6, 1, 1]), {
       forward: { x: 0, y: 0, z: -1 },
@@ -108,27 +109,46 @@ describe("OrbitFlyCamera frame", () => {
   test("leaves orbit focus and faces the bounds along its forward", () => {
     const harness = CameraHarness.locked({}, { x: 5, y: 0, z: 0 });
     const facing = harness.orientation.clone();
-    harness.camera.frame(box([-1, -1, -11], [1, 1, -9]));
+    harness.actor.addComponent(CameraComponent);
+    harness.controls.frame(box([-1, -1, -11], [1, 1, -9]));
 
-    assert.equal(harness.camera.isOrbiting, false);
+    assert.equal(harness.controls.isOrbiting, false);
     assert.ok(harness.orientation.angleTo(facing) < 1e-6);
     assert.ok(harness.angleTo({ x: 0, y: 0, z: -10 }) < 1e-6);
   });
+
+  test("backs off by the field of view of the camera beside it", () => {
+    const [wide, narrow] = [90, 30].map((fov) => {
+      const harness = new CameraHarness();
+      harness.actor.addComponent(CameraComponent, { fov });
+      harness.controls.frame(box([-1, -1, -11], [1, 1, -9]));
+
+      return harness.position.distanceTo({ x: 0, y: 0, z: -10 } as THREE.Vector3);
+    });
+    assert.ok(narrow > wide * 2);
+
+    const { controls, actor } = new CameraHarness();
+    assert.throws(() => controls.camera, {
+      message: "OrbitFlyControls needs a CameraComponent on actor \"camera\"."
+    });
+    const camera = actor.addComponentAndGet(CameraComponent);
+    assert.strictEqual(controls.camera, camera);
+  });
 });
 
-describe("OrbitFlyCamera worldScale", () => {
+describe("OrbitFlyControls worldScale", () => {
   test("flies worldScale times the unscaled moveSpeed", () => {
     const harness = new CameraHarness({ moveSpeed: 18, accelerationTime: 0 });
-    harness.camera.worldScale = 0.01;
+    harness.controls.worldScale = 0.01;
     harness.hold(["KeyW"], 1);
 
-    assert.equal(harness.camera.moveSpeed, 18);
+    assert.equal(harness.controls.moveSpeed, 18);
     assert.ok(Math.abs((harness.offset.length() * 60) - 0.18) < 1e-9);
   });
 
   test("scales the pivot distance limits, pulling an engaged pivot at once", () => {
     const harness = CameraHarness.locked({ minPivotDistance: 1, maxPivotDistance: 200 });
-    harness.camera.worldScale = 0.01;
+    harness.controls.worldScale = 0.01;
     assert.ok(Math.abs(harness.pivotDistance - 2) < 1e-6);
     harness.scroll(1000, 300);
     assert.ok(Math.abs(harness.pivotDistance - 0.01) < 1e-6);
@@ -136,8 +156,8 @@ describe("OrbitFlyCamera worldScale", () => {
 
   test("scales the pivot marker", () => {
     const harness = new CameraHarness({ focusMode: "lock", pivotMarkerSize: 0.5 });
-    harness.camera.worldScale = 0.01;
-    harness.camera.enterOrbitFocus({ x: 0, y: 0, z: -1 });
+    harness.controls.worldScale = 0.01;
+    harness.controls.enterOrbitFocus({ x: 0, y: 0, z: -1 });
     const { x } = new THREE.Box3()
       .setFromObject(harness.markers[0])
       .getSize(new THREE.Vector3());
@@ -148,8 +168,8 @@ describe("OrbitFlyCamera worldScale", () => {
   test("scales the nudge step, gliding by the same fraction of it", () => {
     const [full, small] = [1, 0.01].map((worldScale) => {
       const harness = new CameraHarness({ focusMode: "lock" });
-      harness.camera.worldScale = worldScale;
-      harness.camera.enterOrbitFocus({ x: 0, y: 0, z: -10 * worldScale });
+      harness.controls.worldScale = worldScale;
+      harness.controls.enterOrbitFocus({ x: 0, y: 0, z: -10 * worldScale });
       harness.press("KeyD", 8);
       const fraction = harness.pivot.x / worldScale;
       harness.advance(60);
@@ -168,7 +188,7 @@ describe("OrbitFlyCamera worldScale", () => {
       scrollSpeed: 2.5,
       maxPivotDistance: 20
     });
-    harness.camera.worldScale = 0.1;
+    harness.controls.worldScale = 0.1;
     harness.scroll(-1, 300);
     assert.ok(Math.abs(harness.pivotDistance - 0.25) < 1e-6);
     harness.scroll(-1000, 300);
@@ -176,12 +196,12 @@ describe("OrbitFlyCamera worldScale", () => {
   });
 
   test("rejects a scale that is not a finite number greater than 0", () => {
-    const { camera } = new CameraHarness();
+    const { controls } = new CameraHarness();
     for (const scale of [0, -1, Number.NaN, Infinity]) {
       assert.throws(() => {
-        camera.worldScale = scale;
+        controls.worldScale = scale;
       }, RangeError);
     }
-    assert.equal(camera.worldScale, 1);
+    assert.equal(controls.worldScale, 1);
   });
 });

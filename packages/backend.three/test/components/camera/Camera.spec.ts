@@ -158,30 +158,6 @@ describe("Components.Camera.Camera3DControls", () => {
     return { held, actor, controls: new Camera3DControls(actor, options) };
   }
 
-  test("should forward the camera options", () => {
-    const viewport = { x: 0, y: 0, width: 0.5, height: 1 };
-    const { controls } = createControls({ near: 2, far: 4096, fov: 75, depth: 3, viewport });
-    assert.partialDeepStrictEqual(controls.settings, { near: 2, far: 4096, fov: 75 });
-    assert.deepStrictEqual([controls.camera.far, controls.camera.fov], [4096, 75]);
-    assert.deepStrictEqual(
-      [controls.depth, controls.viewport],
-      [3, new Systems.Viewport(viewport)]
-    );
-
-    const orthographic = createControls({
-      projectionMode: "orthographic",
-      orthographicScale: 12
-    }).controls;
-    assert.strictEqual(orthographic.settings.orthographicScale, 12);
-    assert.ok(orthographic.threeCamera instanceof THREE.OrthographicCamera);
-  });
-
-  test("should attach an audio listener unless told not to", () => {
-    for (const [options, count] of [[{}, 1], [{ addAudioListener: false }, 0]] as const) {
-      assert.strictEqual(createControls(options).controls.threeCamera.children.length, count);
-    }
-  });
-
   test("should move the actor along the held keys while game time is paused", () => {
     for (const [key, expected] of [
       ["KeyW", [0, 0, -1]],

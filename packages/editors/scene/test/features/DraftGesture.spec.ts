@@ -25,14 +25,14 @@ function createStage(
   level.addComponent("table", { id: "body", type: "Patched" });
   level.addComponent("table", { id: "other", type: "Patched" });
   const editing = createSceneEditing(level, { scenes });
-  const camera = { enabled: true };
+  const flyControls = { enabled: true };
   const stage = {
     ...editing,
-    camera,
+    flyControls,
     interrupts: 0,
     previewed: () => editing.binding.actor("home")?.transform.local.position.x,
     gesture: new DraftGesture<object>({
-      camera,
+      flyControls,
       document: level,
       channel: editing.draft[channel],
       onInterrupt: () => {
@@ -56,14 +56,14 @@ function transformed(
 
 describe("DraftGesture", () => {
   test("previews each edit, writes the last one on end, and nothing without an edit", () => {
-    const { gesture, camera, commands, document, previewed } = createStage();
+    const { gesture, flyControls, commands, document, previewed } = createStage();
 
     gesture.begin("home");
     gesture.end();
     assert.deepEqual(commands, []);
 
     gesture.begin("home");
-    assert.deepEqual([gesture.active, camera.enabled], [true, false]);
+    assert.deepEqual([gesture.active, flyControls.enabled], [true, false]);
     for (const x of [1, 2]) {
       gesture.edit({ position: at(x) });
       assert.equal(previewed(), x);
@@ -73,7 +73,7 @@ describe("DraftGesture", () => {
     gesture.end();
     assert.deepEqual(commands, ["actor-transformed"]);
     assert.deepEqual(document.tree.actor("home")?.transform.position, at(2));
-    assert.deepEqual([gesture.active, camera.enabled], [false, true]);
+    assert.deepEqual([gesture.active, flyControls.enabled], [false, true]);
   });
 
   const kChanges: [string, string, number, (level: SceneDocument) => unknown][] = [

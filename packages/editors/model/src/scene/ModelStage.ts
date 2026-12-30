@@ -3,9 +3,9 @@ import {
   ActorComponent,
   type Actor
 } from "@jolly-pixel/ecs";
-import {
-  type Model,
-  type OrbitFlyCamera
+import type {
+  Model,
+  OrbitFlyControls
 } from "@jolly-pixel/backend.three";
 import type { PeerFrustums } from "@jolly-pixel/editor.host/viewport";
 import * as THREE from "three/webgpu";
@@ -32,7 +32,7 @@ const kFrustumScale = 1 / 3;
 export interface ModelStageOptions {
   preview: ModelPreview;
   player: AnimationPlayer;
-  camera: OrbitFlyCamera;
+  flyControls: OrbitFlyControls;
   frustums: PeerFrustums;
 }
 
@@ -80,9 +80,9 @@ export class ModelStage extends ActorComponent {
       return;
     }
 
-    const { camera } = this.#options;
-    camera.frame(bounds, kFraming);
-    camera.enterOrbitFocus(bounds.getCenter(new THREE.Vector3()));
+    const { flyControls } = this.#options;
+    flyControls.frame(bounds, kFraming);
+    flyControls.enterOrbitFocus(bounds.getCenter(new THREE.Vector3()));
   }
 
   #show(): void {
@@ -123,12 +123,12 @@ export class ModelStage extends ActorComponent {
   #scaleView(
     bounds: THREE.Box3
   ): void {
-    const { camera, frustums } = this.#options;
+    const { flyControls, frustums } = this.#options;
     const scale = modelScale(bounds);
 
-    camera.worldScale = scale;
+    flyControls.worldScale = scale;
     frustums.worldScale = scale * kFrustumScale;
-    camera.configure({
+    flyControls.camera.configure({
       near: kLens.near * scale,
       far: kLens.far * scale
     });

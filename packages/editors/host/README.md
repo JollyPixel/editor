@@ -126,6 +126,8 @@ void bootStandalone(MyEditor, {
   keyboard rules.
 - [`PeerFrustums`](./docs/viewport/PeerFrustums.md): peer camera frustums as an
   actor component, from `@jolly-pixel/editor.host/viewport`.
+- [`EDITOR_LENS`](./docs/viewport/editorLens.md): the camera options every 3D
+  editor starts with.
 
 ## 🧪 Benchmarks
 

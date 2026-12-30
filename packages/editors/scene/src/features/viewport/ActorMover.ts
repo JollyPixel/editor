@@ -1,6 +1,5 @@
 // Import Third-party Dependencies
 import * as THREE from "three";
-import type { OrbitFlyCamera } from "@jolly-pixel/backend.three";
 import {
   DragPlacement,
   type DragPlacementPlane,
@@ -12,6 +11,7 @@ import type {
 } from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
+import type { ViewportFlyControls } from "./ViewportFlyControls.ts";
 import type { ActorWrites } from "../../editing/ActorWrites.ts";
 import type { SceneBinding } from "../../scene/SceneBinding.ts";
 import { roundedVector } from "../../scene/sceneTransform.ts";
@@ -40,7 +40,7 @@ export interface ActorMoveModifiers {
 }
 
 export interface ActorMoverOptions extends ActorSnapSource {
-  camera: Pick<OrbitFlyCamera, "camera" | "enabled">;
+  flyControls: Pick<ViewportFlyControls, "camera" | "enabled">;
   document: Pick<SceneDocument, "on" | "off">;
   draft: DraftChannel<SceneTransformPatch>;
   scene: THREE.Object3D;
@@ -76,7 +76,7 @@ export class ActorMover {
   ) {
     this.#options = options;
     this.#gesture = new DraftGesture({
-      camera: options.camera,
+      flyControls: options.flyControls,
       document: options.document,
       channel: options.draft,
       onInterrupt: this.cancel
@@ -91,7 +91,7 @@ export class ActorMover {
     aimed: THREE.Raycaster,
     plane: DragPlacementPlane
   ): boolean {
-    const { selection, scene, binding, camera } = this.#options;
+    const { selection, scene, binding, flyControls } = this.#options;
     const id = selection.primary;
     if (id === null || this.#session !== null || !this.#movable(id)) {
       return false;
@@ -111,7 +111,7 @@ export class ActorMover {
       placement: new DragPlacement({
         plane,
         grab: hit.point,
-        eye: camera.camera.getWorldPosition(kEye),
+        eye: flyControls.camera.threeCamera.getWorldPosition(kEye),
         footprint: {
           position,
           bounds: binding.worldBounds([id])

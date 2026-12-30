@@ -15,6 +15,7 @@ import type { ThreeRenderComponent } from "../rendering/ThreeRenderComponent.ts"
 import type { PostProcessing } from "../rendering/compositing/PostProcessing.ts";
 import { RenderBatches } from "../rendering/batching/RenderBatches.ts";
 import { MeshResources } from "../components/renderers/mesh/MeshResources.ts";
+import { FieldTextures } from "../components/renderers/shading/FieldTextures.ts";
 import { disposeObject3D } from "../utils/disposeObject3D.ts";
 import { ThreeSceneEnvironment } from "./ThreeSceneEnvironment.ts";
 import { ActorLayers } from "./ActorLayers.ts";
@@ -165,6 +166,7 @@ export class ThreeSceneGraph implements Systems.SceneGraph {
   readonly scene: THREE.Scene;
   readonly batches: RenderBatches;
   readonly meshResources = new MeshResources();
+  readonly fieldTextures = new FieldTextures();
   postProcessing: PostProcessing | null = null;
   environment: Readonly<Systems.EnvironmentFile> | null = null;
 

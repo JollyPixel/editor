@@ -13,13 +13,11 @@ import { AudioSourceComponent } from "../../../src/components/audio/AudioSourceC
 import { AudioSourceDefinition } from "../../../src/components/audio/AudioSourceDefinition.ts";
 import { AudioZoneComponent } from "../../../src/components/audio/AudioZoneComponent.ts";
 import { AudioZoneDefinition } from "../../../src/components/audio/AudioZoneDefinition.ts";
-import { AudioZoneOutline } from "../../../src/components/audio/AudioZoneOutline.ts";
 import { AudioZoneShape } from "../../../src/components/audio/AudioZoneShape.ts";
 import {
   fakeAudioBuffer,
   installFakeAudioContext
 } from "../../helpers/audio/FakeAudioContext.ts";
-import { countDisposals } from "../../helpers/countDisposals.ts";
 import {
   createTestContext,
   createTestWorld
@@ -99,14 +97,6 @@ describe("Components.AudioZoneShape", () => {
 
       assert.ok(Math.abs(distance - expected) < 1e-9, `${shape} ${point}: ${distance}`);
     }
-  });
-
-  test("outlines a sphere at its radius on the three axes", () => {
-    const outline = new AudioZoneShape({ shape: "sphere", size: { x: 1, y: 1, z: 1 }, radius: 2 }).outline();
-    outline.computeBoundingBox();
-    const size = outline.boundingBox?.getSize(new THREE.Vector3());
-
-    assert.ok(size && size.distanceTo({ x: 4, y: 4, z: 4 }) < 1e-6);
   });
 });
 
@@ -195,25 +185,18 @@ describe("Components.AudioZoneDefinition", () => {
     assert.deepEqual(definition.capture(live), data);
   });
 
-  test("draws the outline in the zone color and repaints it when the color changes", () => {
+  test("stays idle in edit mode, the listener inside or not", () => {
     installFakeAudioContext();
-    const zone = createTestWorld().createActor();
-    const outline = definition.create(
-      zone,
+    const actor = createTestWorld().createActor();
+    const zone = definition.create(
+      actor,
       definition.parse({ color: "#ff8800" }),
-      createTestContext(definition)
+      createTestContext(definition, { sound: new Sound(fakeAudioBuffer()) })
     );
-    const lines = zone.node.object3D.getObjectByName("AudioZoneOutline");
-    assert.ok(outline instanceof AudioZoneOutline);
-    assert.ok(definition.owns(outline));
-    assert.ok(lines instanceof THREE.LineSegments);
-    assert.strictEqual(lines.material.color.getHexString(), "ff8800");
+    actor.components.update(1, 1);
+    assert.deepStrictEqual([zone.needUpdate, zone.inside, zone.instance], [false, false, null]);
 
-    definition.apply(outline, definition.parse({ color: "#00ff00" }));
-    assert.strictEqual(lines.material.color.getHexString(), "00ff00");
-    const disposals = [countDisposals(lines.geometry), countDisposals(lines.material)];
-    outline.destroy();
-    assert.strictEqual(lines.parent, null);
-    assert.deepStrictEqual(disposals.map((count) => count()), [1, 1]);
+    definition.apply(zone, definition.parse({ color: "#00ff00" }));
+    assert.strictEqual(zone.settings.color, "#00ff00");
   });
 });

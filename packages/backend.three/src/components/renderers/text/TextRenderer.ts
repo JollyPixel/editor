@@ -15,6 +15,7 @@ import {
   sameFields
 } from "../../../utils/mergeDefined.ts";
 import {
+  mergeMeshSurface,
   MESH_SURFACE_DEFAULTS,
   type MeshSurfaceOptions,
   type MeshSurfaceSettings
@@ -138,7 +139,10 @@ export class TextRenderer<
     const { asset = null, font = null, ...settings } = options;
     this.#asset = asset;
     this.#font = font;
-    this.#settings = mergeSettings(TEXT_RENDERER_DEFAULTS, settings);
+    this.#settings = {
+      ...mergeDefined<TextShape>(kShapeDefaults, settings),
+      ...mergeMeshSurface(TEXT_RENDERER_DEFAULTS, settings)
+    };
     this.#surface = SurfaceMesh.standard(
       actor.node.object3D,
       this.#createGeometry(),
@@ -179,7 +183,10 @@ export class TextRenderer<
     options: TextSettingsOptions
   ): this {
     const previous = this.#settings;
-    this.#settings = mergeSettings(previous, options);
+    this.#settings = {
+      ...mergeDefined<TextShape>(previous, options),
+      ...mergeMeshSurface(previous, options)
+    };
 
     if (!sameFields<TextShape>(this.#settings, previous, kShapeKeys)) {
       this.#surface.replaceGeometry(this.#createGeometry());
@@ -233,16 +240,4 @@ function alignOffset(
     case "right":
       return -maxX;
   }
-}
-
-function mergeSettings(
-  settings: TextSettings,
-  options: TextSettingsOptions
-): TextSettings {
-  const { material = {}, ...rest } = options;
-
-  return {
-    ...mergeDefined(settings, rest),
-    material: mergeDefined(settings.material, material)
-  };
 }

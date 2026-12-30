@@ -1,15 +1,15 @@
 // Import Third-party Dependencies
-import type { OrbitFlyCamera } from "@jolly-pixel/backend.three";
 import type {
   SceneChange,
   SceneDocument
 } from "@jolly-pixel/asset.scene/client";
 
 // Import Internal Dependencies
+import type { ViewportFlyControls } from "./ViewportFlyControls.ts";
 import type { DraftChannel } from "../../state/DraftTrack.ts";
 
 export interface DraftGestureOptions<TEdit> {
-  camera: Pick<OrbitFlyCamera, "enabled">;
+  flyControls: Pick<ViewportFlyControls, "enabled">;
   document: Pick<SceneDocument, "on" | "off">;
   channel: DraftChannel<TEdit>;
   onInterrupt: () => void;
@@ -55,7 +55,7 @@ export class DraftGesture<TEdit> {
   ): void {
     this.#id = id;
     this.#value = null;
-    this.#options.camera.enabled = false;
+    this.#options.flyControls.enabled = false;
   }
 
   edit(
@@ -99,7 +99,7 @@ export class DraftGesture<TEdit> {
     this.#id = null;
     this.#value = null;
     if (id !== null) {
-      this.#options.camera.enabled = true;
+      this.#options.flyControls.enabled = true;
     }
 
     return id;

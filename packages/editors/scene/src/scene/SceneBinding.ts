@@ -53,6 +53,11 @@ export interface SceneBindingOptions {
   sceneId: string;
 }
 
+interface PickTarget {
+  readonly actorId: string;
+  readonly bounds: () => THREE.Box3;
+}
+
 export interface BoundComponent {
   component: ActorComponent<any>;
   actorId: string;
@@ -81,7 +86,7 @@ export class SceneBinding
   #isolation: Pick<TemplateIsolation, "templateId">;
   #preview: Pick<ScenePreview, "previews" | "paused">;
   #templateFiles = new Map<string, SceneTemplateGameJSON | null>();
-  #pickTargets = new Map<THREE.Object3D, string>();
+  #pickTargets = new Map<THREE.Object3D, PickTarget>();
   #unsubscribe: (() => void)[];
 
   #onChange = (
@@ -248,11 +253,17 @@ export class SceneBinding
     ids: Iterable<string>
   ): THREE.Box3 {
     const bounds = new THREE.Box3();
-    for (const id of [...ids].flatMap((nodeId) => this.#liveActorIds(nodeId))) {
+    const liveIds = new Set([...ids].flatMap((nodeId) => this.#liveActorIds(nodeId)));
+    for (const id of liveIds) {
       const actor = this.#instance.actor(id);
       if (actor !== null) {
         bounds.expandByObject(actor.node.object3D);
         bounds.expandByPoint(actor.transform.global.position);
+      }
+    }
+    for (const target of this.#pickTargets.values()) {
+      if (liveIds.has(target.actorId)) {
+        bounds.union(target.bounds());
       }
     }
 
@@ -320,7 +331,7 @@ export class SceneBinding
     let current: THREE.Object3D | null = object;
     while (current !== null) {
       const id = this.#nodeActorId(current) ??
-        this.#pickTargets.get(current) ??
+        this.#pickTargets.get(current)?.actorId ??
         null;
       if (id !== null) {
         return this.#documentActorId(id);
@@ -333,12 +344,14 @@ export class SceneBinding
 
   addPickTarget(
     object: THREE.Object3D,
-    actorId: string
+    actorId: string,
+    bounds: PickTarget["bounds"] = () => new THREE.Box3()
   ): () => void {
-    this.#pickTargets.set(object, actorId);
+    const target = { actorId, bounds };
+    this.#pickTargets.set(object, target);
 
     return () => {
-      if (this.#pickTargets.get(object) === actorId) {
+      if (this.#pickTargets.get(object) === target) {
         this.#pickTargets.delete(object);
       }
     };
@@ -573,8 +586,8 @@ export class SceneBinding
   }
 
   #forgetPickTargets(): void {
-    for (const [object, id] of this.#pickTargets) {
-      if (this.#instance.actor(id) === null) {
+    for (const [object, { actorId }] of this.#pickTargets) {
+      if (this.#instance.actor(actorId) === null) {
         this.#pickTargets.delete(object);
       }
     }

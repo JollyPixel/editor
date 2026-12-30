@@ -2,23 +2,23 @@
 import type { KeyBindings } from "@jolly-pixel/controls";
 
 // Import Internal Dependencies
-import type { OrbitFlyCamera } from "./OrbitFlyCamera.ts";
+import type { OrbitFlyControls } from "./OrbitFlyControls.ts";
 
-export type OrbitFocusCamera = Pick<
-  OrbitFlyCamera,
+export type OrbitFocusControls = Pick<
+  OrbitFlyControls,
   | "isOrbiting"
   | "exitOrbitFocus"
 >;
 
 export function bindOrbitFocus(
-  camera: OrbitFocusCamera,
+  controls: OrbitFocusControls,
   keyboard: Pick<KeyBindings, "bind">
 ): () => void {
   return keyboard.bind("Escape", () => {
-    if (!camera.isOrbiting) {
+    if (!controls.isOrbiting) {
       return false;
     }
-    camera.exitOrbitFocus();
+    controls.exitOrbitFocus();
 
     return true;
   });

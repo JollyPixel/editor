@@ -5,7 +5,6 @@ import {
   type Actor,
   type Systems
 } from "@jolly-pixel/ecs";
-import type { OrbitFlyCamera } from "@jolly-pixel/backend.three";
 import type {
   ComponentChange,
   SceneActorView,
@@ -21,6 +20,7 @@ import {
 } from "@jolly-pixel/three";
 
 // Import Internal Dependencies
+import type { ViewportFlyControls } from "./ViewportFlyControls.ts";
 import type { SceneAccess } from "../../access/SceneAccess.ts";
 import { ComponentInspection } from "../../components/ComponentInspection.ts";
 import {
@@ -50,7 +50,7 @@ const kLineMaterial = {
 } as const;
 
 export interface PointHandlesOptions {
-  camera: Pick<OrbitFlyCamera, "camera" | "enabled">;
+  flyControls: Pick<ViewportFlyControls, "camera" | "enabled">;
   binding: Pick<
     SceneBinding,
     "actor" | "actorEntry" | "instanceComponents" | "lineage" | "findAnchor" | "subscribe"
@@ -146,10 +146,10 @@ export class PointHandles extends ActorComponent {
     this.#options = options;
 
     const { world } = actor;
-    const { camera, document, draft, selection, binding, preferences, access } = options;
-    this.#controls = new TransformControls(camera.camera, world.renderer.canvas);
+    const { flyControls, document, draft, selection, binding, preferences, access } = options;
+    this.#controls = new TransformControls(flyControls.camera.threeCamera, world.renderer.canvas);
     this.#gesture = new DraftGesture({
-      camera,
+      flyControls,
       document,
       channel: draft.components,
       onInterrupt: () => this.#controls.cancel()

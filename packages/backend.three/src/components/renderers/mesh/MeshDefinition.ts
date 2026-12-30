@@ -8,11 +8,12 @@ import {
 import { ShaderAssetType } from "../../../assets/Shader.ts";
 import { ConfigurableDefinition } from "../../ConfigurableDefinition.ts";
 import {
+  applyUniformData,
+  captureUniformData,
   parseUniformData,
-  readShaderUniforms,
   resolveShaderInputs,
   type ShaderAssets
-} from "../shaderInputs.ts";
+} from "../shading/shaderInputs.ts";
 import {
   type MeshGeometry,
   MESH_GEOMETRY_DEFAULTS
@@ -88,11 +89,7 @@ export class MeshDefinition extends ConfigurableDefinition<
     data: MeshData
   ): void {
     super.apply(component, data);
-
-    const { shader } = component;
-    if (shader !== null) {
-      component.assignUniforms(readShaderUniforms(shader, data.uniforms));
-    }
+    applyUniformData(component, data.uniforms);
   }
 
   capture(
@@ -100,12 +97,11 @@ export class MeshDefinition extends ConfigurableDefinition<
     stored: Readonly<Systems.JSONObject>
   ): Systems.JSONObject {
     const { settings } = component;
-    const { uniforms } = stored;
 
     return {
       ...captureMeshSurface(settings),
       geometry: { ...settings.geometry },
-      ...(uniforms === undefined ? {} : { uniforms })
+      ...captureUniformData(component, stored)
     };
   }
 }

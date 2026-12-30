@@ -3,7 +3,7 @@ import type * as THREE from "three/webgpu";
 import {
   ActorComponent,
   type Actor,
-  Systems
+  type Systems
 } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
@@ -11,17 +11,15 @@ import type {
   Shader,
   ShaderUniformValues
 } from "../../../assets/Shader.ts";
-import {
-  mergeDefined,
-  sameFields
-} from "../../../utils/mergeDefined.ts";
+import { sameFields } from "../../../utils/mergeDefined.ts";
 import {
   type MeshGeometry,
   MESH_GEOMETRY_DEFAULTS
 } from "./MeshGeometry.ts";
-import { FieldShading } from "./FieldShading.ts";
+import { Shading } from "../shading/Shading.ts";
 import type { MeshResources } from "./MeshResources.ts";
 import {
+  mergeMeshSurface,
   MESH_SURFACE_DEFAULTS,
   type MeshSurfaceOptions,
   type MeshSurfaceSettings
@@ -72,8 +70,7 @@ export class MeshRenderer<
   #settings: MeshSettings;
   #resources: MeshResources;
   #surface: SurfaceMesh;
-  #shader: Shader | null;
-  #shading: FieldShading | null;
+  #shading: Shading | null;
 
   constructor(
     actor: Actor<TContext>,
@@ -84,20 +81,17 @@ export class MeshRenderer<
       typeName: "MeshRenderer"
     });
 
-    this.#settings = mergeSettings(MESH_RENDERER_DEFAULTS, options);
+    this.#settings = {
+      ...mergeMeshSurface(MESH_RENDERER_DEFAULTS, options),
+      geometry: options.geometry ?? MESH_RENDERER_DEFAULTS.geometry
+    };
     this.#resources = actor.world.sceneManager.graph.meshResources;
     const geometry = this.#resources.geometry(this.#settings.geometry);
-    const {
-      shader = null,
-      uniforms = {},
-      fields = Systems.ComponentBindings.NONE
-    } = options;
-    this.#shader = shader;
-    this.#shading = shader === null ? null : new FieldShading({
+    const { shader = null, uniforms, fields } = options;
+    this.#shading = shader === null ? null : new Shading(actor, {
       shader,
       uniforms,
-      fields,
-      resources: this.#resources
+      fields
     });
     this.#surface = this.#shading === null ?
       SurfaceMesh.standard(actor.node.object3D, geometry, this.#settings, this.#resources) :
@@ -107,14 +101,11 @@ export class MeshRenderer<
         this.#settings,
         this.#shading.material
       );
-    this.#shading?.attach(this.#surface.mesh);
+    this.#shading?.followFields(this.#surface.mesh);
     this.addTeardown(() => {
       this.#surface.dispose();
       this.#shading?.dispose();
     });
-    if (this.#shading?.animated) {
-      this.addTeardown(actor.world.keepAlive(() => true));
-    }
   }
 
   get threeMesh(): THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
@@ -122,7 +113,11 @@ export class MeshRenderer<
   }
 
   get shader(): Shader | null {
-    return this.#shader;
+    return this.#shading?.shader ?? null;
+  }
+
+  get uniforms(): ShaderUniformValues {
+    return this.#shading?.uniforms ?? {};
   }
 
   get geometry(): MeshGeometry {
@@ -137,7 +132,10 @@ export class MeshRenderer<
     options: MeshRendererOptions
   ): this {
     const previous = this.#settings;
-    this.#settings = mergeSettings(previous, options);
+    this.#settings = {
+      ...mergeMeshSurface(previous, options),
+      geometry: options.geometry ?? previous.geometry
+    };
 
     if (!sameFields(this.#settings.geometry, previous.geometry)) {
       this.#surface.replaceGeometry(this.#resources.geometry(this.#settings.geometry));
@@ -154,16 +152,4 @@ export class MeshRenderer<
 
     return this;
   }
-}
-
-function mergeSettings(
-  settings: MeshSettings,
-  options: MeshRendererOptions
-): MeshSettings {
-  const { material = {}, ...rest } = options;
-
-  return {
-    ...mergeDefined(settings, rest),
-    material: mergeDefined(settings.material, material)
-  };
 }

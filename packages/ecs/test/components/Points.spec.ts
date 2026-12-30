@@ -41,6 +41,9 @@ test("normalizes names and coordinates and round trips point order", () => {
   const component = definition.create(actor, data);
   assert.ok(definition.owns(component));
   assert.deepEqual(definition.capture(component), data);
+
+  class Route extends Points {}
+  assert.equal(definition.owns(new Route(actor, data)), false);
 });
 
 test("a duplicate never takes the name another point was given", () => {

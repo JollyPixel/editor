@@ -3,7 +3,7 @@ import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
 import {
-  SharedResources,
+  borrowedResource,
   type ResourceLease
 } from "../../../rendering/resources/SharedResources.ts";
 import type { MeshResources } from "./MeshResources.ts";
@@ -33,9 +33,7 @@ export class SurfaceMesh<TMaterial extends THREE.Material = THREE.Material> {
     surface: MeshSurfaceSettings,
     material: THREE.Material
   ): SurfaceMesh {
-    const shader = new SharedResources<THREE.Material>();
-
-    return new SurfaceMesh(parent, geometry, surface, () => shader.lease("shader", () => material));
+    return new SurfaceMesh(parent, geometry, surface, () => borrowedResource(material));
   }
 
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, TMaterial>;

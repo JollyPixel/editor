@@ -1,10 +1,10 @@
 // Import Third-party Dependencies
 import * as THREE from "three/webgpu";
 import { Emitter } from "@openally/emitt";
-import type { Actor } from "@jolly-pixel/ecs";
+import { type Actor, ActorComponent } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
-import { CameraComponent, type CameraOptions } from "../Camera.ts";
+import { CameraComponent } from "../Camera.ts";
 import { OrbitFlyKeys } from "./OrbitFlyKeys.ts";
 import { OrbitFlyInput } from "./OrbitFlyInput.ts";
 import {
@@ -18,44 +18,33 @@ import {
   type CameraFramingOptions
 } from "./cameraFraming.ts";
 
-export interface OrbitFlyCameraOptions extends CameraOptions, FlyRigSettings {
+export interface OrbitFlyControlsOptions extends FlyRigSettings {
   /**
    * The keys held to fly and look around.
    * @default OrbitFlyKeys.default
    */
   keys?: OrbitFlyKeys;
-  /**
-   * Vertical field of view, in degrees.
-   * @default 60
-   */
-  fov?: number;
-  /**
-   * Far clipping plane.
-   * @default 2000
-   */
-  far?: number;
 }
 
-export type OrbitFlyCameraEvents = {
+export type OrbitFlyControlsEvents = {
   orbit: (orbiting: boolean) => void;
 };
 
-export class OrbitFlyCamera extends CameraComponent {
+export class OrbitFlyControls extends ActorComponent {
   enabled = true;
 
   #rig: FlyRig;
   #input: OrbitFlyInput;
-  #events = new Emitter<OrbitFlyCameraEvents>();
+  #events = new Emitter<OrbitFlyControlsEvents>();
   #orbiting: boolean;
 
   constructor(
     actor: Actor,
-    options: OrbitFlyCameraOptions = {}
+    options: OrbitFlyControlsOptions = {}
   ) {
-    super(actor, {
-      ...options,
-      fov: options.fov ?? 60,
-      far: options.far ?? 2000
+    super({
+      actor,
+      typeName: "OrbitFlyControls"
     });
 
     this.#rig = new FlyRig({
@@ -73,8 +62,15 @@ export class OrbitFlyCamera extends CameraComponent {
     this.#writeBody();
   }
 
-  get camera(): THREE.PerspectiveCamera {
-    return this.projection.requirePerspective();
+  get camera(): CameraComponent<any> {
+    const camera = this.actor.findComponent(CameraComponent);
+    if (camera === null) {
+      throw new Error(
+        `OrbitFlyControls needs a CameraComponent on actor "${this.actor.name}".`
+      );
+    }
+
+    return camera;
   }
 
   get moveSpeed(): number {
@@ -161,9 +157,9 @@ export class OrbitFlyCamera extends CameraComponent {
     return this.#rig.orbitPivot;
   }
 
-  subscribe<E extends keyof OrbitFlyCameraEvents>(
+  subscribe<E extends keyof OrbitFlyControlsEvents>(
     event: E,
-    listener: OrbitFlyCameraEvents[E]
+    listener: OrbitFlyControlsEvents[E]
   ): () => void {
     return this.#events.subscribe(event, listener);
   }
@@ -200,7 +196,7 @@ export class OrbitFlyCamera extends CameraComponent {
     this.exitOrbitFocus();
     this.teleport(frameBounds(bounds, {
       forward: new THREE.Vector3().copy(this.actor.transform.global.forward),
-      fov: this.settings.fov,
+      fov: this.camera.settings.fov,
       ...options
     }));
   }

@@ -3,9 +3,9 @@ import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
 import {
-  OrbitFlyCamera,
-  type OrbitFlyCameraOptions
-} from "../../../src/components/camera/orbit-fly/OrbitFlyCamera.ts";
+  OrbitFlyControls,
+  type OrbitFlyControlsOptions
+} from "../../../src/components/camera/orbit-fly/OrbitFlyControls.ts";
 import { createTestWorld } from "../scene/testWorld.ts";
 
 interface CameraWorldFields {
@@ -42,12 +42,12 @@ export class CameraHarness {
     }
   });
   readonly actor = this.world.createActor("camera");
-  readonly camera: OrbitFlyCamera;
+  readonly controls: OrbitFlyControls;
 
   constructor(
-    options: OrbitFlyCameraOptions = {}
+    options: OrbitFlyControlsOptions = {}
   ) {
-    this.camera = new OrbitFlyCamera(this.actor, {
+    this.controls = new OrbitFlyControls(this.actor, {
       position: { x: 0, y: 0, z: 0 },
       ...options
     });
@@ -55,11 +55,11 @@ export class CameraHarness {
   }
 
   static locked(
-    options: OrbitFlyCameraOptions = {},
+    options: OrbitFlyControlsOptions = {},
     pivot: THREE.Vector3Like = { x: 0, y: 0, z: -10 }
   ): CameraHarness {
     const harness = new CameraHarness({ focusMode: "lock", ...options });
-    harness.camera.enterOrbitFocus(pivot);
+    harness.controls.enterOrbitFocus(pivot);
 
     return harness;
   }
@@ -77,7 +77,7 @@ export class CameraHarness {
   }
 
   get pivot(): THREE.Vector3 {
-    return new THREE.Vector3().copy(this.camera.orbitPivot ?? { x: NaN, y: NaN, z: NaN });
+    return new THREE.Vector3().copy(this.controls.orbitPivot ?? { x: NaN, y: NaN, z: NaN });
   }
 
   get pivotDistance(): number {
@@ -107,7 +107,7 @@ export class CameraHarness {
   ): void {
     this.world.time.unscaledDelta = deltaTime;
     for (let index = 0; index < frames; index++) {
-      this.camera.update();
+      this.controls.update();
       this.#pressed.clear();
     }
   }

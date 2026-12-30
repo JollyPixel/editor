@@ -10,6 +10,7 @@ import { Systems } from "@jolly-pixel/ecs";
 import { shaderTextureSlot } from "../../../src/assets/Shader.ts";
 import { MeshDefinition } from "../../../src/components/renderers/mesh/MeshDefinition.ts";
 import { MESH_GEOMETRY_DEFAULTS } from "../../../src/components/renderers/mesh/MeshGeometry.ts";
+import { MeshRenderer } from "../../../src/components/renderers/mesh/MeshRenderer.ts";
 import { countDisposals } from "../../helpers/countDisposals.ts";
 import { recordingShader } from "../../helpers/recordingShader.ts";
 import {
@@ -122,6 +123,21 @@ describe("Components.MeshDefinition", () => {
 
     right.component.destroy();
     assert.equal(disposals(), 1);
+  });
+
+  test("keeps the material within its limits, merging one field at a time", () => {
+    const renderer = new MeshRenderer(createTestWorld().createActor(), {
+      material: { color: "#ff0000", roughness: 3, metalness: -1 }
+    });
+    renderer.configure({ material: { opacity: 2, emissiveIntensity: -4 } });
+
+    assert.partialDeepStrictEqual(renderer.settings.material, {
+      color: "#ff0000",
+      roughness: 1,
+      metalness: 0,
+      opacity: 1,
+      emissiveIntensity: 0
+    });
   });
 });
 

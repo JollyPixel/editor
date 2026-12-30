@@ -15,7 +15,9 @@ actor.transform.lookAt({ x: 0, y: 0, z: 0 });
 camera.configure({ fov: 75 });
 ```
 
-[Camera3DControls](./camera-3d-controls.md) adds first-person controls.
+Add [Camera3DControls](./camera-3d-controls.md) or
+[OrbitFlyControls](./orbit-fly-controls.md) to the same actor to move it with
+the keyboard and the mouse.
 
 ## Options
 
