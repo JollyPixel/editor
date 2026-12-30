@@ -14,7 +14,8 @@
     "prepublishOnly": "pnpm run build",
     "build": "tsrs -b",
     "test-only": "node --test --test-isolation=none test/**/*.spec.ts",
-    "test": "pnpm run typecheck && c8 -r html pnpm run test-only",
+    "test-types": "tstyche --root ./test",
+    "test": "pnpm run typecheck && c8 -r html pnpm run test-only && pnpm run test-types",
     "lint": "oxlint src test",
     "bench": "jolly-bench",
     "typecheck": "node ../../scripts/typecheck/run.ts ."

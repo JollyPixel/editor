@@ -33,6 +33,7 @@ import {
 } from "./drawnMeshes.ts";
 import { SceneBatches } from "./SceneBatches.ts";
 import type { PrefabScenes } from "./PrefabScenes.ts";
+import { lineage } from "./sceneTransform.ts";
 import type { ScenePreview } from "../features/preview/ScenePreview.ts";
 import type { TemplateIsolation } from "../state/TemplateIsolation.ts";
 
@@ -224,6 +225,23 @@ export class SceneBinding
     id: string
   ): SceneComponentView | null {
     return this.#document.tree.component(id) ?? this.#instance.expansion.component(id);
+  }
+
+  * lineage(
+    id: string | null
+  ): IterableIterator<SceneActorView> {
+    const { tree } = this.#document;
+    let currentId = id;
+    while (currentId !== null && !tree.has(currentId)) {
+      const inner = this.expandedActor(currentId);
+      if (inner === null) {
+        return;
+      }
+      yield inner;
+      currentId = inner.parentId;
+    }
+
+    yield* lineage(tree, currentId);
   }
 
   worldBounds(
@@ -422,9 +440,11 @@ export class SceneBinding
         this.#syncActor(command.id);
         break;
       case "actor-transformed":
-        this.#syncActor(command.id);
         if (this.#preview.previews(command.id)) {
-          this.#instance.refreshPreview([command.id]);
+          this.#restartPreview([command.id]);
+        }
+        else {
+          this.#syncActor(command.id);
         }
         break;
       case "node-visibility":
@@ -617,6 +637,9 @@ export class SceneBinding
     }
 
     this.#instance.rebuildComponent(ownerId, ownedCopy(entry));
+    if (this.#preview.previews(ownerId)) {
+      this.#restartPreview([ownerId]);
+    }
   }
 
   #changeComponent(

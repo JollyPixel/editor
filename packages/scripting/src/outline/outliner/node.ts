@@ -32,6 +32,7 @@ const kSourceFileName = "script.ts";
 const kPropertyDecorator = "SceneProperty";
 const kRequiresDecorator = "Requires";
 const kBehaviorBase = /(?:^|\.)Behavior$/;
+const kVectorAxes = ["x", "y", "z", "w"] as const;
 const kSignalClass = /(?:^|\.)SignalEvent$/;
 const kLifecycleMethods = new Set([
   "bind",
@@ -325,6 +326,13 @@ function readProperty(
     description: option("description") ?? "",
     default: initializer === undefined ? null : readValue(morph, initializer)
   };
+  if (type === "Vector3" && option("gizmo") === "point") {
+    return {
+      ...described,
+      type,
+      gizmo: "point"
+    };
+  }
   if (type !== null) {
     return {
       ...described,
@@ -343,6 +351,9 @@ function readValue(
   expression: Expression
 ): ScriptPropertyValue | null {
   const is = morph.Node;
+  if (is.isObjectLiteralExpression(expression)) {
+    return readVector(morph, expression);
+  }
   if (is.isArrayLiteralExpression(expression)) {
     const items = expression.getElements().map((element) => readScalar(morph, element));
 
@@ -359,6 +370,21 @@ function readValue(
   }
 
   return readScalar(morph, expression);
+}
+
+function readVector(
+  morph: TsMorph,
+  literal: ObjectLiteralExpression
+): number[] | null {
+  const record = readRecord(morph, literal) ?? {};
+  const size = Object.keys(record).length;
+  const values = kVectorAxes.slice(0, size).map((axis) => record[axis]);
+
+  return size >= 2 &&
+    size <= kVectorAxes.length &&
+    values.every((value) => typeof value === "number") ?
+    values :
+    null;
 }
 
 function readArguments(

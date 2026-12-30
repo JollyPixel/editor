@@ -59,6 +59,7 @@ function clickedScene() {
     cancel: () => calls.push("cancel")
   };
   const tool = { busy: false };
+  const points = { picked: false };
   const anchors: { picked: ActorAnchor | null; } = { picked: null };
   editing.anchorPicks.on("pick", (anchor) => calls.push(anchor));
   const click = new ViewportClick(editing.world.createActor("viewport-click"), {
@@ -69,6 +70,7 @@ function clickedScene() {
     },
     targets: editing.live,
     locks: level.tree,
+    points: { pick: () => points.picked },
     anchors: { pick: () => anchors.picked },
     mover,
     tools: [tool]
@@ -89,6 +91,7 @@ function clickedScene() {
     calls,
     mover,
     tool,
+    points,
     anchors,
     mouse,
     frame,
@@ -118,8 +121,8 @@ describe("ViewportClick", () => {
     }
   });
 
-  test("toggles with Ctrl, orbits with Alt, picks an anchor first and ignores a click on a busy tool", () => {
-    const { selection, calls, tool, anchors, click } = clickedScene();
+  test("toggles with Ctrl, orbits with Alt, picks points and anchors first and ignores busy tools", () => {
+    const { selection, calls, tool, points, anchors, click } = clickedScene();
     selection.select(["crate"]);
 
     click("ControlLeft");
@@ -129,6 +132,11 @@ describe("ViewportClick", () => {
     assert.deepEqual(calls.splice(0), [["orbit", 6]]);
 
     anchors.picked = { ownerId: "crate", anchor: SPAWN };
+    points.picked = true;
+    click();
+    assert.deepEqual([selection.ids, calls], [["wall", "crate"], []]);
+
+    points.picked = false;
     click();
     assert.deepEqual(calls.splice(0), [anchors.picked]);
 

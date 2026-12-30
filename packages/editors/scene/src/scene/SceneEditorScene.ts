@@ -50,6 +50,7 @@ import {
   type SceneHistory
 } from "../features/history/sceneHistory.ts";
 import { ActorMover } from "../features/viewport/ActorMover.ts";
+import { PointHandles } from "../features/viewport/PointHandles.ts";
 import { ColliderHandles } from "../features/viewport/ColliderHandles.ts";
 import { AnchorMarkers } from "../features/viewport/overlays/AnchorMarkers.ts";
 import { followGridPreferences } from "../features/viewport/followGridPreferences.ts";
@@ -289,6 +290,19 @@ export class SceneEditorScene extends Systems.Scene {
       writes
     });
     teardown.defer(() => mover.dispose());
+    const pointHandles = world
+      .createActor("point-handles")
+      .addComponentAndGet(PointHandles, {
+        camera,
+        binding,
+        document,
+        draft,
+        selection,
+        preferences: this.#options.preferences,
+        access,
+        components,
+        assets
+      });
     const colliderHandles = world
       .createActor("collider-handles")
       .addComponentAndGet(ColliderHandles, {
@@ -313,11 +327,12 @@ export class SceneEditorScene extends Systems.Scene {
         camera,
         targets: binding,
         locks: document.tree,
+        points: pointHandles,
         anchors: anchorMarkers,
         anchorPicks,
         selection,
         mover,
-        tools: [sceneGizmo, colliderHandles]
+        tools: [sceneGizmo, colliderHandles, pointHandles]
       });
     const collaboration = new SceneCollaboration({
       room,

@@ -1,3 +1,9 @@
+export {
+  Points,
+  type NamedPoint,
+  type PointsData
+} from "./Points.ts";
+export { PointsDefinition } from "./PointsDefinition.ts";
 export * from "./script/Behavior.ts";
 export * from "./script/ScriptDefinition.ts";
 export type {

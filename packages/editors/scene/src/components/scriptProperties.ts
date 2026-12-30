@@ -41,15 +41,11 @@ export function scriptProperties(
 ): ListedProperty[] {
   const declaredKeys = new Set(declared.map(({ key }) => key));
   const rows: ListedProperty[] = declared.map((property) => {
-    const stored = Object.hasOwn(properties, property.key) ?
-      properties[property.key] :
-      property.default;
-
     return {
       kind: "declared",
       key: property.key,
       type: property.type,
-      value: convertProperty(stored ?? null, property.type),
+      value: convertProperty(propertyValue(properties, property), property.type),
       declared: property
     };
   });
@@ -67,13 +63,20 @@ export function scriptProperties(
   return rows;
 }
 
+export function propertyValue(
+  properties: Readonly<JSONObject>,
+  declared: DeclaredProperty
+): JSONValue {
+  const { key } = declared;
+
+  return (Object.hasOwn(properties, key) ? properties[key] : declared.default) ?? null;
+}
+
 export function convertProperty(
   value: JSONValue,
   type: ScenePropertyType
 ): JSONValue {
-  const numbers = Array.isArray(value) ?
-    value.filter((item) => typeof item === "number") :
-    [typeof value === "number" ? value : 0];
+  const numbers = readNumbers(value);
   const first = numbers[0] ?? 0;
 
   switch (type) {
@@ -88,11 +91,11 @@ export function convertProperty(
     case "Easing":
       return easingProperty(value);
     case "Vector2":
-      return vector(numbers, 2);
+      return vectorProperty(value, 2);
     case "Vector3":
-      return vector(numbers, 3);
+      return vectorProperty(value, 3);
     case "Vector4":
-      return vector(numbers, 4);
+      return vectorProperty(value, 4);
     case "number[]":
       return Array.isArray(value) || typeof value === "number" ? numbers : [];
     case "string[]":
@@ -184,12 +187,22 @@ export function easingProperty(
   return (easing ?? Easing.linear).toJSON();
 }
 
-function vector(
-  numbers: readonly number[],
+export function vectorProperty(
+  value: JSONValue,
   length: number
 ): number[] {
+  const numbers = readNumbers(value);
+
   return Array.from(
     { length },
     (_, index) => numbers[index] ?? 0
   );
+}
+
+function readNumbers(
+  value: JSONValue
+): number[] {
+  return Array.isArray(value) ?
+    value.filter((item) => typeof item === "number") :
+    [typeof value === "number" ? value : 0];
 }

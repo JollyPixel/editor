@@ -83,7 +83,7 @@ describe("SceneComponents", () => {
 
     assert.deepEqual(
       menuLabels(addComponentEntries(components)),
-      ["Camera", "Light", ["3D", ["Mesh", "Text…", "Map…"]], "Rigid body", "Note"]
+      ["Camera", "Light", ["3D", ["Mesh", "Text…", "Map…"]], "Rigid body", ["Logic", ["Points", "Note"]]]
     );
     assert.deepEqual(components.descriptors, [FONT_ASSET, TEXTURE_ASSET, kMapSource.descriptor]);
   });

@@ -21,7 +21,8 @@ const kPropertyShape = {
 export const scriptPropertySchema = z.union([
   z.object({
     ...kPropertyShape,
-    type: z.string()
+    type: z.string(),
+    gizmo: z.optional(z.literal("point"))
   }),
   z.object({
     ...kPropertyShape,

@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { SceneDocument } from "@jolly-pixel/asset.scene/client";
+import { ComponentChange, SceneDocument } from "@jolly-pixel/asset.scene/client";
 import {
   ActorComponent,
   Systems,
@@ -52,7 +52,7 @@ function slidingPlatform() {
     id: "platform",
     name: "Platform",
     transform: { position: at(2) },
-    components: [component("slide", "Slider")]
+    components: [component("slide", "Slider"), component("drift", "Slider")]
   });
   const bound = createSceneBinding(document, kDefinitions);
   function slide() {
@@ -70,6 +70,17 @@ function slidingPlatform() {
 }
 
 describe("SceneBinding preview", () => {
+  test("restarts every behavior of an actor from its saved position when one changes", () => {
+    const { binding, document, x, slide, before } = slidingPlatform();
+    const drift = binding.component("drift");
+    document.changeComponent("slide", new ComponentChange({
+      data: { properties: { end: [9, 0, 0] } }
+    }));
+    assert.notStrictEqual(slide(), before);
+    assert.notStrictEqual(binding.component("drift"), drift);
+    assert.equal(x(), 2);
+  });
+
   test("puts actors back at their saved transform when the preview stops", () => {
     const { preview, slide, animating, x } = slidingPlatform();
 

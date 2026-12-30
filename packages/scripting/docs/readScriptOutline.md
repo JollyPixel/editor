@@ -30,6 +30,7 @@ also written `() => Door`, gives its exported name in `component` instead of a
 
 - `label`: the `label` option, or the field name.
 - `description`: the `description` option, or `""`.
+- `gizmo`: `"point"` when a `Vector3` field asks for it, otherwise absent.
 - `default`: read from the field initializer, or `null` when it is missing or
   not a literal.
 
@@ -39,6 +40,7 @@ Defaults the outline reads:
 speed = -0.5; // -0.5
 tags = ["hero", "blue"]; // ["hero", "blue"]
 spawn = new THREE.Vector3(1, -2, 3); // [1, -2, 3]
+end = { x: 9, y: 0, z: 0 }; // [9, 0, 0]
 tint = new THREE.Color("#ff8800"); // "#ff8800"
 target = null; // null
 ease = Easing.create("quad"); // "quad"
@@ -49,7 +51,8 @@ bounce = Easing.from({ type: "back", direction: "out", overshoot: 2 });
 A `new` expression or a call is read from its arguments: a single object
 literal of literal values gives that object, a single string gives that
 string, and other literal arguments give an array. Any other argument makes
-the default `null`.
+the default `null`. An object literal alone is read only as a vector: `x` and
+`y`, then optionally `z` and `w`, all numbers.
 
 `bases` lists the classes a behavior extends, nearest first, under the name they
 are exported with. It stops at the first class declared in another file.
@@ -98,7 +101,7 @@ type ScriptProperty = {
   label: string;
   description: string;
   default: ScriptPropertyValue | null;
-} & ({ type: string; } | { component: string; });
+} & ({ type: string; gizmo?: "point"; } | { component: string; });
 
 interface ScriptParameter {
   name: string;

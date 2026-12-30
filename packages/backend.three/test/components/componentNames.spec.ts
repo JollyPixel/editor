@@ -42,7 +42,7 @@ import { installFakeAudioContext } from "../helpers/audio/FakeAudioContext.ts";
 import { createTestWorld } from "../helpers/scene/testWorld.ts";
 
 type Builders = {
-  [TName in Exclude<keyof ComponentTypes, "ScriptBehavior" | "RigidBody">]: (
+  [TName in Exclude<keyof ComponentTypes, "ScriptBehavior" | "Points" | "RigidBody">]: (
     actor: Actor<any>
   ) => ComponentTypes[TName];
 };
