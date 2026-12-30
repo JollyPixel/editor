@@ -4,6 +4,7 @@ import { describe, test } from "node:test";
 
 // Import Third-party Dependencies
 import {
+  ComponentChange,
   SceneDocument,
   type JSONValue
 } from "@jolly-pixel/asset.scene/client";
@@ -90,6 +91,40 @@ describe("PointHandles", () => {
       markers().map(({ position, selected }) => [position.y, selected]),
       [[2, true], [3, false]]
     );
+  });
+
+  test("keeps the picked named point when it is renamed or another is removed", () => {
+    const level = new SceneDocument();
+    function points(
+      ...named: [name: string, x: number][]
+    ) {
+      return {
+        points: named.map(([name, x]) => {
+          return { name, position: at(x) };
+        })
+      };
+    }
+    level.addActor({
+      id: "platform",
+      name: "Platform",
+      components: [component("docks", "Points", points(["Low", -2], ["Mid", 0], ["High", 2]))]
+    });
+    const { selection, click, drag, marked } = createHandles(level);
+    selection.select(["platform"]);
+    click(0);
+
+    level.changeComponent("docks", new ComponentChange({
+      data: points(["Low", -2], ["Dock", 0], ["High", 2])
+    }));
+    assert.deepEqual(marked(), [[-2, false], [0, true], [2, false]]);
+
+    level.changeComponent("docks", new ComponentChange({
+      data: points(["Dock", 0], ["High", 2])
+    }));
+    assert.deepEqual(marked(), [[0, true], [2, false]]);
+
+    drag(0.36, 1.36);
+    assert.deepEqual(level.tree.component("docks")?.data, points(["Dock", 1], ["High", 2]));
   });
 
   test("moves the same markers along with their actor", () => {

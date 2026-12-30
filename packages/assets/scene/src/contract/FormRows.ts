@@ -93,6 +93,11 @@ export interface PropertiesRow<TData = unknown> extends RowBase<TData> {
 export interface VectorRow<TData = unknown> extends RowBase<TData> {
   control: "vector";
   /**
+   * Name of the point a row of a `list` item places in the viewport, unique
+   * in the list.
+   */
+  point?: string;
+  /**
    * Number of components, read and written as `x`, `y`, `z` and `w`.
    * @default 3
    */

@@ -191,6 +191,8 @@ onKeyDown(event: KeyboardEvent) {
 
 ### Editable destinations
 
+For several named destinations shared by scripts, see [Points](./points.md).
+
 Use `gizmo: "point"` on a `Vector3` property to edit a destination in the
 scene viewport. Select the actor, click the diamond and drag a translation
 handle. The line starts at the saved actor position. Grid snapping uses the

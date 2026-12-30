@@ -356,7 +356,10 @@ interface ListItemAction<TItem> {
   and the number only while the box is clear. Clearing the box writes `min`,
   or `0` without one.
 - A `vector` row edits an `{ x, y, z }` object, or `{ x, y }` and
-  `{ x, y, z, w }` with `size: 2` or `size: 4`.
+  `{ x, y, z, w }` with `size: 2` or `size: 4`. In a `list` row, `point` also
+  shows the `{ x, y, z }` of an item in the viewport, as a point to drag. Set
+  it to a name unique in the list, so the picked point stays picked when others
+  are added or removed.
 - Any field row takes an optional `fallback`, the value shown and used as the
   default while the data has none.
 - An `asset` row is an asset picker for the component's `assets` map under

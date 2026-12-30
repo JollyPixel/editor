@@ -6,7 +6,10 @@ import type {
 import { Systems } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
-import type { ComponentInspection } from "./ComponentInspection.ts";
+import type {
+  ComponentInspection,
+  InspectedList
+} from "./ComponentInspection.ts";
 import {
   propertyValue,
   vectorProperty
@@ -18,10 +21,39 @@ export interface EditablePoint {
   edit(position: Vector3JSON): ComponentChange;
 }
 
+function* listPoints(
+  inspection: ComponentInspection,
+  list: InspectedList
+): IterableIterator<EditablePoint> {
+  for (const [index, fields] of list.items.entries()) {
+    for (const field of fields) {
+      const { row, value } = field;
+      if (row.control !== "vector" || row.point === undefined) {
+        continue;
+      }
+
+      const position = new Systems.ComponentData(Systems.isJSONObject(value) ? value : {});
+      yield {
+        key: row.point,
+        position: {
+          x: position.number("x", 0),
+          y: position.number("y", 0),
+          z: position.number("z", 0)
+        },
+        edit: (next) => inspection.editItem(list, index, field, { ...next })
+      };
+    }
+  }
+}
+
 export function* editablePoints(
   inspection: ComponentInspection
 ): IterableIterator<EditablePoint> {
   for (const field of inspection.rows) {
+    if (field.kind === "list") {
+      yield* listPoints(inspection, field);
+      continue;
+    }
     if (field.kind !== "field" || field.row.control !== "properties") {
       continue;
     }
