@@ -22,8 +22,9 @@ import {
   TERRAIN_DOCUMENT_KIND,
   TerrainViewer
 } from "#src/viewer/TerrainViewer.ts";
+import { texture } from "./helpers/editing.ts";
 
-function setup(
+function viewerSetup(
   length: number
 ) {
   const document = new TerrainDocument();
@@ -40,12 +41,7 @@ function setup(
     chunks: Array.from({ length }, (_, x) => {
       return { x, z: 0 };
     }),
-    materials: [{
-      ...GROUND_MATERIAL,
-      id: "grass",
-      slot: 0,
-      albedo: { id: "grass-texture", kind: "texture" }
-    }]
+    materials: [{ ...GROUND_MATERIAL, albedo: texture("grass-texture") }]
   });
   const opened: string[] = [];
   const released: string[] = [];
@@ -64,45 +60,50 @@ function setup(
     assets: assets as unknown as AssetOpener,
     terrainId: "island"
   });
-  function show() {
-    const terrain = viewer.open((detach) => detach);
-    const view = new TerrainView(terrain.terrain, { changes: terrain.changes });
 
-    return { terrain, view, detach: terrain.attach(view) };
-  }
+  return {
+    opened,
+    released,
+    viewer,
+    loaded: (x: number) => document.terrain.has(new ChunkCoord(x, 0)),
+    show: () => {
+      const shown = viewer.open((detach) => detach);
+      const view = new TerrainView(shown.terrain, { changes: shown.changes });
 
-  return { document, opened, released, viewer, show };
+      return { shown, detach: shown.attach(view) };
+    }
+  };
 }
 
 describe("TerrainViewer", () => {
   test("loads the chunks around the first terrain shown, then around the next one", () => {
-    const { document, show } = setup(40);
+    const { loaded, show } = viewerSetup(40);
     const first = show();
     const second = show();
 
-    first.terrain.follow(new ChunkCoord(0, 0));
-    second.terrain.follow(new ChunkCoord(39, 0));
-    assert.equal(document.terrain.has(new ChunkCoord(0, 0)), true);
-    assert.equal(document.terrain.has(new ChunkCoord(39, 0)), false);
-    assert.equal(first.terrain.terrain.chunk(new ChunkCoord(0, 0))?.height(0, 0), 3);
+    first.shown.follow(new ChunkCoord(0, 0));
+    second.shown.follow(new ChunkCoord(39, 0));
+    assert.deepEqual([loaded(0), loaded(39)], [true, false]);
+    assert.equal(first.shown.terrain.chunk(new ChunkCoord(0, 0))?.height(0, 0), 3);
 
     first.detach();
-    second.terrain.follow(new ChunkCoord(39, 0));
-    assert.equal(document.terrain.has(new ChunkCoord(39, 0)), true);
+    second.shown.follow(new ChunkCoord(39, 0));
+    assert.equal(loaded(39), true);
     second.detach();
   });
 
-  test("is ready once the middle of the terrain and its textures are loaded", async() => {
-    const { document, opened, viewer } = setup(41);
-
+  test("is ready with the middle of the terrain and its textures loaded, freed on release", async() => {
+    const { opened, released, viewer, loaded } = viewerSetup(41);
     await viewer.ready;
 
-    assert.equal(document.terrain.has(new ChunkCoord(20, 0)), true);
+    assert.equal(loaded(20), true);
     assert.deepEqual(opened, ["island", "grass-texture"]);
+    viewer.release();
+    assert.deepEqual(released, ["grass-texture", "island"]);
   });
 
-  test("shares one texture lease between the terrains shown and frees every lease", () => {
-    const { opened, released, viewer, show } = setup(1);
+  test("shares one texture lease between the terrains shown, freed with the last one", () => {
+    const { opened, released, viewer, show } = viewerSetup(1);
     const first = show();
     const second = show();
     assert.deepEqual(opened, ["island", "grass-texture"]);
@@ -110,6 +111,7 @@ describe("TerrainViewer", () => {
     first.detach();
     assert.deepEqual(released, []);
     second.detach();
+    assert.deepEqual(released, ["grass-texture"]);
     viewer.release();
     assert.deepEqual(released, ["grass-texture", "island"]);
   });

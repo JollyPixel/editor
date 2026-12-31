@@ -9,7 +9,7 @@ import {
 // Import Third-party Dependencies
 import {
   TerrainDocument,
-  type TerrainChange
+  type TerrainCommand
 } from "@jolly-pixel/asset.terrain/client";
 import { PeerFollow } from "@jolly-pixel/ui/network";
 import { FakeRoom } from "@jolly-pixel/network/testing";
@@ -21,17 +21,7 @@ import { PoiSelection } from "#src/features/poi/model/PoiSelection.ts";
 import { MaterialSelection } from "#src/state/MaterialSelection.ts";
 import { SculptSettings } from "#src/state/SculptSettings.ts";
 
-interface MirrorHarness {
-  room: FakeRoom;
-  document: TerrainDocument;
-  sculpt: SculptSettings;
-  selection: MaterialSelection;
-  pointsOfInterest: PoiSelection;
-  storage: MemoryStorageAdapter;
-  release(): void;
-}
-
-function mirrored(): MirrorHarness {
+function mirrorSetup() {
   const room = new FakeRoom();
   const document = new TerrainDocument();
   document.load({ chunks: [{ x: 0, z: 0 }] });
@@ -42,7 +32,30 @@ function mirrored(): MirrorHarness {
   const pointsOfInterest = new PoiSelection(document);
   const release = mirrorView({ room, document, sculpt, selection, pointsOfInterest });
 
-  return { room, document, sculpt, selection, pointsOfInterest, storage, release };
+  return {
+    room,
+    document,
+    sculpt,
+    selection,
+    pointsOfInterest,
+    release,
+    stored: () => storage.get("terrain:sculpt"),
+    view: () => {
+      return {
+        tool: sculpt.options.tool,
+        size: sculpt.options.size,
+        material: selection.selected,
+        pointOfInterest: pointsOfInterest.selected
+      };
+    },
+    follow: (mirror: unknown) => {
+      room.addPeer("client-7", {
+        profile: { username: "Ada", peerId: "ada" },
+        presence: { mirror }
+      });
+      PeerFollow.page.personId = "ada";
+    }
+  };
 }
 
 afterEach(() => {
@@ -50,90 +63,72 @@ afterEach(() => {
 });
 
 describe("mirrorView", () => {
-  test("shares the local tool and material", () => {
-    const { room, sculpt, selection, release } = mirrored();
+  test("shares each change of the local tool, material and point of interest until released", () => {
+    const { room, document, sculpt, selection, pointsOfInterest, release, view } = mirrorSetup();
+    const material = document.addMaterial();
+    const point = document.addPointOfInterest();
+    assert.ok(material !== null);
 
-    sculpt.update({ tool: "paint" });
+    for (const change of [
+      () => sculpt.update({ tool: "paint" }),
+      () => selection.select(material),
+      () => pointsOfInterest.select(point)
+    ]) {
+      change();
+      assert.deepEqual(room.presencePatches.at(-1)?.mirror, view());
+    }
+    assert.deepEqual(view(), { tool: "paint", size: 8, material, pointOfInterest: point });
+
     release();
-
-    assert.deepEqual(room.presencePatches.at(-1)?.mirror, {
-      tool: "paint",
-      size: 8,
-      material: selection.selected,
-      pointOfInterest: null
-    });
+    const shared = room.presencePatches.length;
+    sculpt.update({ tool: "holes" });
+    assert.equal(room.presencePatches.length, shared);
   });
 
-  test("takes the followed person's tool, then gives back the local one", () => {
-    const { room, sculpt, selection, release } = mirrored();
-    const material = selection.selected;
-    room.addPeer("client-7", {
-      profile: { username: "Ada", peerId: "ada" },
-      presence: { mirror: { tool: "holes", size: 8, material: "gone" } }
-    });
+  test("takes the followed person's view without storing it, then gives back the local one", () => {
+    const { document, release, stored, view, follow } = mirrorSetup();
+    const theirs = {
+      tool: "holes",
+      size: 20,
+      material: document.addMaterial(),
+      pointOfInterest: document.addPointOfInterest()
+    };
+    const own = view();
+    const ownStored = stored();
 
-    PeerFollow.page.personId = "ada";
-    const adopted = sculpt.options.tool;
+    follow(theirs);
+    assert.deepEqual(view(), theirs);
+    assert.equal(stored(), ownStored);
+
     PeerFollow.page.personId = null;
+    assert.deepEqual(view(), own);
     release();
-
-    assert.equal(adopted, "holes");
-    assert.equal(sculpt.options.tool, "raise");
-    assert.equal(selection.selected, material);
   });
 
   test("takes the followed person's material once the terrain holds it", () => {
-    const { room, document, selection, release } = mirrored();
-    const theirs = new TerrainDocument();
-    theirs.load({ chunks: [{ x: 0, z: 0 }] });
-    const added: TerrainChange[] = [];
-    theirs.subscribe("change", (change) => added.push(change));
-    const material = theirs.addMaterial();
-    room.addPeer("client-7", {
-      profile: { username: "Ada", peerId: "ada" },
-      presence: { mirror: { tool: "paint", size: 8, material } }
-    });
-    PeerFollow.page.personId = "ada";
-    const skipped = selection.selected;
+    const { document, selection, release, follow } = mirrorSetup();
+    const commands: TerrainCommand[] = [];
+    document.subscribe("change", ({ command }) => commands.push(command));
+    const material = document.addMaterial();
+    assert.ok(material !== null);
+    document.removeMaterial(material);
+    follow({ tool: "paint", size: 8, material });
+    assert.notEqual(selection.selected, material);
 
-    for (const change of added) {
-      document.applyRemote(change.command);
-    }
-    release();
-
-    assert.notEqual(skipped, material);
+    document.applyRemote(commands[0]);
     assert.equal(selection.selected, material);
+    release();
   });
 
-  test("takes their brush size without storing it", () => {
-    const { room, sculpt, storage, release } = mirrored();
-    const stored = storage.get("terrain:sculpt");
-    room.addPeer("client-7", {
-      profile: { username: "Ada", peerId: "ada" },
-      presence: { mirror: { tool: "paint", size: 20, material: null } }
-    });
+  test("ignores a view without a known tool or a size", () => {
+    for (const mirror of ["paint", { tool: "laser", size: 20 }, { tool: "paint", size: "20" }]) {
+      const { release, view, follow } = mirrorSetup();
+      const own = view();
 
-    PeerFollow.page.personId = "ada";
-    const adopted = sculpt.options.size;
-    const whileFollowing = storage.get("terrain:sculpt");
-    PeerFollow.page.personId = null;
-    release();
-
-    assert.equal(adopted, 20);
-    assert.equal(whileFollowing, stored);
-    assert.equal(sculpt.options.size, 8);
-  });
-
-  test("ignores a view naming an unknown tool", () => {
-    const { room, sculpt, release } = mirrored();
-    room.addPeer("client-7", {
-      profile: { username: "Ada", peerId: "ada" },
-      presence: { mirror: { tool: "laser", material: null } }
-    });
-
-    PeerFollow.page.personId = "ada";
-    release();
-
-    assert.equal(sculpt.options.tool, "raise");
+      follow(mirror);
+      assert.deepEqual(view(), own, JSON.stringify(mirror));
+      PeerFollow.page.personId = null;
+      release();
+    }
   });
 });
