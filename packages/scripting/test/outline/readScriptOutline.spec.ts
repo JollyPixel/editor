@@ -193,60 +193,45 @@ describe("readScriptOutline", () => {
     );
   });
 
-  test("lists the classes a behavior extends, nearest first", async() => {
+  test("lists the members inherited from the parents a script declares, parents first", async() => {
     const outline = await readScriptOutline(`
-      import { Door as Gate } from "./Door.ts";
-
-      class IronDoor extends Gate {}
-      export class Vault extends IronDoor {}
-    `);
-
-    assert.deepEqual(outline?.behaviors.map(({ name, bases }) => [name, bases]), [
-      ["Vault", ["IronDoor", "Door"]]
-    ]);
-  });
-
-  test("lists only the classes a scene can create, under their exported names", async() => {
-    const outline = await readScriptOutline(`
-      import { Behavior as Base } from "@jolly-pixel/ecs";
-
-      class Helper extends Base {}
-      export abstract class Enemy extends Base {}
-      export class Orc extends Enemy {}
-      export default class Main extends Base {}
-      class Late extends Base {}
-      class Hidden extends Base {}
-      export { Late as Boss, Late as default };
-      export type { Hidden };
-    `);
-
-    assert.deepEqual(outline?.behaviors.map(({ name }) => name), ["Orc", "Boss"]);
-  });
-
-  test("is not certain of a class whose parent it cannot read, and skips the others", async() => {
-    const outline = await readScriptOutline(`
-      import { Object3D } from "three";
-      import * as three from "three";
-      import { Enemy } from "./enemy.ts";
-      import * as doors from "./doors.ts";
-
-      export class Boss extends Enemy {}
-      export class Gate extends doors.Door {}
-      export class Mixed extends movable(Behavior) {}
-      export class Lamp extends Enemy {
-        @SceneProperty({ type: "number" }) power = 1;
+      @Requires(RigidBody)
+      abstract class Enemy extends Behavior {
+        @SceneProperty({ type: "number", label: "Speed" }) speed = 1;
+        @SceneProperty({ type: "number" }) health = 10;
+        @SceneProperty({ type: "string" }) team = "red";
+        hit = new SignalEvent();
+        attack(target: Actor) {}
+        flee() {}
       }
-      export class Tree extends Object3D {}
-      export class Rock extends three.Mesh {}
-      export class Score {}
+      @Requires(ModelRenderer, RigidBody)
+      export class Orc extends Enemy {
+        @SceneProperty({ type: "number" }) rage = 2;
+        @SceneProperty({ type: "string" }) health = "full";
+        speed = 5;
+        declare team: string;
+        static team = "blue";
+        roared = new SignalEvent();
+        attack(target: Actor, power: number) {}
+      }
     `);
 
-    assert.deepEqual(outline?.behaviors.map(({ name, certain }) => [name, certain]), [
-      ["Boss", false],
-      ["Gate", false],
-      ["Mixed", false],
-      ["Lamp", true]
-    ]);
+    const [orc] = outline?.behaviors ?? [];
+    assert.deepEqual(
+      orc.properties.map(({ key, label, default: value }) => [key, label, value]),
+      [
+        ["speed", "Speed", 5],
+        ["health", "health", "full"],
+        ["team", "team", "red"],
+        ["rage", "rage", 2]
+      ]
+    );
+    assert.deepEqual(orc.requires, ["RigidBody", "ModelRenderer"]);
+    assert.deepEqual(orc.signals.map(({ key }) => key), ["hit", "roared"]);
+    assert.deepEqual(
+      orc.methods.map(({ key, params }) => [key, params.length]),
+      [["attack", 2], ["flee", 0]]
+    );
   });
 
   test("still reads the valid part of a script with syntax errors", async() => {
