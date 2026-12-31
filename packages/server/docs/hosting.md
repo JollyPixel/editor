@@ -33,7 +33,8 @@ against `packages/studio/`.
 - `JOLLY_PROJECTS`: a folder of projects instead, served at `/p/<slug>/`. Set one
   of the two, not both. See [projects](./projects.md).
 - `JOLLY_MASTER_PASSWORD`: what the first registration must give. Set it before
-  the server is reachable. See [the owner](./access.md#owner).
+  the server is reachable; one under 12 characters logs a warning. See
+  [the owner](./access.md#owner).
 - `JOLLY_ALLOWED_HOSTS`: the public hostnames, comma-separated. Requests for any
   other `Host` are refused, except localhost and IP addresses.
 - `JOLLY_TRUST_PROXY`: the proxy's addresses and CIDR ranges, comma-separated, or

@@ -48,10 +48,10 @@ describe("openServerAccounts", () => {
     assert.deepEqual([overridden.roles.defaultRole, overridden.joinMode], ["member", "invite"]);
   });
 
-  test("warns that registration is open while no master password is set", async() => {
+  test("warns that registration is open without a master password, or that it is short", async() => {
     const warnings: string[] = [];
 
-    for (const masterPassword of ["", "open sesame"]) {
+    for (const masterPassword of ["", "open sesame", "open sesames"]) {
       using _accounts = await openServerAccounts(kRoot, {
         inMemory: true,
         masterPassword,
@@ -61,8 +61,9 @@ describe("openServerAccounts", () => {
       });
     }
 
-    assert.equal(warnings.length, 1);
+    assert.equal(warnings.length, 2);
     assert.match(warnings[0], /JOLLY_MASTER_PASSWORD is not set/);
+    assert.match(warnings[1], /JOLLY_MASTER_PASSWORD is easy to guess: use 12 characters or more/);
   });
 
   test("names the session cookie after the server state folder", async() => {
