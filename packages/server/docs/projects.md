@@ -33,8 +33,9 @@ A listed folder without a project file is hidden until the file is back.
 A project opens on its first request or socket and closes after 10 minutes with
 neither. Set `idleMs` to change the delay, or to `null` to keep projects open.
 
-A project that cannot open answers its pages with the reason, and the others keep
-running:
+A project that cannot open answers its pages with a 503, and the others keep
+running. The server log and the projects page, for the owner and the project's
+members, say why:
 
 - It lists an editor or kind package the studio build lacks. The build compiles
   the packages of the studio's own project file.

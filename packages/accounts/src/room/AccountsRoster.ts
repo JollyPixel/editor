@@ -7,6 +7,10 @@ import type {
 
 // Import Internal Dependencies
 import type { AccessRequest } from "../account/Account.ts";
+import {
+  withConfirmation,
+  type ConfirmPassword
+} from "../client/withConfirmation.ts";
 import { AccountsRejectedError } from "./errors/AccountsRejectedError.ts";
 import {
   ACCOUNTS_APPROVE,
@@ -37,6 +41,15 @@ export type AccountsRosterEventMap = {
   change: () => void;
 };
 
+export interface AccountsRosterOptions {
+  /**
+   * Asks for the account's password and resolves to a confirmation, or to
+   * `null` when the person declines. Without it, a command that needs one
+   * is rejected.
+   */
+  confirm?: ConfirmPassword;
+}
+
 interface Pending {
   resolve: () => void;
   reject: (error: Error) => void;
@@ -46,14 +59,17 @@ export class AccountsRoster extends Emitter<
   AccountsRosterEventMap
 > implements Iterable<RosterEntry> {
   static join(
-    rooms: AccountsRoomSource
+    rooms: AccountsRoomSource,
+    options: AccountsRosterOptions = {}
   ): AccountsRoster {
     return new AccountsRoster(
-      rooms.room(ACCOUNTS_ROOM)
+      rooms.room(ACCOUNTS_ROOM),
+      options
     );
   }
 
   #room: AccountsRoom;
+  #confirm: ConfirmPassword | undefined;
   #roles: readonly string[] = [];
   #entries: readonly RosterEntry[] = [];
   #requests: readonly AccessRequest[] = [];
@@ -61,10 +77,12 @@ export class AccountsRoster extends Emitter<
   #ready = Promise.withResolvers<void>();
 
   constructor(
-    room: AccountsRoom
+    room: AccountsRoom,
+    options: AccountsRosterOptions = {}
   ) {
     super();
     this.#room = room;
+    this.#confirm = options.confirm;
     this.#room.on("message", this.#onMessage);
     this.#room.on("denied", this.#onDenied);
     this.#room.join();
@@ -165,7 +183,21 @@ export class AccountsRoster extends Emitter<
   #request(
     request: AccountsRequest
   ): Promise<void> {
+    return withConfirmation(
+      (confirmation) => this.#send(request, confirmation),
+      this.#confirm
+    );
+  }
+
+  #send(
+    request: AccountsRequest,
+    confirmation?: string
+  ): Promise<void> {
     const requestId = crypto.randomUUID();
+    const envelope = {
+      requestId,
+      confirmation
+    };
     const {
       promise,
       resolve,
@@ -178,7 +210,7 @@ export class AccountsRoster extends Emitter<
     });
     this.#room.send({
       ...request,
-      requestId
+      ...envelope
     });
 
     return promise;
@@ -212,7 +244,10 @@ export class AccountsRoster extends Emitter<
     this.#pending.delete(message.requestId);
     if (message.type === ACCOUNTS_REJECTED) {
       pending?.reject(
-        new AccountsRejectedError(message.reason)
+        new AccountsRejectedError(
+          message.reason,
+          message.code
+        )
       );
     }
     else {

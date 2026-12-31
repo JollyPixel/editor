@@ -69,7 +69,7 @@ describe("JollyServer over a projects folder", () => {
     assert.equal((await forest.me())?.username, "Bob");
     await assert.rejects(keep.join(), { code: "invitation-required" });
 
-    const invited = await sendJson(alice, server.projectUrl(INVITATIONS_URL_PATH, "keep"), {
+    const invited = await sendJson(alice.confirmed, server.projectUrl(INVITATIONS_URL_PATH, "keep"), {
       role: "member"
     });
     const { token } = await invited.json();
@@ -126,7 +126,7 @@ describe("JollyServer over a projects folder", () => {
     const [{ id, expiresAt }] = (await server.listed(alice)).archives;
     assert.equal(expiresAt, null);
 
-    const deleted = await alice.fetch(new URL(`archives/${id}`, server.projectsUrl), {
+    const deleted = await alice.confirmed.fetch(new URL(`archives/${id}`, server.projectsUrl), {
       method: "DELETE"
     });
 

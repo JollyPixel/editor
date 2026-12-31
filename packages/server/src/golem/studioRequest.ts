@@ -3,6 +3,7 @@ import type { InferMessage } from "@jolly-pixel/network";
 import * as z from "zod";
 
 // Import Internal Dependencies
+import { golemAssetIdSchema } from "./assetIdSchema.ts";
 import type {
   studioRequestCommandProtocol,
   studioRequestMessageProtocol
@@ -45,7 +46,7 @@ export const studioRequestIdSchema = z.string()
 
 const kAssetTargetSchema = z.strictObject({
   kind: z.literal("asset"),
-  assetId: z.string().min(1)
+  assetId: golemAssetIdSchema
 });
 const kSnapshotViewSchema = z.enum(STUDIO_SNAPSHOT_VIEWS);
 

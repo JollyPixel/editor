@@ -4,7 +4,10 @@ import type { Accounts } from "@jolly-pixel/accounts/node";
 import { DEFAULT_ARCHIVE_MAX_BYTES } from "@jolly-pixel/asset-server";
 
 // Import Internal Dependencies
-import { sessionAccount } from "../../http/node/authentication.ts";
+import {
+  confirmChange,
+  sessionAccount
+} from "../../http/node/authentication.ts";
 import {
   BINARY_BODY_SCHEMA,
   binaryUpload
@@ -127,9 +130,11 @@ export async function projectsRoutes(
       params: projectRefSchema
     },
     handler: async(request, reply) => {
+      const account = sessionAccount(accounts, request);
       await index.remove(
-        sessionAccount(accounts, request),
-        request.params.slug
+        account,
+        request.params.slug,
+        confirmChange(accounts, account, request)
       );
 
       return reply.code(kNoContent).send();
@@ -184,9 +189,11 @@ export async function projectsRoutes(
       params: archiveRefSchema
     },
     handler: async(request, reply) => {
+      const account = sessionAccount(accounts, request);
       await index.removeArchived(
-        sessionAccount(accounts, request),
-        request.params.id
+        account,
+        request.params.id,
+        confirmChange(accounts, account, request)
       );
 
       return reply.code(kNoContent).send();

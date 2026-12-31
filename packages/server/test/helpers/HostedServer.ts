@@ -32,6 +32,7 @@ import { JollyServer } from "#src/server/node/JollyServer.ts";
 import type { ProjectStorage } from "#src/storage/node/ProjectStorage.ts";
 import {
   browser,
+  confirmedFetch,
   type Browser
 } from "#src/testing.ts";
 import { TempFolder } from "./tempFolder.ts";
@@ -50,15 +51,17 @@ export const EDITOR_HTML = "<!doctype html><html><head>" +
 export const MAP_EDITOR = "@jolly-pixel/editor.voxel-map";
 export const MAP_KINDS = "@jolly-pixel/asset.voxel-map";
 
+export type TestHosting = "folder" | "list" | "single";
+
 export interface HostedServerOptions {
   projects?: Record<string, Record<string, unknown>>;
   files?: Record<string, unknown>;
   allowedHosts?: string[];
   trustedSignInSecret?: string;
   /**
-   * @default false
+   * @default "folder"
    */
-  single?: boolean;
+  hosting?: TestHosting;
   /**
    * @default true
    */
@@ -67,6 +70,7 @@ export interface HostedServerOptions {
 }
 
 export interface HostedAccount extends Browser {
+  confirmed: Pick<Browser, "fetch">;
   at(slug: string, invitation?: string): AccountsClient;
 }
 
@@ -83,7 +87,7 @@ export class HostedServer implements AsyncDisposable {
       files = {},
       allowedHosts,
       trustedSignInSecret,
-      single = false,
+      hosting = "folder",
       inMemory = true,
       projectStorage
     } = options;
@@ -111,9 +115,7 @@ export class HostedServer implements AsyncDisposable {
       await folder.write(name, content);
     }
     const server = await JollyServer.open({
-      hosting: single ?
-        ProjectHosting.single(folder.join("projects", "castle")) :
-        ProjectHosting.folder(folder.join("projects")),
+      hosting: await openHosting(hosting, folder, Object.keys(projects)),
       openProject: (root) => Project.open(root, {
         packages: FIRST_PARTY_PACKAGES,
         template: TEST_PROJECT_FILE
@@ -129,7 +131,7 @@ export class HostedServer implements AsyncDisposable {
       }
     });
 
-    return new HostedServer(folder, server, await server.listen(0, "127.0.0.1"), single);
+    return new HostedServer(folder, server, await server.listen(0, "127.0.0.1"), hosting === "single");
   }
 
   readonly url: URL;
@@ -176,9 +178,19 @@ export class HostedServer implements AsyncDisposable {
   ): Promise<HostedAccount> {
     const account = browser(this.projectUrl(ACCOUNTS_URL_PATH, slug));
     await account.client.register(username, "correct horse");
+    const root = new AccountsRoutesClient({
+      url: new URL(ACCOUNTS_URL_PATH, this.url),
+      fetch: account.fetch
+    }, accountSchema);
 
     return {
       ...account,
+      confirmed: {
+        fetch: confirmedFetch({
+          client: root,
+          fetch: account.fetch
+        }, "correct horse")
+      },
       at: (other, invitation) => new AccountsClient({
         url: this.projectUrl(ACCOUNTS_URL_PATH, other),
         fetch: account.fetch,
@@ -212,5 +224,26 @@ export class HostedServer implements AsyncDisposable {
   async [Symbol.asyncDispose](): Promise<void> {
     await this.close();
     await this.folder[Symbol.asyncDispose]();
+  }
+}
+
+async function openHosting(
+  hosting: TestHosting,
+  folder: TempFolder,
+  slugs: string[]
+): Promise<ProjectHosting> {
+  switch (hosting) {
+    case "folder":
+      return ProjectHosting.folder(folder.join("projects"));
+    case "single":
+      return ProjectHosting.single(folder.join("projects", "castle"));
+    case "list": {
+      const list = ProjectHosting.list(folder.join("state"), folder.join("projects"));
+      for (const slug of slugs) {
+        await list.registry.add(folder.join("projects", slug));
+      }
+
+      return list;
+    }
   }
 }

@@ -7,6 +7,7 @@ import {
   expect
 } from "../fixtures.ts";
 import {
+  confirmPassword,
   registerAccount,
   signInAccount,
   uniqueUsername
@@ -65,6 +66,7 @@ test("an account joins another project on request, once an admin approves it", a
     await signInAccount(adminStudio.page.request, kOwner);
     await adminStudio.goto(`${kForest}/`);
     await adminStudio.roster.choose(new RegExp(member), "Approve as", "Member");
+    await confirmPassword(adminStudio.page);
 
     await expect(async() => {
       await page.reload();

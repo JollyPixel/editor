@@ -26,12 +26,14 @@ function harness(
 ) {
   const calls: string[] = [];
   const requests: ProjectNameRequest[] = [];
-  const client = ProjectsClient.at("http://localhost/", async(url, init) => {
-    calls.push(`${init?.method} ${new URL(String(url)).pathname} ${init?.body}`);
+  const client = ProjectsClient.at("http://localhost/", {
+    fetch: async(url, init) => {
+      calls.push(`${init?.method} ${new URL(String(url)).pathname} ${init?.body}`);
 
-    return new Response(init?.method === "GET" ? "zip" : null, {
-      status: init?.method === "GET" ? 200 : 204
-    });
+      return new Response(init?.method === "GET" ? "zip" : null, {
+        status: init?.method === "GET" ? 200 : 204
+      });
+    }
   });
 
   return {

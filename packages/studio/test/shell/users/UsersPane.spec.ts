@@ -47,7 +47,9 @@ async function usersPane() {
     id: "accounts",
     role: "admin"
   });
-  const roster = new AccountsRoster(room as unknown as AccountsRoom);
+  const roster = new AccountsRoster(room as unknown as AccountsRoom, {
+    confirm: async() => null
+  });
   room.receive({
     type: "accounts:roster",
     roles: ["admin", "member"],
@@ -109,6 +111,25 @@ describe("UsersPane", () => {
       assert.partialDeepStrictEqual(pane.room.sent, [{ type, username: row }]);
     });
   }
+
+  test("reports nothing once the password is declined", async() => {
+    using pane = await usersPane();
+    const errors: string[] = [];
+    pane.element.addEventListener("studio-error", ({ detail }) => errors.push(detail.message));
+
+    await pane.choose("bob", "role:admin");
+    const [{ requestId }] = pane.room.sent;
+    pane.room.receive({
+      type: "accounts:rejected",
+      requestId,
+      reason: "this change needs your password again",
+      code: "confirmation-required"
+    });
+    await settle(pane.element);
+
+    assert.deepEqual(errors, []);
+    assert.equal(pane.room.sent.length, 1);
+  });
 
   test("changes a role or approves a request at once, and reports a refusal", async() => {
     using pane = await usersPane();

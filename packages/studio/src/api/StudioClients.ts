@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import type { ConfirmPassword } from "@jolly-pixel/accounts";
 import { GAME_URL_PATH } from "@jolly-pixel/game";
 import {
   AUDIT_URL_PATH,
@@ -18,20 +19,33 @@ import { ProjectArchiveClient } from "../project/ProjectArchiveClient.ts";
 import { ProjectSettingsClient } from "../project/ProjectSettingsClient.ts";
 import { ShareLinksClient } from "../shares/ShareLinksClient.ts";
 
+export interface StudioClientsOptions {
+  /**
+   * @default globalThis.fetch
+   */
+  fetch?: typeof globalThis.fetch;
+  /**
+   * Asks for the account's password when the server wants it again, and
+   * resolves to a confirmation, or to `null` when the person declines.
+   */
+  confirm: ConfirmPassword;
+}
+
 export class StudioClients {
   static at(
     baseUrl: string | URL,
-    fetch?: typeof globalThis.fetch
+    options: StudioClientsOptions
   ): StudioClients {
     function endpoint(path: string) {
       return {
-        url: new URL(`.${path}`, baseUrl),
-        fetch
+        ...options,
+        url: new URL(`.${path}`, baseUrl)
       };
     }
     const project = endpoint(PROJECT_URL_PATH);
 
     return new StudioClients({
+      confirm: options.confirm,
       shares: new ShareLinksClient(endpoint(SHARES_URL_PATH)),
       archive: new ProjectArchiveClient(project, endpoint(GAME_URL_PATH)),
       project: new ProjectSettingsClient(project),
@@ -42,6 +56,7 @@ export class StudioClients {
     });
   }
 
+  readonly confirm: ConfirmPassword;
   readonly shares: ShareLinksClient;
   readonly archive: ProjectArchiveClient;
   readonly project: ProjectSettingsClient;
@@ -53,6 +68,7 @@ export class StudioClients {
   private constructor(
     clients: StudioClientSet
   ) {
+    this.confirm = clients.confirm;
     this.shares = clients.shares;
     this.archive = clients.archive;
     this.project = clients.project;
@@ -64,6 +80,7 @@ export class StudioClients {
 }
 
 interface StudioClientSet {
+  confirm: ConfirmPassword;
   shares: ShareLinksClient;
   archive: ProjectArchiveClient;
   project: ProjectSettingsClient;

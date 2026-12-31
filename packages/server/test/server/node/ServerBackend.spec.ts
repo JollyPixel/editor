@@ -11,6 +11,7 @@ import {
   CatalogClient
 } from "@jolly-pixel/asset-server/client";
 import { DEFAULT_WEBSOCKET_PATH } from "@jolly-pixel/network";
+import { connectWebSocket } from "@jolly-pixel/network/client";
 
 // Import Internal Dependencies
 import {
@@ -31,6 +32,7 @@ import { StudioClients } from "../../helpers/StudioClients.ts";
 
 // CONSTANTS
 const kTimeoutMs = 5_000;
+const kReaderMessageBytes = 4 * 1024 * 1024;
 
 describe("ServerBackend", () => {
   test("a share link's guest reads only the closure of its asset", async() => {
@@ -52,6 +54,25 @@ describe("ServerBackend", () => {
       [...catalog.records()].map((record) => record.id).sort(),
       ["blockset-overworld", "map-overworld"]
     );
+  });
+
+  test("closes a guest that sends a message larger than a reader needs", async() => {
+    await using backend = await serveBackend();
+    const created = await sendJson(
+      await backend.signedIn(),
+      new URL(SHARES_URL_PATH, backend.url),
+      { assetId: "map-overworld", lifetime: "1d" }
+    );
+    const { link } = createdShareReplySchema.parse(await created.json());
+    const { promise, resolve } = Promise.withResolvers<number | undefined>();
+    const socket = connectWebSocket({
+      url: backend.socketUrl,
+      credential: link.token
+    });
+    socket.addEventListener("open", () => socket.send("x".repeat(kReaderMessageBytes + 1)));
+    socket.addEventListener("close", ({ code }) => resolve(code));
+
+    assert.equal(await promise, 1009);
   });
 
   test("an agent token edits as its owner's golem until it is revoked", async() => {

@@ -112,14 +112,12 @@ export class SettingsHarness implements AsyncDisposable {
     this.#accounts = accounts;
     this.#assetServer = assetServer;
     this.#audit = audit;
+    realm.watchRevocations((subject) => this.revoked.push(subject));
     this.settings = new ProjectSettings({
       project,
       realm,
       server: {
-        replaceRights: (...rights) => assetServer.network.replaceRights(...rights),
-        revoke: (subject) => {
-          this.revoked.push(subject);
-        }
+        replaceRights: (...rights) => assetServer.network.replaceRights(...rights)
       },
       backend: {
         kinds: assetServer.backend.kinds,
@@ -167,7 +165,7 @@ export class SettingsHarness implements AsyncDisposable {
     return this.settings.replace(this.admin, {
       revision,
       sections
-    });
+    }, () => undefined);
   }
 
   async register(

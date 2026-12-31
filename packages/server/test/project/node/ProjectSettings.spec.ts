@@ -106,9 +106,17 @@ describe("ProjectSettings.replace", () => {
     ] satisfies [SettingsUpdateSections, string][]) {
       await assert.rejects(harness.update(sections), { name: code });
     }
-    await assert.rejects(harness.settings.replace(bob, { revision, sections: CHANGED_SECTIONS }), {
-      name: "ProjectRightRefusedError"
-    });
+    function neverAsked(): void {
+      assert.fail("asked to confirm a refused change");
+    }
+    await assert.rejects(
+      harness.settings.replace(bob, { revision, sections: CHANGED_SECTIONS }, neverAsked),
+      { name: "ProjectRightRefusedError" }
+    );
+    await assert.rejects(
+      harness.settings.replace(harness.admin, { revision: "stale", sections: CHANGED_SECTIONS }, neverAsked),
+      { name: "StaleSettingsError" }
+    );
 
     assert.equal(harness.settings.revision, revision);
     assert.equal(harness.voxelMapChunkSize, chunkSize);
@@ -161,8 +169,6 @@ describe("ProjectSettings.replace", () => {
     await using harness = await SettingsHarness.open();
     const bob = await harness.register("Bob");
     const access = harness.project.access.toJSON();
-    const accountsRevoked: string[] = [];
-    harness.realm.watchRevocations((subject) => accountsRevoked.push(subject));
 
     await harness.update({
       access: {
@@ -182,8 +188,7 @@ describe("ProjectSettings.replace", () => {
 
     assert.equal(harness.realm.member(bob.id)?.role, "viewer");
     assert.deepEqual([...harness.realm.roles], ["admin", "member", "viewer"]);
-    assert.deepEqual(accountsRevoked, [bob.id]);
-    assert.deepEqual(harness.revoked, []);
+    assert.deepEqual(harness.revoked, [bob.id]);
   });
 });
 

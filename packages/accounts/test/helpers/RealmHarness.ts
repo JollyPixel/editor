@@ -1,4 +1,5 @@
 // Import Node.js Dependencies
+import assert from "node:assert/strict";
 import type { IncomingHttpHeaders } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 
@@ -13,6 +14,7 @@ import {
   AccountDirectory,
   type AccountDirectoryOptions
 } from "#src/AccountDirectory.ts";
+import { PasswordConfirmations } from "#src/auth/PasswordConfirmations.ts";
 import { SecretToken } from "#src/auth/SecretToken.ts";
 import type { RegistrationBody } from "#src/index.ts";
 import {
@@ -52,6 +54,14 @@ export function name(
   value: string
 ): Username {
   return Username.parse(value);
+}
+
+export function confirmed(): void {
+  return undefined;
+}
+
+export function neverAsked(): void {
+  assert.fail("asked to confirm a refused change");
 }
 
 export function credentials(
@@ -136,6 +146,7 @@ export class RealmHarness implements Disposable {
     this.realm = new AccountsRealm({
       members: this.members,
       sessions: new CookieSessions(database.sessions, this.accounts, new SessionCookie()),
+      confirmations: new PasswordConfirmations(this.accounts),
       database,
       closed: () => undefined
     });

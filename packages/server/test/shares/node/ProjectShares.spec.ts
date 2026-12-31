@@ -17,6 +17,7 @@ import {
   DEFAULT_ACCESS,
   ProjectAccess
 } from "#src/project/node/ProjectAccess.ts";
+import type { Right } from "#src/project/ProjectRights.ts";
 import { ProjectShares } from "#src/shares/node/ProjectShares.ts";
 import { ShareLifetime } from "#src/shares/ShareLifetime.ts";
 
@@ -34,7 +35,77 @@ const kRooms = [
   "accounts"
 ];
 
+function memberAccess(
+  rules: Record<string, Right>
+): ProjectAccess {
+  return ProjectAccess.from({
+    ...DEFAULT_ACCESS,
+    defaultRole: "member",
+    roles: {
+      member: rules
+    }
+  }, "project.json");
+}
+
 describe("ProjectShares", () => {
+  test("closes a creator's links with the role that let it share them", async() => {
+    using accounts = await Accounts.open({});
+    const realm = accounts.realm("project", {
+      roles: new AccountRoles({
+        roles: ["member"],
+        defaultRole: "member"
+      }),
+      join: "open"
+    });
+    const [, bob] = await Promise.all(["Alice", "Bob"].map(async(username) => {
+      const registration = await realm.register({
+        username,
+        password: "p".repeat(43)
+      }, {
+        address: "203.0.113.7",
+        secure: false,
+        headers: {}
+      });
+      assert.ok(registration.status === "active");
+
+      return registration.account;
+    }));
+    const project = {
+      access: memberAccess({ "*": "write" })
+    };
+    const shares = new ProjectShares({
+      realm,
+      project,
+      catalog: {
+        record: () => {
+          return { kind: new AssetKind("voxelmap") };
+        },
+        reachableFrom: (assetId) => kClosures.get(assetId) ?? new Set()
+      }
+    });
+    const link = shares.create(bob, "map-1", new ShareLifetime("1d"));
+    const guest = realm.authenticate({
+      clientId: "guest",
+      url: "/ws-sync",
+      headers: {},
+      defaultRole: "member",
+      credential: link.token
+    }) ?? assert.fail();
+
+    for (const [rules, opened, admitted] of [
+      [{ "*": "write" }, true, kRooms.slice(0, 3)],
+      [{ "blockset:blockset-1.*": "void", "*": "write" }, true, kRooms.slice(0, 2)],
+      [{ "voxelmap:map-1.*": "void", "*": "write" }, false, []],
+      [{ "studio.$share": "void", "*": "write" }, false, []]
+    ] satisfies [Record<string, Right>, boolean, string[]][]) {
+      project.access = memberAccess(rules);
+
+      assert.equal(shares.opened(link.token) !== null, opened);
+      assert.equal(shares.scope(guest), opened ? "map-1" : null);
+      assert.deepEqual(kRooms.filter((room) => shares.admits(guest, room)), admitted);
+    }
+  });
+
   test("creates links to the assets the creator's role opens, admitting guests to their closure", async() => {
     using accounts = await Accounts.open({});
     const realm = accounts.realm("project", {
@@ -60,16 +131,10 @@ describe("ProjectShares", () => {
     const shares = new ProjectShares({
       realm,
       project: {
-        access: ProjectAccess.from({
-          ...DEFAULT_ACCESS,
-          defaultRole: "member",
-          roles: {
-            member: {
-              "voxelmap:map-2.*": "void",
-              "*": "write"
-            }
-          }
-        }, "project.json")
+        access: memberAccess({
+          "voxelmap:map-2.*": "void",
+          "*": "write"
+        })
       },
       catalog: {
         record: (assetId) => (records.has(assetId) ?

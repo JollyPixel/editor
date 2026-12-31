@@ -8,6 +8,7 @@ import {
 import * as z from "zod";
 
 // Import Internal Dependencies
+import { golemAssetIdSchema } from "./assetIdSchema.ts";
 import type {
   agentChatCommandProtocol,
   agentChatMessageProtocol
@@ -38,7 +39,7 @@ export const agentChatIdSchema = z.string()
 
 export const agentChatActivitySchema = z.strictObject({
   ...peerActivitySchema.shape,
-  assetId: z.string().min(1)
+  assetId: golemAssetIdSchema
 });
 
 export const agentBridgePermissionSchema = z.strictObject({

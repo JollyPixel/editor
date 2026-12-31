@@ -9,6 +9,7 @@ export * from "./projects/node/ProjectFolder.ts";
 export * from "./projects/node/ProjectList.ts";
 export * from "./projects/node/SingleProject.ts";
 export * from "./projects/node/OpenProjects.ts";
+export type { ProjectLeases } from "./projects/node/leaseUntilClosed.ts";
 export * from "./projects/node/HostedProjects.ts";
 export * from "./projects/node/HostedArchives.ts";
 export * from "./projects/node/ArchivedProjects.ts";

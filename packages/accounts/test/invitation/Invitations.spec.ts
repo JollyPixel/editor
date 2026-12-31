@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
+  confirmed,
+  neverAsked,
   OTHER_REALM,
   REQUESTER,
   RealmHarness,
@@ -44,17 +46,17 @@ describe("Invitations", () => {
     const { invitation, token } = invitations.create(alice, {
       role: "member",
       email: " Carol@Example.org "
-    });
+    }, confirmed);
 
     assert.equal(invitation.email, "carol@example.org");
     assert.equal(invitation.expiresAt - invitation.createdAt, INVITATION_LIFETIME_MS);
     assert.deepEqual(invitations.pending(alice), [invitation]);
     for (const refused of [
-      () => invitations.create(bob, { role: "member" }),
+      () => invitations.create(bob, { role: "member" }, neverAsked),
       () => invitations.pending(bob),
       () => invitations.revoke(bob, invitation.id),
-      () => invitations.create(alice, { role: "wizard" }),
-      () => invitations.create(alice, { role: "member", email: "nope" })
+      () => invitations.create(alice, { role: "wizard" }, neverAsked),
+      () => invitations.create(alice, { role: "member", email: "nope" }, neverAsked)
     ]) {
       assert.throws(refused, InvitationRefusedError, String(refused));
     }
@@ -83,7 +85,7 @@ describe("Invitations", () => {
     const { token } = h.realm.invitations.create(alice, {
       role: "member",
       email: " "
-    });
+    }, confirmed);
 
     await assert.rejects(register(h, "Carol"), InvitationRequiredError);
     const carol = await register(h, "Carol", token);
@@ -109,7 +111,7 @@ describe("Invitations", () => {
     const { token } = h.realm.invitations.create(alice, {
       role: "member",
       email: "carol@example.org"
-    });
+    }, confirmed);
 
     await assert.rejects(register(h, "Dave", token), InvitationRefusedError);
     assert.throws(() => h.realm.redeem(token, carol, ["dave@example.org"]), InvitationRefusedError);
@@ -126,7 +128,7 @@ describe("Invitations", () => {
   test("keeps an active member's role without spending the invitation", () => {
     using h = new RealmHarness(["Alice", "Bob"]);
     const [alice, bob] = h.ids;
-    const { token } = h.realm.invitations.create(alice, { role: "member" });
+    const { token } = h.realm.invitations.create(alice, { role: "member" }, confirmed);
 
     assert.equal(h.realm.redeem(token, bob).role, "spectator");
     assert.equal(h.realm.redeem(token, alice).owner, true);
@@ -136,13 +138,13 @@ describe("Invitations", () => {
 
   test("stops the invitations of an admin who is demoted or removed", () => {
     for (const leave of [
-      (h: RealmHarness) => h.members.assignRole(h.ids[0], name("bob"), "spectator"),
+      (h: RealmHarness) => h.members.assignRole(h.ids[0], name("bob"), "spectator", confirmed),
       (h: RealmHarness) => h.members.remove(h.ids[0], name("bob"))
     ]) {
       using h = new RealmHarness(["Alice", "Bob"]);
       const [alice, bob] = h.ids;
-      h.members.assignRole(alice, name("bob"), "admin");
-      const { token } = h.realm.invitations.create(bob, { role: "admin" });
+      h.members.assignRole(alice, name("bob"), "admin", confirmed);
+      const { token } = h.realm.invitations.create(bob, { role: "admin" }, confirmed);
       assert.equal(h.realm.invitation(token).createdBy, bob);
 
       leave(h);
@@ -156,7 +158,7 @@ describe("Invitations", () => {
     t.mock.timers.enable({ apis: ["Date"] });
     using h = new RealmHarness(["Alice"]);
     const [alice] = h.ids;
-    const { invitation, token } = h.realm.invitations.create(alice, { role: "member" });
+    const { invitation, token } = h.realm.invitations.create(alice, { role: "member" }, confirmed);
 
     t.mock.timers.tick(INVITATION_LIFETIME_MS - 1);
     assert.deepEqual(h.realm.invitation(token), invitation);

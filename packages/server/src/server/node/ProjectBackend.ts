@@ -69,6 +69,7 @@ const kRoomGraceMs = 5 * 60_000;
 const kSocketCompression = {
   threshold: 1024
 };
+const kReaderMessageBytes = 4 * 1024 * 1024;
 const kMaxBufferedBytes = MAX_CATALOG_MESSAGE_BYTES + 32 * 1024 * 1024;
 
 export interface ProjectBackendOptions {
@@ -207,6 +208,10 @@ export class ProjectBackend implements AsyncDisposable {
         kSocketCompression :
         undefined,
       maxPayload: MAX_CATALOG_MESSAGE_BYTES,
+      restricted: {
+        maxPayload: kReaderMessageBytes,
+        applies: ({ role }) => !project.access.writes(role)
+      },
       maxBufferedBytes: kMaxBufferedBytes,
       allowedHosts: options.allowedHosts
     }));

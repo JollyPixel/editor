@@ -10,6 +10,7 @@ import { AccountRoles } from "@jolly-pixel/accounts/node";
 import { CATALOG_ROOM } from "@jolly-pixel/asset-server";
 import {
   JOIN_EVENT,
+  PRESENCE_EVENT,
   RightsTable,
   type Right,
   type RightsMap
@@ -43,6 +44,7 @@ const kGuestRights = {
   "*.$presence": "write",
   "*": "read"
 } as const;
+const kReaderEvents = [JOIN_EVENT, PRESENCE_EVENT];
 
 export const DEFAULT_ACCESS = {
   defaultRole: "spectator",
@@ -167,6 +169,16 @@ export class ProjectAccess {
     room: string
   ): boolean {
     return this.#table.check(role, `${room}.${JOIN_EVENT}`) === "write";
+  }
+
+  writes(
+    role: string
+  ): boolean {
+    return Object.hasOwn(this.rights, role) &&
+      Object.entries(this.rights[role]).some(
+        ([pattern, right]) => right === "write" &&
+          !kReaderEvents.some((event) => pattern.endsWith(`.${event}`))
+      );
   }
 
   toJSON(): ProjectAccessData {

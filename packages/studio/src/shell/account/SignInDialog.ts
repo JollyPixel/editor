@@ -29,6 +29,9 @@ import {
 import "@jolly-pixel/ui/elements/button";
 import "@jolly-pixel/ui/elements/dialog";
 
+// Import Internal Dependencies
+import { accountFormStyles } from "./accountForm.styles.ts";
+
 // CONSTANTS
 const kRequestMessages: Partial<Record<AccountsFailureCode, string>> = {
   "invalid-credentials": "Wrong username or password.",
@@ -85,52 +88,7 @@ interface ModeLabels {
 
 @customElement("studio-sign-in")
 export class SignInDialog<TAccount extends Account = Member> extends LitElement {
-  static override styles = css`
-    .sign-in-form {
-      display: grid;
-      grid-template-columns: max-content minmax(0, 1fr);
-      align-items: center;
-      gap: var(--jolly-row-gap, 4px) var(--jolly-space-2);
-    }
-
-    .sign-in-form label {
-      display: contents;
-      color: var(--jolly-text-muted);
-    }
-
-    .sign-in-form input {
-      height: var(--jolly-control-height, 20px);
-      padding: 0 var(--jolly-space-1);
-      border: 0;
-      border-radius: var(--jolly-radius-sm);
-      background: var(--jolly-control-bg);
-      color: var(--jolly-text);
-      font: inherit;
-    }
-
-    .sign-in-form input:hover:not(:disabled) {
-      background: var(--jolly-control-bg-hover);
-    }
-
-    .sign-in-form input:focus-visible {
-      background: var(--jolly-control-bg-focus);
-      outline: none;
-    }
-
-    .sign-in-form > :not(label) {
-      grid-column: 1 / -1;
-    }
-
-    .sign-in-error {
-      margin: 0;
-      color: var(--jolly-danger);
-    }
-
-    .sign-in-notice {
-      margin: 0;
-      color: var(--jolly-text-muted);
-    }
-
+  static override styles = [accountFormStyles, css`
     .sign-in-link {
       align-self: flex-start;
       padding: 0;
@@ -149,7 +107,7 @@ export class SignInDialog<TAccount extends Account = Member> extends LitElement 
       outline: 2px solid var(--jolly-focus-ring);
       outline-offset: 1px;
     }
-  `;
+  `];
 
   @state()
   declare _mode: SignInMode;
@@ -251,16 +209,16 @@ export class SignInDialog<TAccount extends Account = Member> extends LitElement 
       >
         <form
           id="sign-in-form"
-          class="sign-in-form"
+          class="account-form"
           @submit=${this.#onSubmit}
           @keydown=${this.#onKeyDown}
         >
           ${join ? nothing : this.#credentialFields(register)}
           ${this._notice === null ? nothing : html`
-            <p class="sign-in-notice" role="status">${this._notice}</p>
+            <p class="account-notice" role="status">${this._notice}</p>
           `}
           ${this._error === null ? nothing : html`
-            <p class="sign-in-error" role="alert">${this._error}</p>
+            <p class="account-error" role="alert">${this._error}</p>
           `}
         </form>
         <jolly-button

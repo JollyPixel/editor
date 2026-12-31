@@ -30,6 +30,7 @@ import {
   HostedProjects,
   type ProjectHost
 } from "../../projects/node/HostedProjects.ts";
+import { leaseUntilClosed } from "../../projects/node/leaseUntilClosed.ts";
 import type { ProjectHosting } from "../../projects/node/ProjectHosting.ts";
 import { ProjectIndex } from "../../projects/node/ProjectIndex.ts";
 import type {
@@ -266,19 +267,22 @@ export class ServerBackend implements AsyncDisposable {
     response: ServerResponse,
     next: () => void
   ): void {
-    this.#projects.acquire(location.slug).then(
-      (lease) => {
-        response.once("close", () => lease[Symbol.dispose]());
+    leaseUntilClosed(this.#projects, location.slug, response).then(
+      (project) => {
+        if (project === null) {
+          return;
+        }
         request.url = location.pathname +
           splitTarget(request.url ?? "/").search;
-        lease.project.middleware(request, response, next);
+        project.middleware(request, response, next);
       },
       (error: unknown) => {
         if (error instanceof UnknownProjectError) {
           sendPlainText(response, 404);
         }
         else if (error instanceof ProjectUnavailableError) {
-          sendPlainText(response, 503, error.message);
+          console.error(error.message);
+          sendPlainText(response, 503, error.notice);
         }
         else {
           console.error(error);

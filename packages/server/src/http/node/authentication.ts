@@ -10,10 +10,12 @@ import type {
 } from "@jolly-pixel/accounts";
 import type {
   Accounts,
-  AccountsRealm
+  AccountsRealm,
+  ConfirmChange
 } from "@jolly-pixel/accounts/node";
 
 // Import Internal Dependencies
+import { CONFIRMATION_HEADER } from "../api.ts";
 import { ApiError } from "./errors/ApiError.ts";
 import type { RequestScoped } from "./RequestScoped.ts";
 
@@ -60,6 +62,19 @@ export function sessionAccount(
   }
 
   return account;
+}
+
+export function confirmChange(
+  accounts: Pick<Accounts, "redeemConfirmation">,
+  account: Account,
+  request: FastifyRequest
+): ConfirmChange {
+  const confirmation = request.headers[CONFIRMATION_HEADER];
+
+  return () => accounts.redeemConfirmation(
+    account.id,
+    typeof confirmation === "string" ? confirmation : undefined
+  );
 }
 
 function unauthenticated(): ApiError {

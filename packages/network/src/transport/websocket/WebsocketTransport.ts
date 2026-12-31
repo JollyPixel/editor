@@ -33,6 +33,7 @@ import { WriteBatch } from "./WriteBatch.ts";
 const kDefaultCompressionLevel = 3;
 const kDefaultCompressionThreshold = 1024;
 const kDefaultMaxPayload = 16 * 1024 * 1024;
+const kRefusedMaxPayload = 64 * 1024;
 const kDefaultMaxBufferedBytes = 32 * 1024 * 1024;
 const kDefaultHeartbeatMs = 30_000;
 const kForbiddenResponse = [
@@ -54,6 +55,17 @@ export interface WebsocketCompressionOptions {
    * @default 1024
    */
   threshold?: number;
+}
+
+export interface RestrictedPayloadOptions {
+  /**
+   * Largest message of a restricted client, in bytes.
+   */
+  maxPayload: number;
+  /**
+   * Whether a client is restricted, asked once as it connects.
+   */
+  applies: (identity: PeerIdentity) => boolean;
 }
 
 export interface WebsocketTransportBaseOptions {
@@ -89,6 +101,11 @@ export interface WebsocketTransportBaseOptions {
    * @default 16 MiB
    */
   maxPayload?: number;
+  /**
+   * A smaller `maxPayload` for some clients, such as read-only ones.
+   * @default none
+   */
+  restricted?: RestrictedPayloadOptions;
   /**
    * Bytes a socket may have queued for sending. Past it, the client is
    * a slow reader and its socket is terminated.
@@ -128,7 +145,10 @@ export type WebsocketTransportOptions =
 export class WebsocketTransport implements Disposable {
   #server: Server;
   #logger: Logger;
-  #wss: WebSocketServer;
+  #sockets: WebSocketServer;
+  #restrictedSockets: WebSocketServer;
+  #refusedSockets: WebSocketServer;
+  #restricts: (identity: PeerIdentity) => boolean;
   #policy: HandshakePolicy;
   #maxBufferedBytes: number;
   #compressionThreshold: number;
@@ -146,6 +166,10 @@ export class WebsocketTransport implements Disposable {
       allowedHosts,
       allowedOrigins,
       maxPayload = kDefaultMaxPayload,
+      restricted = {
+        maxPayload,
+        applies: () => false
+      },
       maxBufferedBytes = kDefaultMaxBufferedBytes,
       heartbeatMs = kDefaultHeartbeatMs
     } = options;
@@ -162,27 +186,41 @@ export class WebsocketTransport implements Disposable {
     } = typeof compression === "boolean" ? {} : compression;
     this.#compressionThreshold = threshold;
 
-    this.#wss = new WebSocketServer({
-      noServer: true,
+    const perMessageDeflate = compression === false ?
+      false :
+      {
+        threshold,
+        zlibDeflateOptions: {
+          level
+        }
+      };
+    this.#restricts = restricted.applies;
+    [
+      this.#sockets,
+      this.#restrictedSockets,
+      this.#refusedSockets
+    ] = [
       maxPayload,
-      perMessageDeflate: compression === false ?
-        false :
-        {
-          threshold,
-          zlibDeflateOptions: {
-            level
-          }
-        },
-      handleProtocols(protocols) {
-        return protocols.has(WEBSOCKET_PROTOCOL)
-          ? WEBSOCKET_PROTOCOL
-          : false;
-      }
+      restricted.maxPayload,
+      kRefusedMaxPayload
+    ].map((limit) => {
+      const sockets = new WebSocketServer({
+        noServer: true,
+        maxPayload: limit,
+        perMessageDeflate,
+        handleProtocols(protocols) {
+          return protocols.has(WEBSOCKET_PROTOCOL)
+            ? WEBSOCKET_PROTOCOL
+            : false;
+        }
+      });
+      sockets.on(
+        "error",
+        (error) => this.#logger.withError(error).error("server error")
+      );
+
+      return sockets;
     });
-    this.#wss.on(
-      "error",
-      (error) => this.#logger.withError(error).error("server error")
-    );
 
     if (heartbeatMs > 0) {
       this.#heartbeat = setInterval(
@@ -233,16 +271,27 @@ export class WebsocketTransport implements Disposable {
           return;
         }
 
-        this.#wss.handleUpgrade(req, socket, head, (ws) => {
-          if (identity === null) {
+        if (identity === null) {
+          this.#refusedSockets.handleUpgrade(req, socket, head, (ws) => {
+            ws.on(
+              "error",
+              (error) => this.#logger
+                .withError(error)
+                .debug("refused socket error")
+            );
             ws.close(
               UNAUTHORIZED_CLOSE_CODE,
               UNAUTHORIZED_CLOSE_REASON
             );
+          });
 
-            return;
-          }
+          return;
+        }
 
+        const sockets = this.#restricts(identity) ?
+          this.#restrictedSockets :
+          this.#sockets;
+        sockets.handleUpgrade(req, socket, head, (ws) => {
           this.#onWebsocketClientConnect(
             ws,
             socket,
@@ -314,10 +363,16 @@ export class WebsocketTransport implements Disposable {
       this.#heartbeat = null;
     }
     this.#writes.flush();
-    for (const client of this.#wss.clients) {
-      client.terminate();
+    for (const sockets of [
+      this.#sockets,
+      this.#restrictedSockets,
+      this.#refusedSockets
+    ]) {
+      for (const client of sockets.clients) {
+        client.terminate();
+      }
+      sockets.close();
     }
-    this.#wss.close();
   }
 
   #probe(): void {

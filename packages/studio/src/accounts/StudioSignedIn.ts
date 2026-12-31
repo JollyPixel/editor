@@ -127,7 +127,9 @@ export class StudioSignedIn extends EventTarget {
     this.#preferences = options.preferences;
     this.#reload = options.reload;
     this.client = options.connect(toPeerProfileMetadata(this.identity));
-    this.roster = AccountsRoster.join(this.client);
+    this.roster = AccountsRoster.join(this.client, {
+      confirm: options.api.confirm
+    });
     this.shares = new StudioShareLinks(
       options.api.shares,
       this.roster,

@@ -18,6 +18,8 @@ const kApiFailureCodes = [
   "project-unavailable"
 ] as const;
 
+export const CONFIRMATION_HEADER = "x-jolly-confirmation";
+
 export type ApiFailureCode = typeof kApiFailureCodes[number];
 
 export type ApiMethod = "GET" | "POST" | "PUT" | "DELETE";

@@ -45,7 +45,7 @@ describe("project routes", () => {
     const access = reply.access ?? assert.fail("an admin reads the access rules");
     const { spectator } = access.roles;
 
-    const response = await sendJson(alice, url, {
+    const response = await sendJson(alice.confirmed, url, {
       revision: reply.revision,
       sections: {
         access: {

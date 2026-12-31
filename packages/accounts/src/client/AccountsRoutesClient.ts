@@ -11,7 +11,9 @@ import {
   type AccountsRouteName
 } from "../http/routes.ts";
 import {
+  confirmationReplySchema,
   failureReplySchema,
+  type ConfirmationBody,
   type CredentialsBody,
   type JoinBody,
   type RegistrationBody
@@ -45,7 +47,12 @@ export interface AccountsClientOptions {
   invitation?: string;
 }
 
-type RequestBody = Blob | CredentialsBody | JoinBody | RegistrationBody;
+type RequestBody =
+  | Blob
+  | ConfirmationBody
+  | CredentialsBody
+  | JoinBody
+  | RegistrationBody;
 
 export class AccountsRoutesClient<TAccount extends Account> {
   readonly url: URL;
@@ -136,6 +143,19 @@ export class AccountsRoutesClient<TAccount extends Account> {
       }
       throw error;
     }
+  }
+
+  async confirm(
+    password: string
+  ): Promise<string> {
+    const { username } = await this.#account("me");
+    const credentials = await credentialsBody(username, password);
+    const response = await this.#request("confirm", {
+      password: credentials.password
+    });
+    const { confirmation } = confirmationReplySchema.parse(await response.json());
+
+    return confirmation;
   }
 
   async replaceAvatar(

@@ -21,6 +21,7 @@ import {
   Project
 } from "@jolly-pixel/server/node";
 import {
+  confirmedFetch,
   listenBackend,
   signedInSocket,
   type Browser,
@@ -35,6 +36,7 @@ import { McpAgent } from "./McpAgent.ts";
 // CONSTANTS
 const kPackagesDir = path.join(import.meta.dirname, "..", "..", "..");
 const kUntilTimeoutMs = 15_000;
+const kPassword = "correct horse";
 
 export const STUDIO_SUITE = { timeout: 30_000 };
 
@@ -83,7 +85,7 @@ export class ServedStudio implements AsyncDisposable {
     if (account === undefined) {
       account = this.backend.browser();
       this.#accounts.set(username, account);
-      await account.client.register(username, "p".repeat(43));
+      await account.client.register(username, kPassword);
     }
 
     return account;
@@ -93,7 +95,8 @@ export class ServedStudio implements AsyncDisposable {
     owner: string,
     name = "Builder"
   ): Promise<CreatedAgentTokenReply> {
-    const response = await this.#tokens(owner, "", {
+    const fetch = confirmedFetch(await this.account(owner), kPassword);
+    const response = await fetch(new URL(`.${GOLEM_TOKENS_URL_PATH}`, this.url), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name })

@@ -3,7 +3,10 @@ import {
   ADMIN_ROLE,
   type Account
 } from "@jolly-pixel/accounts";
-import type { AccountMembership } from "@jolly-pixel/accounts/node";
+import type {
+  AccountMembership,
+  ConfirmChange
+} from "@jolly-pixel/accounts/node";
 import { readAssetArchive } from "@jolly-pixel/asset-server";
 
 // Import Internal Dependencies
@@ -122,9 +125,13 @@ export class ProjectIndex {
 
   async remove(
     account: Account,
-    slug: string
+    slug: string,
+    confirm: ConfirmChange
   ): Promise<void> {
     requireServerOwner(account, "deletes");
+    if (this.removal === "archive") {
+      confirm();
+    }
     await this.#projects.remove(slug);
   }
 
@@ -156,9 +163,11 @@ export class ProjectIndex {
 
   async removeArchived(
     account: Account,
-    id: string
+    id: string,
+    confirm: ConfirmChange
   ): Promise<void> {
     requireServerOwner(account, "deletes");
+    confirm();
     await this.#projects.archives.expire(id);
   }
 

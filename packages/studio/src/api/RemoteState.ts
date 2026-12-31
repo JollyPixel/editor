@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import { ConfirmationDeclinedError } from "@jolly-pixel/accounts";
 import type { ApiFailureCode } from "@jolly-pixel/server";
 import { errorMessage } from "@jolly-pixel/utils";
 
@@ -62,7 +63,9 @@ export class RemoteState extends EventTarget {
     }
     catch (error) {
       if (current()) {
-        this.#error = errorMessage(error);
+        this.#error = error instanceof ConfirmationDeclinedError ?
+          null :
+          errorMessage(error);
         this.#errorCode = error instanceof ApiRequestError ? error.code : null;
       }
 

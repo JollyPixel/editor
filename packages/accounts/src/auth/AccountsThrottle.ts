@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import { addressBlock } from "@jolly-pixel/network/node";
 import {
   RateLimiterMemory,
   RateLimiterRes
@@ -159,5 +160,5 @@ function userKey(
 function addressKey(
   address: string
 ): string {
-  return `ip:${address}`;
+  return `ip:${addressBlock(address)}`;
 }

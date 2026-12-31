@@ -6,6 +6,7 @@ import {
 import * as z from "zod";
 
 // Import Internal Dependencies
+import { golemAssetIdSchema } from "./assetIdSchema.ts";
 import {
   AGENT_CHAT_ANSWER,
   AGENT_CHAT_ANSWERED,
@@ -34,7 +35,7 @@ const kEntrySchema = z.object({
   username: z.string(),
   via: z.string().optional(),
   text: kTextSchema,
-  assetId: z.string().optional(),
+  assetId: golemAssetIdSchema.optional(),
   at: z.number()
 });
 
@@ -43,7 +44,7 @@ export const agentChatCommandProtocol = new MessageProtocol(
     z.object({
       type: z.literal(AGENT_CHAT_SAY),
       text: kTextSchema,
-      assetId: z.string().optional()
+      assetId: golemAssetIdSchema.optional()
     }),
     z.object({
       type: z.literal(AGENT_CHAT_ANSWER),

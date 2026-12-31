@@ -6,6 +6,7 @@ import {
 import * as z from "zod";
 
 // Import Internal Dependencies
+import { ACCOUNTS_ERROR_CODES } from "../account/errors/AccountsError.ts";
 import {
   ACCOUNTS_APPLIED,
   ACCOUNTS_APPROVE,
@@ -33,17 +34,21 @@ const kAccessRequestSchema = z.object({
   username: z.string()
 });
 
+const kConfirmationSchema = z.optional(z.string());
+
 export const accountsCommandProtocol = new MessageProtocol(
   z.union([
     z.object({
       type: z.literal(ACCOUNTS_ASSIGN_ROLE),
       requestId: z.string(),
+      confirmation: kConfirmationSchema,
       username: z.string(),
       role: z.string()
     }),
     z.object({
       type: z.literal(ACCOUNTS_APPROVE),
       requestId: z.string(),
+      confirmation: kConfirmationSchema,
       username: z.string(),
       role: z.string()
     }),
@@ -60,17 +65,20 @@ export const accountsCommandProtocol = new MessageProtocol(
     z.object({
       type: z.literal(ACCOUNTS_INVITE),
       requestId: z.string(),
+      confirmation: kConfirmationSchema,
       username: z.string(),
       role: z.string()
     }),
     z.object({
       type: z.literal(ACCOUNTS_DELETE),
       requestId: z.string(),
+      confirmation: kConfirmationSchema,
       username: z.string()
     }),
     z.object({
       type: z.literal(ACCOUNTS_TRANSFER_OWNERSHIP),
       requestId: z.string(),
+      confirmation: kConfirmationSchema,
       username: z.string()
     })
   ]),
@@ -94,7 +102,8 @@ export const accountsMessageProtocol = new MessageProtocol(
     z.object({
       type: z.literal(ACCOUNTS_REJECTED),
       requestId: z.string(),
-      reason: z.string()
+      reason: z.string(),
+      code: z.optional(z.enum(ACCOUNTS_ERROR_CODES))
     })
   ]),
   {

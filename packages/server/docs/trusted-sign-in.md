@@ -8,6 +8,9 @@ open sessions without a password. The route exists only when
 > Refuse `/api/accounts/trusted` and `/p/*/api/accounts/trusted` from outside at
 > the reverse proxy. Only the trusted host should know the secret.
 
+The accounts it creates have no password, so the studio never asks them to
+[confirm a change](./access.md#password-confirmation) with one.
+
 ## Request
 
 The host sends `Authorization: Bearer <secret>` and a JSON body:

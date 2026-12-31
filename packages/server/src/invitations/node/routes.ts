@@ -1,9 +1,15 @@
 // Import Third-party Dependencies
 import type { FastifyInstance } from "fastify";
-import type { AccountsRealm } from "@jolly-pixel/accounts/node";
+import type {
+  Accounts,
+  AccountsRealm
+} from "@jolly-pixel/accounts/node";
 
 // Import Internal Dependencies
-import { signedInAccount } from "../../http/node/authentication.ts";
+import {
+  confirmChange,
+  signedInAccount
+} from "../../http/node/authentication.ts";
 import type { RequestScoped } from "../../http/node/RequestScoped.ts";
 import {
   INVITATIONS_ROUTES,
@@ -14,6 +20,7 @@ import {
 } from "../api.ts";
 
 export interface InvitationsRoutesOptions {
+  accounts: Accounts;
   realm: RequestScoped<AccountsRealm>;
 }
 
@@ -51,9 +58,11 @@ export async function invitationsRoutes(
       body: createInvitationBodySchema
     },
     handler: (request, reply) => {
+      const admin = signedInAccount(request);
       const created = options.realm(request).invitations.create(
-        signedInAccount(request).id,
-        request.body
+        admin.id,
+        request.body,
+        confirmChange(options.accounts, admin, request)
       );
 
       return reply.code(201).send(created satisfies CreatedInvitationReply);

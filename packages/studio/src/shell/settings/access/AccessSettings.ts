@@ -255,7 +255,7 @@ export class AccessSettings extends LitElement {
         .fallbackRole=${fallbackRole === heldAs ? null : fallbackRole}
         @role-assign=${(event: HTMLElementEventMap["role-assign"]) => {
           roster.assignRole(event.username, event.role).catch((error: unknown) => {
-            this.dispatchEvent(StudioErrorEvent.from(error));
+            StudioErrorEvent.report(this, error);
           });
         }}
       ></studio-role-members>

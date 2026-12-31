@@ -11,6 +11,7 @@ export const ACCOUNTS_ERROR_CODES = [
   "invitation-required",
   "membership-required",
   "invalid-credentials",
+  "confirmation-required",
   "invalid-avatar",
   "throttled",
   "share-link-not-found",

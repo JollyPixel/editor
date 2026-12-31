@@ -286,9 +286,7 @@ export class ProjectReadme extends LitElement {
     }
     catch (error) {
       await this.#stopEditing();
-      this.dispatchEvent(
-        StudioErrorEvent.from(error, `Could not edit ${kReadmePath}`)
-      );
+      StudioErrorEvent.report(this, error, `Could not edit ${kReadmePath}`);
     }
   }
 
@@ -372,9 +370,7 @@ export class ProjectReadme extends LitElement {
       this.dispatchEvent(assetOpenEvent(assetId));
     }
     catch (error) {
-      this.dispatchEvent(
-        StudioErrorEvent.from(error, `Could not create ${kReadmePath}`)
-      );
+      StudioErrorEvent.report(this, error, `Could not create ${kReadmePath}`);
     }
     finally {
       this._creating = false;

@@ -44,7 +44,11 @@ import type { ProjectMount } from "../../projects/node/ProjectMount.ts";
 import type { ProjectIndex } from "../../projects/node/ProjectIndex.ts";
 import { projectsRoutes } from "../../projects/node/routes.ts";
 import { PROJECTS_URL_PATH } from "../../projects/api.ts";
-import type { ProjectLease } from "../../projects/node/OpenProjects.ts";
+import { ProjectUnavailableError } from "../../projects/node/errors/ProjectUnavailableError.ts";
+import {
+  leaseUntilClosed,
+  type ProjectLeases
+} from "../../projects/node/leaseUntilClosed.ts";
 import { projectsFailures } from "../../projects/node/projectsFailures.ts";
 import {
   preferencesFailures,
@@ -85,14 +89,10 @@ declare module "fastify" {
 
 export type TrustProxy = boolean | string | string[];
 
-export interface ProjectLeases {
-  acquire(slug: string): Promise<ProjectLease<ProjectBackend>>;
-}
-
 export interface ServerApiOptions {
   accounts: Accounts;
   mount: ProjectMount;
-  projects: ProjectLeases;
+  projects: ProjectLeases<ProjectBackend>;
   /**
    * Lists and creates the projects at `/api/projects/`, with server-wide
    * sign-in at `/api/accounts/`. Without it, the root API is the project's.
@@ -206,9 +206,24 @@ export class ServerApi implements AsyncDisposable {
             "no project answers this request"
           );
         }
-        const lease = await options.projects.acquire(location.slug);
-        reply.raw.once("close", () => lease[Symbol.dispose]());
-        request.project = lease.project;
+        try {
+          request.project = await leaseUntilClosed(
+            options.projects,
+            location.slug,
+            reply.raw
+          );
+        }
+        catch (error) {
+          if (error instanceof ProjectUnavailableError) {
+            console.error(error.message);
+            throw new ApiError(503, "project-unavailable", error.notice);
+          }
+
+          throw error;
+        }
+        if (request.project === null) {
+          reply.hijack();
+        }
       });
       await project.register(accountsRoutes, {
         prefix: ACCOUNTS_URL_PATH,
@@ -235,14 +250,17 @@ export class ServerApi implements AsyncDisposable {
         });
         await signedIn.register(invitationsRoutes, {
           prefix: INVITATIONS_URL_PATH,
+          accounts: options.accounts,
           realm: fromProject("realm")
         });
         await signedIn.register(golemRoutes, {
           prefix: GOLEM_TOKENS_URL_PATH,
+          accounts: options.accounts,
           realm: fromProject("realm")
         });
         await signedIn.register(projectRoutes, {
           prefix: PROJECT_URL_PATH,
+          accounts: options.accounts,
           archive: fromProject("archive"),
           settings: fromProject("settings")
         });

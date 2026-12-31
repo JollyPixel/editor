@@ -44,6 +44,14 @@ The signed-in `Member`, or `null` without a valid session. Rejects with `members
 
 Uploads a `Blob` as the signed-in account's avatar and resolves to the `Member`, with its new `avatar` path. Throws `AccountsRequestError` with `payload-too-large` without sending anything when the image is over `AVATAR_MAX_BYTES`, and with `invalid-avatar` when the server cannot decode it.
 
+### `confirm(password)`
+
+Checks the signed-in account's password again and resolves to a confirmation, a string the server accepts once, within a minute, for a change that needs it. Throws `AccountsRequestError` with `invalid-credentials` for a wrong password, `throttled` past the sign-in limits, and `unauthenticated` without a session.
+
+## `withConfirmation(attempt, confirm?)`
+
+Runs `attempt()`, and when it rejects with an error whose `code` is `confirmation-required`, asks for a confirmation with `confirm` and runs `attempt(confirmation)` once more. `confirm` is a `ConfirmPassword`: it resolves to what [`confirm`](#confirmpassword) gives, or to `null` when the person declines, which rejects with `ConfirmationDeclinedError`. Without `confirm`, the first error goes through. [`AccountsRoster`](#accountsroster) uses it for its commands; a host uses it for its own routes.
+
 ## `AccountsRoutesClient`
 
 The class `AccountsClient` extends, for routes that answer with another account than a `Member`. Its second argument is the schema of the `account` they reply with: `accountSchema` for the routes a host serves outside any project.
@@ -82,7 +90,19 @@ for (const { username, role, online } of roster) {
 }
 ```
 
-`AccountsRoster.join(rooms)` joins `ACCOUNTS_ROOM` on anything with a `room(name)` method, such as a network `Client`.
+`AccountsRoster.join(rooms, options?)` joins `ACCOUNTS_ROOM` on anything with a `room(name)` method, such as a network `Client`.
+
+`options.confirm` is called when the server wants the account's password again, which `assignRole`, `approve`, `invite`, `deleteAccount` and `transferOwnership` need. It asks for the password and resolves to what [`confirm`](#confirmpassword) gives, and the command is sent again with it. When it resolves to `null`, the command rejects with `ConfirmationDeclinedError`, which a page can ignore since the person chose to cancel. Without this option, it rejects with the server's refusal.
+
+```ts
+const roster = AccountsRoster.join(client, {
+  confirm: async() => {
+    const password = await askPassword();
+
+    return password === null ? null : accounts.confirm(password);
+  }
+});
+```
 
 ### `ready`
 
@@ -128,4 +148,4 @@ Resolves once the member named `username` owns the server. The previous owner st
 
 Leaves the room and rejects pending requests.
 
-The commands reject with `AccountsRejectedError` when the server refuses them, including for a peer that is not an admin, a transfer from anyone but the owner, and a role change or removal of the owner.
+The commands reject with `AccountsRejectedError`, whose `code` is an [`AccountsErrorCode`](./Accounts.md#accountserror) such as `confirmation-required` or `null`, when the server refuses them, including for a peer that is not an admin, a transfer from anyone but the owner, and a role change or removal of the owner.

@@ -99,7 +99,8 @@ export class OwnerForm extends LitElement {
       <form aria-label="Create the owner" @submit=${this.#create}>
         <p class="hint">
           Create the account that owns the local server. Its password also
-          signs you in from a browser.
+          signs you in from a browser, and the studio asks for it before
+          sensitive changes.
         </p>
         <label>
           <span>Username</span>

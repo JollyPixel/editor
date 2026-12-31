@@ -18,6 +18,8 @@ invitations, share links and tokens are explained in `docs/access.md` of
 - Share dialog of an asset: view-only links, which Settings › You › Access keys can
   also copy and revoke.
 
+The studio asks for your password before most of these changes.
+
 Only the owner sees "Delete account" (`/users delete`) and can transfer the server
 (`/users transfer`).
 

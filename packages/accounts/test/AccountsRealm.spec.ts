@@ -11,6 +11,7 @@ import type { PeerIdentity } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
 import {
+  confirmed,
   OTHER_REALM,
   REALM,
   REQUESTER,
@@ -65,7 +66,7 @@ describe("AccountsRealm sign-in", () => {
       InvalidCredentialsError
     );
 
-    realm.invite(alice.account.id, "bob", "member");
+    realm.invite(alice.account.id, "bob", "member", confirmed);
     const { account, cookie } = await realm.login(credentials("bob"), REQUESTER);
 
     assert.deepEqual([account.username, account.role], ["Bob", "member"]);
@@ -131,7 +132,7 @@ describe("AccountsRealm.authenticate", () => {
     const { token, value } = h.realm.agentTokens.create({
       ownerId: bob,
       name: "Builder"
-    });
+    }, confirmed);
 
     const identity = authenticate(h.realm, {}, value);
     const agent = {
@@ -168,14 +169,14 @@ describe("AccountsRealm.authenticate", () => {
     });
     using accounts = new Accounts({ database: h.database });
     const headers = cookieHeaders(accounts.openSession(alice, false).cookie);
-    const revoked = h.realm.agentTokens.create({ ownerId: alice });
+    const revoked = h.realm.agentTokens.create({ ownerId: alice }, confirmed);
     h.realm.agentTokens.revoke(alice, revoked.token.id);
     const link = other.realm.shareLinks.create({
       assetId: "map-1",
       createdBy: alice,
       expiresAt: null
     });
-    const agent = other.realm.agentTokens.create({ ownerId: alice });
+    const agent = other.realm.agentTokens.create({ ownerId: alice }, confirmed);
 
     for (const credential of ["unknown", revoked.value, link.token, agent.value]) {
       assert.equal(authenticate(h.realm, headers, credential), null);
@@ -191,7 +192,7 @@ describe("AccountsRealm.watchProfiles", () => {
     const [alice, bob] = h.ids;
     using accounts = new Accounts({ database: h.database });
     const realm = accounts.realm(OTHER_REALM, { roles: ROLES });
-    const { token, value } = realm.agentTokens.create({ ownerId: alice });
+    const { token, value } = realm.agentTokens.create({ ownerId: alice }, confirmed);
     const changes: unknown[] = [];
     const stop = realm.watchProfiles((...change) => changes.push(change));
 

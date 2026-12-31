@@ -160,7 +160,7 @@ export class ProjectAccessRequests extends LitElement {
     change: Promise<void>
   ): void {
     change.catch((error: unknown) => {
-      this.dispatchEvent(StudioErrorEvent.from(error));
+      StudioErrorEvent.report(this, error);
     });
   }
 }

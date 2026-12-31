@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
+  confirmed,
+  neverAsked,
   OTHER_REALM,
   REALM,
   RealmHarness,
@@ -31,19 +33,19 @@ function assertRefused(
 }
 
 describe("MemberDirectory commands", () => {
-  test("assigns a role in its realm only, revoking the member and its agents there", () => {
+  test("assigns a role in its realm only, revoking the member, its links and its agents there", () => {
     using h = new RealmHarness(["Alice", "Bob"]);
     const [alice, bob] = h.ids;
     h.enroll(Membership.active(OTHER_REALM, bob, "spectator"));
-    const { agent } = h.issue(bob);
+    const { link, agent } = h.issue(bob);
     h.issue(bob, OTHER_REALM);
 
-    const member = h.members.assignRole(alice, name("BOB"), "admin");
+    const member = h.members.assignRole(alice, name("BOB"), "admin", confirmed);
 
     assert.deepEqual([member.id, member.role], [bob, "admin"]);
     assert.deepEqual(h.roster, ["Alice:admin", "Bob:admin"]);
     assert.equal(h.membership(OTHER_REALM, bob)?.role, "spectator");
-    assert.deepEqual(h.revoked, [bob, agent]);
+    assert.deepEqual(h.revoked, [bob, link, agent]);
     assert.equal(h.changes, 1);
     assert.deepEqual(h.activity, [
       {
@@ -55,14 +57,14 @@ describe("MemberDirectory commands", () => {
         to: "admin"
       }
     ]);
-    assert.equal(h.members.assignRole(bob, name("bob"), "member").role, "member");
+    assert.equal(h.members.assignRole(bob, name("bob"), "member", confirmed).role, "member");
   });
 
   test("approves a request with the role an admin picks, denies another and keeps its account", () => {
     using h = new RealmHarness(["Alice"], { requests: ["Bob", "Carol"] });
     const [alice, bob, carol] = h.ids;
 
-    assert.equal(h.members.approve(alice, name("bob"), "member").role, "member");
+    assert.equal(h.members.approve(alice, name("bob"), "member", confirmed).role, "member");
     h.members.deny(alice, name("carol"));
 
     assert.deepEqual([h.roster, h.requests], [["Alice:admin", "Bob:member"], []]);
@@ -93,8 +95,8 @@ describe("MemberDirectory commands", () => {
     });
     const [alice, carol, bob] = other.ids;
 
-    assert.equal(h.realm.invite(alice, "bob", "member").role, "member");
-    assert.equal(h.realm.invite(alice, "carol", "admin").role, "admin");
+    assert.equal(h.realm.invite(alice, "bob", "member", confirmed).role, "member");
+    assert.equal(h.realm.invite(alice, "carol", "admin", confirmed).role, "admin");
 
     assert.deepEqual(h.roster, ["Alice:admin", "Carol:admin", "Bob:member"]);
     assert.deepEqual([h.changes, h.requests], [2, []]);
@@ -136,7 +138,7 @@ describe("MemberDirectory commands", () => {
     const home = h.issue(bob);
     const other = h.issue(bob, OTHER_REALM);
 
-    assert.equal(h.members.deleteAccount(alice, name("bob")).id, bob);
+    assert.equal(h.members.deleteAccount(alice, name("bob"), confirmed).id, bob);
 
     assert.equal(h.database.accounts.byId(bob), null);
     assert.equal(h.membership(OTHER_REALM, bob), null);
@@ -152,9 +154,9 @@ describe("MemberDirectory commands", () => {
     using h = new RealmHarness(["Alice", "Bob"], { openRealmIds: () => ["open"] });
     const [alice, bob] = h.ids;
     h.enroll(Membership.active(OTHER_REALM, bob, "member"));
-    const agents = [h.issue(bob).agent, h.issue(bob, OTHER_REALM).agent];
+    const issued = [h.issue(bob), h.issue(bob, OTHER_REALM)];
 
-    const owner = h.members.transferOwnership(alice, name("bob"));
+    const owner = h.members.transferOwnership(alice, name("bob"), confirmed);
 
     assert.deepEqual([owner.id, owner.owner], [bob, true]);
     assert.deepEqual(
@@ -164,7 +166,10 @@ describe("MemberDirectory commands", () => {
     for (const realmId of [REALM, OTHER_REALM, "open"]) {
       assert.deepEqual(h.membership(realmId, alice), Membership.active(realmId, alice, "admin"));
     }
-    assert.deepEqual(h.revoked, [bob, ...agents]);
+    assert.deepEqual(
+      h.revoked.toSorted(),
+      [bob, ...issued.flatMap(({ link, agent }) => [link, agent])].toSorted()
+    );
     assert.deepEqual(h.activity.map(({ type }) => type), ["owner-transferred"]);
     assert.equal(h.changes, 1);
   });
@@ -178,13 +183,13 @@ describe("MemberDirectory refusals", () => {
 
     for (const actor of [bob, "nobody"]) {
       assertRefused(h, [
-        () => h.members.assignRole(actor, name("carol"), "member"),
+        () => h.members.assignRole(actor, name("carol"), "member", neverAsked),
         () => h.members.remove(actor, name("carol")),
-        () => h.members.approve(actor, name("dave"), "member"),
+        () => h.members.approve(actor, name("dave"), "member", neverAsked),
         () => h.members.deny(actor, name("dave")),
-        () => h.members.approve(actor, name("nobody"), "member"),
+        () => h.members.approve(actor, name("nobody"), "member", neverAsked),
         () => h.members.deny(actor, name("nobody")),
-        () => h.members.invite(actor, name("nobody"), "member")
+        () => h.members.invite(actor, name("nobody"), "member", neverAsked)
       ], "only an admin manages accounts");
     }
   });
@@ -195,10 +200,10 @@ describe("MemberDirectory refusals", () => {
     h.enroll(Membership.active(REALM, bob, "admin"));
 
     assertRefused(h, [
-      () => h.members.transferOwnership(bob, name("carol"))
+      () => h.members.transferOwnership(bob, name("carol"), neverAsked)
     ], "only the owner transfers ownership");
     assertRefused(h, [
-      () => h.members.deleteAccount(bob, name("carol"))
+      () => h.members.deleteAccount(bob, name("carol"), neverAsked)
     ], "only the owner deletes accounts");
   });
 
@@ -208,12 +213,12 @@ describe("MemberDirectory refusals", () => {
     h.enroll(Membership.active(REALM, bob, "admin"));
 
     assertRefused(h, [
-      () => h.members.assignRole(alice, name("alice"), "member"),
-      () => h.members.assignRole(bob, name("alice"), "member"),
+      () => h.members.assignRole(alice, name("alice"), "member", neverAsked),
+      () => h.members.assignRole(bob, name("alice"), "member", neverAsked),
       () => h.members.remove(bob, name("alice")),
-      () => h.members.invite(bob, name("alice"), "member"),
-      () => h.members.deleteAccount(alice, name("alice")),
-      () => h.members.transferOwnership(alice, name("alice"))
+      () => h.members.invite(bob, name("alice"), "member", neverAsked),
+      () => h.members.deleteAccount(alice, name("alice"), neverAsked),
+      () => h.members.transferOwnership(alice, name("alice"), neverAsked)
     ], "\"Alice\" is the owner");
   });
 
@@ -222,9 +227,9 @@ describe("MemberDirectory refusals", () => {
     const [alice] = h.ids;
 
     assertRefused(h, [
-      () => h.members.assignRole(alice, name("bob"), "editor"),
-      () => h.members.approve(alice, name("carol"), "editor"),
-      () => h.members.invite(alice, name("carol"), "editor")
+      () => h.members.assignRole(alice, name("bob"), "editor", neverAsked),
+      () => h.members.approve(alice, name("carol"), "editor", neverAsked),
+      () => h.members.invite(alice, name("carol"), "editor", neverAsked)
     ], "\"editor\" is not a role");
   });
 
@@ -238,23 +243,23 @@ describe("MemberDirectory refusals", () => {
 
     for (const username of ["carol", "dave", "nobody"]) {
       assertRefused(h, [
-        () => h.members.assignRole(alice, name(username), "member"),
+        () => h.members.assignRole(alice, name(username), "member", neverAsked),
         () => h.members.remove(alice, name(username)),
-        () => h.members.transferOwnership(alice, name(username))
+        () => h.members.transferOwnership(alice, name(username), neverAsked)
       ], `no member is named "${username}"`);
     }
     for (const username of ["alice", "bob", "dave", "nobody"]) {
       assertRefused(h, [
-        () => h.members.approve(alice, name(username), "member"),
+        () => h.members.approve(alice, name(username), "member", neverAsked),
         () => h.members.deny(alice, name(username))
       ], `no access request is named "${username}"`);
     }
     assertRefused(h, [
-      () => h.members.invite(alice, name("bob"), "member")
+      () => h.members.invite(alice, name("bob"), "member", neverAsked)
     ], "\"bob\" is already a member");
     assertRefused(h, [
-      () => h.members.invite(alice, name("nobody"), "member"),
-      () => h.members.deleteAccount(alice, name("nobody"))
+      () => h.members.invite(alice, name("nobody"), "member", neverAsked),
+      () => h.members.deleteAccount(alice, name("nobody"), neverAsked)
     ], "no account is named \"nobody\"");
   });
 });

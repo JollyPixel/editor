@@ -23,11 +23,9 @@ import {
   AccountsThrottle,
   type AccountsThrottleOptions
 } from "./auth/AccountsThrottle.ts";
+import type { ConfirmChange } from "./auth/ConfirmChange.ts";
 import { InvalidCredentialsError } from "./auth/errors/InvalidCredentialsError.ts";
-import {
-  accountSubjects,
-  roleSubjects
-} from "./auth/IssuedCredentials.ts";
+import { accountSubjects } from "./auth/IssuedCredentials.ts";
 import { AvatarImage } from "./avatar/AvatarImage.ts";
 import { avatarPath } from "./http/routes.ts";
 import { MasterPassword } from "./registration/MasterPassword.ts";
@@ -204,12 +202,14 @@ export class AccountDirectory extends Emitter<AccountDirectoryEventMap> {
 
   transferOwnership(
     actorId: string,
-    username: Username
+    username: Username,
+    confirm: ConfirmChange
   ): AccountEntity {
     const owner = this.database.transaction(() => {
       const actor = this.#actor(actorId);
       actor.assertOwner("transfers ownership");
       const target = this.#existingAccount(username);
+      confirm();
       const realms = new Set([
         ...this.database.memberships.realmIds(),
         ...this.#openRealmIds()
@@ -224,7 +224,7 @@ export class AccountDirectory extends Emitter<AccountDirectoryEventMap> {
       return target.withOwnership(true);
     });
     this.emit("changed");
-    for (const subject of roleSubjects(owner.id, this.database.issuedBy(owner.id))) {
+    for (const subject of accountSubjects(owner.id, this.database.issuedBy(owner.id))) {
       this.revoke(subject);
     }
 
@@ -233,11 +233,13 @@ export class AccountDirectory extends Emitter<AccountDirectoryEventMap> {
 
   deleteAccount(
     actorId: string,
-    username: Username
+    username: Username,
+    confirm: ConfirmChange
   ): AccountEntity {
     const { account, subjects } = this.database.transaction(() => {
       this.#actor(actorId).assertOwner("deletes accounts");
       const target = this.#existingAccount(username);
+      confirm();
       const subjects = accountSubjects(
         target.id,
         this.database.issuedBy(target.id)

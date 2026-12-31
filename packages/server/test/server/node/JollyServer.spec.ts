@@ -16,6 +16,7 @@ import {
   PROJECT_MANIFEST_FILE,
   ProjectManifest
 } from "#src/project/ProjectManifest.ts";
+import { PROJECT_URL_PATH } from "#src/project/api.ts";
 import { ProjectHosting } from "#src/projects/node/ProjectHosting.ts";
 import { JollyServer } from "#src/server/node/JollyServer.ts";
 import {
@@ -42,7 +43,7 @@ const kPublicHost = "studio.example.com";
 
 describe("JollyServer", () => {
   test("serves the shell, its editor pages, the manifest and the API on one port", async() => {
-    await using server = await HostedServer.open({ single: true });
+    await using server = await HostedServer.open({ hosting: "single" });
 
     const manifest = await fetch(new URL(PROJECT_MANIFEST_FILE, server.url));
 
@@ -61,7 +62,7 @@ describe("JollyServer", () => {
   });
 
   test("answers a share link with the editor page, its base and launch first, else 404", async() => {
-    await using server = await HostedServer.open({ single: true });
+    await using server = await HostedServer.open({ hosting: "single" });
     const alice = await server.signedIn();
     const sharesUrl = new URL(SHARES_URL_PATH, server.url);
     const created = await sendJson(alice, sharesUrl, {
@@ -102,7 +103,7 @@ describe("JollyServer", () => {
 
   test("answers HTTP and WebSocket upgrades only for an allowed host, on the socket path", async() => {
     await using server = await HostedServer.open({
-      single: true,
+      hosting: "single",
       allowedHosts: [kPublicHost]
     });
 
@@ -124,7 +125,7 @@ describe("JollyServer", () => {
   });
 
   test("closes while a WebSocket is still open", { timeout: 10_000 }, async() => {
-    await using server = await HostedServer.open({ single: true });
+    await using server = await HostedServer.open({ hosting: "single" });
     const { socket } = await requestUpgrade(new URL(DEFAULT_WEBSOCKET_PATH, server.url));
     const closed = once(socket, "close");
 
@@ -148,9 +149,10 @@ describe("JollyServer", () => {
     }
   });
 
-  test("answers a project whose packages the shell lacks with their names", async() => {
+  test("answers 503 to a project that cannot open, and logs why", async(t) => {
+    const logged = t.mock.method(console, "error", () => undefined);
     await using server = await HostedServer.open({
-      single: true,
+      hosting: "single",
       files: {
         [`shell/${PROJECT_MANIFEST_FILE}`]: {
           editors: [],
@@ -162,11 +164,22 @@ describe("JollyServer", () => {
     });
 
     const page = await fetch(server.url);
+    const api = await fetch(new URL(PROJECT_URL_PATH, server.url));
+    const notice = "the project \"castle\" cannot open: the server log says why";
 
     assert.equal(page.status, 503);
-    assert.match(
-      await page.text(),
-      /lacks the editors voxel-map and the kinds @jolly-pixel\/asset\.voxel-map$/
-    );
+    assert.equal(await page.text(), notice);
+    assert.equal(api.status, 503);
+    assert.deepEqual(await api.json(), {
+      code: "project-unavailable",
+      message: notice
+    });
+    assert.equal(logged.mock.callCount(), 2);
+    for (const { arguments: [reason] } of logged.mock.calls) {
+      assert.match(
+        reason,
+        /lacks the editors voxel-map and the kinds @jolly-pixel\/asset\.voxel-map$/
+      );
+    }
   });
 });

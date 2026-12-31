@@ -10,10 +10,12 @@ import {
 
 // Import Internal Dependencies
 import { ADMIN_ROLE } from "../account/Account.ts";
+import type { ConfirmChange } from "../auth/ConfirmChange.ts";
+import type { PasswordConfirmations } from "../auth/PasswordConfirmations.ts";
 import type { MemberDirectory } from "../realm/MemberDirectory.ts";
 import { Username } from "../account/Username.ts";
 import { AccountChangeRefusedError } from "../account/errors/AccountChangeRefusedError.ts";
-import { InvalidUsernameError } from "../account/errors/InvalidUsernameError.ts";
+import { AccountsError } from "../account/errors/AccountsError.ts";
 import {
   ACCOUNTS_APPLIED,
   ACCOUNTS_APPROVE,
@@ -38,14 +40,17 @@ export class AccountsExtension extends Extension<AccountsCommand> {
   readonly protocols: MessageProtocols = accountsProtocols;
 
   #directory: MemberDirectory;
+  #confirmations: PasswordConfirmations;
   #members = new Map<string, string>();
   #room: RoomBroadcast | null = null;
 
   constructor(
-    directory: MemberDirectory
+    directory: MemberDirectory,
+    confirmations: PasswordConfirmations
   ) {
     super();
     this.#directory = directory;
+    this.#confirmations = confirmations;
     this.#directory.events.on("changed", this.#broadcastRoster);
   }
 
@@ -105,10 +110,15 @@ export class AccountsExtension extends Extension<AccountsCommand> {
       };
     }
     catch (error) {
-      if (
-        error instanceof AccountChangeRefusedError ||
-        error instanceof InvalidUsernameError
-      ) {
+      if (error instanceof AccountsError) {
+        return {
+          type: ACCOUNTS_REJECTED,
+          requestId: command.requestId,
+          reason: error.message,
+          code: error.code
+        };
+      }
+      if (error instanceof AccountChangeRefusedError) {
         return {
           type: ACCOUNTS_REJECTED,
           requestId: command.requestId,
@@ -130,14 +140,16 @@ export class AccountsExtension extends Extension<AccountsCommand> {
         this.#directory.assignRole(
           actorId,
           username,
-          command.role
+          command.role,
+          this.#confirm(actorId, command.confirmation)
         );
         break;
       case ACCOUNTS_APPROVE:
         this.#directory.approve(
           actorId,
           username,
-          command.role
+          command.role,
+          this.#confirm(actorId, command.confirmation)
         );
         break;
       case ACCOUNTS_DENY:
@@ -156,22 +168,32 @@ export class AccountsExtension extends Extension<AccountsCommand> {
         this.#directory.invite(
           actorId,
           username,
-          command.role
+          command.role,
+          this.#confirm(actorId, command.confirmation)
         );
         break;
       case ACCOUNTS_DELETE:
         this.#directory.deleteAccount(
           actorId,
-          username
+          username,
+          this.#confirm(actorId, command.confirmation)
         );
         break;
       case ACCOUNTS_TRANSFER_OWNERSHIP:
         this.#directory.transferOwnership(
           actorId,
-          username
+          username,
+          this.#confirm(actorId, command.confirmation)
         );
         break;
     }
+  }
+
+  #confirm(
+    actorId: string,
+    confirmation: string | undefined
+  ): ConfirmChange {
+    return () => this.#confirmations.redeem(actorId, confirmation);
   }
 
   readonly #broadcastRoster = (): void => {

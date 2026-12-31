@@ -24,6 +24,7 @@ import { MASTER_PASSWORD_ENV } from "../../server/node/ServerSettings.ts";
 
 // CONSTANTS
 const kDatabaseFile = "accounts.db";
+const kMasterPasswordAdvisedLength = 12;
 const kCookiePrefix = "jolly_session_";
 export const ACCOUNTS_STATE_IGNORES = databaseFiles(kDatabaseFile);
 
@@ -40,7 +41,8 @@ export interface ServerAccountsOptions {
    */
   masterPassword?: string;
   /**
-   * Warned when no master password is set and registration is open.
+   * Warned when the master password is short, or missing so that registration
+   * is open.
    */
   logger?: ServerAccountsLogger;
 }
@@ -60,6 +62,12 @@ export async function openServerAccounts(
     options.logger?.warn(
       `${MASTER_PASSWORD_ENV} is not set: anyone who reaches this server ` +
       "can register, and the first account owns it"
+    );
+  }
+  else if (masterPassword.length < kMasterPasswordAdvisedLength) {
+    options.logger?.warn(
+      `${MASTER_PASSWORD_ENV} is easy to guess: use ` +
+      `${kMasterPasswordAdvisedLength} characters or more`
     );
   }
 

@@ -10,12 +10,16 @@ import {
   createdAgentTokenReplySchema
 } from "@jolly-pixel/server";
 
+// Import Internal Dependencies
+import { confirmationHeaders } from "./account.ts";
+
 export async function agentClient(
   request: APIRequestContext,
   baseURL: string,
   name: string
 ): Promise<Client> {
   const response = await request.post(GOLEM_TOKENS_URL_PATH, {
+    headers: await confirmationHeaders(request),
     data: { name }
   });
   const { value } = createdAgentTokenReplySchema.parse(await response.json());

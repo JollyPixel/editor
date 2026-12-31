@@ -48,6 +48,35 @@ These are the defaults:
 
 A role change reconnects the account's open tabs under the new role.
 
+## Trusting script authors
+
+Scripts and shaders run inside the studio's page. Whoever may edit them can act
+with the session of anyone who plays the game or opens the editor that runs them,
+in every project that person can reach.
+
+- Let only people you trust that much edit scripts and shaders, and import only
+  projects you trust.
+- Play an unknown project from an account that is not the owner's.
+
+## Password confirmation
+
+The studio asks for your password again before a change that gives someone rights
+or deletes something for everyone:
+
+- changing a role, approving a request, adding a member or creating an invitation;
+- changing the access rules;
+- creating an agent token;
+- transferring the server, or deleting an account or a project.
+
+Each password entered allows one change, within a minute. A change your role does not
+allow is refused without asking. Wrong passwords count as
+failed sign-ins. An account without a password, created by a
+[trusted sign-in](./trusted-sign-in.md), is not asked, and neither is removing a
+project from a list that keeps its folder.
+
+This stops a script from making these changes silently. It cannot stop one from
+showing a fake password prompt, so be suspicious of a prompt you did not cause.
+
 ## Joining
 
 `join` decides what happens when an account registers from the project, or enters
@@ -75,6 +104,10 @@ one person join with a chosen role, whatever the join mode.
 
 A share link opens one asset and its dependencies, view-only, without an account.
 It lasts 1, 7 or 30 days, or never expires. Its creator or an admin revokes it.
+
+A link gives no more than its creator's current role: it stops opening once that
+role can no longer share or open the asset, and works again if the role can. A
+dependency the creator cannot open stays closed to its guests.
 
 ## Agent tokens
 

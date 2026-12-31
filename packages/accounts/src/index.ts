@@ -9,10 +9,13 @@ export {
   type AccountsRequestErrorCode
 } from "./http/routes.ts";
 export {
+  confirmationBodySchema,
   credentialsBodySchema,
   joinBodySchema,
   registrationBodySchema,
   type AccountReply,
+  type ConfirmationBody,
+  type ConfirmationReply,
   type CredentialsBody,
   type FailureReply,
   type JoinBody,
@@ -27,6 +30,7 @@ export {
   prehashPassword
 } from "./client/prehashPassword.ts";
 export * from "./client/credentialsBody.ts";
+export * from "./client/withConfirmation.ts";
 export type { RegisterOptions } from "./registration/RegisterOptions.ts";
 export type { RegistrationResult } from "./registration/RegistrationResult.ts";
 export * from "./room/AccountsRoster.ts";
@@ -34,6 +38,7 @@ export * from "./room/protocol.ts";
 export * from "./room/errors/AccountsRejectedError.ts";
 export * from "./account/errors/AccountsError.ts";
 export * from "./client/errors/AccountsRequestError.ts";
+export * from "./client/errors/ConfirmationDeclinedError.ts";
 export * from "./session/errors/InvalidPasswordError.ts";
 export * from "./account/errors/InvalidUsernameError.ts";
 export * from "./avatar/errors/InvalidAvatarError.ts";

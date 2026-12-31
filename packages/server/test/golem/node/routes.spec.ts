@@ -50,7 +50,7 @@ describe("golem token routes", () => {
     const { token, value } = await clients.token(alice, "Builder");
     assert.equal(token.name, "Builder");
     assert.equal(value.length, 43);
-    assert.equal((await sendJson(bob, tokensUrl(server), {})).status, 201);
+    assert.equal((await sendJson(bob.confirmed, tokensUrl(server), {})).status, 201);
 
     const aliceTokens = await listed(server, alice);
     assert.deepEqual(aliceTokens, [token]);

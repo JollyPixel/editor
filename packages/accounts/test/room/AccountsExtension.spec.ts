@@ -6,88 +6,24 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import {
-  Client,
-  LoopbackTransport,
-  Server,
-  type RightsMap,
-  type RoomContext
-} from "@jolly-pixel/network";
+import type { RoomContext } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
 import {
+  confirmed,
   OTHER_REALM,
   ROLES,
   RealmHarness,
   name
 } from "../helpers/RealmHarness.ts";
+import { RosterServer } from "../helpers/RosterServer.ts";
 import { solidPng } from "../helpers/solidPng.ts";
 import { Membership } from "#src/realm/Membership.ts";
 import {
   AccountsRejectedError,
-  AccountsRoster
+  type AccountsRoster
 } from "#src/index.ts";
-import {
-  Accounts,
-  type AccountsRealm
-} from "#src/node.ts";
-
-interface RosterServerOptions {
-  revocations?: boolean;
-  rights?: RightsMap;
-}
-
-class RosterServer implements AsyncDisposable {
-  #joining: string[] = [];
-  #clients: Client[] = [];
-  #server: Server;
-  #loopback: LoopbackTransport;
-
-  constructor(
-    realm: AccountsRealm,
-    options: RosterServerOptions = {}
-  ) {
-    const { revocations = true, rights } = options;
-    this.#server = new Server({
-      rights,
-      auth: {
-        authenticate: () => {
-          return {
-            subject: this.#joining.shift() ?? "",
-            role: "spectator"
-          };
-        },
-        watchRevocations: revocations ?
-          (listener) => realm.watchRevocations(listener) :
-          undefined
-      }
-    });
-    this.#server.register(realm.extension);
-    this.#loopback = new LoopbackTransport({ server: this.#server });
-  }
-
-  async connect(
-    accountId: string
-  ): Promise<AccountsRoster> {
-    this.#joining.push(accountId);
-    const client = new Client({
-      socket: () => this.#loopback.connect(),
-      reconnect: false
-    });
-    this.#clients.push(client);
-    const roster = AccountsRoster.join(client);
-    await roster.ready;
-
-    return roster;
-  }
-
-  async [Symbol.asyncDispose](): Promise<void> {
-    for (const client of this.#clients) {
-      client.destroy();
-    }
-    await this.#server.close();
-  }
-}
+import { Accounts } from "#src/node.ts";
 
 function summary(
   roster: AccountsRoster
@@ -139,7 +75,7 @@ describe("AccountsExtension roster", () => {
     const roster = await server.connect(alice);
 
     assert.deepEqual(
-      await changed(roster, () => h.members.assignRole(alice, name("bob"), "member")),
+      await changed(roster, () => h.members.assignRole(alice, name("bob"), "member", confirmed)),
       ["Alice:admin:on", "Bob:member:off"]
     );
     const image = await solidPng();
@@ -194,7 +130,7 @@ describe("AccountsExtension commands", () => {
     using h = new RealmHarness(["Alice", "Bob"]);
     await using server = new RosterServer(h.realm);
     const [alice, bob] = h.ids;
-    h.members.assignRole(alice, name("bob"), "admin");
+    h.members.assignRole(alice, name("bob"), "admin", confirmed);
     const roster = await server.connect(bob);
 
     await roster.assignRole("bob", "member");
@@ -208,7 +144,7 @@ describe("AccountsExtension commands", () => {
     const roster = await server.connect(bob);
 
     await assert.rejects(roster.remove("!"), /^AccountsRejectedError: a username/);
-    h.members.assignRole(alice, name("bob"), "member");
+    h.members.assignRole(alice, name("bob"), "member", confirmed);
     await assert.rejects(roster.remove("carol"), /only an admin manages accounts/);
     const pending = roster.remove("carol");
     roster.dispose();

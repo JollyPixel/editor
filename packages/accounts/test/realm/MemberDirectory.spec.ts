@@ -162,11 +162,11 @@ describe("MemberDirectory.admit", () => {
 });
 
 describe("MemberDirectory.replaceRoles", () => {
-  test("moves the holders of a renamed role in its realm, revoking them and their agents", () => {
+  test("moves the holders of a renamed role in its realm, revoking them and all they issued", () => {
     using h = new RealmHarness(["Alice", "Bob"], { requests: ["Carol"] });
     const [, bob, carol] = h.ids;
     h.enroll(Membership.active(OTHER_REALM, bob, "spectator"));
-    const { agent } = h.issue(bob);
+    const { link, agent } = h.issue(bob);
     h.issue(bob, OTHER_REALM);
 
     h.realm.replaceRoles(
@@ -182,7 +182,11 @@ describe("MemberDirectory.replaceRoles", () => {
     assert.deepEqual(h.realm.holders("spectator"), []);
     assert.deepEqual([h.roster, h.requests], [["Alice:admin", "Bob:viewer"], ["Carol"]]);
     assert.equal(h.membership(OTHER_REALM, bob)?.role, "spectator");
-    assert.deepEqual(h.revoked, [bob, agent, carol]);
+    assert.deepEqual(h.revoked, [bob, link, agent, carol]);
+
+    h.revoked.length = 0;
+    h.realm.revokeHolders("viewer");
+    assert.deepEqual(h.revoked, [bob, link, agent, carol]);
     assert.equal(h.changes, 1);
   });
 

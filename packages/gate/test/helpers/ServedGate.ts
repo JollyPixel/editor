@@ -10,6 +10,7 @@ import {
 } from "@jolly-pixel/server/node";
 import {
   browser,
+  confirmedFetch,
   listenBackend,
   type Browser,
   type ServedBackend
@@ -38,6 +39,7 @@ import {
 export const OWNER = "Alice";
 export const PAGE_BUILD = new URL("../fixtures/page/", import.meta.url);
 const kSecret = "s".repeat(32);
+const kPassword = "correct horse";
 const kPageContent = new RegExp(
   `<script type="application/json" id="${PAGE_CONTENT_ELEMENT_ID}">(?<data>[^<]*)</script>`,
   "u"
@@ -70,7 +72,7 @@ export class ServedGate implements AsyncDisposable {
       trustedSignInSecret: kSecret
     });
     const owner = backend.browser();
-    await owner.client.register(OWNER, "p".repeat(43));
+    await owner.client.register(OWNER, kPassword);
     const web = await FakeWeb.listen(backend.url);
     const { publicUrl = new URL("http://studio.test/") } = options;
     const identities = await IdentityStore.open();
@@ -146,7 +148,8 @@ export class ServedGate implements AsyncDisposable {
     email: string
   ): Promise<string> {
     const { backend, owner } = this.#parts;
-    const response = await owner.fetch(new URL(`.${INVITATIONS_URL_PATH}`, backend.url), {
+    const fetch = confirmedFetch(owner, kPassword);
+    const response = await fetch(new URL(`.${INVITATIONS_URL_PATH}`, backend.url), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ role, email })
