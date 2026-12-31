@@ -25,9 +25,9 @@ import {
   NODE_DATA_ATTRIBUTE,
   NODE_FADE_ATTRIBUTE,
   NODE_SEAM_CORNERS_ATTRIBUTE,
-  NODE_SEAM_EDGES_ATTRIBUTE,
-  SEAM_NONE
+  NODE_SEAM_EDGES_ATTRIBUTE
 } from "#src/view/shading/terrainNodes.ts";
+import { SEAM_NONE } from "#src/view/shading/vertexSurface.ts";
 import { TerrainView } from "#src/view/TerrainView.ts";
 
 type BatchMesh = THREE.Mesh<THREE.InstancedBufferGeometry>;

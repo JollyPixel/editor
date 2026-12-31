@@ -63,6 +63,10 @@ import {
   splatOverlay,
   type SplatTextures
 } from "./splatLayers.ts";
+import {
+  SEAM_NONE,
+  vertexSurface
+} from "./vertexSurface.ts";
 
 // CONSTANTS
 export const NODE_DATA_ATTRIBUTE = "terrainNode";
@@ -72,9 +76,6 @@ export const NODE_SEAM_EDGES_ATTRIBUTE = "terrainSeamEdges";
 export const NODE_SEAM_CORNERS_ATTRIBUTE = "terrainSeamCorners";
 export const NODE_MORPH_EDGES_ATTRIBUTE = "terrainMorphEdges";
 export const NODE_MORPH_CORNERS_ATTRIBUTE = "terrainMorphCorners";
-export const SEAM_NONE = -64;
-export const NO_MORPH = 0;
-const kMorphStart = 0.7;
 const kLineColor = vec3(0.08, 0.09, 0.07);
 const kWireframeColor = vec3(0.04, 0.05, 0.04);
 const kWireframeOpacity = 0.6;
@@ -166,45 +167,18 @@ export function createTerrainShading(
   }
   const seamLod = perVertex(seamEdges, seamCorners, float(SEAM_NONE));
   const morphEnd = perVertex(morphEdges, morphCorners, node.w);
-  const surfaceHeight = Fn(() => {
-    const fine = field.heightAt(sample).toVar();
-    const result = fine.toVar();
-    If(seamLod.greaterThan(SEAM_NONE / 2), () => {
-      result.assign(field.levelSurface(sample, seamLod));
-    }).ElseIf(morphEnd.greaterThan(NO_MORPH), () => {
-      const distance = length(vec3(world.x, fine, world.y).sub(lodEye));
-      const morph = clamp(distance.div(morphEnd).sub(kMorphStart).div(1 - kMorphStart), 0, 1).toVar();
-      const index = round(world.div(spacing));
-      const odd = index.sub(floor(index.mul(0.5)).mul(2)).greaterThan(0.5);
-      If(morph.greaterThan(0).and(odd.x.or(odd.y)), () => {
-        const cell = floor(index.mul(0.5));
-        const mainDiagonal = fract(cell.x.add(cell.y).mul(0.5)).lessThan(0.25);
-        const toward = select(
-          odd.x.and(odd.y),
-          select(mainDiagonal, vec2(-1, -1), vec2(1, -1)),
-          select(odd.x, vec2(-1, 0), vec2(0, -1))
-        ).mul(spacing).toVar();
-        const coarse = field.heightAt(sample.add(toward)).add(field.heightAt(sample.sub(toward))).mul(0.5);
-        result.assign(mix(fine, coarse, morph));
-      });
-    });
-
-    return result;
-  })();
-  const position = vec3(world.x, surfaceHeight, world.y);
+  const vertex = vertexSurface(field, {
+    world,
+    sample,
+    spacing,
+    seamLod,
+    morphEnd,
+    lodEye
+  });
+  const position = vec3(world.x, vertex.height, world.y);
   material.positionNode = position;
   material.castShadowPositionNode = position;
-  function neighbourHeight(
-    dx: number,
-    dz: number
-  ): FloatNode {
-    return field.heightAt(sample.add(vec2(dx, dz).mul(spacing)));
-  }
-  const meshNormal = normalize(varying(vec3(
-    neighbourHeight(-1, 0).sub(neighbourHeight(1, 0)),
-    spacing.mul(2),
-    neighbourHeight(0, -1).sub(neighbourHeight(0, 1))
-  ), "vTerrainMeshNormal"));
+  const meshNormal = normalize(varying(vertex.meshNormal, "vTerrainMeshNormal"));
 
   const fragmentWorld = varying(world, "vTerrainWorld");
   const fragmentChunk = floor(fragmentWorld.div(CHUNK_SAMPLES));
