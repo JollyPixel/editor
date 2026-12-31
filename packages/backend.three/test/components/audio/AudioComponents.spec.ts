@@ -62,7 +62,8 @@ describe("Components.AudioSourceComponent", () => {
     assert.deepStrictEqual([instance.state, source.playing], ["paused", false]);
     source.resume();
     assert.strictEqual(source.playing, true);
-    source.destroy();
+    source.actor.removeComponent(source);
+    source.actor.world.sceneManager.endFrame();
     assert.strictEqual(instance.state, "stopped");
   });
 });
@@ -77,7 +78,8 @@ describe("Components.AudioListenerDefinition", () => {
     assert.ok(definition.owns(component));
     assert.strictEqual(world.audio.listener.parent, actor.node.object3D);
 
-    component.destroy();
+    component.actor.removeComponent(component);
+    component.actor.world.sceneManager.endFrame();
     assert.strictEqual(world.audio.listener.parent, null);
   });
 });
@@ -142,7 +144,8 @@ describe("Components.AudioZoneComponent", () => {
     component.configure({ target: "player" }).update();
     const { instance } = component;
     assert.strictEqual(component.inside, true);
-    component.destroy();
+    component.actor.removeComponent(component);
+    component.actor.world.sceneManager.endFrame();
     assert.strictEqual(instance?.state, "stopped");
   });
 
@@ -187,13 +190,14 @@ describe("Components.AudioZoneDefinition", () => {
 
   test("stays idle in edit mode, the listener inside or not", () => {
     installFakeAudioContext();
-    const actor = createTestWorld().createActor();
+    const world = createTestWorld();
     const zone = definition.create(
-      actor,
+      world.createActor(),
       definition.parse({ color: "#ff8800" }),
       createTestContext(definition, { sound: new Sound(fakeAudioBuffer()) })
     );
-    actor.components.update(1, 1);
+    world.sceneManager.beginFrame();
+    world.sceneManager.update(1, 1);
     assert.deepStrictEqual([zone.needUpdate, zone.inside, zone.instance], [false, false, null]);
 
     definition.apply(zone, definition.parse({ color: "#00ff00" }));

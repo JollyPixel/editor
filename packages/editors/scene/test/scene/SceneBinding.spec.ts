@@ -108,7 +108,7 @@ describe("SceneBinding", () => {
     assert.strictEqual((patched as Probe).label, "b");
     assert.notStrictEqual(binding.component("rebuilt"), rebuilt);
     assert.strictEqual((binding.component("rebuilt") as Probe).label, "b");
-    assert.ok(rebuilt?.pendingForDestruction);
+    assert.strictEqual(rebuilt?.live, false);
     assert.deepEqual([...live], [patched, binding.component("rebuilt")]);
 
     document.removeComponent("patched");

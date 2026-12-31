@@ -146,14 +146,12 @@ export class SculptBrush extends ActorComponent {
     }
   }
 
-  override destroy(): void {
+  protected override onDestroy(): void {
     this.interruptStroke();
     this.#keepAlive?.();
     this.actor.node.object3D.remove(this.#cursor.ring, this.#guide);
     this.#cursor.dispose();
     this.#guide.dispose();
-
-    super.destroy();
   }
 
   #endStroke(): void {

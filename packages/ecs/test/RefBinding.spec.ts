@@ -12,6 +12,7 @@ import {
   SignalEvent
 } from "../src/index.ts";
 import { HeadlessWorld } from "../src/systems/HeadlessWorld.ts";
+import { OpenComponent } from "./helpers/actor/openComponent.ts";
 import { Probe } from "./helpers/actor/probe.ts";
 
 class Player extends Behavior {
@@ -23,7 +24,7 @@ class Camera extends Behavior {
   readonly heard: number[] = [];
 
   start() {
-    this.listenTo(this.player, (player) => player.respawned, this.onRespawn);
+    this.listen(this.player, (player) => player.respawned, this.onRespawn);
   }
 
   onRespawn(
@@ -36,7 +37,7 @@ class Camera extends Behavior {
 function createStage() {
   const world = new HeadlessWorld();
   const log: string[] = [];
-  const observer = world.createActor("observer").addComponentAndGet(Behavior);
+  const observer = world.createActor("observer").addComponentAndGet(OpenComponent);
   const target = world.createActor("target");
   let bound = 0;
 
@@ -80,32 +81,35 @@ describe("ActorComponent.bindTo", () => {
     assert.deepEqual(frame(), ["first.update"]);
     target.removeComponent(first);
     addProbe("second");
-    assert.deepEqual(frame(), ["second.start", "released 1", "bound 2", "second.update", "first.destroyed"]);
-    target.markDestructionPending();
+    assert.deepEqual(frame(), ["released 1", "first.destroyed", "second.start", "bound 2", "second.update"]);
+    target.destroy();
     assert.deepEqual(frame(), ["released 2", "second.destroyed"]);
     assert.deepEqual(frame(), []);
   });
 
-  test("releases a target removed during the frame at its end, and one destroyed at once too", () => {
+  test("releases a target removed during the frame at its end, before it is destroyed", () => {
     const { target, addProbe, bind, frame } = createStage();
     bind();
     const first = addProbe("first");
     first.on.update = () => target.removeComponent(first);
     assert.deepEqual(frame().slice(-4), ["bound 1", "first.update", "released 1", "first.destroyed"]);
-    const second = addProbe("second");
-    second.on.update = () => second.destroy();
-    assert.deepEqual(frame().slice(-4), ["bound 2", "second.update", "second.destroyed", "released 2"]);
   });
 
   test("waits for a target spawned by a start hook to start", () => {
     const { world, log, observer, addProbe, frame } = createStage();
     observer.bindTo(observer.actor.actorRef("late"), (actor) => {
-      log.push(`bound awoken ${actor.awoken}`);
+      log.push(`bound ${actor.name}`);
     });
     const spawner = addProbe("spawner");
-    spawner.on.start = () => world.createActor("late");
+    spawner.on.start = () => addProbe("spawned", world.createActor("late"));
     assert.deepEqual(frame(), ["spawner.awake", "spawner.start", "spawner.update"]);
-    assert.deepEqual(frame(), ["bound awoken true", "spawner.update"]);
+    assert.deepEqual(frame(), [
+      "spawned.awake",
+      "spawned.start",
+      "bound late",
+      "spawner.update",
+      "spawned.update"
+    ]);
   });
 
   test("releases once and for good when its observer goes away", () => {
@@ -114,16 +118,16 @@ describe("ActorComponent.bindTo", () => {
     bind();
     frame();
     observer.actor.removeComponent(observer);
-    assert.deepEqual(frame(), ["probe.update", "released 1"]);
+    assert.deepEqual(frame(), ["released 1", "probe.update"]);
     bind();
     assert.deepEqual(frame(), ["probe.update"]);
   });
 
-  test("cleans up a setup that destroys its own observer", () => {
+  test("cleans up a setup that removes its own observer", () => {
     const { log, observer, target, addProbe, frame } = createStage();
     addProbe("probe");
     observer.bindTo(target.componentRef(Probe), () => {
-      observer.destroy();
+      observer.actor.removeComponent(observer);
 
       return () => log.push("released");
     });
@@ -132,7 +136,7 @@ describe("ActorComponent.bindTo", () => {
   });
 });
 
-describe("ActorComponent.listenTo", () => {
+describe("ActorComponent.listen to a live reference", () => {
   test("hears the current target only, from late binding through replacement", () => {
     const world = new HeadlessWorld();
     const { sceneManager } = world;
@@ -148,7 +152,7 @@ describe("ActorComponent.listenTo", () => {
     frame();
     first.respawned.emit(3);
     assert.deepEqual(camera.heard, [3]);
-    first.actor.markDestructionPending();
+    first.actor.destroy();
     first.respawned.emit(8);
     const second = world.createActor("Player").addComponentAndGet(Player);
     second.respawned.emit(7);
@@ -158,7 +162,7 @@ describe("ActorComponent.listenTo", () => {
     assert.deepEqual(camera.heard, [3, 2]);
     second.actor.name = "Ghost";
     second.respawned.emit(5);
-    camera.actor.markDestructionPending();
+    camera.actor.destroy();
     second.actor.name = "Player";
     second.respawned.emit(4);
     assert.deepEqual(camera.heard, [3, 2]);

@@ -12,7 +12,7 @@ export interface ActorRefOptions {
   scope?: ActorSearchScope;
 }
 
-export interface OwnComponentRefOptions {
+export interface OwnComponentSearchOptions {
   /**
    * @default "self"
    */
@@ -20,7 +20,7 @@ export interface OwnComponentRefOptions {
   actor?: undefined;
 }
 
-export interface SearchedComponentRefOptions {
+export interface ScopedComponentSearchOptions {
   scope: ActorSearchScope;
   /**
    * Name, glob or path of the actors to look at.
@@ -29,9 +29,9 @@ export interface SearchedComponentRefOptions {
   actor?: string;
 }
 
-export type ComponentRefOptions =
-  | OwnComponentRefOptions
-  | SearchedComponentRefOptions;
+export type ComponentSearchOptions =
+  | OwnComponentSearchOptions
+  | ScopedComponentSearchOptions;
 
 export type RefTarget = Actor<any> | ActorComponent<any>;
 

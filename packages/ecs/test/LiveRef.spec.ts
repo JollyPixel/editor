@@ -53,12 +53,13 @@ describe("Actor.componentRef", () => {
     world.sceneManager.endFrame();
     assert.equal(body.current, second);
     second.addTeardown(() => assert.equal(body.current, null));
-    second.destroy();
+    player.removeComponent(second);
+    world.sceneManager.endFrame();
     assert.equal(body.current, null);
     const third = player.addComponentAndGet(Body);
     assert.equal(body.current, third);
-    player.markDestructionPending();
-    assert.equal(third.status, "alive");
+    player.destroy();
+    assert.equal(third.live, false);
     assert.equal(body.current, null);
   });
 
@@ -140,7 +141,7 @@ describe("Actor.actorRef", () => {
     hand.reparent(null);
     assert.deepEqual([ref.current, parent.current, child.current], [player, null, null]);
     const spare = world.createActor("Player");
-    player.markDestructionPending();
+    player.destroy();
     assert.equal(ref.current, spare);
   });
 });
@@ -180,10 +181,8 @@ test("Live references always agree with a fresh lookup, whatever happened to the
       () => world.createActor(names[pick(names.length)], { parent: target }),
       () => target.addComponent(pick(2) === 0 ? Body : HeavyBody),
       () => body && target.removeComponent(body),
-      () => body?.destroy(),
       () => target !== anchor && (target.name = names[pick(names.length)]),
       () => target !== other && !target.hasDescendant(other) && target.reparent(other),
-      () => target !== anchor && !target.hasDescendant(anchor) && target.markDestructionPending(),
       () => target !== anchor && !target.hasDescendant(anchor) && target.destroy(),
       () => sceneManager.endFrame()
     ];

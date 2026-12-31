@@ -37,7 +37,10 @@ function makeRenderer(
     setProject(voxelmap);
   }
   const renderer = new VoxelRenderer(actor, options);
-  context.after(() => renderer.destroy());
+  context.after(() => {
+    actor.destroy();
+    actor.world.sceneManager.endFrame();
+  });
 
   return { actor, renderer, view: renderer.view, setProject };
 }
@@ -81,10 +84,11 @@ describe("VoxelRenderer", () => {
     assert.equal(init.mock.callCount(), 1);
     assert.deepEqual(tick.mock.calls[0].arguments, [0.25]);
     assert.deepEqual(view.focus, new THREE.Vector3(4, 4, 4));
-    renderer.destroy();
+    renderer.actor.removeComponent(renderer);
+    renderer.actor.world.sceneManager.endFrame();
     assert.equal(view.root.parent, null);
     assert.equal(dispose.mock.callCount(), 1);
-    assert.equal(actor.components.has(renderer), false);
+    assert.deepEqual([...actor.components], []);
   });
 
   it("follows the project layout unless one is set explicitly", (context) => {
@@ -129,7 +133,8 @@ describe("VoxelRenderer", () => {
       assert.equal(renderer.view.document, renderer.document);
       assert.equal(renderer.document === given, document === given);
       assert.equal(renderer.document.world.findLayer("Ground") === undefined, document === given);
-      renderer.destroy();
+      renderer.actor.removeComponent(renderer);
+      renderer.actor.world.sceneManager.endFrame();
       assert.equal(dispose.mock.callCount(), document === given ? 0 : 1);
     }
   });
@@ -145,7 +150,8 @@ describe("VoxelRenderer", () => {
     view.markAllChunksDirty("test");
     assert.equal(invalidate.mock.callCount(), 1);
     assert.equal(world.animating, true);
-    renderer.destroy();
+    renderer.actor.removeComponent(renderer);
+    renderer.actor.world.sceneManager.endFrame();
     assert.equal(world.animating, false);
   });
 });

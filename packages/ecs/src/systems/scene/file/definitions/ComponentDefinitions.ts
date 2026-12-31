@@ -8,7 +8,10 @@ import {
 // Import Internal Dependencies
 import type { Actor } from "../../../../actor/Actor.ts";
 import type { LoadableAssets } from "../../Scene.ts";
-import type { ActorComponent } from "../../../../actor/ActorComponent.ts";
+import {
+  type ActorComponent,
+  lifecycleOf
+} from "../../../../actor/ActorComponent.ts";
 import {
   type ComponentAssetResolver,
   type ComponentDefinition,
@@ -241,7 +244,7 @@ export class ComponentDefinitions {
   #savedId(
     component: ActorComponent<any>
   ): string | null {
-    const saved = component.live &&
+    const saved = lifecycleOf(component).live &&
       (this.#built.has(component) || this.#owner(component) !== undefined);
 
     return saved ? this.fileId(component) : null;

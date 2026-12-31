@@ -101,7 +101,7 @@ export class PlacementGizmo extends ActorComponent {
     this.#sync(this.#placement.current);
   }
 
-  override destroy(): void {
+  protected override onDestroy(): void {
     for (const unsubscribe of this.#subscriptions.splice(0)) {
       unsubscribe();
     }
@@ -118,8 +118,6 @@ export class PlacementGizmo extends ActorComponent {
     }
     this.#pointerCapture.release(this);
     this.#preview.dispose();
-
-    super.destroy();
   }
 
   readonly #sync = (

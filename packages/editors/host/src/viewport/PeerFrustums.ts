@@ -143,9 +143,8 @@ export class PeerFrustums extends ActorComponent {
     }
   }
 
-  override destroy(): void {
+  protected override onDestroy(): void {
     this.#sync.destroy();
-    super.destroy();
   }
 
   #share(): void {

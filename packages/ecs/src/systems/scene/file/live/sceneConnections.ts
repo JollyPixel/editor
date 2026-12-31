@@ -1,6 +1,9 @@
 // Import Internal Dependencies
 import { SignalEvent } from "../../../../actor/Signal.ts";
-import type { ActorComponent } from "../../../../actor/ActorComponent.ts";
+import {
+  type ActorComponent,
+  lifecycleOf
+} from "../../../../actor/ActorComponent.ts";
 import type { Logger } from "../../../Logger.ts";
 import type { SceneConnectionFile } from "../SceneFile.ts";
 import type { SceneInstanceComponent } from "./SceneInstance.ts";
@@ -49,7 +52,7 @@ function connectSignal(
     return "method not found";
   }
 
-  target.listen(
+  lifecycleOf(target).listen(
     signal,
     (...args: unknown[]) => Reflect.apply(method, target, args),
     { once: connection.once ?? false }

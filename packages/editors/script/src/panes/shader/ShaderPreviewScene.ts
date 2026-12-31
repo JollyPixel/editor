@@ -172,7 +172,9 @@ export class ShaderPreviewScene extends Systems.Scene {
       return;
     }
 
-    this.#renderer?.destroy();
+    if (this.#renderer !== null) {
+      this.#actor.removeComponent(this.#renderer);
+    }
     this.#renderer = this.#actor.addComponentAndGet(MeshRenderer, {
       geometry: previewShape(this.#setup.geometry).geometry,
       shader: this.#shader
@@ -198,7 +200,6 @@ export class ShaderPreviewScene extends Systems.Scene {
 
   override destroy(): void {
     this.#teardown.run();
-    this.#renderer?.destroy();
     super.destroy();
   }
 }

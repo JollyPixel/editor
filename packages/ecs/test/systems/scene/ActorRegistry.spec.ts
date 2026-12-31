@@ -1,5 +1,9 @@
 // Import Node.js Dependencies
-import { describe, test } from "node:test";
+import {
+  describe,
+  mock,
+  test
+} from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
@@ -108,6 +112,7 @@ describe("ActorRegistry frames", () => {
     probe.needUpdate = true;
     assert.equal(registry.updating, true);
     probe.actor.destroy();
+    registry.endFrame();
     assert.equal(registry.updating, false);
   });
 });
@@ -116,11 +121,13 @@ describe("ActorRegistry destruction", () => {
   test("destroys a component at the end of the frame, without awaking or starting it", () => {
     const { createProbe, frame } = createRegistry();
     const probe = createProbe("owner");
-    probe.markDestructionPending();
-    probe.markDestructionPending();
-    assert.equal(probe.status, "pending");
+    const destroyed = mock.fn();
+    probe.addTeardown(destroyed);
+    probe.actor.removeComponent(probe);
+    probe.actor.removeComponent(probe);
+    assert.equal(destroyed.mock.callCount(), 0);
     assert.deepEqual(frame(), []);
-    assert.equal(probe.status, "destroyed");
+    assert.equal(destroyed.mock.callCount(), 1);
     assert.deepEqual(frame(), []);
   });
 
@@ -130,11 +137,33 @@ describe("ActorRegistry destruction", () => {
     const child = createProbe("child", {}, parent.actor);
     const other = world.createActor("other");
     registry.beginFrame();
-    child.actor.markDestructionPending();
-    parent.actor.markDestructionPending();
+    const destroyed: string[] = [];
+    parent.addTeardown(() => destroyed.push("parent"));
+    child.addTeardown(() => destroyed.push("child"));
+    child.actor.destroy();
+    parent.actor.destroy();
     assert.deepEqual(frame(), []);
-    assert.deepEqual([parent.status, child.actor.status], ["destroyed", "destroyed"]);
+    assert.deepEqual(destroyed, ["child", "parent"]);
     assert.deepEqual(registry.tree.children, [other]);
+  });
+
+  test("destroys what was removed between two frames before the next one runs", () => {
+    const { world, log, createProbe, frame } = createRegistry();
+    const removed = createProbe("removed");
+    const gone = world.createActor("gone").addComponentAndGet(Probe);
+    createProbe("kept", { update: () => log.push("drawn") });
+    frame();
+    removed.addTeardown(() => log.push("component destroyed"));
+    gone.addTeardown(() => log.push("actor destroyed"));
+    removed.actor.removeComponent(removed);
+    gone.actor.destroy();
+    assert.deepEqual(frame(), [
+      "component destroyed",
+      "actor destroyed",
+      "kept.fixedUpdate",
+      "kept.update",
+      "drawn"
+    ]);
   });
 
   test("finds an actor by its unique persistent id until it is destroyed", () => {
@@ -144,6 +173,7 @@ describe("ActorRegistry destruction", () => {
     assert.equal(registry.find("door-1"), door);
     assert.throws(() => world.createActor("copy", options), /already in use/);
     door.destroy();
+    registry.endFrame();
     assert.equal(registry.find("door-1"), null);
     assert.equal(world.createActor("door", options).persistentId, "door-1");
   });
@@ -152,11 +182,11 @@ describe("ActorRegistry destruction", () => {
 describe("ActorRegistry pending removals", () => {
   for (const hook of ["awake", "start", "fixedUpdate", "update"] as const) {
     test(`skips the ${hook} of a component and of an actor removed earlier in the pass`, () => {
-      const { world, log, createProbe, frame } = createRegistry();
+      const { world, registry, log, createProbe, frame } = createRegistry();
       const remover = createProbe("remover", {
         [hook]: () => {
           remover.actor.removeComponent(sibling);
-          doomed.markDestructionPending();
+          doomed.destroy();
         }
       });
       const sibling = remover.actor.addComponentAndGet(Probe, { log, label: "sibling" });
@@ -167,14 +197,15 @@ describe("ActorRegistry pending removals", () => {
         calls.slice(calls.indexOf(`remover.${hook}`) + 1).filter((call) => !call.startsWith("remover.")),
         []
       );
-      assert.deepEqual([sibling.status, doomed.status], ["destroyed", "destroyed"]);
+      assert.deepEqual([...remover.actor.components], [remover]);
+      assert.deepEqual([sibling.live, registry.has(doomed)], [false, false]);
     });
   }
 
   test("stops the remaining components of an actor that removes itself", () => {
     const { log, createProbe, frame } = createRegistry();
     const first = createProbe("first", {
-      update: () => first.actor.markDestructionPending()
+      update: () => first.actor.destroy()
     });
     const last = first.actor.addComponentAndGet(Probe, { log, label: "last" });
     assert.equal(last.live, true);
@@ -186,10 +217,12 @@ describe("ActorRegistry pending removals", () => {
     const { log, createProbe, frame } = createRegistry();
     const { actor } = createProbe("owner");
     frame();
-    actor.markDestructionPending();
+    actor.destroy();
     const late = actor.addComponentAndGet(Probe, { log, label: "late" });
+    const destroyed = mock.fn();
+    late.addTeardown(destroyed);
     assert.deepEqual(frame(), []);
-    assert.equal(late.status, "destroyed");
+    assert.equal(destroyed.mock.callCount(), 1);
   });
 });
 

@@ -12,25 +12,11 @@ import { AssetReference, AssetType } from "@jolly-pixel/asset";
 // Import Internal Dependencies
 import {
   type Actor,
-  ActorComponent,
   SignalEvent
 } from "../src/index.ts";
 import { HeadlessWorld } from "../src/systems/HeadlessWorld.ts";
+import { OpenComponent } from "./helpers/actor/openComponent.ts";
 import { Probe } from "./helpers/actor/probe.ts";
-
-class Hookless extends ActorComponent {
-  constructor(
-    actor: Actor
-  ) {
-    super({ actor, typeName: "Hookless" });
-  }
-
-  read<TValue>(
-    reference: AssetReference<TValue>
-  ): TValue {
-    return this.resolveAsset(reference);
-  }
-}
 
 function createHookless() {
   const world = new HeadlessWorld();
@@ -39,7 +25,7 @@ function createHookless() {
   return {
     world,
     actor,
-    component: actor.addComponentAndGet(Hookless),
+    component: actor.addComponentAndGet(OpenComponent),
     frame() {
       world.sceneManager.beginFrame();
       world.sceneManager.fixedUpdate(0.5);
@@ -54,22 +40,24 @@ describe("ActorComponent", () => {
     const reference = new AssetReference("dialogue.intro", new AssetType<string>("text"));
     const get = mock.fn((_reference: AssetReference<string>) => "prepared dialogue");
     const world = new HeadlessWorld({ assetCoordinator: { get } as any });
-    const component = world.createActor("reader").addComponentAndGet(Hookless);
-    assert.equal(component.read(reference), "prepared dialogue");
+    const component = world.createActor("reader").addComponentAndGet(OpenComponent);
+    assert.equal(component.resolveAsset(reference), "prepared dialogue");
     assert.equal(get.mock.calls[0].arguments[0], reference);
   });
 
-  test("stops its timers once it is removed or destroyed", () => {
+  test("silences its timers once it is removed, and drops them at the end of the frame", () => {
     const { world, actor, component: removed } = createHookless();
     const { timers } = world;
-    const destroyed = actor.addComponentAndGet(Hookless);
+    const kept = actor.addComponentAndGet(OpenComponent);
     const tick = mock.fn();
     removed.schedule(1, tick, { repeat: true });
-    destroyed.schedule(1, tick, { repeat: true });
-    destroyed.schedule(0.5, tick);
+    kept.schedule(1, tick, { repeat: true });
+    kept.schedule(0.5, tick);
     actor.removeComponent(removed);
     timers.advance(1);
-    destroyed.destroy();
+    assert.equal(tick.mock.callCount(), 2);
+    world.sceneManager.endFrame();
+    actor.removeComponent(kept);
     timers.advance(2);
     assert.equal(tick.mock.callCount(), 2);
     assert.equal(timers.pending, true);
@@ -77,15 +65,23 @@ describe("ActorComponent", () => {
     assert.equal(timers.pending, false);
   });
 
-  test("listens to a signal as itself until it is destroyed", () => {
-    const { component } = createHookless();
+  test("runs its hooks even when a script declares its own `live` field", () => {
+    const { world, actor } = createHookless();
+    const probe = actor.addComponentAndGet(Probe);
+    Object.defineProperty(probe, "live", { value: false });
+    world.sceneManager.beginFrame();
+    assert.deepEqual(probe.log, ["platform.awake", "platform.start"]);
+  });
+
+  test("listens to a signal as itself until it is removed", () => {
+    const { actor, component } = createHookless();
     const signal = new SignalEvent<[amount: number]>();
-    const received: [Hookless, number][] = [];
-    component.listen(signal, function onDamage(amount) {
+    const received: [OpenComponent, number][] = [];
+    component.listenToSignal(signal, function onDamage(amount) {
       received.push([this, amount]);
     });
     signal.emit(3);
-    component.destroy();
+    actor.removeComponent(component);
     signal.emit(5);
     assert.deepEqual(received, [[component, 3]]);
   });
@@ -96,13 +92,13 @@ describe("ActorComponent", () => {
     const connected = mock.fn();
     const listener = mock.fn();
     const tick = mock.fn();
-    signal.connect(() => actor.markDestructionPending());
+    signal.connect(() => actor.destroy());
     signal.connect(connected);
-    component.listen(signal, listener);
+    component.listenToSignal(signal, listener);
     component.schedule(1, tick);
     signal.emit();
     world.timers.advance(1);
-    assert.equal(component.status, "alive");
+    assert.equal(component.live, false);
     assert.deepEqual(
       [connected, listener, tick].map((fn) => fn.mock.callCount()),
       [1, 0, 0]
@@ -112,7 +108,7 @@ describe("ActorComponent", () => {
 
 describe("ActorComponent ownership", () => {
   test("releases what it owns in reverse order, once, when it is destroyed", () => {
-    const { component } = createHookless();
+    const { actor, component, frame } = createHookless();
     const log: string[] = [];
     const geometry = { dispose: () => log.push("geometry") };
     const batch = {
@@ -122,25 +118,28 @@ describe("ActorComponent ownership", () => {
     assert.equal(component.own(geometry), geometry);
     component.addTeardown(() => log.push("teardown"));
     assert.equal(component.own(batch), batch);
+    actor.removeComponent(component);
     assert.deepEqual(log, []);
-    component.destroy();
-    component.destroy();
+    frame();
+    frame();
     assert.deepEqual(log, ["batch", "teardown", "geometry"]);
   });
 
   test("releases at once what it is given after its destruction", () => {
-    const { component } = createHookless();
+    const { actor, component, frame } = createHookless();
     const dispose = mock.fn();
-    component.destroy();
+    actor.removeComponent(component);
+    frame();
     component.own({ dispose });
     assert.equal(dispose.mock.callCount(), 1);
-    assert.equal(component.ownComponent(Probe).status, "destroyed");
+    component.own(actor.addComponentAndGet(Probe));
+    assert.deepEqual([...actor.components], []);
   });
 
-  test("takes the exact component it added with it, and leaves its twin", () => {
+  test("takes the exact component it owns with it, and leaves its twin", () => {
     const { world, actor, component } = createHookless();
     const twin = actor.addComponentAndGet(Probe);
-    const owned = component.ownComponent(Probe, { label: "owned" });
+    const owned = component.own(actor.addComponentAndGet(Probe, { label: "owned" }));
     const cleanup = mock.fn();
     owned.addTeardown(cleanup);
     assert.deepEqual([...actor.components], [component, twin, owned]);
@@ -153,16 +152,17 @@ describe("ActorComponent ownership", () => {
   test("cleans an owned component up once when it goes first or with the whole actor", () => {
     for (const remove of [
       (actor: Actor, owned: Probe) => actor.removeComponent(owned),
-      (actor: Actor) => actor.markDestructionPending()
+      (actor: Actor) => actor.destroy()
     ]) {
       const { world, actor, component } = createHookless();
-      const owned = component.ownComponent(Probe);
+      const owned = component.own(actor.addComponentAndGet(Probe));
       const cleanup = mock.fn();
       owned.addTeardown(cleanup);
       remove(actor, owned);
       world.sceneManager.endFrame();
-      component.destroy();
-      assert.equal(owned.status, "destroyed");
+      actor.removeComponent(component);
+      world.sceneManager.endFrame();
+      assert.equal(owned.live, false);
       assert.equal(cleanup.mock.callCount(), 1);
     }
   });
@@ -206,7 +206,7 @@ describe("ActorComponent.drive", () => {
   test("stops as soon as the actor is pending", () => {
     const { actor, component, frame } = createHookless();
     const step = mock.fn();
-    component.drive({ step: () => actor.markDestructionPending() });
+    component.drive({ step: () => actor.destroy() });
     component.drive({ step });
     frame();
     assert.equal(step.mock.callCount(), 0);

@@ -140,7 +140,7 @@ export class PeerPlacements extends ActorComponent {
     );
   }
 
-  override destroy(): void {
+  protected override onDestroy(): void {
     for (const unsubscribe of this.#subscriptions.splice(0)) {
       unsubscribe();
     }
@@ -152,8 +152,6 @@ export class PeerPlacements extends ActorComponent {
     for (const clientId of [...this.#previews.keys()]) {
       this.#removePreview(clientId);
     }
-
-    super.destroy();
   }
 
   readonly #renderAll = (): void => {

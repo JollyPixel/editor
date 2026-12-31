@@ -5,7 +5,10 @@ import {
 } from "@jolly-pixel/asset";
 
 // Import Internal Dependencies
-import type { Actor } from "../../actor/Actor.ts";
+import {
+  type Actor,
+  actorInternals
+} from "../../actor/Actor.ts";
 import {
   ComponentData,
   isJSONObject
@@ -156,7 +159,7 @@ export class ScriptDefinition implements ComponentDefinition<
       return null;
     }
 
-    return actor.components.contain(behavior.name, () => actor.addComponentAndGet(behavior, {
+    return actorInternals.components(actor).contain(behavior.name, () => actor.addComponentAndGet(behavior, {
       properties: this.#properties(behavior, data, sources),
       previewing: true
     }));

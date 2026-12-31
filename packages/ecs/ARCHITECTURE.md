@@ -42,6 +42,11 @@ flowchart TB
 - A `LiveRef` caches its last lookup, hit or miss, against
   `ActorRegistry.revision`. The registry is told of each actor or component
   added, removed, renamed or moved, and is the only one to bump it.
+- `actorInternals` and `lifecycleOf(component)` reach what games must not call:
+  awaking, stepping and destroying at once. The package does not export them, and
+  they leave the names free for scripts to use.
+- `ComponentLifecycle` holds the state of one component: its status, teardowns,
+  timers and driven objects. `ActorComponent` is the part games see.
 
 Code: `src/actor/`, `src/components/script/`.
 
@@ -49,7 +54,7 @@ Code: `src/actor/`, `src/components/script/`.
 
 ```mermaid
 flowchart TB
-    Begin["sceneManager.beginFrame()<br/>activate loads, awake, start and bind"] --> Fixed["fixedUpdate × schedule.steps"]
+    Begin["sceneManager.beginFrame()<br/>activate loads, destroy removed, awake, start and bind"] --> Fixed["fixedUpdate × schedule.steps"]
     Fixed --> Update["update(deltaTime, alpha)<br/>drawn frames only"]
     Update --> Draw["renderer.draw(graph)"]
     Draw --> End["sceneManager.endFrame()<br/>release stale bindings, destroy pending"]

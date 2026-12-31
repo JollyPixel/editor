@@ -74,7 +74,7 @@ const coin = world.createActor("coin").addComponentAndGet(RigidBody, {
 
 coin.contactStarted.connect(({ actor }) => {
   if (actor?.name === "player") {
-    coin.actor.markDestructionPending();
+    coin.actor.destroy();
   }
 });
 ```

@@ -126,13 +126,11 @@ export class ChunkDragTool extends ActorComponent {
     this.#active = null;
   }
 
-  override destroy(): void {
+  protected override onDestroy(): void {
     this.endDrag();
     this.#keepAlive?.();
     this.actor.node.object3D.remove(this.#ghost);
     this.#ghost.dispose();
-
-    super.destroy();
   }
 
   #ray(): TerrainRay {

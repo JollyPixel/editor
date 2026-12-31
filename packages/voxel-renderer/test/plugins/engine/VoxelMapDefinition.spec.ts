@@ -113,7 +113,8 @@ describe("VoxelMapDefinition", () => {
     assert.deepEqual(resolved, [kMapReference]);
     assert.equal(renderer.document, document);
     assert.deepEqual([...attached], [view]);
-    renderer.destroy();
+    renderer.actor.removeComponent(renderer);
+    renderer.actor.world.sceneManager.endFrame();
     assert.equal(attached.size, 0);
   });
 

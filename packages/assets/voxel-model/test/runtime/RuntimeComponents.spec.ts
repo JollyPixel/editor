@@ -130,7 +130,8 @@ describe("VoxelModelDefinition", () => {
     views[0].requestFrame();
     assert.equal(frames.requested, 1);
 
-    renderer.destroy();
+    renderer.actor.removeComponent(renderer);
+    renderer.actor.world.sceneManager.endFrame();
     assert.equal(renderer.view.root.parent, null);
   });
 

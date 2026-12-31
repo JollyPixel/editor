@@ -191,7 +191,8 @@ describe("MeshRenderer fields", () => {
     render(left.mesh);
     assert.notStrictEqual(left.read().banks, banks);
     assert.strictEqual(disposals(), 0);
-    right.mesh.destroy();
+    right.mesh.actor.removeComponent(right.mesh);
+    right.mesh.actor.world.sceneManager.endFrame();
     assert.strictEqual(disposals(), 1);
   });
 });

@@ -2,14 +2,8 @@
 import type { AssetReference } from "@jolly-pixel/asset";
 
 // Import Internal Dependencies
-import type {
-  Actor,
-  ActorStatus
-} from "./Actor.ts";
-import type {
-  ComponentConstructor,
-  ComponentOptionsArgs
-} from "../components/types.ts";
+import type { Actor } from "./Actor.ts";
+import { ComponentLifecycle } from "./ComponentLifecycle.ts";
 import { randomPersistentId } from "../systems/generators/randomPersistentId.ts";
 import type {
   WorldDefaultContext
@@ -24,11 +18,8 @@ import type {
   SignalEvent
 } from "./Signal.ts";
 import type { Steppable } from "./Steppable.ts";
-import type { LiveRef, RefTarget } from "./LiveRef.ts";
-import {
-  RefBinding,
-  type BindingSetup
-} from "./RefBinding.ts";
+import { LiveRef, type RefTarget } from "./LiveRef.ts";
+import type { BindingSetup } from "./RefBinding.ts";
 
 export interface ActorComponentOptions<
   TContext = WorldDefaultContext
@@ -38,10 +29,12 @@ export interface ActorComponentOptions<
   needUpdate?: boolean;
 }
 
-export type OwnedResource = Disposable | { dispose(): void; };
+export type OwnedResource =
+  | ActorComponent<any>
+  | Disposable
+  | { dispose(): void; };
 
 export interface ComponentHooks {
-  bind?(): void;
   awake?(): void;
   start?(): void;
   update?(
@@ -56,19 +49,36 @@ export interface ComponentHooks {
 
 export type HookedComponent = ActorComponent<any> & ComponentHooks;
 
+type ListenToSignalArgs = [
+  signal: SignalEvent<any[]>,
+  listener: (...args: any[]) => void,
+  options?: SignalConnectOptions
+];
+
+type ListenToRefArgs = [
+  ref: LiveRef<any>,
+  selectSignal: (target: any) => SignalEvent<any[]>,
+  listener: (...args: any[]) => void
+];
+
+let lifecycleOf: (
+  component: ActorComponent<any>
+) => ComponentLifecycle;
+
 export class ActorComponent<
   TContext = WorldDefaultContext
 > {
+  static {
+    lifecycleOf = (component) => component.#lifecycle;
+  }
+
   readonly id: number;
   readonly persistentId = randomPersistentId();
-  actor: Actor<TContext>;
-  typeName: string;
+  readonly actor: Actor<TContext>;
+  readonly typeName: string;
 
+  #lifecycle = new ComponentLifecycle(this, () => this.onDestroy());
   #needUpdate = false;
-  #status: ActorStatus = "alive";
-  #teardowns: (() => void)[] = [];
-  #timers = new Set<Timer>();
-  #driven: readonly Steppable[] = [];
 
   constructor(
     options: ActorComponentOptions<TContext>
@@ -93,23 +103,11 @@ export class ActorComponent<
     this.actor.world.sceneManager.actors.requireUpdate(this);
   }
 
-  get status(): ActorStatus {
-    return this.#status;
-  }
-
-  get pendingForDestruction(): boolean {
-    return this.#status !== "alive";
-  }
-
   get live(): boolean {
-    return !this.pendingForDestruction && !this.actor.pendingForDestruction;
+    return this.#lifecycle.live;
   }
 
-  prepareHooks(): boolean {
-    return this.live;
-  }
-
-  get context(): TContext {
+  protected get context(): TContext {
     return this.actor.world.context;
   }
 
@@ -122,19 +120,17 @@ export class ActorComponent<
   addTeardown(
     teardown: () => void
   ): void {
-    if (this.#status === "destroyed") {
-      teardown();
-    }
-    else {
-      this.#teardowns.push(teardown);
-    }
+    this.#lifecycle.addTeardown(teardown);
   }
 
   own<T extends OwnedResource>(
     resource: T
   ): T {
-    this.addTeardown(() => {
-      if (Symbol.dispose in resource) {
+    this.#lifecycle.addTeardown(() => {
+      if (resource instanceof ActorComponent) {
+        resource.#lifecycle.destroy();
+      }
+      else if (Symbol.dispose in resource) {
         resource[Symbol.dispose]();
       }
       else {
@@ -145,148 +141,60 @@ export class ActorComponent<
     return resource;
   }
 
-  ownComponent<T extends ComponentConstructor>(
-    componentClass: T,
-    ...args: ComponentOptionsArgs<T>
-  ): InstanceType<T> {
-    const component = this.actor.addComponentAndGet(componentClass, ...args);
-    this.addTeardown(() => component.destroy());
-
-    return component;
-  }
-
-  listen<T extends unknown[]>(
-    signal: SignalEvent<T>,
-    listener: (this: this, ...args: T) => void,
-    options: SignalConnectOptions = {}
-  ): SignalConnection {
-    const connection = signal.connect(
-      this.actor.components.whileLive(this, listener),
-      options
-    );
-    this.addTeardown(() => connection.disconnect());
-
-    return connection;
-  }
-
-  bindTo<T extends RefTarget>(
-    ref: LiveRef<T>,
-    setup: BindingSetup<T>
-  ): void {
-    if (this.pendingForDestruction) {
-      return;
-    }
-
-    const { actors } = this.actor.world.sceneManager;
-    const binding = new RefBinding(this, ref, setup);
-    actors.addBinding(binding);
-    this.addTeardown(() => {
-      actors.removeBinding(binding);
-      binding.release();
-    });
-  }
-
-  listenTo<T extends RefTarget, TArgs extends unknown[]>(
+  protected listen<TArgs extends unknown[]>(
+    signal: SignalEvent<TArgs>,
+    listener: (this: this, ...args: TArgs) => void,
+    options?: SignalConnectOptions
+  ): SignalConnection;
+  protected listen<T extends RefTarget, TArgs extends unknown[]>(
     ref: LiveRef<T>,
     selectSignal: (target: T) => SignalEvent<TArgs>,
     listener: (this: this, ...args: TArgs) => void
-  ): void {
-    this.bindTo(ref, (target) => {
-      const connection = selectSignal(target).connect(
-        this.actor.components.whileLive(this, (...args) => {
-          if (ref.current === target) {
-            listener.apply(this, args);
-          }
-        })
-      );
-
-      return () => connection.disconnect();
-    });
+  ): void;
+  protected listen(
+    ...args: ListenToSignalArgs | ListenToRefArgs
+  ): SignalConnection | void {
+    return listensToRef(args) ?
+      this.#lifecycle.listenTo(...args) :
+      this.#lifecycle.listen(...args);
   }
 
-  schedule(
+  protected bindTo<T extends RefTarget>(
+    ref: LiveRef<T>,
+    setup: BindingSetup<T>
+  ): void {
+    this.#lifecycle.bindTo(ref, setup);
+  }
+
+  protected schedule(
     seconds: number,
     callback: () => void,
-    options: TimerOptions = {}
+    options?: TimerOptions
   ): Timer {
-    const run = this.actor.components.whileLive(this, () => callback());
-    const timer = this.actor.world.timers.schedule(seconds, () => {
-      if (!timer.active) {
-        this.#timers.delete(timer);
-      }
-      run();
-    }, options);
-    this.#timers.add(timer);
-
-    return timer;
+    return this.#lifecycle.schedule(seconds, callback, options);
   }
 
-  drive<T extends Steppable>(
+  protected drive<T extends Steppable>(
     steppable: T
   ): T {
-    if (!this.pendingForDestruction) {
-      if (!this.#driven.includes(steppable)) {
-        this.#driven = [...this.#driven, steppable];
-      }
-      this.needUpdate = true;
-    }
+    this.#lifecycle.drive(steppable);
 
     return steppable;
-  }
-
-  fixedStep(
-    this: HookedComponent,
-    deltaTime: number,
-    stepIndex: number
-  ): void {
-    for (const steppable of this.#driven) {
-      if (!this.prepareHooks()) {
-        return;
-      }
-      steppable.step(deltaTime);
-    }
-    if (this.prepareHooks()) {
-      this.fixedUpdate?.(deltaTime, stepIndex);
-    }
   }
 
   toString(): string {
     return `${this.typeName}:${this.id}-${this.persistentId}`;
   }
 
-  markDestructionPending(): void {
-    if (this.#status !== "alive") {
-      return;
-    }
-    this.#status = "pending";
-
-    this.actor.world.sceneManager.actors.destroyLater(this);
-  }
-
-  destroy(): void {
-    if (this.#status === "destroyed") {
-      return;
-    }
-    this.#status = "destroyed";
-    const { components, world } = this.actor;
-    world.sceneManager.actors.detachComponent(this);
-
-    components.run(this, this.onDestroy);
-    for (const timer of this.#timers) {
-      timer.cancel();
-    }
-    this.#timers.clear();
-    this.#driven = [];
-    for (const teardown of this.#teardowns.splice(0).reverse()) {
-      components.run(this, teardown);
-    }
-
-    this.needUpdate = false;
-  }
-
   protected onDestroy(): void {
     return;
   }
+}
+
+function listensToRef(
+  args: ListenToSignalArgs | ListenToRefArgs
+): args is ListenToRefArgs {
+  return args[0] instanceof LiveRef;
 }
 
 function hasUpdateHook(
@@ -295,3 +203,5 @@ function hasUpdateHook(
   return typeof component.update === "function" ||
     typeof component.fixedUpdate === "function";
 }
+
+export { lifecycleOf };

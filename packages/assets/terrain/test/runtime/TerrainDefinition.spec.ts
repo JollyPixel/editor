@@ -80,7 +80,8 @@ describe("TerrainDefinition", () => {
       assert.equal(renderer.view.castShadow, true);
       renderer.update();
       const count = bodies.size;
-      renderer.destroy();
+      renderer.actor.removeComponent(renderer);
+      renderer.actor.world.sceneManager.endFrame();
       assert.equal(bodies.size, 0);
 
       return count;

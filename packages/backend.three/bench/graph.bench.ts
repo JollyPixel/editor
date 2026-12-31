@@ -165,7 +165,7 @@ const suite = defineSuite("backend.three / ThreeSceneGraph", (bench) => {
       const actor = churn.createActor("churn");
       actor.addComponent(IdleBehavior);
       churn.tick();
-      actor.markDestructionPending();
+      actor.destroy();
       churn.tick();
     })
     .add("findComponent by class", () => {
@@ -179,6 +179,7 @@ const suite = defineSuite("backend.three / ThreeSceneGraph", (bench) => {
       actor.addComponent(IdleBehavior);
       crowd.tick();
       actor.destroy();
+      actor.world.sceneManager.endFrame();
     })
     .add("move 1k actors", () => {
       for (const child of children) {

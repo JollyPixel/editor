@@ -140,7 +140,8 @@ describe("Components.Renderers.SpriteRenderer", () => {
     assert.deepEqual([material.transparent, material.opacity], [true, 0.5]);
 
     const disposals = [texture, material].map(countDisposals);
-    renderer.destroy();
+    renderer.actor.removeComponent(renderer);
+    renderer.actor.world.sceneManager.endFrame();
     assert.strictEqual(renderer.threeObject.parent, null);
     assert.deepEqual(disposals.map((count) => count()), [1, 1]);
   });

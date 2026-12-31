@@ -26,6 +26,10 @@ class Mover extends Behavior {
   siblingSeenInAwake: Sibling | undefined = undefined;
   starts = 0;
 
+  bind() {
+    throw new Error("the engine called a method of the script");
+  }
+
   awake() {
     this.siblingSeenInAwake = this.sibling;
   }
@@ -228,25 +232,28 @@ describe("Behavior", () => {
     const world = new HeadlessWorld();
     const actor = world.createActor("owner");
     const behaviors = [new Mover(actor), new Mover(actor), new Mover(actor)];
-    const [first, pending, last] = behaviors;
+    const [first, second, last] = behaviors;
     assert.deepEqual([...actor.components], behaviors);
     assert.equal(first.starts, 0);
     world.sceneManager.beginFrame();
     world.sceneManager.beginFrame();
     assert.equal(first.starts, 1);
-    first.destroy();
-    first.destroy();
-    pending.markDestructionPending();
-    pending.destroy();
-    assert.equal(pending.status, "destroyed");
-    assert.deepEqual([...actor.components], [last]);
+    const destroyed = mock.fn();
+    first.addTeardown(destroyed);
+    actor.removeComponent(first);
+    actor.removeComponent(first);
+    assert.deepEqual([...actor.components], [second, last]);
+    world.sceneManager.endFrame();
+    world.sceneManager.endFrame();
+    assert.equal(destroyed.mock.callCount(), 1);
   });
 
   test("resolves its properties and siblings before awake, even on an awoken actor", () => {
-    const actor = new HeadlessWorld().createActor("owner");
+    const world = new HeadlessWorld();
+    const actor = world.createActor("owner");
     const first = actor.addComponentAndGet(Mover);
     const sibling = actor.addComponentAndGet(Sibling);
-    actor.awake();
+    world.sceneManager.awake();
     const late = actor.addComponentAndGet(Mover);
     assert.equal(first.siblingSeenInAwake, sibling);
     assert.equal(late.siblingSeenInAwake, sibling);
@@ -260,23 +267,25 @@ describe("Behavior", () => {
     const world = new HeadlessWorld({ input: { keyboard } as any });
     const actor = world.createActor("owner");
     const listener = actor.addComponentAndGet(KeyListener);
-    actor.awake();
+    world.sceneManager.awake();
     assert.equal(keyboard.on.mock.callCount(), 1);
     const [event, handler] = keyboard.on.mock.calls[0].arguments;
     assert.equal(event, "down");
     handler("KeyA");
     assert.deepEqual(listener.keys, ["KeyA"]);
-    actor.markDestructionPending();
+    actor.destroy();
     handler("KeyB");
     assert.deepEqual(listener.keys, ["KeyA"]);
-    listener.destroy();
+    assert.equal(keyboard.off.mock.callCount(), 0);
+    world.sceneManager.endFrame();
     assert.deepEqual(keyboard.off.mock.calls.map((call) => call.arguments), [[event, handler]]);
   });
 
   test("warns about a decorated member it does not have", () => {
     const { logger, warnings } = createCaptureLogger();
-    const actor = new HeadlessWorld({ logger }).createActor("owner");
-    actor.addComponent(Broken).awake();
+    const world = new HeadlessWorld({ logger });
+    world.createActor("owner").addComponent(Broken);
+    world.sceneManager.awake();
     assert.deepEqual(warnings, [
       ["[WARN] [ecs.behavior] Behavior component not found", { behavior: "Broken", name: "sibling" }],
       ["[WARN] [ecs.behavior] Behavior method not found", { behavior: "Broken", name: "onKeyDown" }]

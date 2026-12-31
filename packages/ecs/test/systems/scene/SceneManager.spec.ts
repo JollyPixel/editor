@@ -36,8 +36,8 @@ describe("SceneManager activation", () => {
     activate(createScene("a", { awake: () => world.createActor("spawned") }));
     const unstarted = world.createActor("unstarted").addComponentAndGet(Probe);
     const removed = world.createActor("removed").addComponentAndGet(Probe);
-    removed.markDestructionPending();
-    world.createActor("pending", { persistent: true }).markDestructionPending();
+    removed.actor.removeComponent(removed);
+    world.createActor("pending", { persistent: true }).destroy();
     assert.notEqual(sceneManager.findActor("spawned"), null);
     activate(createScene("b"));
     sceneManager.beginFrame();
@@ -54,14 +54,14 @@ describe("SceneManager activation", () => {
     const probe = player.addComponentAndGet(Probe);
     const removed = player.addComponentAndGet(Probe);
     activate(createScene("a"));
-    removed.markDestructionPending();
-    lost.markDestructionPending();
+    removed.actor.removeComponent(removed);
+    lost.destroy();
     activate(createScene("b"));
     sceneManager.update(0);
     sceneManager.endFrame();
     assert.deepEqual(sceneManager.tree.children, [player]);
     assert.deepEqual(player.children, [hand]);
-    assert.equal(removed.status, "destroyed");
+    assert.deepEqual([...player.components], [probe]);
     assert.deepEqual(probe.log, ["player.awake", "player.start", "player.update"]);
   });
 

@@ -1,5 +1,9 @@
 // Import Internal Dependencies
-import type { ActorComponent } from "../../actor/ActorComponent.ts";
+import {
+  type ActorComponent,
+  lifecycleOf
+} from "../../actor/ActorComponent.ts";
+import type { ComponentWiring } from "../../actor/ComponentLifecycle.ts";
 import type { ComponentRef } from "../../actor/LiveRef.ts";
 import type { ComponentClass } from "../types.ts";
 import type { Behavior } from "./Behavior.ts";
@@ -19,29 +23,34 @@ interface Requirement {
   held: ActorComponent<any> | null;
 }
 
-export class BehaviorWiring {
+// CONSTANTS
+const kUndecorated: BehaviorMetadata = {
+  properties: new Map(),
+  components: new Map(),
+  requirements: new Set(),
+  inputListeners: [],
+  editorPreview: false
+};
+
+export class BehaviorWiring implements ComponentWiring {
   #behavior: BehaviorRecord;
   #metadata: BehaviorMetadata;
+  #initialProperties: Readonly<Record<string, unknown>>;
   #requirements: Requirement[] = [];
   #checked = false;
 
-  static for(
-    behavior: Behavior<any>
-  ): BehaviorWiring | null {
-    const metadata = getBehaviorMetadata(Object.getPrototypeOf(behavior));
-
-    return metadata === undefined ? null : new BehaviorWiring(behavior, metadata);
-  }
-
-  private constructor(
+  constructor(
     behavior: Behavior<any>,
-    metadata: BehaviorMetadata
+    initialProperties: Readonly<Record<string, unknown>> = {}
   ) {
     this.#behavior = behavior;
-    this.#metadata = metadata;
+    this.#metadata = getBehaviorMetadata(Object.getPrototypeOf(behavior)) ?? kUndecorated;
+    this.#initialProperties = initialProperties;
   }
 
   connect(): void {
+    Object.assign(this.#behavior, this.#initialProperties);
+    this.#initialProperties = {};
     this.#resolveProperties();
     this.#findSiblings();
     if (!this.#behavior.previewing) {
@@ -122,7 +131,7 @@ export class BehaviorWiring {
     name: BehaviorKey,
     type: ComponentClass
   ): void {
-    this.#behavior[name] = this.#behavior.actor.components.find(type) ?? undefined;
+    this.#behavior[name] = this.#behavior.actor.findComponent(type) ?? undefined;
   }
 
   #listenToInputs(): void {
@@ -141,7 +150,7 @@ export class BehaviorWiring {
   ): void {
     const behavior = this.#behavior;
     const target = INPUT_LISTENER_TARGETS[device](behavior.actor.world.input);
-    const listener = behavior.actor.components.whileLive(behavior, behavior[methodName]);
+    const listener = lifecycleOf(behavior).whileLive(behavior[methodName]);
 
     target.on(event, listener);
     behavior.addTeardown(() => target.off(event, listener));

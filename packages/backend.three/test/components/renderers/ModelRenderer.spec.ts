@@ -96,7 +96,8 @@ describe("Components.ModelDefinition", () => {
       [true, true]
     );
     assert.deepEqual([...world.keepAlives].map((keepAlive) => keepAlive()), [true]);
-    renderer.destroy();
+    renderer.actor.removeComponent(renderer);
+    renderer.actor.world.sceneManager.endFrame();
     assert.strictEqual(world.keepAlives.size, 0);
     assert.strictEqual(disposals(), 1);
   });
@@ -165,9 +166,9 @@ describe("Components.Renderers.ModelRenderer", () => {
     assert.strictEqual(second.group.parent, second.actor.node.object3D);
     assert.strictEqual(model.object.parent, null);
     assert.strictEqual(first.needUpdate, false);
-    assert.strictEqual(first.actor.components.updating, false);
 
     first.actor.destroy();
+    first.actor.world.sceneManager.endFrame();
     assert.strictEqual(first.group.parent, null);
     assert.strictEqual(geometryDisposals(), 0);
   });

@@ -4,7 +4,11 @@ import {
   ActorTree
 } from "../../actor/index.ts";
 import type { WorldDefaultContext } from "../World.ts";
-import type { HookedComponent } from "../../actor/ActorComponent.ts";
+import { actorInternals } from "../../actor/Actor.ts";
+import {
+  type HookedComponent,
+  lifecycleOf
+} from "../../actor/ActorComponent.ts";
 import type { RefBinding } from "../../actor/RefBinding.ts";
 import { IntegerIncrement } from "../generators/IntegerIncrement.ts";
 import { randomPersistentId } from "../generators/randomPersistentId.ts";
@@ -132,11 +136,12 @@ export class ActorRegistry<
     }
 
     const { actor } = component;
-    const wasUpdating = actor.components.updating;
-    actor.components.requireUpdate(component, component.needUpdate);
+    const components = actorInternals.components(actor);
+    const wasUpdating = components.updating;
+    components.requireUpdate(component, component.needUpdate);
 
     if (
-      actor.components.updating !== wasUpdating &&
+      components.updating !== wasUpdating &&
       this.has(actor)
     ) {
       this.#reschedule(actor);
@@ -157,7 +162,7 @@ export class ActorRegistry<
   ): void {
     if (
       this.has(actor) &&
-      actor.components.updating &&
+      actorInternals.components(actor).updating &&
       actor.activeInHierarchy
     ) {
       this.#startUpdating(actor);
@@ -177,7 +182,7 @@ export class ActorRegistry<
   attachComponent(
     component: HookedComponent
   ): void {
-    component.actor.components.attach(component);
+    actorInternals.components(component.actor).attach(component);
     this.#componentsToStart.add(component);
     this.#revision++;
   }
@@ -186,7 +191,7 @@ export class ActorRegistry<
     component: HookedComponent
   ): void {
     this.#componentsToStart.delete(component);
-    component.actor.components.detach(component);
+    actorInternals.components(component.actor).detach(component);
     this.#revision++;
   }
 
@@ -221,14 +226,16 @@ export class ActorRegistry<
       const actors = this.#actorsToAwake;
       this.#actorsToAwake = [];
       for (const actor of actors) {
-        if (this.has(actor) && !actor.awoken) {
-          actor.awake();
+        const components = actorInternals.components(actor);
+        if (this.has(actor) && !components.awoken) {
+          components.awake();
         }
       }
     }
   }
 
   beginFrame(): void {
+    this.#destroyRemoved();
     this.awake();
     this.#startComponents();
     for (const binding of this.#bindings) {
@@ -242,7 +249,7 @@ export class ActorRegistry<
     stepIndex: number
   ): void {
     for (const actor of this.#frameActors) {
-      actor.fixedUpdate(deltaTime, stepIndex);
+      actorInternals.components(actor).fixedUpdate(deltaTime, stepIndex);
     }
   }
 
@@ -251,11 +258,15 @@ export class ActorRegistry<
     alpha: number
   ): void {
     for (const actor of this.#frameActors) {
-      actor.update(deltaTime, alpha);
+      actorInternals.components(actor).update(deltaTime, alpha);
     }
   }
 
   endFrame(): void {
+    this.#destroyRemoved();
+  }
+
+  #destroyRemoved(): void {
     for (const binding of this.#bindings) {
       binding.releaseStale();
     }
@@ -264,7 +275,7 @@ export class ActorRegistry<
     if (components.length > 0) {
       this.#componentsToDestroy = [];
       for (const component of components) {
-        component.destroy();
+        lifecycleOf(component).destroy();
       }
     }
 
@@ -277,8 +288,8 @@ export class ActorRegistry<
 
   clear(): void {
     for (const actor of [...this.tree.children]) {
-      if (!actor.persistent || actor.pendingForDestruction) {
-        actor.destroy();
+      if (!actor.persistent || !actor.live) {
+        actorInternals.destroy(actor);
       }
     }
 
@@ -310,7 +321,7 @@ export class ActorRegistry<
         this.has(actor) &&
         (actor.parent === null || !actors.has(actor.parent))
       ) {
-        actor.destroy();
+        actorInternals.destroy(actor);
       }
     }
   }
@@ -347,10 +358,11 @@ export class ActorRegistry<
 
   #startComponents(): void {
     for (const component of this.#componentsToStart) {
-      if (component.actor.awoken && component.prepareHooks()) {
+      const components = actorInternals.components(component.actor);
+      if (components.awoken && lifecycleOf(component).ready) {
         this.#componentsToStart.delete(component);
         this.requireUpdate(component);
-        component.actor.components.run(component, component.start);
+        components.run(component, component.start);
       }
     }
   }

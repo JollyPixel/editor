@@ -184,13 +184,12 @@ export class LocalBrush extends ActorComponent {
     );
   }
 
-  override destroy(): void {
+  protected override onDestroy(): void {
     for (const unsubscribe of this.#unsubscribers.splice(0)) {
       unsubscribe();
     }
     this.#endStroke();
     this.#preview.destroy();
-    super.destroy();
   }
 
   update() {

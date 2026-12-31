@@ -61,7 +61,8 @@ describe("AnchorMarkers", () => {
     assert.deepEqual(pickAbove(5), { ownerId: "island", anchor: SPAWN });
 
     const { length } = scene.children;
-    markers.destroy();
+    markers.actor.removeComponent(markers);
+    markers.actor.world.sceneManager.endFrame();
     selection.select(["island"]);
     assert.strictEqual(scene.children.length, length - 1);
   });

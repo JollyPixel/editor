@@ -17,7 +17,7 @@ with it. A **persistent** actor survives scene changes.
 ### Component
 
 One responsibility attached to an actor, with lifecycle hooks (`awake`,
-`start`, `fixedUpdate`, `update`, `destroy`). A **behavior** is the component
+`start`, `fixedUpdate`, `update`, `onDestroy`). A **behavior** is the component
 for game scripts: decorators declare its scene properties, sibling components
 and input listeners.
 

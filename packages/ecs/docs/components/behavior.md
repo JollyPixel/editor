@@ -118,8 +118,7 @@ export class Lever extends Behavior {
   target no longer exists or has another class.
 - In an [editor preview](#editorpreview), a target that is built again replaces
   the old one in the field.
-- It is not cleared when the target is destroyed: check `pendingForDestruction`
-  before using it.
+- It is not cleared when the target is destroyed: check `live` before using it.
 - Write `type: () => Door` when the two scripts import each other.
 - The picker follows `extends` within one script file: a subclass whose parent
   is in another file is offered for that parent, not for the parent's own.

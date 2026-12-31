@@ -1,5 +1,9 @@
 // Import Internal Dependencies
-import type { ActorComponent } from "./ActorComponent.ts";
+import { actorInternals } from "./Actor.ts";
+import {
+  type ActorComponent,
+  lifecycleOf
+} from "./ActorComponent.ts";
 import type { LiveRef, RefTarget } from "./LiveRef.ts";
 
 export type BindingCleanup = () => void;
@@ -32,7 +36,7 @@ export class RefBinding<T extends RefTarget> {
     if (
       started === null ||
       started === this.#target ||
-      !this.#observer.live
+      !lifecycleOf(this.#observer).live
     ) {
       return;
     }
@@ -63,6 +67,6 @@ export class RefBinding<T extends RefTarget> {
   #run<TResult>(
     callback: (() => TResult) | null
   ): TResult | undefined {
-    return this.#observer.actor.components.run(this.#observer, callback);
+    return actorInternals.components(this.#observer.actor).run(this.#observer, callback);
   }
 }

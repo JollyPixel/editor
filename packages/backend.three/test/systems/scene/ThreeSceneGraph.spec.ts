@@ -54,6 +54,7 @@ describe("Systems.ThreeSceneGraph", () => {
 
     child.reparent(parent);
     parent.destroy();
+    world.sceneManager.endFrame();
     assert.deepStrictEqual(scene.children, []);
     assert.strictEqual(world.sceneManager.actors.has(child), false);
   });

@@ -2,9 +2,15 @@
 import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
-import { Actor } from "../../../../actor/Actor.ts";
+import {
+  Actor,
+  actorInternals
+} from "../../../../actor/Actor.ts";
 import { RenderHints } from "../../../../actor/RenderHints.ts";
-import type { ActorComponent } from "../../../../actor/ActorComponent.ts";
+import {
+  type ActorComponent,
+  lifecycleOf
+} from "../../../../actor/ActorComponent.ts";
 import type { World, WorldDefaultContext } from "../../../World.ts";
 import type { Logger } from "../../../Logger.ts";
 import type {
@@ -215,7 +221,7 @@ export class SceneInstance<
     for (const node of actor.walk()) {
       subtree.push(node.actor);
     }
-    actor.destroy();
+    actorInternals.destroy(actor);
 
     for (const removed of subtree) {
       const removedId = this.#ids.get(removed);
@@ -267,7 +273,10 @@ export class SceneInstance<
   removeComponent(
     id: string
   ): void {
-    this.component(id)?.destroy();
+    const component = this.component(id);
+    if (component !== null) {
+      lifecycleOf(component).destroy();
+    }
     this.#forgetComponent(id);
   }
 
@@ -335,7 +344,7 @@ export class SceneInstance<
   clear(): void {
     for (const actor of this.#actors.values()) {
       if (actor.parent === null || !this.#ids.has(actor.parent)) {
-        actor.destroy();
+        actorInternals.destroy(actor);
       }
     }
     for (const id of this.#components.keys()) {
@@ -366,10 +375,10 @@ export class SceneInstance<
       return false;
     }
 
-    const live = this.#world.sceneManager.actors.find(file.id);
+    const existing = this.#world.sceneManager.actors.find(file.id);
     if (
       (file.parentId !== null && kept.has(file.parentId)) ||
-      (live !== null && !live.pendingForDestruction)
+      existing?.live
     ) {
       kept.add(file.id);
 
@@ -596,7 +605,7 @@ export class SceneInstance<
   ): ActorComponent<any> | null {
     for (const { actor } of this.#world.sceneManager.tree.walk()) {
       for (const component of actor.components) {
-        if (component.live && this.#definitions.fileId(component) === id) {
+        if (lifecycleOf(component).live && this.#definitions.fileId(component) === id) {
           return component;
         }
       }
