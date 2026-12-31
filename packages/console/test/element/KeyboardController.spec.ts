@@ -44,7 +44,8 @@ function press(
     altKey: modifiers.includes("Alt"),
     shiftKey: modifiers.includes("Shift"),
     isComposing: modifiers.includes("Composing"),
-    preventDefault: () => acted.push("claimed")
+    preventDefault: () => acted.push("claimed"),
+    stopPropagation: () => acted.push("stopped")
   };
 
   return {
@@ -54,10 +55,10 @@ function press(
   };
 }
 
-test("the window toggles on Ctrl+K and Cmd+K only, claiming the key once a console is bound", () => {
+test("the window toggles on Ctrl+K and Cmd+K only, keeping the key once a console is bound", () => {
   const cases: [string, boolean, string[]][] = [
-    ["Ctrl+k", true, ["toggle", "claimed"]],
-    ["Meta+k", true, ["toggle", "claimed"]],
+    ["Ctrl+k", true, ["toggle", "claimed", "stopped"]],
+    ["Meta+k", true, ["toggle", "claimed", "stopped"]],
     ["Ctrl+k", false, ["toggle"]],
     ["k", true, []],
     ["Ctrl+Shift+K", true, []],
