@@ -596,5 +596,5 @@ function describeShape(
 function describeComponent(
   component: Readonly<SceneComponentFile>
 ): unknown {
-  return [component.id, component.type, component.connections ?? null];
+  return [component.id, component.type];
 }

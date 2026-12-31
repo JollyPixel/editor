@@ -5,18 +5,22 @@ import {
   type AssetType
 } from "@jolly-pixel/asset";
 import type {
+  DeclaredMember,
   SceneAssetContext,
   SceneAssetResolver,
   SceneAssetUpdates
 } from "@jolly-pixel/asset.scene/contract";
-import type { Systems } from "@jolly-pixel/ecs";
+import { SCRIPT_MODULE_ASSET } from "@jolly-pixel/ecs";
 import type { LogQueue } from "@jolly-pixel/ui";
 import { withTimeout } from "@jolly-pixel/utils";
 import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
 import type { SceneComponents } from "../components/SceneComponents.ts";
-import type { SceneAssetSlots } from "../editing/SceneEditing.ts";
+import type {
+  SceneAssetSlots,
+  SceneEditAssets
+} from "../editing/SceneEditing.ts";
 
 // CONSTANTS
 const kReadyTimeoutMs = 3_000;
@@ -37,7 +41,7 @@ interface TrackedReference {
   loadable: boolean;
 }
 
-export class EditAssets extends Emitter<EditAssetsEvents> implements Systems.ComponentAssetResolver {
+export class EditAssets extends Emitter<EditAssetsEvents> implements SceneEditAssets {
   #components: Pick<SceneComponents, "assetSource">;
   #session: SceneAssetContext;
   #slots: Pick<SceneAssetSlots, "canLoad" | "name">;
@@ -65,18 +69,21 @@ export class EditAssets extends Emitter<EditAssetsEvents> implements Systems.Com
     reference: AssetReferenceData,
     type: AssetType<TValue>
   ): TValue | null {
-    if (!this.#loadable(reference, type)) {
-      return null;
-    }
+    return this.#read(
+      reference,
+      type,
+      (resolver) => resolver.resolve(reference) as TValue | null
+    );
+  }
 
-    try {
-      return this.#resolver(type.kind.value).resolve(reference) as TValue | null;
-    }
-    catch (error) {
-      this.#report(reference, error);
-
-      return null;
-    }
+  gameSignals(
+    script: AssetReferenceData
+  ): readonly DeclaredMember[] | null {
+    return this.#read(
+      script,
+      SCRIPT_MODULE_ASSET,
+      (resolver) => (resolver.gameSignals === undefined ? [] : resolver.gameSignals(script))
+    );
   }
 
   async ready(
@@ -99,6 +106,25 @@ export class EditAssets extends Emitter<EditAssetsEvents> implements Systems.Com
       resolver.dispose();
     }
     this.#resolvers.clear();
+  }
+
+  #read<TValue>(
+    reference: AssetReferenceData,
+    type: AssetType<unknown>,
+    read: (resolver: SceneAssetResolver) => TValue | null
+  ): TValue | null {
+    if (!this.#loadable(reference, type)) {
+      return null;
+    }
+
+    try {
+      return read(this.#resolver(type.kind.value));
+    }
+    catch (error) {
+      this.#report(reference, error);
+
+      return null;
+    }
   }
 
   #loadable(

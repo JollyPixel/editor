@@ -118,9 +118,49 @@ The scene editor reads the tuple labels as the signal's parameter names.
 
 ## Scene connections
 
-A [scene file](../systems/scene-file.md#connections) can wire a signal of one
-component to a method of another, so neither script references the other. The
-scene editor edits them in its Signals pane.
+The Signals pane of the scene editor wires a signal without code, so neither
+script references the other. A signal can:
+
+- call a public method of another component, with the signal's arguments. The
+  lifecycle hooks (`awake`, `start`, `update`, `fixedUpdate`, `onDestroy`) are
+  not offered.
+- show, hide or destroy an actor.
+- emit a [game signal](#game-signals).
+
+Actors inside prefab and template instances can be connected too. A connection
+made from a scene belongs to that instance only. The
+[scene file](../systems/scene-file.md#connections) stores them.
+
+## Game signals
+
+A signal that a script exports is shared by every scene and prefab of the game,
+and lives as long as the game does.
+
+```ts
+// signals.ts
+import { SignalEvent } from "@jolly-pixel/ecs";
+
+export const alarmRaised = new SignalEvent<[level: number]>();
+```
+
+In the Signals pane, pick the script to emit `alarmRaised` from the signal of a
+component, or to call a method each time it is emitted. A script imports it:
+
+```ts
+import { Behavior } from "@jolly-pixel/ecs";
+import { alarmRaised } from "./signals.ts";
+
+export class Guard extends Behavior {
+  awake() {
+    this.listen(alarmRaised, (level) => this.wakeUp(level));
+  }
+
+  wakeUp(level: number) {}
+}
+```
+
+Use `listen` rather than `connect` here: the signal outlives the scene, and
+`listen` disconnects when the component is destroyed.
 
 ## See also
 

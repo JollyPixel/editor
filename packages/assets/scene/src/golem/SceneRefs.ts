@@ -5,7 +5,10 @@ import {
   UnknownAssetError,
   type CatalogReader
 } from "@jolly-pixel/golem.kit";
-import { SCRIPT_COMPONENT_TYPE } from "@jolly-pixel/ecs";
+import {
+  SCRIPT_COMPONENT_TYPE,
+  SCRIPT_MODULE_ASSET
+} from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
 import {
@@ -14,6 +17,7 @@ import {
   type SceneBindingJSON,
   type SceneComponentJSON,
   type SceneEnvironmentJSON,
+  type SceneGameSignalJSON,
   type SceneNodeView,
   TemplateReference,
   type SceneTemplateReferenceJSON,
@@ -27,6 +31,11 @@ export type AssetRef = string | AssetReference | null;
 export interface PropertyRef {
   actor: string;
   component?: string;
+}
+
+export interface GameSignalRef {
+  script: string;
+  name: string;
 }
 
 export interface TemplateRef {
@@ -56,21 +65,46 @@ export class SceneRefs {
     ref: PropertyRef
   ): SceneBindingJSON {
     const actor = this.actor(ref.actor);
-    if (ref.component === undefined) {
-      return { actor };
+
+    return ref.component === undefined ?
+      { actor } :
+      { component: this.#component(actor, ref.component) };
+  }
+
+  component(
+    ref: Required<PropertyRef>
+  ): string {
+    return this.#component(this.actor(ref.actor), ref.component);
+  }
+
+  gameSignal(
+    ref: GameSignalRef
+  ): SceneGameSignalJSON {
+    const script = this.#record(ref.script);
+    if (script.kind !== SCRIPT_MODULE_ASSET.kind.value) {
+      throw new KindMismatchError(script.id, script.kind, [SCRIPT_MODULE_ASSET.kind.value]);
     }
 
-    const components = this.#tree.actor(actor)?.components ?? [];
-    const { id } = resolveEntry("component", ref.component, components.map(
+    return {
+      script,
+      name: ref.name
+    };
+  }
+
+  #component(
+    actorId: string,
+    nameOrId: string
+  ): string {
+    const components = this.#tree.actor(actorId)?.components ?? [];
+
+    return resolveEntry("component", nameOrId, components.map(
       ({ id: componentId, type, data }) => {
         return {
           id: componentId,
           name: type === SCRIPT_COMPONENT_TYPE && typeof data.behavior === "string" ? data.behavior : type
         };
       }
-    ));
-
-    return { component: id };
+    )).id;
   }
 
   node(

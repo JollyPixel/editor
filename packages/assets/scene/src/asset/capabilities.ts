@@ -45,6 +45,7 @@ export const SCENE_CAPABILITIES = defineCapabilities<SceneCommandAction>()([
     label: "Signals",
     events: [
       "connection-added",
+      "connection-changed",
       "connection-removed"
     ]
   },

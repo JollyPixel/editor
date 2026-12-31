@@ -77,7 +77,8 @@ describe("readScriptOutline", () => {
           signals: [],
           methods: []
         }
-      ]
+      ],
+      signals: []
     });
   });
 
@@ -145,6 +146,24 @@ describe("readScriptOutline", () => {
         key: "heal",
         params: [{ name: "amount", type: "number" }, { name: "quiet", type: "" }]
       }
+    ]);
+  });
+
+  test("lists the signals a script exports, under their exported names", async() => {
+    const outline = await readScriptOutline(`
+      export const alarm = new SignalEvent<[level: number]>();
+      export const paused: SignalEvent = new SignalEvent();
+      export const count = 1;
+      export let swapped = new SignalEvent();
+      const secret = new SignalEvent();
+      const won = new SignalEvent();
+      export { won as gameWon, won as default };
+    `);
+
+    assert.deepEqual(outline?.signals, [
+      { key: "alarm", params: [{ name: "level", type: "number" }] },
+      { key: "paused", params: [] },
+      { key: "gameWon", params: [] }
     ]);
   });
 

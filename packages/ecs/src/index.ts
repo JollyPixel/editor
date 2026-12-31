@@ -11,6 +11,7 @@ import {
 
 export * as Systems from "./systems/index.ts";
 export { InstancePath } from "./systems/scene/file/InstancePath.ts";
+export * from "./systems/scene/file/scriptModule.ts";
 export type { SceneBackend } from "./systems/SceneBackend.ts";
 export type { ComponentTypes } from "./components/ComponentTypes.ts";
 export * from "./components/index.ts";

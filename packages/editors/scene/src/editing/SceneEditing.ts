@@ -8,7 +8,10 @@ import type {
   SceneComponentView,
   SceneDocument
 } from "@jolly-pixel/asset.scene/client";
-import type { ContentBounds } from "@jolly-pixel/asset.scene/contract";
+import type {
+  ContentBounds,
+  DeclaredMember
+} from "@jolly-pixel/asset.scene/contract";
 import type { ShortcutLabels } from "@jolly-pixel/controls";
 import type { Systems } from "@jolly-pixel/ecs";
 import type { Preferences } from "@jolly-pixel/preferences";
@@ -50,6 +53,12 @@ export interface SceneAssetSlots extends AssetNaming, Systems.LoadableAssets {
   ): () => void;
 }
 
+export interface SceneEditAssets extends Systems.ComponentAssetResolver {
+  gameSignals(
+    script: AssetReferenceData
+  ): readonly DeclaredMember[] | null;
+}
+
 export interface SceneLiveView extends Systems.SceneAnchorsReader {
   components(): IterableIterator<Systems.SceneInstanceComponent>;
   expandedActors(
@@ -77,7 +86,7 @@ export interface SceneLiveView extends Systems.SceneAnchorsReader {
   readonly batchCount: number;
   drawnMeshes(): IterableIterator<DrawnMesh>;
   subscribe(
-    event: "anchorsChange" | "actorsChange" | "frameChange",
+    event: "anchorsChange" | "actorsChange" | "assetsChange" | "frameChange",
     listener: () => void
   ): () => void;
 }
@@ -100,7 +109,7 @@ export interface SceneEditing {
   gizmo: GizmoSettings;
   preview: ScenePreview;
   assetSlots: SceneAssetSlots;
-  assets: Systems.ComponentAssetResolver;
+  assets: SceneEditAssets;
   environment: LinkedEnvironment;
   preferences: Preferences;
   shortcuts: ShortcutLabels<SceneAction>;

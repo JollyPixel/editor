@@ -2,6 +2,9 @@
 export * from "./InstancePath.ts";
 export * from "./SceneFile.ts";
 export * from "./BindingTarget.ts";
+export * from "./SceneConnection.ts";
+export * from "./filledRecord.ts";
+export * from "./PrefabOverrides.ts";
 export * from "./InstanceScope.ts";
 export * from "./ScenePrefabs.ts";
 export {

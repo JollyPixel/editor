@@ -1,16 +1,26 @@
 // Import Internal Dependencies
-import { BindingTarget } from "./BindingTarget.ts";
+import {
+  BindingTarget,
+  type BindingScope
+} from "./BindingTarget.ts";
+import { mapFilled } from "./filledRecord.ts";
 import { InstancePath } from "./InstancePath.ts";
 import type { InstanceScope } from "./InstanceScope.ts";
+import { SceneConnection } from "./SceneConnection.ts";
 import type {
   SceneActorFile,
   SceneActorOverrideFile,
+  SceneBindingFile,
   SceneComponentFile,
   SceneComponentOverrideFile,
+  SceneConnectionFile,
   SceneOverridesFile
 } from "./SceneFile.ts";
 
 type OverrideRecord<TEntry> = Readonly<Record<string, Readonly<TEntry>>>;
+
+// CONSTANTS
+const kComponentGroups = ["data", "assets", "bindings", "connections"] as const;
 
 export class PrefabOverrides {
   static readonly NONE = new PrefabOverrides({});
@@ -22,17 +32,32 @@ export class PrefabOverrides {
   }
 
   static #scopeBindings(
-    bindings: SceneComponentFile["bindings"],
-    scope: InstanceScope
-  ): Pick<SceneComponentFile, "bindings"> {
-    return bindings === undefined ? {} : {
-      bindings: Object.fromEntries(
-        Object.entries(bindings).map(([name, binding]) => [
-          name,
-          binding === null ? null : BindingTarget.from(binding).within(scope).toFile()
-        ])
-      )
-    };
+    bindings: Readonly<Record<string, SceneBindingFile | null>>,
+    scope: BindingScope
+  ): Record<string, SceneBindingFile | null> {
+    return mapFilled(bindings, (binding) => BindingTarget.from(binding).within(scope).toFile());
+  }
+
+  static #mergedConnections(
+    inherited: readonly SceneConnectionFile[] = [],
+    overridden: SceneComponentOverrideFile["connections"] = {}
+  ): SceneConnectionFile[] {
+    const connections = new Map(
+      inherited.map((connection) => [connection.id, connection])
+    );
+    for (const [id, connection] of Object.entries(overridden)) {
+      if (connection === null) {
+        connections.delete(id);
+      }
+      else {
+        connections.set(id, {
+          ...connection,
+          id
+        });
+      }
+    }
+
+    return [...connections.values()];
   }
 
   readonly #actors: OverrideRecord<SceneActorOverrideFile>;
@@ -111,7 +136,7 @@ export class PrefabOverrides {
   }
 
   within(
-    scope: InstanceScope
+    scope: BindingScope
   ): PrefabOverrides {
     return new PrefabOverrides({
       actors: this.#actors,
@@ -120,7 +145,15 @@ export class PrefabOverrides {
           path,
           {
             ...entry,
-            ...PrefabOverrides.#scopeBindings(entry.bindings, scope)
+            ...entry.bindings === undefined ? {} : {
+              bindings: PrefabOverrides.#scopeBindings(entry.bindings, scope)
+            },
+            ...entry.connections === undefined ? {} : {
+              connections: mapFilled(
+                entry.connections,
+                (connection) => SceneConnection.from(connection).within(scope).toFile()
+              )
+            }
           }
         ])
       )
@@ -151,24 +184,17 @@ export class PrefabOverrides {
       components[path] = {
         ...base,
         ...outer,
-        ...base.data === undefined || outer.data === undefined ? {} : {
-          data: {
-            ...base.data,
-            ...outer.data
-          }
-        },
-        ...base.assets === undefined || outer.assets === undefined ? {} : {
-          assets: {
-            ...base.assets,
-            ...outer.assets
-          }
-        },
-        ...base.bindings === undefined || outer.bindings === undefined ? {} : {
-          bindings: {
-            ...base.bindings,
-            ...outer.bindings
-          }
-        }
+        ...Object.fromEntries(
+          kComponentGroups
+            .filter((group) => base[group] !== undefined && outer[group] !== undefined)
+            .map((group) => [
+              group,
+              {
+                ...base[group],
+                ...outer[group]
+              }
+            ])
+        )
       };
     }
 
@@ -196,23 +222,20 @@ export class PrefabOverrides {
     scope: InstanceScope
   ): SceneComponentFile {
     const override = this.component(component.id) ?? {};
-    const { connections } = component;
+    const { connections: inherited, ...rest } = component;
+    const connections = PrefabOverrides.#mergedConnections(
+      inherited?.map((connection) => SceneConnection.from(connection).within(scope).toFile()),
+      override.connections
+    );
     const bindings = {
-      ...PrefabOverrides.#scopeBindings(component.bindings, scope).bindings,
+      ...PrefabOverrides.#scopeBindings(component.bindings ?? {}, scope),
       ...override.bindings
     };
 
     return {
-      ...component,
+      ...rest,
       id: scope.component(component.id),
-      ...connections === undefined ? {} : {
-        connections: connections.map((connection) => {
-          return {
-            ...connection,
-            target: scope.component(connection.target)
-          };
-        })
-      },
+      ...connections.length === 0 ? {} : { connections },
       data: {
         ...component.data,
         ...override.data

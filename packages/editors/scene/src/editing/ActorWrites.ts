@@ -62,9 +62,14 @@ export class ActorWrites {
   canApply(
     override: OverrideEntry
   ): boolean {
-    return override.group === "actors" ?
-      this.canWriteActor(override.path, override.entry) :
-      this.canWriteComponent(override.path);
+    if (override.group === "actors") {
+      return this.canWriteActor(override.path, override.entry);
+    }
+
+    const { connections, ...fields } = override.entry;
+
+    return (connections === undefined || this.#access.can("signals", override.path)) &&
+      (Object.keys(fields).length === 0 || this.canWriteComponent(override.path));
   }
 
   rename(

@@ -51,7 +51,8 @@ export const scriptBehaviorSchema = z.object({
 });
 
 export const scriptOutlineSchema = z.object({
-  behaviors: z.array(scriptBehaviorSchema)
+  behaviors: z.array(scriptBehaviorSchema),
+  signals: z.array(scriptMemberSchema)
 });
 
 export type ScriptPropertyValue = Infer<typeof scriptPropertyValueSchema>;

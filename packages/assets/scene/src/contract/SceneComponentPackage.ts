@@ -162,6 +162,9 @@ export interface SceneAssetResolver<TValue = unknown> {
   ready?(
     reference: AssetReferenceData
   ): Promise<void>;
+  gameSignals?(
+    reference: AssetReferenceData
+  ): readonly DeclaredMember[] | null;
   dispose(): void;
 }
 

@@ -41,7 +41,8 @@ function describeOutline(
         signals: [],
         methods: []
       }
-    ]
+    ],
+    signals: []
   };
 }
 

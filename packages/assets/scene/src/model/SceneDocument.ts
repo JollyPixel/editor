@@ -34,6 +34,7 @@ import type {
   SceneCommand,
   SceneComponentJSON,
   SceneComponentOverrideJSON,
+  SceneConnectionBodyJSON,
   SceneEnvironmentJSON,
   SceneNodeJSON,
   SceneRenderHintsJSON,
@@ -120,22 +121,9 @@ export interface AddComponentOptions {
   beforeId?: string;
 }
 
-export interface ConnectOptions {
+export type ConnectOptions = SceneConnectionBodyJSON & {
   id?: string;
-  /**
-   * Field of the source component holding the signal.
-   */
-  signal: string;
-  /**
-   * Id of the component whose method receives the signal.
-   */
-  target: string;
-  method: string;
-  /**
-   * @default false
-   */
-  once?: boolean;
-}
+};
 
 export class SceneDocument extends CommandDocument<
   SceneCommand,
@@ -405,37 +393,38 @@ export class SceneDocument extends CommandDocument<
     id: string,
     entry: SceneComponentOverrideJSON
   ): boolean {
-    return this.#write(
-      id,
-      (instanceId, path) => OverrideChange.component({
-        id: instanceId,
-        path,
+    const inner = InstancePath.parse(id);
+    if (inner !== null) {
+      return this.override(OverrideChange.component({
+        id: inner.instanceId,
+        path: inner.path,
         set: entry
-      }),
-      () => {
-        const { data = {}, assets = {}, bindings = {} } = entry;
-        const commands: SceneCommand[] = [];
-        if (Object.keys(data).length > 0) {
-          commands.push(new ComponentChange({ data }).toCommand(id));
-        }
-        if (Object.keys(assets).length > 0) {
-          commands.push({
-            action: "component-assets-changed",
-            id,
-            assets
-          });
-        }
-        if (Object.keys(bindings).length > 0) {
-          commands.push({
-            action: "component-bindings-changed",
-            id,
-            bindings
-          });
-        }
+      }));
+    }
 
-        return commands;
-      }
-    );
+    const { data = {}, assets = {}, bindings = {}, connections = {} } = entry;
+    const commands: SceneCommand[] = [];
+    if (Object.keys(data).length > 0) {
+      commands.push(new ComponentChange({ data }).toCommand(id));
+    }
+    if (Object.keys(assets).length > 0) {
+      commands.push({
+        action: "component-assets-changed",
+        id,
+        assets
+      });
+    }
+    if (Object.keys(bindings).length > 0) {
+      commands.push({
+        action: "component-bindings-changed",
+        id,
+        bindings
+      });
+    }
+    commands.push(...this.#connectionCommands(id, connections));
+
+    return (commands.length > 0 || Object.keys(connections).length > 0) &&
+      this.#commitAll(commands);
   }
 
   applyOverrideEntry(
@@ -529,37 +518,70 @@ export class SceneDocument extends CommandDocument<
     componentId: string,
     options: ConnectOptions
   ): string | null {
-    const {
-      id = randomId(),
-      signal,
-      target,
-      method,
-      once = false
-    } = options;
-    const added = this.commit({
-      action: "connection-added",
-      componentId,
-      connection: {
-        id,
-        signal,
-        target,
-        method,
-        ...once ? { once } : {}
-      }
-    });
+    const { id = randomId(), ...connection } = options;
+    const added = InstancePath.parse(componentId) === null ?
+      this.commit({
+        action: "connection-added",
+        componentId,
+        connection: {
+          ...connection,
+          id
+        }
+      }) :
+      this.writeComponent(componentId, {
+        connections: { [id]: connection }
+      });
 
     return added ? id : null;
+  }
+
+  reconnect(
+    componentId: string,
+    id: string,
+    connection: SceneConnectionBodyJSON
+  ): boolean {
+    const inner = InstancePath.parse(componentId);
+    if (inner === null) {
+      return this.commit({
+        action: "connection-changed",
+        componentId,
+        connection: {
+          ...connection,
+          id
+        }
+      });
+    }
+
+    return this.writeComponent(componentId, {
+      connections: this.#ownsConnection(inner, id) ?
+        { [id]: connection } :
+        {
+          [id]: null,
+          [randomId()]: connection
+        }
+    });
   }
 
   disconnect(
     componentId: string,
     id: string
   ): boolean {
-    return this.commit({
-      action: "connection-removed",
-      componentId,
-      id
-    });
+    const inner = InstancePath.parse(componentId);
+    if (inner === null) {
+      return this.commit({
+        action: "connection-removed",
+        componentId,
+        id
+      });
+    }
+
+    return this.override(OverrideChange.component({
+      id: inner.instanceId,
+      path: inner.path,
+      ...this.#ownsConnection(inner, id) ?
+        { unset: { connections: [id] } } :
+        { set: { connections: { [id]: null } } }
+    }));
   }
 
   override(
@@ -577,6 +599,51 @@ export class SceneDocument extends CommandDocument<
     });
   }
 
+  #ownsConnection(
+    { instanceId, path }: InstancePath,
+    id: string
+  ): boolean {
+    const overrides = this.tree.actor(instanceId)?.overrides?.components?.[path];
+
+    return (overrides?.connections?.[id] ?? null) !== null;
+  }
+
+  #connectionCommands(
+    componentId: string,
+    connections: NonNullable<SceneComponentOverrideJSON["connections"]>
+  ): SceneCommand[] {
+    return Object.entries(connections).flatMap(([id, connection]): SceneCommand[] => {
+      const exists = this.tree.connection(componentId, id) !== undefined;
+      if (connection === null) {
+        return exists ? [
+          {
+            action: "connection-removed",
+            componentId,
+            id
+          }
+        ] : [];
+      }
+
+      return [
+        {
+          action: exists ? "connection-changed" : "connection-added",
+          componentId,
+          connection: {
+            ...connection,
+            id
+          }
+        }
+      ];
+    });
+  }
+
+  #commitAll(
+    commands: readonly SceneCommand[]
+  ): boolean {
+    return commands.every((command) => this.tree.accepts(command)) &&
+      commands.map((command) => this.commit(command)).every(Boolean);
+  }
+
   #write(
     id: string,
     override: (instanceId: string, path: string) => OverrideChange,
@@ -588,10 +655,7 @@ export class SceneDocument extends CommandDocument<
     }
 
     const writes = commands();
-    if (writes.length === 0 || !writes.every((command) => this.tree.accepts(command))) {
-      return false;
-    }
 
-    return writes.map((command) => this.commit(command)).every(Boolean);
+    return writes.length > 0 && this.#commitAll(writes);
   }
 }

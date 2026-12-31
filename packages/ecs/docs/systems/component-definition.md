@@ -34,6 +34,7 @@ interface ComponentDefinition<TData, TComponent extends ActorComponent, TAssets>
   readonly className?: string;
   readonly assets?: { [TSlot in keyof TAssets]: AssetType<TAssets[TSlot]> };
   readonly previewable?: boolean;
+  readonly methods?: Record<string, (component: TComponent) => void>;
 
   parse(data: Readonly<JSONObject>): TData;
   create(
@@ -90,6 +91,9 @@ interface ComponentContext<TAssets> {
   Refuse a subclass: it would come back as its base class.
 - `className` is the class name scripts import. The scene editor needs it to
   check [`@Requires`](../components/behavior.md#requires).
+- `methods` are what a [scene connection](scene-file.md#connections) can call on
+  the component by name, such as `play: (source) => source.play()`. They come
+  before a method of the component with the same name.
 - `previewable` components are rebuilt with `context.preview` set to `true`
   while the scene editor previews their actor.
 

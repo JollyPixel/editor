@@ -31,25 +31,75 @@ export interface SceneTransformFile {
   scale: Vector3JSON;
 }
 
-export interface SceneConnectionFile {
+export const SCENE_ACTOR_ACTIONS = ["show", "hide", "toggle", "destroy"] as const;
+
+export type SceneActorAction = typeof SCENE_ACTOR_ACTIONS[number];
+
+export interface SceneGameSignalFile {
+  script: AssetReferenceData;
   /**
-   * Unique among the connections of its component.
+   * Name the script exports it under.
    */
-  id: string;
+  name: string;
+}
+
+export interface SceneMethodEffectFile {
+  /**
+   * Id of the component whose method is called.
+   */
+  target: string;
+  method: string;
+}
+
+export interface SceneActionEffectFile {
+  /**
+   * Id of the actor the action applies to.
+   */
+  actor: string;
+  action: SceneActorAction;
+}
+
+export interface SceneEmitEffectFile {
+  /**
+   * The game signal emitted with the arguments of `signal`.
+   */
+  emit: SceneGameSignalFile;
+}
+
+export interface SceneSignalSourceFile {
   /**
    * Field of the component holding a `SignalEvent`.
    */
   signal: string;
+}
+
+export interface SceneGameSourceFile {
   /**
-   * Id of the component whose method receives the signal.
+   * The game signal the component listens to.
    */
-  target: string;
-  method: string;
+  on: SceneGameSignalFile;
+}
+
+export interface SceneConnectionOptionsFile {
   /**
    * Disconnects after the first emit.
    */
   once?: boolean;
 }
+
+export type SceneReceiverEffectFile = SceneMethodEffectFile | SceneActionEffectFile;
+
+export type SceneConnectionBodyFile = SceneConnectionOptionsFile & (
+  | SceneSignalSourceFile & (SceneReceiverEffectFile | SceneEmitEffectFile)
+  | SceneGameSourceFile & SceneReceiverEffectFile
+);
+
+export type SceneConnectionFile = SceneConnectionBodyFile & {
+  /**
+   * Unique among the connections of its component.
+   */
+  id: string;
+};
 
 export interface SceneFieldBindingFile {
   component: string;
@@ -75,8 +125,8 @@ export interface SceneComponentFile {
   data: JSONObject;
   assets: Record<string, AssetReferenceData | null>;
   /**
-   * Signals of this component wired to methods of other components, in play
-   * mode only.
+   * What the signals of this component call and the game signals it listens
+   * to, in play mode only.
    */
   connections?: SceneConnectionFile[];
   bindings?: Record<string, SceneBindingFile | null>;
@@ -104,6 +154,11 @@ export interface SceneComponentOverrideFile {
   data?: JSONObject;
   assets?: Record<string, AssetReferenceData | null>;
   bindings?: Record<string, SceneBindingFile | null>;
+  /**
+   * Keyed by connection id: adds a connection, replaces the one of the same
+   * id, or removes it with `null`.
+   */
+  connections?: Record<string, SceneConnectionBodyFile | null>;
 }
 
 export interface SceneOverridesFile {

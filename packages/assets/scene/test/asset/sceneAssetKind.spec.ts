@@ -31,6 +31,7 @@ import {
 
 // CONSTANTS
 const kKind = sceneAssetKind();
+const kScript = { id: "signals", kind: "script" };
 const kMap = { id: "map", kind: "voxelmap" };
 
 function loadInto(
@@ -119,7 +120,13 @@ describe("sceneAssetKind", () => {
       actor("A", {
         components: [
           component("c1", {}, { map: kMap, normal: null }),
-          component("c2", {}, { map: kMap, texture: { id: "stone", kind: "pixelart" } })
+          {
+            ...component("c2", {}, { map: kMap, texture: { id: "stone", kind: "pixelart" } }),
+            connections: [
+              { id: "n1", signal: "pulled", emit: { script: kScript, name: "on" } },
+              { id: "n2", signal: "pulled", target: "c1", method: "show" }
+            ]
+          }
         ]
       }),
       template("T", { components: [component("c3", {}, { map: { id: "map-b", kind: "voxelmap" } })] }),
@@ -128,7 +135,17 @@ describe("sceneAssetKind", () => {
         overrides: {
           components: {
             "room/lamp": { assets: { cookie: COOKIE, glow: null } },
-            knob: { data: { on: true } }
+            knob: {
+              data: { on: true },
+              connections: {
+                c1: {
+                  on: { script: { id: "alarms", kind: "script" }, name: "off" },
+                  actor: "P",
+                  action: "show"
+                },
+                c2: null
+              }
+            }
           }
         }
       }),
@@ -141,17 +158,19 @@ describe("sceneAssetKind", () => {
 
     assert.deepEqual(kKind.dependencies?.(tree), sceneAssetReferences(tree));
     assert.deepEqual(references(), [
-      "environment:dusk", "voxelmap:map", "pixelart:stone", "voxelmap:map-b",
-      "scene:house", "pixelart:texture-1", "scene:library"
+      "environment:dusk", "voxelmap:map", "pixelart:stone", "script:signals", "voxelmap:map-b",
+      "scene:house", "pixelart:texture-1", "script:alarms", "scene:library"
     ]);
 
     kKind.rebind?.(tree, new Map(
-      ["dusk", "map", "map-b", "house", "texture-1", "library"].map((id) => [id, `${id}-2`])
+      ["dusk", "map", "map-b", "house", "texture-1", "library", "signals", "alarms"]
+        .map((id) => [id, `${id}-2`])
     ));
 
     assert.deepEqual(references(), [
-      "environment:dusk-2", "voxelmap:map-2", "pixelart:stone", "voxelmap:map-b-2",
-      "scene:house-2", "pixelart:texture-1-2", "scene:library-2"
+      "environment:dusk-2", "voxelmap:map-2", "pixelart:stone", "script:signals-2",
+      "voxelmap:map-b-2",
+      "scene:house-2", "pixelart:texture-1-2", "script:alarms-2", "scene:library-2"
     ]);
     assert.deepEqual(tree.actor("Q")?.overrides, { actors: { door: { name: "Door" } } });
     assert.equal(tree.actor("R")?.template?.id, "rock");

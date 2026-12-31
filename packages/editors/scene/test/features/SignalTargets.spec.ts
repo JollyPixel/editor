@@ -2,77 +2,111 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
+// Import Third-party Dependencies
+import type { SceneConnectionBodyJSON } from "@jolly-pixel/asset.scene/client";
+
 // Import Internal Dependencies
+import { SignalTargets } from "#src/features/signals/SignalTargets.ts";
 import {
-  SignalTargets,
-  type SignalComponent
-} from "#src/features/signals/SignalTargets.ts";
+  ALARM,
+  signalLevel,
+  wired
+} from "../helpers/signals.ts";
 
 // CONSTANTS
-const kForce = { name: "force", type: "number" };
-const kPulled = { key: "pulled", params: [kForce] };
-const kComponents: SignalComponent[] = [
-  {
-    id: "lever",
-    actorName: "Lever",
-    label: "Lever script",
-    signals: { signals: [kPulled], methods: [] }
-  },
-  {
-    id: "door",
-    actorName: "Door",
-    label: "Door script",
-    signals: {
-      signals: [],
-      methods: [
-        { key: "open", params: [kForce] },
-        { key: "slam", params: [{ name: "force", type: "" }, { name: "noise", type: "" }] }
-      ]
-    }
-  },
-  {
-    id: "gate",
-    actorName: "Gate",
-    label: "Gate script",
-    signals: null
-  }
-];
-const kTargets = new SignalTargets(
-  (id) => kComponents.find((component) => component.id === id) ?? null
-);
-
-function connection(
-  target: string,
-  method: string
-) {
-  return { id: "c1", signal: "pulled", target, method };
-}
+const kOpenHome = { id: "c1", signal: "pulled", target: "home/hinge", method: "open" };
 
 describe("SignalTargets", () => {
-  test("offers the components that have methods, grouped by actor", () => {
-    assert.deepEqual(kTargets.options(kComponents.map(({ id }) => id)), [
-      { value: "door", label: "Door script", group: "Door" }
+  test("offers the scene's components that have methods, those inside instances included", () => {
+    const targets = new SignalTargets(signalLevel().editing);
+
+    assert.deepEqual(targets.componentOptions(), [
+      { value: "leaf", label: "Door", group: "Door" },
+      { value: "bell", label: "Bell", group: "Door" },
+      { value: "home/hinge", label: "Door", group: "House / Gate" }
     ]);
     assert.deepEqual(
-      kTargets.methodOptions("door").map(({ label }) => label),
-      ["open(force: number)", "slam(force, noise)"]
+      ["leaf", "bell"].map((id) => targets.methodOptions(id).map(({ label }) => label)),
+      [["open(force: number)", "slam(force: number, noise)"], ["ring()"]]
+    );
+    assert.deepEqual(targets.actorOptions().at(-1), {
+      value: "home/handle",
+      label: "Handle",
+      group: "House"
+    });
+  });
+
+  test("lists what an actor can connect, and inside an instance only what emits", () => {
+    const targets = new SignalTargets(signalLevel().editing);
+
+    assert.deepEqual(
+      ["door", "home", "home/gate", "ghost"].map(
+        (id) => targets.emitters(id).map(({ entry }) => entry.id)
+      ),
+      [["leaf", "bell"], ["home/grip"], ["home/hinge"], []]
     );
   });
 
-  test("reports a removed target or a method it lacks or cannot call, but not one still loading", () => {
-    for (const [target, method, problem] of [
-      ["door", "open", null],
-      ["gate", "close", null],
-      ["ghost", "open", "The target component no longer exists."],
-      ["door", "lock", "Door script has no method lock."],
-      ["door", "slam", "slam takes 2 arguments, the signal sends 1."]
-    ] as const) {
-      assert.equal(kTargets.problem(connection(target, method), kPulled), problem, `${target}.${method}`);
-    }
+  test("lists the connections that call an actor or one of its components", () => {
+    const { editing } = signalLevel([
+      kOpenHome,
+      { id: "c2", signal: "pulled", actor: "home/gate", action: "hide" },
+      { id: "c3", signal: "pulled", target: "leaf", method: "open" }
+    ]);
+
+    assert.deepEqual(
+      Array.from(
+        new SignalTargets(editing).incoming("home/gate"),
+        ({ source, connection }) => [source.actorName, connection.id]
+      ),
+      [["Lever", "c1"], ["Lever", "c2"], ["House / Handle", "kit"]]
+    );
   });
 
-  test("names the target of a connection by actor and component", () => {
-    assert.equal(kTargets.describe(connection("door", "open")), "Door › Door script.open()");
-    assert.equal(kTargets.describe(connection("ghost", "open")), "Missing component.open()");
+  test("describes a connection and what is wrong with it, unless its declarations still load", () => {
+    const { editing, level } = signalLevel();
+    level.addActor({ id: "slow", name: "Slow", components: [wired("slow-script", "Loading")] });
+    const targets = new SignalTargets(editing);
+    const cases: [SceneConnectionBodyJSON, text: string, problem: string | null][] = [
+      [kOpenHome, "House / Gate › Door.open()", null],
+      [
+        { ...kOpenHome, target: "ghost" },
+        "Missing component.open()",
+        "The target component no longer exists."
+      ],
+      [{ ...kOpenHome, target: "slow-script" }, "Slow › Loading.open()", null],
+      [{ ...kOpenHome, method: "lock" }, "House / Gate › Door.lock()", "Door has no method lock."],
+      [
+        { ...kOpenHome, method: "slam" },
+        "House / Gate › Door.slam()",
+        "slam takes 2 arguments, the signal sends 1."
+      ],
+      [{ signal: "pulled", actor: "home", action: "destroy" }, "Destroy House", null],
+      [
+        { signal: "pulled", actor: "ghost", action: "show" },
+        "Show Missing actor",
+        "The target actor no longer exists."
+      ],
+      [{ signal: "pulled", emit: ALARM }, "Emit alarm (Overworld)", null],
+      [
+        { signal: "pulled", emit: { ...ALARM, name: "gone" } },
+        "Emit gone (Overworld)",
+        "Overworld exports no signal gone."
+      ],
+      [{ on: ALARM, actor: "lever", action: "hide" }, "Hide this actor", null]
+    ];
+
+    for (const [connection, text, problem] of cases) {
+      assert.equal(targets.describe("pull", connection), text);
+      assert.equal(targets.problem("pull", connection), problem, text);
+    }
+    const slam = { on: ALARM, target: "leaf", method: "slam" };
+    assert.equal(targets.describe("leaf", slam), "slam()");
+    assert.equal(targets.problem("leaf", slam), "slam takes 2 arguments, the signal sends 1.");
+    editing.assetSlots.canLoad = () => false;
+    assert.equal(
+      targets.problem("pull", { signal: "pulled", emit: ALARM }),
+      "The script of the game signal no longer exists."
+    );
   });
 });

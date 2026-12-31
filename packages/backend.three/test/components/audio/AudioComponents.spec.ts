@@ -44,6 +44,21 @@ describe("Components.AudioSourceDefinition", () => {
       }
     }
   });
+
+  test("lets a scene connection play, pause, resume and stop its sound", () => {
+    installFakeAudioContext();
+    const { methods } = new AudioSourceDefinition();
+    const source = createTestWorld().createActor().addComponentAndGet(AudioSourceComponent, {
+      sound: new Sound(fakeAudioBuffer())
+    });
+
+    const playing = [methods.play, methods.pause, methods.resume, methods.stop].map((call) => {
+      call(source);
+
+      return source.playing;
+    });
+    assert.deepStrictEqual(playing, [true, false, true, false]);
+  });
 });
 
 describe("Components.AudioSourceComponent", () => {

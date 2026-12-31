@@ -160,6 +160,7 @@ interface SceneComponentOverrideFile {
   data?: JSONObject; // top-level fields that replace the component's
   assets?: Record<string, AssetReferenceData | null>;
   bindings?: Record<string, SceneBindingFile | null>;
+  connections?: Record<string, Omit<SceneConnectionFile, "id"> | null>; // keyed by connection id
 }
 ```
 
@@ -169,6 +170,9 @@ interface SceneComponentOverrideFile {
 - The overrides of the outermost instance win over those of nested ones.
 - A binding in an override names an actor or component of the scene that holds
   the instance. `null` removes the binding.
+- A connection in an override adds one to the component, or replaces the one of
+  the same id. It names actors and components of the scene that holds the
+  instance. `null` removes the connection.
 
 ## Template instances
 
@@ -218,18 +222,38 @@ A component publishes its anchors through its
 
 ## Connections
 
-`connections` wire the [signals](../components/signal.md) of a component to
-methods of other components of the scene.
+`connections` say what the [signals](../components/signal.md) of a component
+do, and which [game signals](../components/signal.md#game-signals) it reacts to.
+Each one names a source and what happens when it is emitted.
 
 ```ts
-interface SceneConnectionFile {
+type SceneConnectionFile = {
   id: string; // unique among the connections of its component
-  signal: string; // field of the component holding a SignalEvent
-  target: string; // id of the component whose method is called
-  method: string;
   once?: boolean; // disconnect after the first emit
+} & (
+  | { signal: string; } & (Receiver | { emit: SceneGameSignalFile; })
+  | { on: SceneGameSignalFile; } & Receiver
+);
+
+type Receiver =
+  | { target: string; method: string; } // call a component
+  | { actor: string; action: SceneActorAction; }; // act on an actor
+
+type SceneActorAction = "show" | "hide" | "toggle" | "destroy";
+
+interface SceneGameSignalFile {
+  script: AssetReferenceData;
+  name: string; // the SignalEvent constant the script exports
 }
 ```
+
+- `signal` is the field of the component holding a `SignalEvent`. `on` is a
+  game signal instead, heard until the component is destroyed.
+- `target` and `actor` are ids of the scene, such as the component itself.
+- `emit` emits a game signal with the arguments of `signal`.
+- `method` is a method of the component, or one of the
+  [methods](component-definition.md#componentdefinition) of its definition.
+  An `AudioSource` has `play`, `stop`, `pause` and `resume`.
 
 ```json
 {
@@ -245,9 +269,12 @@ interface SceneConnectionFile {
 
 - They are wired before the actors awake, so a signal emitted in `awake()`
   reaches its targets.
-- The method receives the signal's arguments.
-- A missing signal, target or method logs a warning.
+- A method of the component receives the signal's arguments. One of its
+  definition, or an action, receives none.
+- A missing signal, target, actor, method or script logs a warning.
 - A destroyed target stops receiving the signal.
+- A [persistent](../actor/actor.md#persistent-actors) actor is connected again
+  to the actors of the scene that loads. A `once` connection can then fire again.
 
 ## Bindings
 

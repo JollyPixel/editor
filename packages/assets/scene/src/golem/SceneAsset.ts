@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import { randomId } from "@jolly-pixel/asset.common";
 import { GolemAsset } from "@jolly-pixel/golem.kit";
 import type { PeerMetadata } from "@jolly-pixel/network/client";
 
@@ -9,6 +10,7 @@ import {
   sceneCommandTarget,
   type SceneCommand,
   type SceneComponentJSON,
+  type SceneConnectionBodyJSON,
   type SceneEnvironmentJSON,
   type SceneNodeJSON,
   type SceneSnapshot,
@@ -25,6 +27,7 @@ import type {
   AddActorsInput,
   AddComponentsInput,
   AddTemplatesInput,
+  ConnectSignalsInput,
   MoveActorsInput,
   PlaceInstancesInput,
   RemoveActorsInput,
@@ -36,6 +39,11 @@ import { SceneRefs } from "./SceneRefs.ts";
 export interface AddedComponent {
   id: string;
   type: string;
+}
+
+export interface AddedConnection {
+  id: string;
+  componentId: string;
 }
 
 export class SceneAsset extends GolemAsset<
@@ -190,6 +198,33 @@ export class SceneAsset extends GolemAsset<
     });
   }
 
+  async connectSignals(
+    input: ConnectSignalsInput
+  ): Promise<AddedConnection[]> {
+    const added = input.connections.map((spec) => {
+      return {
+        componentId: this.#refs.component(spec.component),
+        connection: {
+          ...this.#connection(spec),
+          id: randomId()
+        }
+      };
+    });
+    await this.applyInBatches(added.map((connected): SceneCommand => {
+      return {
+        action: "connection-added",
+        ...connected
+      };
+    }));
+
+    return added.map(({ componentId, connection }) => {
+      return {
+        id: connection.id,
+        componentId
+      };
+    });
+  }
+
   async useEnvironment(
     input: UseEnvironmentInput
   ): Promise<SceneEnvironmentJSON> {
@@ -271,6 +306,41 @@ export class SceneAsset extends GolemAsset<
         name
       };
     });
+  }
+
+  #connection(
+    spec: ConnectSignalsInput["connections"][number]
+  ): SceneConnectionBodyJSON {
+    const options = spec.once === undefined ? {} : { once: spec.once };
+    if ("emit" in spec) {
+      return {
+        signal: spec.signal,
+        emit: this.#refs.gameSignal(spec.emit),
+        ...options
+      };
+    }
+
+    const receiver = "target" in spec ?
+      {
+        target: this.#refs.component(spec.target),
+        method: spec.method
+      } :
+      {
+        actor: this.#refs.actor(spec.actor),
+        action: spec.action
+      };
+
+    return "on" in spec ?
+      {
+        on: this.#refs.gameSignal(spec.on),
+        ...receiver,
+        ...options
+      } :
+      {
+        signal: spec.signal,
+        ...receiver,
+        ...options
+      };
   }
 
   #parent(

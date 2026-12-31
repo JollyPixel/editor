@@ -5,7 +5,6 @@ import {
   keysIn
 } from "./FieldEdit.ts";
 import type {
-  JSONObject,
   SceneActorJSON,
   SceneActorOverrideJSON,
   SceneCommand,
@@ -41,9 +40,17 @@ export interface OverrideGroupEdits {
   ): unknown;
 }
 
-type ComponentAssets = NonNullable<SceneComponentOverrideJSON["assets"]>;
-type ComponentBindings = NonNullable<SceneComponentOverrideJSON["bindings"]>;
 type ActorOverrideView = NonNullable<SceneOverridesView["actors"]>[string];
+type ComponentGroup = keyof SceneComponentOverrideJSON;
+type GroupFields = Record<string, unknown>;
+
+// CONSTANTS
+const kComponentGroups: readonly ComponentGroup[] = [
+  "data",
+  "assets",
+  "bindings",
+  "connections"
+];
 
 export class ActorEdit implements OverrideEdit {
   static from(
@@ -162,10 +169,8 @@ export class ComponentEdit implements OverrideEdit {
   static from(
     command: ComponentOverriddenCommand
   ): ComponentEdit {
-    return new ComponentEdit(
-      new FieldEdit(command.set?.data, command.unset?.data),
-      new FieldEdit(command.set?.assets, command.unset?.assets),
-      new FieldEdit(command.set?.bindings, command.unset?.bindings)
+    return ComponentEdit.#each(
+      (group) => new FieldEdit<GroupFields>(command.set?.[group], command.unset?.[group])
     );
   }
 
@@ -181,10 +186,8 @@ export class ComponentEdit implements OverrideEdit {
   ): ComponentEdit {
     const entry = entryIn(overrides?.components, path);
 
-    return new ComponentEdit(
-      new FieldEdit({}, keysIn(entry?.data ?? {})),
-      new FieldEdit({}, keysIn(entry?.assets ?? {})),
-      new FieldEdit({}, keysIn(entry?.bindings ?? {}))
+    return ComponentEdit.#each(
+      (group) => new FieldEdit<GroupFields>({}, keysIn(entry?.[group] ?? {}))
     );
   }
 
@@ -196,56 +199,35 @@ export class ComponentEdit implements OverrideEdit {
     const entry = entryIn(overrides?.components, path);
     const dot = field.indexOf(".");
     const key = field.slice(dot + 1);
-    const values = new Map([
-      ["data", entry?.data],
-      ["assets", entry?.assets],
-      ["bindings", entry?.bindings]
-    ]).get(field.slice(0, dot));
+    const group = kComponentGroups.find((name) => name === field.slice(0, dot));
+    const values: Readonly<GroupFields> = group === undefined ? {} : entry?.[group] ?? {};
 
-    return values !== undefined && Object.hasOwn(values, key) ? values[key] : undefined;
+    return Object.hasOwn(values, key) ? values[key] : undefined;
   }
 
-  static #entry(
-    data: Partial<JSONObject>,
-    assets: Partial<ComponentAssets>,
-    bindings: Partial<ComponentBindings>
-  ): SceneComponentOverrideJSON | undefined {
-    const entry: SceneComponentOverrideJSON = {
-      ...hasKeys(data) ? { data: definedValues(data) } : {},
-      ...hasKeys(assets) ? { assets: definedValues(assets) } : {},
-      ...hasKeys(bindings) ? { bindings: definedValues(bindings) } : {}
-    };
-
-    return hasKeys(entry) ? entry : undefined;
+  static #each(
+    edit: (group: ComponentGroup) => FieldEdit<GroupFields>
+  ): ComponentEdit {
+    return new ComponentEdit(new Map(kComponentGroups.map((group) => [group, edit(group)])));
   }
 
   readonly group = "components";
-  readonly #data: FieldEdit<JSONObject>;
-  readonly #assets: FieldEdit<ComponentAssets>;
-  readonly #bindings: FieldEdit<ComponentBindings>;
+  readonly #edits: ReadonlyMap<ComponentGroup, FieldEdit<GroupFields>>;
 
   constructor(
-    data: FieldEdit<JSONObject>,
-    assets: FieldEdit<ComponentAssets>,
-    bindings: FieldEdit<ComponentBindings>
+    edits: ReadonlyMap<ComponentGroup, FieldEdit<GroupFields>>
   ) {
-    this.#data = data;
-    this.#assets = assets;
-    this.#bindings = bindings;
+    this.#edits = edits;
   }
 
   get contradicts(): boolean {
-    return this.#data.contradicts ||
-      this.#assets.contradicts ||
-      this.#bindings.contradicts;
+    return [...this.#edits.values()].some((edit) => edit.contradicts);
   }
 
   fields(): string[] {
-    return [
-      ...this.#data.fields().map((key) => `data.${key}`),
-      ...this.#assets.fields().map((key) => `assets.${key}`),
-      ...this.#bindings.fields().map((key) => `bindings.${key}`)
-    ];
+    return [...this.#edits].flatMap(
+      ([group, edit]) => edit.fields().map((key) => `${group}.${key}`)
+    );
   }
 
   applyTo(
@@ -253,15 +235,14 @@ export class ComponentEdit implements OverrideEdit {
     path: string
   ): SceneOverridesJSON {
     const entry = entryIn(overrides.components, path);
-    const next = ComponentEdit.#entry(
-      this.#data.applyTo(entry?.data ?? {}),
-      this.#assets.applyTo(entry?.assets ?? {}),
-      this.#bindings.applyTo(entry?.bindings ?? {})
-    );
 
     return {
       ...overrides,
-      components: withEntry(overrides.components, path, next)
+      components: withEntry(
+        overrides.components,
+        path,
+        this.#toEntry((edit, group) => edit.applyTo(entry?.[group] ?? {}))
+      )
     };
   }
 
@@ -271,30 +252,22 @@ export class ComponentEdit implements OverrideEdit {
   ): ComponentEdit {
     const entry = entryIn(overrides.components, path);
 
-    return new ComponentEdit(
-      this.#data.revert(entry?.data ?? {}),
-      this.#assets.revert(entry?.assets ?? {}),
-      this.#bindings.revert(entry?.bindings ?? {})
-    );
+    return new ComponentEdit(new Map(Array.from(
+      this.#edits,
+      ([group, edit]) => [group, edit.revert(entry?.[group] ?? {})]
+    )));
   }
 
   toCommand(
     id: string,
     path: string
   ): ComponentOverriddenCommand {
-    const set = ComponentEdit.#entry(
-      this.#data.set,
-      this.#assets.set,
-      this.#bindings.set
+    const set = this.#toEntry((edit) => edit.set);
+    const unset = Object.fromEntries(
+      [...this.#edits].flatMap(
+        ([group, edit]) => (edit.unset.length === 0 ? [] : [[group, [...edit.unset]]])
+      )
     );
-    const data = this.#data.unset;
-    const assets = this.#assets.unset;
-    const bindings = this.#bindings.unset;
-    const unset = {
-      ...data.length === 0 ? {} : { data: [...data] },
-      ...assets.length === 0 ? {} : { assets: [...assets] },
-      ...bindings.length === 0 ? {} : { bindings: [...bindings] }
-    };
 
     return {
       action: "component-overridden",
@@ -303,6 +276,17 @@ export class ComponentEdit implements OverrideEdit {
       ...set === undefined ? {} : { set },
       ...hasKeys(unset) ? { unset } : {}
     };
+  }
+
+  #toEntry(
+    read: (edit: FieldEdit<GroupFields>, group: ComponentGroup) => GroupFields
+  ): SceneComponentOverrideJSON | undefined {
+    const entry = Object.fromEntries(
+      Array.from(this.#edits, ([group, edit]) => [group, definedValues(read(edit, group))] as const)
+        .filter(([, fields]) => hasKeys(fields))
+    ) as SceneComponentOverrideJSON;
+
+    return hasKeys(entry) ? entry : undefined;
   }
 }
 

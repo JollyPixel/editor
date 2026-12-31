@@ -14,7 +14,7 @@ export class Player extends Behavior {
   tags = ["hero"];
 }
 `);
-// { behaviors: [{ name: "Player", certain: true, bases: ["Behavior"], requires: [], properties: [{ key: "tags", type: "string[]", label: "tags", description: "", default: ["hero"] }], signals: [], methods: [] }] }
+// { behaviors: [{ name: "Player", certain: true, bases: ["Behavior"], requires: [], properties: [{ key: "tags", type: "string[]", label: "tags", description: "", default: ["hero"] }], signals: [], methods: [] }], signals: [] }
 ```
 
 ## readScriptOutline(text: string): Promise\<ScriptOutline | null\>
@@ -120,6 +120,15 @@ parameter with no type annotation has the type `""`.
 
 Private (`#name`) and static members are left out of both lists.
 
+The `signals` of the outline itself are the `SignalEvent` constants the script
+exports, under their exported names.
+
+```ts
+export const alarmRaised = new SignalEvent<[level: number]>();
+// { key: "alarmRaised", params: [{ name: "level", type: "number" }] }
+export let current = new SignalEvent(); // left out
+```
+
 ## Schemas
 
 `zod/mini` schemas, used to validate an outline
@@ -160,6 +169,7 @@ interface ScriptBehavior {
 
 interface ScriptOutline {
   behaviors: ScriptBehavior[];
+  signals: ScriptMember[];
 }
 ```
 

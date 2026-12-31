@@ -29,6 +29,20 @@ export class AudioSourceDefinition extends ConfigurableDefinition<
   readonly assets = {
     sound: SoundAssetType
   };
+  readonly methods = {
+    play: (source: AudioSourceComponent<any>) => {
+      source.play();
+    },
+    stop: (source: AudioSourceComponent<any>) => {
+      source.stop();
+    },
+    pause: (source: AudioSourceComponent<any>) => {
+      source.pause();
+    },
+    resume: (source: AudioSourceComponent<any>) => {
+      source.resume();
+    }
+  };
 
   parse(
     data: Readonly<Systems.JSONObject>

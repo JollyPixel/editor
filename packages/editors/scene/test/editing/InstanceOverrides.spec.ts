@@ -148,6 +148,23 @@ describe("InstanceOverrides", () => {
     assert.strictEqual(overrides.canApplyToSource("lamp-1"), false);
   });
 
+  test("applies connections to the prefab when what they call is inside the instance", () => {
+    const { level, house, houseAccess, overrides } = overriddenHouse();
+    const inside = { signal: "pulled", actor: "home/room", action: "hide" } as const;
+    level.connect("home/knob", { signal: "pulled", target: "bell", method: "ring", id: "out" });
+    assert.strictEqual(overrides.canApplyToSource("home"), false);
+
+    level.reconnect("home/knob", "out", inside);
+    houseAccess.withhold("signals");
+    assert.strictEqual(overrides.canApplyToSource("home"), false);
+    houseAccess.grant("signals", "components", "hierarchy", "instances");
+    overrides.applyToSource("home");
+
+    const [{ id: _id, ...connection }] = house.tree.component("knob")?.connections ?? [];
+    assert.deepEqual(connection, { ...inside, actor: "room" });
+    assert.strictEqual(level.tree.actor("home")?.overrides, undefined);
+  });
+
   test("applies nothing while either scene refuses it, and tells when the prefab's access changes", () => {
     const { level, house, access, houseAccess, overrides } = overriddenHouse();
     access.withhold("instances");

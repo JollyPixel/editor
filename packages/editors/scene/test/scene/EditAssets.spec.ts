@@ -13,7 +13,11 @@ import {
   type Typeface
 } from "@jolly-pixel/asset.font/client";
 import { SceneDocument } from "@jolly-pixel/asset.scene/client";
-import type { SceneAssetContext } from "@jolly-pixel/asset.scene/contract";
+import type {
+  DeclaredMember,
+  SceneAssetContext,
+  SceneAssetResolver
+} from "@jolly-pixel/asset.scene/contract";
 import type { TextRenderer } from "@jolly-pixel/backend.three";
 
 // Import Internal Dependencies
@@ -130,6 +134,37 @@ function createTextScene(
   };
 }
 
+function createScriptAssets(
+  signals: DeclaredMember[]
+) {
+  const listed = new Set(["signals"]);
+  const exported: SceneAssetResolver = {
+    resolve: () => null,
+    gameSignals: () => signals,
+    dispose: () => undefined
+  };
+  const assets = new EditAssets({
+    components: {
+      assetSource: (kind) => {
+        return {
+          descriptor: { kind, label: "Script", extension: ".ts" },
+          documentKinds: [],
+          open: () => exported
+        };
+      }
+    },
+    session: {} as SceneAssetContext,
+    slots: {
+      canLoad: ({ id }) => listed.has(id.value),
+      name: ({ id }) => id,
+      subscribe: () => () => undefined
+    },
+    log: { push: () => "" }
+  });
+
+  return { assets, exported, listed };
+}
+
 describe("EditAssets", () => {
   test("builds text before its font loads, then rebuilds it with the font until it is deleted", async() => {
     const { loadFont, list, text } = createTextScene();
@@ -163,6 +198,18 @@ describe("EditAssets", () => {
 
     assert.deepEqual(opened, [kFont.id]);
     assert.notEqual(text().font, null);
+  });
+
+  test("reads the signals a script exports, none for a kind without any, until it is gone", () => {
+    const alarm = [{ key: "alarm", params: [] }];
+    const { assets, exported, listed } = createScriptAssets(alarm);
+    const script = { id: "signals", kind: "script" };
+
+    assert.equal(assets.gameSignals(script), alarm);
+    exported.gameSignals = undefined;
+    assert.deepEqual(assets.gameSignals(script), []);
+    listed.clear();
+    assert.equal(assets.gameSignals(script), null);
   });
 
   test("is ready once the assets loaded, failed or took too long", async(context) => {

@@ -1,7 +1,7 @@
 // Import Third-party Dependencies
-import {
-  AssetType,
-  type AssetReferenceData
+import type {
+  AssetReferenceData,
+  AssetType
 } from "@jolly-pixel/asset";
 
 // Import Internal Dependencies
@@ -41,6 +41,10 @@ import type {
   ScriptAssetTypes
 } from "./properties/BehaviorProperty.ts";
 import {
+  SCRIPT_MODULE_ASSET,
+  type ScriptModule
+} from "../../systems/scene/file/scriptModule.ts";
+import {
   isScriptPropertySlot,
   SCRIPT_COMPONENT_TYPE,
   scriptPropertySlot
@@ -50,8 +54,6 @@ export type BehaviorConstructor = new (
   actor: Actor<any>,
   options?: BehaviorOptions
 ) => Behavior<any>;
-
-export type ScriptModule = Readonly<Record<string, unknown>>;
 
 export type ScriptAssets = {
   script: ScriptModule;
@@ -77,9 +79,6 @@ interface BehaviorOrigin {
   readonly name: string;
   readonly script: AssetReferenceData | null;
 }
-
-// CONSTANTS
-export const SCRIPT_MODULE_ASSET = new AssetType<ScriptModule>("script");
 
 export class ScriptDefinition implements ComponentDefinition<
   ScriptData,

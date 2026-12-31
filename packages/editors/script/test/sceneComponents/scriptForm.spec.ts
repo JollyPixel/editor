@@ -43,7 +43,8 @@ const kOutline: ScriptOutline = {
       signals: [],
       methods: []
     }
-  ]
+  ],
+  signals: []
 };
 
 function picked(
@@ -117,8 +118,8 @@ test("scriptRequirements lists what the picked behavior requires, and nothing it
 
 describe("a script without a working behavior", () => {
   const [, idle] = kOutline.behaviors;
-  const onlyIdle: ScriptOutline = { behaviors: [idle] };
-  const unsure: ScriptOutline = { behaviors: [{ ...idle, certain: false }] };
+  const onlyIdle: ScriptOutline = { behaviors: [idle], signals: [] };
+  const unsure: ScriptOutline = { behaviors: [{ ...idle, certain: false }], signals: [] };
 
   test("is reported, with a fix when the script has a single behavior, automatic when it is certain", () => {
     const useIdle = { label: "Use Idle", data: { behavior: "Idle" }, automatic: true };
@@ -131,7 +132,7 @@ describe("a script without a working behavior", () => {
       ["Removed", kOutline, /has no "Removed" behavior/],
       ["", onlyIdle, /^No behavior picked/, useIdle],
       ["Removed", unsure, /has no "Removed" behavior/, { ...useIdle, automatic: false }],
-      ["Removed", { behaviors: [] }, /Export a class that extends Behavior/]
+      ["Removed", { behaviors: [], signals: [] }, /Export a class that extends Behavior/]
     ];
 
     for (const [behavior, outline, message, fix] of cases) {

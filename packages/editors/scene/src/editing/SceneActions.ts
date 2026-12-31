@@ -8,6 +8,7 @@ import {
   type SceneAnchorJSON,
   type SceneBindingJSON,
   type SceneComponentJSON,
+  type SceneConnectionBodyJSON,
   type SceneDocument,
   type SceneEnvironmentJSON,
   type SceneRenderHintsJSON
@@ -375,16 +376,28 @@ export class SceneActions {
     componentId: string,
     connection: ConnectOptions
   ): string | null {
-    return this.#access.can("signals") ?
+    return this.#access.can("signals", componentId) ?
       this.#document.connect(componentId, connection) :
       null;
+  }
+
+  reconnect(
+    componentId: string,
+    id: string,
+    connection: SceneConnectionBodyJSON
+  ): boolean {
+    return this.#access.can("signals", componentId) && this.#history.record(
+      SCENE_HISTORY_SCOPE,
+      "Edit connection",
+      () => this.#document.reconnect(componentId, id, connection)
+    );
   }
 
   disconnect(
     componentId: string,
     id: string
   ): boolean {
-    return this.#access.can("signals") && this.#document.disconnect(componentId, id);
+    return this.#access.can("signals", componentId) && this.#document.disconnect(componentId, id);
   }
 
   changeEnvironment(

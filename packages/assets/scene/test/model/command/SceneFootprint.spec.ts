@@ -114,6 +114,11 @@ describe("SceneFootprint", () => {
         ["A", "light"]
       ],
       [
+        { action: "connection-changed", componentId: "switch", connection: { ...CONNECTION, id: "inner" } },
+        ["connection:switch:inner"],
+        ["E", "switch"]
+      ],
+      [
         { action: "connection-removed", componentId: "switch", id: "inner" },
         ["connection:switch:inner"],
         ["E", "switch"]
