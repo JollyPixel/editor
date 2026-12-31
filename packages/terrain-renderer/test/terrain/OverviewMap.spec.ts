@@ -3,155 +3,99 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { CHUNK_SAMPLES, ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
-import { CHUNK_SAMPLE_COUNT } from "#src/terrain/chunk/TerrainChunk.ts";
-import { Terrain } from "#src/terrain/Terrain.ts";
-import { chunkOverview } from "#src/terrain/OverviewMap.ts";
 import {
-  OVERVIEW_SAMPLE_COUNT,
-  OVERVIEW_SAMPLES,
-  OVERVIEW_SPACING
-} from "#src/terrain/grid/overviewGrid.ts";
-import {
+  ChunkCoord,
+  chunkOverview,
+  Terrain,
   TILE_SAMPLE_COUNT,
   TileCoord
-} from "#src/terrain/grid/TileCoord.ts";
+} from "#src/index.ts";
+import {
+  chunkAt,
+  buildHeights,
+  ramp,
+  buildTerrain,
+  type HeightAt
+} from "../helpers/terrain.ts";
 
 // CONSTANTS
 const kChunk = new ChunkCoord(1, 0);
 
-function rampHeights(): Float32Array {
-  const heights = new Float32Array(CHUNK_SAMPLE_COUNT);
-  for (let localZ = 0; localZ < CHUNK_SAMPLES; localZ++) {
-    for (let localX = 0; localX < CHUNK_SAMPLES; localX++) {
-      heights[localZ * CHUNK_SAMPLES + localX] = localX + localZ * 50;
-    }
-  }
-
-  return heights;
-}
-
-function spikeHeights(
+function spike(
   x: number,
-  z: number,
-  height: number
-): Float32Array {
-  const heights = new Float32Array(CHUNK_SAMPLE_COUNT);
-  heights[z * CHUNK_SAMPLES + x] = height;
-
-  return heights;
+  z: number
+): number {
+  return x === 21 && z === 13 ? 40 : 0;
 }
 
 function gridSamples(
-  value: (column: number, row: number) => number
+  height: HeightAt
 ): Float32Array {
-  const samples = new Float32Array(OVERVIEW_SAMPLE_COUNT);
-  for (let row = 0; row < OVERVIEW_SAMPLES; row++) {
-    for (let column = 0; column < OVERVIEW_SAMPLES; column++) {
-      samples[row * OVERVIEW_SAMPLES + column] = value(column, row);
-    }
-  }
-
-  return samples;
+  return buildHeights(height, 4);
 }
 
 describe("OverviewMap", () => {
-  test("holds a straight slope's heights at the 16 m grid points", () => {
-    const terrain = new Terrain();
-    terrain.addChunk(kChunk, { heights: rampHeights() });
+  test("holds the heights at the 16 m grid points, and how far the ground strays between them", () => {
+    const { overview } = buildTerrain([1, 0, ramp], [3, 0, spike]);
+    const spiky = new ChunkCoord(3, 0);
+    const slope = overview.detail(kChunk);
+    const stray = overview.detail(spiky);
 
-    assert.deepEqual(
-      terrain.overview.samples(kChunk),
-      gridSamples((column, row) => (column + row * 50) * OVERVIEW_SPACING)
-    );
-    assert.equal(terrain.overview.heightAt(CHUNK_SAMPLES + OVERVIEW_SPACING, 0), OVERVIEW_SPACING);
-    assert.equal(terrain.overview.heightAt(CHUNK_SAMPLES + OVERVIEW_SPACING - 1, 0), undefined);
-    assert.equal(terrain.overview.heightAt(0, 0), undefined);
-  });
-
-  test("samples the heights at its grid points, so a spike between them leaves it flat", () => {
-    const terrain = new Terrain();
-    terrain.addChunk(kChunk, { heights: spikeHeights(21, 13, 40) });
-
-    assert.deepEqual(terrain.overview.samples(kChunk), gridSamples(() => 0));
-  });
-
-  test("measures how far its heights stray from the overview: not on a slope, much on a spike", () => {
-    const terrain = new Terrain();
-    terrain.addChunk(kChunk, { heights: rampHeights() });
-    const slope = terrain.overview.detail(kChunk);
-    terrain.addChunk(new ChunkCoord(3, 0), { heights: spikeHeights(21, 13, 40) });
-    const spike = terrain.overview.detail(new ChunkCoord(3, 0));
-
-    assert.ok(slope && spike);
-    assert.ok(slope.height < 1e-3 && slope.angle < 1e-3);
-    assert.ok(spike.height > 30);
-    assert.ok(spike.angle > 45);
+    assert.deepEqual(overview.samples(kChunk), gridSamples((column, row) => ramp(column, row) * 16));
+    assert.deepEqual(overview.samples(spiky), gridSamples(0));
+    assert.ok(slope && slope.height < 1e-3 && slope.angle < 1e-3);
+    assert.ok(stray && stray.height > 30 && stray.angle > 45);
+    const points = [[80, 0], [79, 0], [80, 1], [0, 0]];
+    assert.deepEqual(points.map(([x, z]) => overview.heightAt(x, z)), [16, undefined, undefined, undefined]);
   });
 
   test("lists each known chunk with copies of its samples and materials", () => {
-    const terrain = new Terrain();
-    terrain.addChunk(kChunk, { heights: rampHeights() });
-    const expected = terrain.overview.samples(kChunk);
+    const { overview } = buildTerrain([1, 0, ramp]);
+    const expected = {
+      coord: kChunk,
+      samples: overview.samples(kChunk),
+      materials: overview.materials(kChunk),
+      detail: overview.detail(kChunk)
+    };
+    const [entry] = overview.entries();
+    assert.deepEqual([...overview.entries()], [expected]);
 
-    const [entry, ...rest] = terrain.overview.entries();
-    assert.equal(rest.length, 0);
-    assert.ok(entry);
-    assert.equal(entry.coord.key, kChunk.key);
-    assert.deepEqual(entry.samples, expected);
-    assert.deepEqual(entry.materials, terrain.overview.materials(kChunk));
-
-    entry.samples.fill(9);
-    assert.deepEqual(terrain.overview.samples(kChunk), expected);
-  });
-
-  test("follows any tile write in its chunk, and the removal of its chunk", () => {
-    const terrain = new Terrain();
-    terrain.addChunk(kChunk, { heights: new Float32Array(CHUNK_SAMPLE_COUNT) });
-
-    const spike = new Float32Array(TILE_SAMPLE_COUNT);
-    spike[0] = 25;
-    terrain.writeTile(new TileCoord(kChunk, 1, 1), spike);
-    assert.equal(Math.max(...(terrain.overview.samples(kChunk) ?? [])), 25);
-    assert.ok((terrain.overview.detail(kChunk)?.height ?? 0) > 20);
-
-    terrain.removeChunk(kChunk);
-    assert.equal(terrain.overview.samples(kChunk), undefined);
-    assert.equal(terrain.overview.size, 0);
+    entry?.samples.fill(9);
+    entry?.materials.fill(9);
+    assert.deepEqual([...overview.entries()], [expected]);
   });
 
   test("measures a loaded chunk from its latest heights, an unloaded one from its heights at unload", () => {
-    const terrain = new Terrain();
-    const chunk = terrain.addChunk(kChunk, { heights: new Float32Array(CHUNK_SAMPLE_COUNT) });
-    const spike = new Float32Array(TILE_SAMPLE_COUNT);
-    spike[17] = 30;
-    terrain.writeTile(new TileCoord(kChunk, 0, 2), spike);
-    spike[17] = -12;
-    terrain.writeTile(new TileCoord(kChunk, 3, 1), spike);
+    const terrain = buildTerrain([1, 0, 0]);
+    const chunk = chunkAt(terrain, kChunk);
+    for (const [tileX, tileZ, index, height] of [[1, 1, 0, 25], [0, 2, 17, 30], [3, 1, 17, -12]]) {
+      const heights = new Float32Array(TILE_SAMPLE_COUNT);
+      heights[index] = height;
+      terrain.writeTile(new TileCoord(kChunk, tileX, tileZ), heights);
+      const { samples, detail } = chunkOverview(chunk);
+      assert.deepEqual(terrain.overview.samples(kChunk), samples);
+      assert.deepEqual(terrain.overview.detail(kChunk), detail);
+      assert.ok(detail.height > 20);
+    }
 
-    assert.deepEqual(terrain.overview.detail(kChunk), chunkOverview(chunk).detail);
-    const [entry] = terrain.overview.entries();
-    assert.deepEqual(entry?.detail, chunkOverview(chunk).detail);
-
-    spike[17] = 55;
-    terrain.writeTile(new TileCoord(kChunk, 2, 2), spike);
+    terrain.writeTile(new TileCoord(kChunk, 2, 0), new Float32Array(TILE_SAMPLE_COUNT).fill(40));
     const atUnload = chunkOverview(chunk).detail;
     terrain.unloadChunk(kChunk);
     chunk.writeTile(1, 1, new Float32Array(TILE_SAMPLE_COUNT).fill(90));
     assert.deepEqual(terrain.overview.detail(kChunk), atUnload);
+    terrain.removeChunk(kChunk);
+    assert.equal(terrain.overview.size, 0);
   });
 
   test("an unloaded chunk keeps its samples and measure until samples written whole replace them", () => {
-    const terrain = new Terrain();
-    terrain.addChunk(kChunk, { heights: spikeHeights(21, 13, 40) });
+    const terrain = buildTerrain([1, 0, spike]);
     const measured = terrain.overview.detail(kChunk);
-    assert.throws(() => terrain.writeOverview(kChunk, gridSamples(() => 0)));
+    const written = gridSamples((column, row) => column + row);
+    assert.throws(() => terrain.writeOverview(kChunk, written), /is loaded/);
     terrain.unloadChunk(kChunk);
 
-    assert.equal(terrain.has(kChunk), false);
-    assert.equal(terrain.knows(kChunk), true);
+    assert.deepEqual([terrain.has(kChunk), terrain.knows(kChunk)], [false, true]);
     assert.deepEqual(terrain.overview.detail(kChunk), measured);
-    const written = gridSamples((column, row) => column + row);
     assert.equal(terrain.writeOverview(kChunk, written), true);
     assert.equal(terrain.writeOverview(kChunk, new Float32Array(3)), false);
     assert.deepEqual(terrain.overview.samples(kChunk), written);
@@ -159,18 +103,21 @@ describe("OverviewMap", () => {
     terrain.writeOverview(kChunk, written, { height: 5, angle: 10 });
     assert.deepEqual(terrain.overview.detail(kChunk), { height: 5, angle: 10 });
 
-    terrain.loadChunk(kChunk, { heights: new Float32Array(CHUNK_SAMPLE_COUNT).fill(3) });
-    assert.deepEqual(terrain.overview.samples(kChunk), gridSamples(() => 3));
+    terrain.loadChunk(kChunk, { heights: buildHeights(3) });
+    assert.deepEqual(terrain.overview.samples(kChunk), gridSamples(3));
   });
 
   test("interpolates across chunks; a corner on unknown ground takes the height at the cell's origin", () => {
     const terrain = new Terrain();
-    terrain.addUnloadedChunk(new ChunkCoord(0, 0), gridSamples((column) => column * 10));
-    terrain.addUnloadedChunk(new ChunkCoord(1, 0), gridSamples((column) => 100 + column * 10));
+    assert.throws(() => terrain.addUnloadedChunk(kChunk, new Float32Array(3)), RangeError);
+    const west = gridSamples((column, row) => column * 10 + row);
+    terrain.addUnloadedChunk(new ChunkCoord(0, 0), west);
+    terrain.addUnloadedChunk(kChunk, gridSamples((column) => 100 + column * 10));
+    west.fill(999);
 
-    assert.equal(terrain.overview.interpolate(8, 8), 5);
-    assert.equal(terrain.overview.interpolate(56, 0), 65);
-    assert.equal(terrain.overview.interpolate(CHUNK_SAMPLES * 2 - 8, 0), 130);
-    assert.equal(terrain.overview.interpolate(-1, 0), undefined);
+    assert.deepEqual(
+      [[8, 8], [56, 0], [120, 0], [0, 56], [-1, 0]].map(([x, z]) => terrain.overview.interpolate(x, z)),
+      [5.5, 65, 130, 3, undefined]
+    );
   });
 });
