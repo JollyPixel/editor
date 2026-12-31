@@ -1,7 +1,10 @@
 // Import Third-party Dependencies
 import type * as THREE from "three";
 import { Emitter } from "@openally/emitt";
-import type { OrbitFlyCamera } from "@jolly-pixel/backend.three";
+import type {
+  CameraComponent,
+  OrbitFlyControls
+} from "@jolly-pixel/backend.three";
 import type { BlockTransformJSON } from "@jolly-pixel/asset.voxel-model/client";
 import { TransformControls } from "@jolly-pixel/three";
 
@@ -30,11 +33,13 @@ import type {
   TransformTool
 } from "../TransformTool.ts";
 
-type GizmoCamera = Pick<OrbitFlyCamera, "threeCamera" | "enabled">;
+interface GizmoFlyControls extends Pick<OrbitFlyControls, "enabled"> {
+  readonly camera: Pick<CameraComponent, "threeCamera">;
+}
 type GizmoLock = Pick<TransformLock, "lockedBy" | "subscribe">;
 
 export interface TransformGizmoOptions {
-  camera: GizmoCamera;
+  flyControls: GizmoFlyControls;
   canvas: HTMLCanvasElement;
   scene: THREE.Object3D;
   blocks: ModelBlocks;
@@ -57,7 +62,7 @@ export type TransformGizmoEvents = {
 export class TransformGizmo extends Emitter<TransformGizmoEvents> {
   readonly controls: TransformControls;
 
-  #camera: GizmoCamera;
+  #flyControls: GizmoFlyControls;
   #blocks: ModelBlocks;
   #selection: BlockSelectionStore;
   #lock: GizmoLock;
@@ -83,7 +88,7 @@ export class TransformGizmo extends Emitter<TransformGizmoEvents> {
       start: block.transform,
       target
     };
-    this.#camera.enabled = false;
+    this.#flyControls.enabled = false;
     this.#applySnap();
     target.begin?.(block);
   };
@@ -117,7 +122,7 @@ export class TransformGizmo extends Emitter<TransformGizmoEvents> {
   #onEnd = (): void => {
     const drag = this.#drag;
     this.#drag = null;
-    this.#camera.enabled = true;
+    this.#flyControls.enabled = true;
 
     if (drag !== null) {
       const block = this.#selectedBlock();
@@ -164,7 +169,7 @@ export class TransformGizmo extends Emitter<TransformGizmoEvents> {
     options: TransformGizmoOptions
   ) {
     super();
-    this.#camera = options.camera;
+    this.#flyControls = options.flyControls;
     this.#blocks = options.blocks;
     this.#selection = options.selection;
     this.#lock = options.lock;
@@ -174,7 +179,7 @@ export class TransformGizmo extends Emitter<TransformGizmoEvents> {
     this.#stopSnapping = options.snapping.subscribe(this.#applySnap);
 
     this.controls = new TransformControls(
-      options.camera.threeCamera,
+      options.flyControls.camera.threeCamera,
       options.canvas
     );
     this.#tools = {

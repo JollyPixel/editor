@@ -59,7 +59,7 @@ scratch, then publishes it on the web and on desktop.
   layers.
   - [Camera3DControls](./docs/components/camera-3d-controls.md): first-person
     controls.
-  - [OrbitFlyCamera](./docs/components/orbit-fly-camera.md): the editors'
+  - [OrbitFlyControls](./docs/components/orbit-fly-controls.md): the editors'
     free-fly camera.
 
 ### 🔊 Audio

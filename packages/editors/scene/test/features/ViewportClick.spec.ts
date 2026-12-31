@@ -64,8 +64,8 @@ function clickedScene() {
   editing.anchorPicks.on("pick", (anchor) => calls.push(anchor));
   const click = new ViewportClick(editing.world.createActor("viewport-click"), {
     ...editing,
-    camera: {
-      camera: cameraAt(at(0, 10)),
+    flyControls: {
+      camera: { threeCamera: cameraAt(at(0, 10)) },
       enterOrbitFocus: (point) => calls.push(["orbit", Math.round(point?.y ?? 0)])
     },
     targets: editing.live,

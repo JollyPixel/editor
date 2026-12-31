@@ -55,4 +55,10 @@ export class AudioSourceDefinition extends ConfigurableDefinition<
       sound: context.assets.resolve("sound")
     });
   }
+
+  capture(
+    component: AudioSourceComponent<any>
+  ): Systems.JSONObject {
+    return { ...component.settings };
+  }
 }

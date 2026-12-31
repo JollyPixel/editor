@@ -34,7 +34,7 @@ export const SCENE_PREFERENCES = definePreferences({
       type: "boolean",
       label: "Helpers",
       group: "View",
-      description: "Camera and light icons, frustums and ranges",
+      description: "Icons, frustums, ranges and audio zones",
       default: true
     },
     preview: {

@@ -71,11 +71,29 @@ string, and other literal arguments give an array. Any other argument makes
 the default `null`. An object literal alone is read only as a vector: `x` and
 `y`, then optionally `z` and `w`, all numbers.
 
+Scene properties, requirements, signals and methods include those of the parent
+classes the script declares, parents first. A redeclared member replaces the
+inherited one; a field redeclared without `@SceneProperty` only changes the
+default. Members of a parent declared in another file are left out.
+
+```ts
+@Requires(RigidBody)
+class Enemy extends Behavior {
+  @SceneProperty({ type: "number" })
+  speed = 1;
+}
+
+export class Orc extends Enemy {
+  speed = 5;
+}
+// requires: ["RigidBody"], and "speed" with a default of 5
+```
+
 `bases` lists the classes a behavior extends, nearest first, under the name they
 are exported with. It stops at the first class declared in another file.
 
 `requires` lists the classes given to `@Requires`, under the name they are
-exported with. Requirements of a parent class are left out.
+exported with.
 
 ```ts
 import { RigidBody as Body } from "@jolly-pixel/physics/ecs";

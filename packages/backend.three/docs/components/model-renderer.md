@@ -25,8 +25,8 @@ The scene must [declare the asset](../assets.md#using-an-asset).
 interface ModelRendererOptions {
   asset?: AssetReference<Model>;
   model?: Model; // a loaded model, instead of asset
-  castShadow?: boolean; // as in the model
-  receiveShadow?: boolean; // as in the model
+  castShadow?: boolean | null; // null, as in the model
+  receiveShadow?: boolean | null; // null, as in the model
   animations?: {
     default?: string; // clip played on start
     fadeDuration?: number; // 1, seconds
@@ -36,6 +36,17 @@ interface ModelRendererOptions {
   uniforms?: ShaderUniformValues; // {}
 }
 ```
+
+## Methods
+
+### configure(options): this
+
+Changes `castShadow` and `receiveShadow`. `null` gives each mesh back the flag
+it has in the model.
+
+### assignUniforms(values): this
+
+Changes uniforms of the shader while it runs. Does nothing without a shader.
 
 ## Animation
 

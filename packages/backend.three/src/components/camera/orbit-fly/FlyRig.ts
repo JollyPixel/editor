@@ -20,7 +20,7 @@ export const TOUCHPAD_SWIPE_MODES = ["look", "pan"] as const;
 const kPanPerNotch = 0.05;
 
 export type TouchpadSwipeMode = typeof TOUCHPAD_SWIPE_MODES[number];
-export type OrbitFlyCameraFocusMode = "none" | "lock" | "elastic";
+export type OrbitFlyFocusMode = "none" | "lock" | "elastic";
 
 export interface FlyIntent {
   move: {
@@ -122,7 +122,7 @@ export interface FlyRigSettings {
    * behind it, reaching 0 (free-fly) at full zoom-in.
    * @default "none"
    */
-  focusMode?: OrbitFlyCameraFocusMode;
+  focusMode?: OrbitFlyFocusMode;
   /**
    * Bounds for the scroll-adjusted pivot distance in "lock" mode; the min
    * must be greater than 0. The max doubles as "elastic" mode's max trail.

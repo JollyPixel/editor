@@ -35,10 +35,10 @@ export class Viewport {
       if (editor === undefined) {
         throw new Error("The terrain editor is not mounted.");
       }
-      const orbit = editor.scene.camera;
-      const { camera } = orbit;
+      const { flyControls } = editor.scene;
+      const camera = flyControls.camera.threeCamera;
       const rotation = camera.rotation.clone().set(pitch, 0, 0, "YXZ");
-      orbit.teleport({
+      flyControls.teleport({
         position,
         quaternion: camera.quaternion.clone().setFromEuler(rotation)
       });
@@ -55,7 +55,7 @@ export class Viewport {
         throw new Error("The terrain editor is not mounted.");
       }
       const { scene } = editor;
-      const { camera } = scene.camera;
+      const camera = scene.flyControls.camera.threeCamera;
       const bounds = scene.world.renderer.canvas.getBoundingClientRect();
       camera.updateMatrixWorld(true);
       const ndc = camera.position.clone().copy(target).project(camera);

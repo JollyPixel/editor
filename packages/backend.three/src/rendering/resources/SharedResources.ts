@@ -28,6 +28,15 @@ export function ownedResource<TResource extends DisposableResource>(
   };
 }
 
+export function borrowedResource<TResource>(
+  value: TResource
+): ResourceLease<TResource> {
+  return {
+    value,
+    release: () => undefined
+  };
+}
+
 export class SharedResources<
   TResource extends DisposableResource,
   TKey = string

@@ -69,17 +69,17 @@ export function createHandles(
       }
     }
   });
-  const camera = new THREE.PerspectiveCamera(90, 1, 0.1, 100);
-  camera.position.z = 4;
-  camera.updateMatrixWorld();
+  const threeCamera = new THREE.PerspectiveCamera(90, 1, 0.1, 100);
+  threeCamera.position.z = 4;
+  threeCamera.updateMatrixWorld();
   const handles = world.createActor("point-handles").addComponentAndGet(PointHandles, {
     ...editing,
-    camera: { camera, enabled: true },
+    flyControls: { camera: { threeCamera }, enabled: true },
     assets: { resolve: () => null }
   });
   const click = new ViewportClick(world.createActor("viewport-click"), {
     ...editing,
-    camera: { camera, enterOrbitFocus: () => undefined },
+    flyControls: { camera: { threeCamera }, enterOrbitFocus: () => undefined },
     targets: editing.live,
     locks: level.tree,
     points: handles,

@@ -30,6 +30,11 @@ export abstract class ConfigurableDefinition<
     context: Systems.ComponentContext<TAssets>
   ): TComponent | null;
 
+  abstract capture(
+    component: TComponent,
+    stored: Readonly<Systems.JSONObject>
+  ): Systems.JSONObject;
+
   apply(
     component: TComponent,
     data: TData
@@ -40,6 +45,6 @@ export abstract class ConfigurableDefinition<
   owns(
     component: ActorComponent<any>
   ): component is TComponent {
-    return component instanceof this.component;
+    return component.constructor === this.component;
   }
 }

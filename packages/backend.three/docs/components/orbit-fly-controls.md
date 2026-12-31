@@ -1,17 +1,23 @@
-# OrbitFlyCamera
+# OrbitFlyControls
 
-The free-fly [camera](./camera.md) of the JollyPixel editors, handy in a
-prototype or a debug view. It can also orbit a point.
+The free-fly controls of the JollyPixel editors, handy in a prototype or a
+debug view. They can also orbit a point. Put them on the actor of a
+[camera](./camera.md).
 
 ```ts
-import { OrbitFlyCamera } from "@jolly-pixel/backend.three";
+import {
+  CameraComponent,
+  OrbitFlyControls
+} from "@jolly-pixel/backend.three";
 
-const camera = actor.addComponentAndGet(OrbitFlyCamera, {
-  position: { x: 8, y: 12, z: 32 },
-  focusMode: "lock"
-});
+const controls = world.createActor("camera")
+  .addComponent(CameraComponent, { fov: 60 })
+  .addComponentAndGet(OrbitFlyControls, {
+    position: { x: 8, y: 12, z: 32 },
+    focusMode: "lock"
+  });
 
-camera.enterOrbitFocus({ x: 0, y: 0, z: 0 });
+controls.enterOrbitFocus({ x: 0, y: 0, z: 0 });
 ```
 
 - Move with WASD or the arrows, Space and Shift.
@@ -20,10 +26,8 @@ camera.enterOrbitFocus({ x: 0, y: 0, z: 0 });
 
 ## Options
 
-Every [camera option](./camera.md#options), plus:
-
 ```ts
-interface OrbitFlyCameraOptions extends CameraOptions {
+interface OrbitFlyControlsOptions {
   position?: Vector3Like; // { x: 16, y: 20, z: 40 }
   yaw?: number; // 0, radians
   pitch?: number; // -0.2, radians
@@ -40,7 +44,8 @@ behind a point that the keys move.
 
 ## Methods
 
-Set `enabled` to `false` to freeze the camera.
+Set `enabled` to `false` to freeze the camera. `camera` is the
+`CameraComponent` of the actor; reading it throws when there is none.
 
 ### teleport(pose): void
 
@@ -56,4 +61,5 @@ Flies freely again.
 
 ### frame(bounds: THREE.Box3): void
 
-Moves back until `bounds` fits the view.
+Moves back until `bounds` fits the view. Throws without a `CameraComponent` on
+the actor.

@@ -91,7 +91,7 @@ destroys that exact one with its owner. Without it, a component added in
 ```ts
 class Flock extends Behavior {
   awake() {
-    this.ownComponent(OrbitFlyCamera);
+    this.ownComponent(OrbitFlyControls);
 
     const geometry = this.own(new THREE.BoxGeometry());
     const batch = this.own(new THREE.InstancedMesh(geometry, this.material, 100));

@@ -56,7 +56,7 @@ const player = world.createActor("Player")
 ```
 
 ```ts
-const camera = actor.addComponentAndGet(Camera3DControls, {
+const camera = actor.addComponentAndGet(CameraComponent, {
   fov: 75
 });
 ```

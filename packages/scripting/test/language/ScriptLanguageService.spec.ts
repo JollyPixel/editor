@@ -83,12 +83,12 @@ export class Map extends Behavior {
 
   test("checks what a behavior owns can be disposed", () => {
     const text = `import { Behavior } from "@jolly-pixel/ecs";
-import { OrbitFlyCamera } from "@jolly-pixel/backend.three";
+import { OrbitFlyControls } from "@jolly-pixel/backend.three";
 import { BoxGeometry, Vector3 } from "three";
 
 export class Flock extends Behavior {
   awake() {
-    this.ownComponent(OrbitFlyCamera).actor;
+    this.ownComponent(OrbitFlyControls).actor;
     this.own(new BoxGeometry()).computeVertexNormals();
     this.own({ [Symbol.dispose]() {} });
     this.own(new Vector3());

@@ -1,12 +1,16 @@
 // Import Third-party Dependencies
 import type { KeyBindingSettings } from "@jolly-pixel/controls";
-import { PeerFrustums } from "@jolly-pixel/editor.host/viewport";
+import {
+  EDITOR_LENS,
+  PeerFrustums
+} from "@jolly-pixel/editor.host/viewport";
 import {
   Systems
 } from "@jolly-pixel/ecs";
 import {
-  OrbitFlyCamera,
-  type OrbitFlyCameraOptions
+  CameraComponent,
+  OrbitFlyControls,
+  type OrbitFlyControlsOptions
 } from "@jolly-pixel/backend.three";
 import type { Room } from "@jolly-pixel/network/client";
 import {
@@ -49,7 +53,7 @@ import { terrainShortcuts } from "../keybindings/terrainShortcuts.ts";
 import type { TerrainHistory } from "../shared/terrainHistory.ts";
 
 // CONSTANTS
-const kCameraPreset: OrbitFlyCameraOptions = {
+const kCameraPreset: OrbitFlyControlsOptions = {
   position: {
     x: CHUNK_SAMPLES / 2,
     y: CHUNK_SAMPLES * 0.75,
@@ -76,7 +80,7 @@ export type TerrainEditorSceneOptions = Pick<
 >;
 
 interface TerrainSceneParts {
-  readonly camera: OrbitFlyCamera;
+  readonly flyControls: OrbitFlyControls;
   readonly view: TerrainView;
   readonly preview: TerrainPreview;
   readonly live: TerrainLiveSender;
@@ -122,8 +126,8 @@ export class TerrainEditorScene extends Systems.Scene {
     return this.#awakened().view;
   }
 
-  get camera(): OrbitFlyCamera {
-    return this.#awakened().camera;
+  get flyControls(): OrbitFlyControls {
+    return this.#awakened().flyControls;
   }
 
   get terrain(): TerrainReader {
@@ -152,15 +156,16 @@ export class TerrainEditorScene extends Systems.Scene {
       () => receiver.dispose()
     );
 
-    const camera = this.world
+    const flyControls = this.world
       .createActor("camera")
-      .addComponentAndGet(OrbitFlyCamera, kCameraPreset);
+      .addComponent(CameraComponent, EDITOR_LENS)
+      .addComponentAndGet(OrbitFlyControls, kCameraPreset);
     const { view } = this.world
       .createActor("terrain")
       .addComponentAndGet(TerrainRenderer, {
         terrain: preview.terrain,
         changes: preview,
-        camera: () => camera.camera
+        camera: () => flyControls.camera.threeCamera
       });
     this.#document.stream.capacity = view.chunkCapacity;
     this.#bindOverlaySettings(view);
@@ -195,7 +200,7 @@ export class TerrainEditorScene extends Systems.Scene {
         settings: this.#sculpt,
         selection: this.#selection,
         history: this.#history,
-        camera: camera.camera,
+        camera: flyControls.camera.threeCamera,
         rings: peerRings,
         paused: toolResting
       });
@@ -203,7 +208,7 @@ export class TerrainEditorScene extends Systems.Scene {
       .createActor("chunk-tool")
       .addComponentAndGet(ChunkDragTool, {
         preview,
-        camera: camera.camera,
+        camera: flyControls.camera.threeCamera,
         strategy: chunkToolStrategy({
           document: this.#document,
           preview,
@@ -216,7 +221,7 @@ export class TerrainEditorScene extends Systems.Scene {
       .createActor("poi-chunk-tool")
       .addComponentAndGet(ChunkDragTool, {
         preview,
-        camera: camera.camera,
+        camera: flyControls.camera.threeCamera,
         strategy: poiChunkStrategy({
           document: this.#document,
           preview,
@@ -229,8 +234,8 @@ export class TerrainEditorScene extends Systems.Scene {
       .createActor("peer-frustums")
       .addComponentAndGet(PeerFrustums, {
         room,
-        camera: camera.camera,
-        teleport: (pose) => camera.teleport(pose)
+        camera: flyControls.camera.projection.requirePerspective(),
+        teleport: (pose) => flyControls.teleport(pose)
       });
     this.#disposables.push(
       this.#keyBindings.bind(this.world.input.keyboard, terrainShortcuts(this.#history))
@@ -251,7 +256,7 @@ export class TerrainEditorScene extends Systems.Scene {
       preview.subscribe("reset", surfaceChanged)
     );
     this.#parts = {
-      camera,
+      flyControls,
       view,
       preview,
       live,
@@ -269,7 +274,7 @@ export class TerrainEditorScene extends Systems.Scene {
       return;
     }
 
-    const position = parts.camera.camera.getWorldPosition(this.#cameraPosition);
+    const position = parts.flyControls.camera.threeCamera.getWorldPosition(this.#cameraPosition);
     const chunk = ChunkCoord.containing(position.x, position.z);
     this.#document.stream.follow(chunk);
     if (parts.live.interest?.centre.equals(chunk) === true) {

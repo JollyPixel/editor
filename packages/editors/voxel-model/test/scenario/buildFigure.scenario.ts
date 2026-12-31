@@ -345,7 +345,8 @@ new Scenario<ModelPage, ModelExpectation>({
           const form = dialog(model.page, "Duplicate");
           await expect(textField(form, "Name")).toHaveValue(`${limb} Copy`);
           await textField(form, "Name").fill(`${limb} R`);
-          await checkboxField(form, "X").check();
+          await form.locator("jolly-toggle").filter({ hasText: "X" }).click();
+          await expect(form.getByRole("checkbox", { name: "X", exact: true })).toBeChecked();
           await form.getByRole("button", { name: "Duplicate" }).click();
           await expect(model.row(`${limb} R`)).toHaveAttribute("aria-selected", "true");
         }

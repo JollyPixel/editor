@@ -1,27 +1,24 @@
 // Import Third-party Dependencies
 import {
   type Actor,
-  type ActorComponent,
   Systems
 } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
 import { SoundAssetType } from "../../assets/loaders/SoundAssetLoader.ts";
 import type { Sound } from "../../audio/Sound.ts";
+import { ConfigurableDefinition } from "../ConfigurableDefinition.ts";
 import {
   AUDIO_ZONE_DEFAULTS,
   AudioZoneComponent,
   type AudioZoneMode,
   type AudioZoneSettings
 } from "./AudioZoneComponent.ts";
-import { AudioZoneOutline } from "./AudioZoneOutline.ts";
 import type { AudioZoneShapeKind } from "./AudioZoneShape.ts";
 
 export type AudioZoneAssets = {
   sound: Sound;
 };
-
-export type SceneAudioZone = AudioZoneComponent<any> | AudioZoneOutline;
 
 // CONSTANTS
 const kZoneModes: Record<AudioZoneMode, true> = {
@@ -33,13 +30,14 @@ const kZoneShapes: Record<AudioZoneShapeKind, true> = {
   sphere: true
 };
 
-export class AudioZoneDefinition implements Systems.ComponentDefinition<
+export class AudioZoneDefinition extends ConfigurableDefinition<
   AudioZoneSettings,
-  SceneAudioZone,
+  AudioZoneComponent<any>,
   AudioZoneAssets
 > {
   readonly type = "AudioZone";
   readonly className = "AudioZoneComponent";
+  protected readonly component = AudioZoneComponent;
   readonly assets = {
     sound: SoundAssetType
   };
@@ -72,31 +70,18 @@ export class AudioZoneDefinition implements Systems.ComponentDefinition<
     actor: Actor<any>,
     data: AudioZoneSettings,
     context: Systems.ComponentContext<AudioZoneAssets>
-  ): SceneAudioZone {
-    return context.mode === "edit" ?
-      actor.addComponentAndGet(AudioZoneOutline, data) :
-      actor.addComponentAndGet(AudioZoneComponent, {
-        ...data,
-        sound: context.assets.resolve("sound")
-      });
-  }
+  ): AudioZoneComponent<any> {
+    const component = actor.addComponentAndGet(AudioZoneComponent, {
+      ...data,
+      sound: context.assets.resolve("sound")
+    });
+    component.needUpdate = context.mode === "play";
 
-  apply(
-    component: SceneAudioZone,
-    data: AudioZoneSettings
-  ): void {
-    component.configure(data);
-  }
-
-  owns(
-    component: ActorComponent<any>
-  ): component is SceneAudioZone {
-    return component instanceof AudioZoneComponent ||
-      component instanceof AudioZoneOutline;
+    return component;
   }
 
   capture(
-    component: SceneAudioZone
+    component: AudioZoneComponent<any>
   ): Systems.JSONObject {
     const { size, ...settings } = component.settings;
 

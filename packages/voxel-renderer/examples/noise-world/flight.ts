@@ -4,7 +4,7 @@ import {
   Actor,
   ActorComponent
 } from "@jolly-pixel/ecs";
-import type { OrbitFlyCamera } from "@jolly-pixel/backend.three";
+import type { OrbitFlyControls } from "@jolly-pixel/backend.three";
 
 // CONSTANTS
 const kSpeed = 60;
@@ -16,13 +16,13 @@ const kPitchSweep = 0.15;
 const kPitchRate = 0.37;
 
 export interface OrbitFlightOptions {
-  camera: OrbitFlyCamera;
+  flyControls: OrbitFlyControls;
   center: THREE.Vector3Like;
   radius: number;
 }
 
 export class OrbitFlight extends ActorComponent {
-  #camera: OrbitFlyCamera;
+  #flyControls: OrbitFlyControls;
   #center: THREE.Vector3Like;
   #radius: number;
   #elapsed = 0;
@@ -40,7 +40,7 @@ export class OrbitFlight extends ActorComponent {
       typeName: "OrbitFlight"
     });
 
-    this.#camera = options.camera;
+    this.#flyControls = options.flyControls;
     this.#center = options.center;
     this.#radius = options.radius;
   }
@@ -54,7 +54,7 @@ export class OrbitFlight extends ActorComponent {
   ) {
     this.#flying = value;
     this.#elapsed = 0;
-    this.#camera.enabled = !value;
+    this.#flyControls.enabled = !value;
   }
 
   update(): void {
@@ -76,7 +76,7 @@ export class OrbitFlight extends ActorComponent {
       0
     );
     this.#quaternion.setFromEuler(this.#euler);
-    this.#camera.teleport({
+    this.#flyControls.teleport({
       position: this.#position,
       quaternion: this.#quaternion
     });

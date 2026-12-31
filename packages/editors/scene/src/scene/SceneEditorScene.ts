@@ -1,11 +1,15 @@
 // Import Third-party Dependencies
-import { followCameraPreferences } from "@jolly-pixel/editor.host/viewport";
+import {
+  EDITOR_LENS,
+  followCameraPreferences
+} from "@jolly-pixel/editor.host/viewport";
 import {
   Systems
 } from "@jolly-pixel/ecs";
 import {
   bindOrbitFocus,
-  OrbitFlyCamera
+  CameraComponent,
+  OrbitFlyControls
 } from "@jolly-pixel/backend.three";
 import {
   ShortcutLabels,
@@ -160,9 +164,10 @@ export class SceneEditorScene extends Systems.Scene {
       grid.dispose();
     });
 
-    const camera = world
+    const flyControls = world
       .createActor("editor-camera")
-      .addComponentAndGet(OrbitFlyCamera, kCameraPreset);
+      .addComponent(CameraComponent, EDITOR_LENS)
+      .addComponentAndGet(OrbitFlyControls, kCameraPreset);
     const shown = world.sceneManager.graph.createEnvironment(world);
     teardown.defer(() => shown.dispose());
     const showEnvironment = (): void => {
@@ -211,8 +216,8 @@ export class SceneEditorScene extends Systems.Scene {
       world.off("afterUpdate", showSources);
     });
     teardown.defer(assets.subscribe("loaded", (assetId) => binding.refreshAsset(assetId)));
-    teardown.defer(bindOrbitFocus(camera, world.input.keyboard));
-    teardown.defer(camera.subscribe("orbit", (orbiting) => {
+    teardown.defer(bindOrbitFocus(flyControls, world.input.keyboard));
+    teardown.defer(flyControls.subscribe("orbit", (orbiting) => {
       this.#options.log.push(orbiting ? kPivotMessage : kFreeFlyMessage);
     }));
     const writes = new ActorWrites(document, access);
@@ -257,14 +262,14 @@ export class SceneEditorScene extends Systems.Scene {
       .createActor("selection-highlight")
       .addComponent(SelectionHighlight, {
         renderer: world.renderer.source,
-        camera: camera.camera,
+        camera: flyControls.camera.threeCamera,
         binding,
         selection,
         presence,
         preferences: this.#options.preferences
       });
     const sceneGizmo = new SceneGizmo({
-      camera,
+      flyControls,
       canvas: world.renderer.canvas,
       scene,
       binding,
@@ -279,7 +284,7 @@ export class SceneEditorScene extends Systems.Scene {
     });
     teardown.defer(() => sceneGizmo.dispose());
     const mover = new ActorMover({
-      camera,
+      flyControls,
       scene,
       binding,
       document,
@@ -293,7 +298,7 @@ export class SceneEditorScene extends Systems.Scene {
     const pointHandles = world
       .createActor("point-handles")
       .addComponentAndGet(PointHandles, {
-        camera,
+        flyControls,
         binding,
         document,
         draft,
@@ -306,7 +311,7 @@ export class SceneEditorScene extends Systems.Scene {
     const colliderHandles = world
       .createActor("collider-handles")
       .addComponentAndGet(ColliderHandles, {
-        camera,
+        flyControls,
         binding,
         document,
         draft,
@@ -324,7 +329,7 @@ export class SceneEditorScene extends Systems.Scene {
     world
       .createActor("viewport-click")
       .addComponent(ViewportClick, {
-        camera,
+        flyControls,
         targets: binding,
         locks: document.tree,
         points: pointHandles,
@@ -338,8 +343,8 @@ export class SceneEditorScene extends Systems.Scene {
       room,
       document,
       world,
-      camera: camera.camera,
-      teleport: (pose) => camera.teleport(pose),
+      camera: flyControls.camera.projection.requirePerspective(),
+      teleport: (pose) => flyControls.teleport(pose),
       selection,
       presence,
       gizmo
@@ -349,14 +354,14 @@ export class SceneEditorScene extends Systems.Scene {
     function frameSelection(): void {
       const bounds = binding.worldBounds(selection.ids);
       if (!bounds.isEmpty()) {
-        camera.frame(bounds, kFraming);
+        flyControls.frame(bounds, kFraming);
       }
     }
     function invalidate(): void {
       world.invalidate();
     }
     teardown.defer(selection.subscribe("change", invalidate));
-    teardown.defer(followCameraPreferences(camera, this.#options.preferences));
+    teardown.defer(followCameraPreferences(flyControls, this.#options.preferences));
     teardown.defer(followGridPreferences(
       grid,
       this.#options.preferences,

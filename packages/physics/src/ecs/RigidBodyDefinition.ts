@@ -116,8 +116,8 @@ export class RigidBodyDefinition implements Systems.ComponentDefinition<
   owns(
     component: ActorComponent<any>
   ): component is RigidBody {
-    return component instanceof RigidBody &&
-      component.settings.colliders.every(
+    return component.constructor === RigidBody &&
+      (component as RigidBody).settings.colliders.every(
         (collider) => collider.shape.type !== "trimesh"
       );
   }

@@ -1,6 +1,6 @@
 // Import Third-party Dependencies
 import * as THREE from "three";
-import type { OrbitFlyCamera } from "@jolly-pixel/backend.three";
+import type { OrbitFlyControls } from "@jolly-pixel/backend.three";
 
 // Import Internal Dependencies
 import type { ModelBlocks } from "../../scene/index.ts";
@@ -11,7 +11,7 @@ import {
 } from "./viewAngles.ts";
 
 export interface BlockFramingOptions {
-  camera: Pick<OrbitFlyCamera, "frame">;
+  flyControls: Pick<OrbitFlyControls, "frame">;
   blocks: Pick<ModelBlocks, "bounds" | "values">;
   selection: Pick<BlockSelectionStore, "selected">;
 }
@@ -23,14 +23,14 @@ const kEmptyModelBounds = new THREE.Box3(
 );
 
 export class BlockFraming {
-  #camera: BlockFramingOptions["camera"];
+  #flyControls: BlockFramingOptions["flyControls"];
   #blocks: BlockFramingOptions["blocks"];
   #selection: BlockFramingOptions["selection"];
 
   constructor(
     options: BlockFramingOptions
   ) {
-    this.#camera = options.camera;
+    this.#flyControls = options.flyControls;
     this.#blocks = options.blocks;
     this.#selection = options.selection;
   }
@@ -40,18 +40,18 @@ export class BlockFraming {
   ): void {
     const bounds = this.#blocks.bounds(uuids);
     if (!bounds.isEmpty()) {
-      this.#camera.frame(bounds);
+      this.#flyControls.frame(bounds);
     }
   }
 
   frameFocus(): void {
-    this.#camera.frame(this.#focusBounds());
+    this.#flyControls.frame(this.#focusBounds());
   }
 
   lookFrom(
     angle: ViewAngle
   ): void {
-    this.#camera.frame(this.#focusBounds(), {
+    this.#flyControls.frame(this.#focusBounds(), {
       forward: lookDirection(angle)
     });
   }

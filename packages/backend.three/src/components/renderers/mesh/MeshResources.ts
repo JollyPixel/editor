@@ -1,5 +1,4 @@
 // Import Third-party Dependencies
-import type { Systems } from "@jolly-pixel/ecs";
 import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
@@ -17,7 +16,6 @@ import type { MeshMaterialSettings } from "./MeshSurface.ts";
 export class MeshResources {
   readonly #materials = new SharedResources<THREE.MeshStandardMaterial>();
   readonly #geometries = new SharedResources<THREE.BufferGeometry>();
-  readonly #fields = new SharedResources<THREE.DataTexture, Systems.ScalarField>();
 
   get materialCount(): number {
     return this.#materials.size;
@@ -60,23 +58,5 @@ export class MeshResources {
       JSON.stringify(settings),
       () => createMeshGeometry(settings)
     );
-  }
-
-  fieldTexture(
-    field: Systems.ScalarField
-  ): ResourceLease<THREE.DataTexture> {
-    return this.#fields.lease(field, () => {
-      const texture = new THREE.DataTexture(
-        field.data,
-        field.width,
-        field.height,
-        THREE.RedFormat
-      );
-      texture.magFilter = THREE.LinearFilter;
-      texture.minFilter = THREE.LinearFilter;
-      texture.needsUpdate = true;
-
-      return texture;
-    });
   }
 }

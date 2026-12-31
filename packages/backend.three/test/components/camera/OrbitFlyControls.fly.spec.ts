@@ -6,15 +6,13 @@ import { describe, test } from "node:test";
 import {
   Transform,
   RenderHints,
-  Systems,
   type Actor
 } from "@jolly-pixel/ecs";
-import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
 import type {
-  OrbitFlyCameraOptions
-} from "../../../src/components/camera/orbit-fly/OrbitFlyCamera.ts";
+  OrbitFlyControlsOptions
+} from "../../../src/components/camera/orbit-fly/OrbitFlyControls.ts";
 import {
   ORBIT_FLY_DEFAULT_KEYS,
   OrbitFlyKeys
@@ -34,7 +32,7 @@ describe("OrbitFlyKeys", () => {
   });
 });
 
-describe("OrbitFlyCamera movement", () => {
+describe("OrbitFlyControls movement", () => {
   test("flies along the held keys", () => {
     for (const [codes, axis, sign, keys] of [
       [["KeyW"], "z", -1],
@@ -59,7 +57,7 @@ describe("OrbitFlyCamera movement", () => {
 
   test("follows keys assigned at runtime", () => {
     const harness = new CameraHarness();
-    harness.camera.keys = new OrbitFlyKeys({ up: ["KeyR"] });
+    harness.controls.keys = new OrbitFlyKeys({ up: ["KeyR"] });
     harness.hold(["KeyR"]);
 
     assert.ok(harness.offset.y > 0);
@@ -72,11 +70,11 @@ describe("OrbitFlyCamera movement", () => {
       ["ShiftLeft", true]
     ] as const) {
       const harness = new CameraHarness({ keys: new OrbitFlyKeys({ down: [down] }) });
-      harness.camera.enabled = chord;
+      harness.controls.enabled = chord;
       harness.hold(chord ? ["ControlLeft", down] : [down]);
       assert.equal(harness.offset.y, 0);
 
-      harness.camera.enabled = true;
+      harness.controls.enabled = true;
       harness.hold([down]);
       assert.equal(harness.offset.y, 0, "the descent resumed");
       harness.hold([], 1);
@@ -102,23 +100,23 @@ describe("OrbitFlyCamera movement", () => {
     gliding.hold(["KeyW"]);
     assert.equal(gliding.keepsAlive, true);
     gliding.hold([], 300);
-    assert.equal(gliding.camera.moving, false);
+    assert.equal(gliding.controls.moving, false);
     assert.equal(gliding.keepsAlive, false);
 
     const trailing = new CameraHarness({ focusMode: "elastic" });
     trailing.scroll(-2);
     assert.equal(trailing.keepsAlive, true);
-    trailing.camera.enabled = false;
+    trailing.controls.enabled = false;
     assert.equal(trailing.keepsAlive, false);
-    trailing.camera.enabled = true;
+    trailing.controls.enabled = true;
     trailing.advance(600);
     assert.equal(trailing.keepsAlive, false);
   });
 });
 
-describe("OrbitFlyCamera acceleration", () => {
+describe("OrbitFlyControls acceleration", () => {
   function speeds(
-    options: OrbitFlyCameraOptions,
+    options: OrbitFlyControlsOptions,
     frames: number
   ): number[] {
     const harness = new CameraHarness({ moveSpeed: 10, ...options });
@@ -177,28 +175,5 @@ describe("OrbitFlyCamera acceleration", () => {
       distances.every((distance) => Math.abs(distance - distances[1]) < distances[1] * 0.01),
       `distances were ${distances}`
     );
-  });
-});
-
-describe("OrbitFlyCamera options", () => {
-  test("forwards the camera options over its own defaults", () => {
-    const { settings } = new CameraHarness().camera;
-    assert.deepEqual([settings.fov, settings.far], [60, 2000]);
-    function postProcessing(): THREE.Node {
-      return new THREE.Node();
-    }
-    const viewport = { x: 0, y: 0, width: 0.5, height: 1 };
-    const { camera } = new CameraHarness({
-      fov: 45,
-      near: 0.5,
-      far: 500,
-      depth: 2,
-      viewport,
-      postProcessing
-    });
-
-    assert.partialDeepStrictEqual(camera.settings, { fov: 45, near: 0.5, far: 500 });
-    assert.deepEqual([camera.depth, camera.viewport], [2, new Systems.Viewport(viewport)]);
-    assert.equal(camera.postProcessing, postProcessing);
   });
 });

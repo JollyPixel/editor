@@ -50,8 +50,8 @@ function createStage(
   editing.addBox("table");
   editing.addBox("crate");
   editing.selection.select(["crate"]);
-  const camera = {
-    camera: cameraAt(at(0, 10, 10), -Math.PI / 4),
+  const flyControls = {
+    camera: { threeCamera: cameraAt(at(0, 10, 10), -Math.PI / 4) },
     enabled: true
   };
   const edits: (Vector3JSON | undefined)[] = [];
@@ -63,18 +63,18 @@ function createStage(
 
   return {
     ...editing,
-    camera,
+    flyControls,
     edits,
     mover: new ActorMover({
       ...editing,
-      camera,
+      flyControls,
       draft: editing.draft.transforms
     }),
     position: () => level.tree.actor("crate")?.transform.position,
     aimAt(
       ...point: [number, number, number]
     ): THREE.Raycaster {
-      const { position } = camera.camera;
+      const { position } = flyControls.camera.threeCamera;
 
       return new THREE.Raycaster(position, new THREE.Vector3(...point).sub(position).normalize());
     }
@@ -83,16 +83,16 @@ function createStage(
 
 describe("ActorMover", () => {
   test("slides the grabbed actor on the ground, snapped to cell centers", () => {
-    const { mover, camera, preferences, position, aimAt } = createStage();
+    const { mover, flyControls, preferences, position, aimAt } = createStage();
     preferences.update(SCENE_PREFERENCES, { snap: true });
 
     assert.equal(mover.begin(aimAt(0, 2, 0), "ground"), true);
-    assert.equal(camera.enabled, false);
+    assert.equal(flyControls.enabled, false);
     mover.move(aimAt(3.2, 2, 0.1), { rest: false, free: false });
     mover.end();
 
     assert.deepEqual(position(), at(3.5, 1, 0.5));
-    assert.equal(camera.enabled, true);
+    assert.equal(flyControls.enabled, true);
   });
 
   test("grabs only the primary selection, handing it back from a focused component", () => {
@@ -127,7 +127,7 @@ describe("ActorMover", () => {
   });
 
   test("sends no edit while the pointer stays put, and discards the preview on cancel", () => {
-    const { mover, camera, edits, commands, aimAt } = createStage();
+    const { mover, flyControls, edits, commands, aimAt } = createStage();
 
     mover.begin(aimAt(0, 2, 0), "ground");
     mover.move(aimAt(2, 2, 0), kFree);
@@ -137,7 +137,7 @@ describe("ActorMover", () => {
     mover.cancel();
     assert.deepEqual(edits.at(-1), at(0, 1));
     assert.deepEqual(commands, []);
-    assert.deepEqual([camera.enabled, mover.dragging], [true, false]);
+    assert.deepEqual([flyControls.enabled, mover.dragging], [true, false]);
   });
 
   for (const [title, x, y] of [

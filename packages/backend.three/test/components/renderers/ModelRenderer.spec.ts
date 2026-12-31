@@ -10,7 +10,10 @@ import type { Systems } from "@jolly-pixel/ecs";
 // Import Internal Dependencies
 import type { Model } from "../../../src/assets/loaders/parseModel.ts";
 import { ModelAssetType } from "../../../src/assets/loaders/ModelAssetLoader.ts";
-import { ModelDefinition } from "../../../src/components/renderers/model/ModelDefinition.ts";
+import {
+  MODEL_DEFAULTS,
+  ModelDefinition
+} from "../../../src/components/renderers/model/ModelDefinition.ts";
 import {
   ModelRenderer,
   type ModelRendererAnimationOptions
@@ -97,9 +100,52 @@ describe("Components.ModelDefinition", () => {
     assert.strictEqual(world.keepAlives.size, 0);
     assert.strictEqual(disposals(), 1);
   });
+
+  test("applies shadows and uniforms to the live model, before and after it awakes", () => {
+    const definition = new ModelDefinition();
+    const { shader, created, assigned } = recordingShader({ speed: 1 });
+    const renderer = definition.create(
+      createTestWorld().createActor("model"),
+      definition.parse({ uniforms: { speed: 2 } }),
+      createTestContext(definition, { model: createModel(), shader })
+    );
+    assert.ok(renderer);
+    definition.apply(renderer, definition.parse({ castShadow: true }));
+    renderer.awake();
+    const { group } = renderer;
+    assert.deepEqual(group.children.map((mesh) => mesh.castShadow), [true, true]);
+
+    definition.apply(renderer, definition.parse({ receiveShadow: true, uniforms: { speed: 5 } }));
+    assert.deepEqual(
+      group.children.map((mesh) => [mesh.castShadow, mesh.receiveShadow]),
+      [[false, true], [false, true]]
+    );
+    assert.deepEqual([created, assigned], [[{ speed: 2 }], [{ speed: 1 }, { speed: 5 }]]);
+    assert.strictEqual(renderer.group, group);
+  });
 });
 
 describe("Components.Renderers.ModelRenderer", () => {
+  test("null shadows give every mesh back the flag it was loaded with", () => {
+    const object = new THREE.Group().add(new THREE.Mesh(), new THREE.Mesh());
+    object.children[0].castShadow = true;
+    const renderer = createTestWorld().createActor("model").addComponentAndGet(ModelRenderer, {
+      model: { object, animations: [] }
+    });
+    renderer.awake();
+    const flags = [null, false, true, null].map((castShadow) => {
+      renderer.configure({ castShadow });
+
+      return renderer.group.children.map((mesh) => mesh.castShadow);
+    });
+
+    assert.deepEqual(flags, [[true, false], [false, false], [true, true], [true, false]]);
+    assert.deepEqual(
+      new ModelDefinition().parse({ castShadow: null }),
+      { ...MODEL_DEFAULTS, castShadow: null, uniforms: {} }
+    );
+  });
+
   test("should give every actor its own copy of the loaded model, sharing its geometry", () => {
     const model = createModel();
     const geometryDisposals = countDisposals((model.object.children[0] as THREE.Mesh).geometry);

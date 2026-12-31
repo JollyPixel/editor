@@ -87,6 +87,7 @@ interface ComponentContext<TAssets> {
 - `relink` runs in the scene editor on a previewed component when a target of its
   bindings is built again. Read the binding again if you hold its target.
 - `owns` tells whether a component added by code is one this definition saves.
+  Refuse a subclass: it would come back as its base class.
 - `className` is the class name scripts import. The scene editor needs it to
   check [`@Requires`](../components/behavior.md#requires).
 - `previewable` components are rebuilt with `context.preview` set to `true`

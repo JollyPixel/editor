@@ -8,7 +8,7 @@ import { loadScript } from "@jolly-pixel/scripting/three";
 
 // CONSTANTS
 const kScript = `
-import { CameraComponent as View } from "@jolly-pixel/backend.three";
+import { CameraComponent as View, ModelRenderer } from "@jolly-pixel/backend.three";
 import { Behavior, Requires, SceneProperty } from "@jolly-pixel/ecs";
 
 export class Idle extends Behavior {}
@@ -23,34 +23,52 @@ export class Player extends Behavior {
 
   hidden = 3;
 }
+
+@Requires(ModelRenderer)
+export class Hero extends Player {
+  @SceneProperty({ type: "boolean" })
+  flying = false;
+
+  @SceneProperty({ type: "number", label: "Pace" })
+  speed = 4;
+}
 `;
 
-test("the outline lists the behaviors, scene properties and requirements the engine registers", async() => {
-  const { Idle, Player } = await loadScript(kScript, "scripts/Player.ts");
-  const decorated = Reflect.get(Object(Player), Reflect.get(Symbol, "metadata"));
-  const { properties, requirements } = decorated[Symbol.for("BehaviorMetadata")];
+test("the outline lists the own and inherited members the engine registers", async() => {
+  const { Idle, ...decorated } = await loadScript(kScript, "scripts/Player.ts");
+  const registered = Object.values(decorated).map((behavior) => {
+    const metadata = Reflect.get(Object(behavior), Reflect.get(Symbol, "metadata"));
+    const { properties, requirements } = metadata[Symbol.for("BehaviorMetadata")];
+
+    return {
+      name: Object(behavior).name,
+      properties: Array.from(properties, ([key, { type, label, description }]) => {
+        return { key, type, label, description };
+      }),
+      requires: Array.from(requirements, (required) => Object(required).name)
+    };
+  });
 
   const outline = await readScriptOutline(kScript);
 
-  assert.equal(properties.size, 2);
   assert.deepEqual(
-    outline?.behaviors.map((behavior) => [
-      behavior.name,
-      behavior.properties.map(({ default: _, ...property }) => property)
-    ]),
-    [
-      [Object(Idle).name, []],
-      [
-        Object(Player).name,
-        Array.from(properties, ([key, { type, label, description }]) => {
-          return { key, type, label, description };
-        })
-      ]
-    ]
+    Object.fromEntries(registered.map(({ name, properties, requires }) => [
+      name,
+      [properties.length, requires.length]
+    ])),
+    { Player: [2, 1], Hero: [3, 2] }
   );
   assert.deepEqual(
-    outline?.behaviors.map(({ requires }) => requires),
-    [[], Array.from(requirements, (required) => Object(required).name)]
+    new Map(outline?.behaviors.map(({ name, properties, requires }) => [
+      name,
+      {
+        properties: properties.map(({ default: _, ...property }) => property),
+        requires
+      }
+    ])),
+    new Map([
+      { name: Object(Idle).name, properties: [], requires: [] },
+      ...registered
+    ].map(({ name, ...members }) => [name, members]))
   );
-  assert.equal(requirements.size, 1);
 });

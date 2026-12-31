@@ -1,6 +1,6 @@
 // Import Third-party Dependencies
 import { Systems } from "@jolly-pixel/ecs";
-import { OrbitFlyCamera } from "@jolly-pixel/backend.three";
+import { CameraComponent, OrbitFlyControls } from "@jolly-pixel/backend.three";
 import * as THREE from "three";
 import type { PixelArtCanvas } from "@jolly-pixel/pixel-draw.renderer";
 import type { ResolvedThemeMode } from "@jolly-pixel/ui";
@@ -83,19 +83,19 @@ export class PixelPreviewScene extends Systems.Scene {
       sun
     );
 
-    const orbitCamera = this.world.createActor("camera")
-      .addComponentAndGet(OrbitFlyCamera, {
+    const flyControls = this.world.createActor("camera")
+      .addComponent(CameraComponent, { fov: 45, far: 2000 })
+      .addComponentAndGet(OrbitFlyControls, {
         focusMode: "lock",
         position: { x: 0, y: 0, z: 8 },
         pitch: 0,
-        fov: 45,
         showPivotMarker: false,
         minPivotDistance: 3,
         maxPivotDistance: 30
       });
-    orbitCamera.enterOrbitFocus({ x: 0, y: 0, z: 0 });
+    flyControls.enterOrbitFocus({ x: 0, y: 0, z: 0 });
 
-    this.#camera = orbitCamera.camera;
+    this.#camera = flyControls.camera.threeCamera;
     this.#binding = this.#bind(this.#camera);
     this.#ready.resolve();
   }

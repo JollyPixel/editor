@@ -57,6 +57,7 @@ Create `src/main.ts`:
 import { Systems } from "@jolly-pixel/ecs";
 import {
   Camera3DControls,
+  CameraComponent,
   LightComponent,
   MeshRenderer,
   Runtime
@@ -69,6 +70,7 @@ class HelloScene extends Systems.Scene {
 
   override awake(): void {
     const camera = this.world.createActor("camera")
+      .addComponent(CameraComponent)
       .addComponent(Camera3DControls);
     camera.transform.local.position = { x: 2, y: 2, z: 4 };
     camera.transform.lookAt({ x: 0, y: 0, z: 0 });

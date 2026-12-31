@@ -20,8 +20,8 @@ describe("SceneGizmo", () => {
     const objects = new Set(scene.children);
     const gizmo = new SceneGizmo({
       ...editing,
-      camera: {
-        camera: new THREE.PerspectiveCamera(),
+      flyControls: {
+        camera: { threeCamera: new THREE.PerspectiveCamera() },
         enabled: true
       },
       canvas: document.createElement("canvas"),

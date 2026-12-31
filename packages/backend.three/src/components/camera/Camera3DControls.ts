@@ -6,12 +6,9 @@ import {
   type InputKeyboardAction,
   type MouseEventButton
 } from "@jolly-pixel/controls";
-import { Actor } from "@jolly-pixel/ecs";
+import { type Actor, ActorComponent } from "@jolly-pixel/ecs";
 
-// Import Internal Dependencies
-import { CameraComponent, type CameraOptions } from "./Camera.ts";
-
-export interface Camera3DControlsOptions extends CameraOptions {
+export interface Camera3DControlsOptions {
   bindings?: {
     forward?: InputKeyboardAction;
     backward?: InputKeyboardAction;
@@ -35,7 +32,7 @@ type Camera3DControlsAxis =
   | "moveY"
   | "moveZ";
 
-export class Camera3DControls extends CameraComponent<any> {
+export class Camera3DControls extends ActorComponent<any> {
   #bindings: Required<NonNullable<Camera3DControlsOptions["bindings"]>>;
   #axes: AxisMap<Camera3DControlsAxis>;
 
@@ -53,9 +50,9 @@ export class Camera3DControls extends CameraComponent<any> {
     actor: Actor<any>,
     options: Camera3DControlsOptions = {}
   ) {
-    super(actor, {
-      ...options,
-      addAudioListener: options.addAudioListener ?? true
+    super({
+      actor,
+      typeName: "Camera3DControls"
     });
 
     const {
@@ -86,10 +83,6 @@ export class Camera3DControls extends CameraComponent<any> {
     this.maxRollDown = maxRollDown;
     this.#rotationSpeed = rotationSpeed;
     this.#movementSpeed = speed;
-  }
-
-  get camera(): THREE.PerspectiveCamera {
-    return this.projection.requirePerspective();
   }
 
   set speed(

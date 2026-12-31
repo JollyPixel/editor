@@ -160,4 +160,11 @@ describe("RigidBodyDefinition", () => {
     assert.equal(definition.owns(component), false);
     assert.throws(() => definition.capture(component), /trimesh collider cannot be saved/);
   });
+
+  it("does not own a subclass, which would come back as a plain RigidBody", () => {
+    const { actor, definition } = setup("play");
+    class Crate extends RigidBody {}
+
+    assert.equal(definition.owns(actor.addComponentAndGet(Crate, {})), false);
+  });
 });

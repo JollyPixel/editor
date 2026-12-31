@@ -1,7 +1,7 @@
 // Import Third-party Dependencies
 import {
   OrbitFlyKeys,
-  type OrbitFlyCamera
+  type OrbitFlyControls
 } from "@jolly-pixel/backend.three";
 import type {
   Preferences,
@@ -12,7 +12,7 @@ import type {
 import { CAMERA_PREFERENCES } from "../preferences/hostPreferences.ts";
 
 export type PreferenceCamera = Pick<
-  OrbitFlyCamera,
+  OrbitFlyControls,
   | "moveSpeed"
   | "mouseSensitivity"
   | "touchpadLookSensitivity"

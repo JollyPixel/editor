@@ -1,12 +1,16 @@
 // Import Third-party Dependencies
-import { followCameraPreferences } from "@jolly-pixel/editor.host/viewport";
+import {
+  EDITOR_LENS,
+  followCameraPreferences
+} from "@jolly-pixel/editor.host/viewport";
 import {
   Systems
 } from "@jolly-pixel/ecs";
 import {
   bindOrbitFocus,
   disposeObject3D,
-  OrbitFlyCamera
+  CameraComponent,
+  OrbitFlyControls
 } from "@jolly-pixel/backend.three";
 import type { KeyBindingSettings } from "@jolly-pixel/controls";
 import type { Preferences } from "@jolly-pixel/preferences";
@@ -85,11 +89,12 @@ export class EnvironmentPreviewScene extends Systems.Scene {
       disposeObject3D(subjects);
     });
 
-    const camera = world
+    const flyControls = world
       .createActor("preview-camera")
-      .addComponentAndGet(OrbitFlyCamera, kCameraPreset);
-    teardown.defer(bindOrbitFocus(camera, world.input.keyboard));
-    teardown.defer(followCameraPreferences(camera, preferences));
+      .addComponent(CameraComponent, EDITOR_LENS)
+      .addComponentAndGet(OrbitFlyControls, kCameraPreset);
+    teardown.defer(bindOrbitFocus(flyControls, world.input.keyboard));
+    teardown.defer(followCameraPreferences(flyControls, preferences));
     teardown.defer(keyBindings.bind(world.input.keyboard, {
       "edit.undo": () => {
         if (edits.editable) {

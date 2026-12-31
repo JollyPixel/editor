@@ -1,8 +1,9 @@
 // Import Third-party Dependencies
-import type * as THREE from "three/webgpu";
+import * as THREE from "three/webgpu";
 import { Systems } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
+import { mergeDefined } from "../../../utils/mergeDefined.ts";
 import { toHexColor } from "../../../utils/toHexColor.ts";
 
 export interface MeshMaterialOptions {
@@ -11,10 +12,12 @@ export interface MeshMaterialOptions {
    */
   color?: THREE.ColorRepresentation;
   /**
+   * In [0, 1].
    * @default 1
    */
   roughness?: number;
   /**
+   * In [0, 1].
    * @default 0
    */
   metalness?: number;
@@ -77,6 +80,29 @@ export const MESH_SURFACE_DEFAULTS = {
   castShadow: false,
   receiveShadow: false
 } as const satisfies MeshSurfaceSettings;
+
+export function mergeMeshSurface(
+  settings: Readonly<MeshSurfaceSettings>,
+  options: MeshSurfaceOptions
+): MeshSurfaceSettings {
+  const {
+    castShadow = settings.castShadow,
+    receiveShadow = settings.receiveShadow
+  } = options;
+  const material = mergeDefined(settings.material, options.material ?? {});
+
+  return {
+    castShadow,
+    receiveShadow,
+    material: {
+      ...material,
+      roughness: THREE.MathUtils.clamp(material.roughness, 0, 1),
+      metalness: THREE.MathUtils.clamp(material.metalness, 0, 1),
+      emissiveIntensity: Math.max(material.emissiveIntensity, 0),
+      opacity: THREE.MathUtils.clamp(material.opacity, 0, 1)
+    }
+  };
+}
 
 export function parseMeshSurface(
   fields: Systems.ComponentData

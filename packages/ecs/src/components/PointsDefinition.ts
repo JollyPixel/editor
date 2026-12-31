@@ -48,7 +48,7 @@ export class PointsDefinition implements ComponentDefinition<PointsData, Points>
   owns(
     component: ActorComponent
   ): component is Points {
-    return component instanceof Points;
+    return component.constructor === Points;
   }
 
   capture(

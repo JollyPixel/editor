@@ -6,6 +6,7 @@ import {
 } from "@jolly-pixel/ecs";
 import {
   AudioSourceComponent,
+  AudioZoneComponent,
   CameraComponent,
   LightComponent
 } from "@jolly-pixel/backend.three";
@@ -19,6 +20,7 @@ import type {
 } from "../../../scene/SceneBinding.ts";
 import type { SelectionStore } from "../../../state/SelectionStore.ts";
 import { AudioSourceMarker } from "./markers/AudioSourceMarker.ts";
+import { AudioZoneMarker } from "./markers/AudioZoneMarker.ts";
 import { CameraFrustum } from "./markers/CameraFrustum.ts";
 import type { ComponentHelper } from "./markers/ComponentHelper.ts";
 import { LightMarker } from "./markers/LightMarker.ts";
@@ -54,7 +56,7 @@ export class SceneHelpers extends ActorComponent {
     this.#helpers.set(bound.component, {
       helper,
       actorId: bound.actorId,
-      releasePick: this.#binding.addPickTarget(helper.root, bound.actorId)
+      releasePick: this.#binding.addPickTarget(helper.root, bound.actorId, helper.bounds)
     });
     this.#root.add(helper.root);
   };
@@ -133,6 +135,9 @@ function createHelper(
   }
   if (component instanceof AudioSourceComponent) {
     return new AudioSourceMarker(component);
+  }
+  if (component instanceof AudioZoneComponent) {
+    return new AudioZoneMarker(component);
   }
 
   return null;

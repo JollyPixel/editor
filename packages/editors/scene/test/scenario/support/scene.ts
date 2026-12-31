@@ -153,7 +153,7 @@ async function viewSnapshot(
     }
     const components = world.sceneManager.findActor("editor-camera")?.components;
     const camera = [...components ?? []]
-      .map((component) => ("camera" in component ? component.camera : null))
+      .map((component) => ("threeCamera" in component ? component.threeCamera : null))
       .find(isCamera);
     if (camera === undefined) {
       throw new Error("The editor camera is missing.");
