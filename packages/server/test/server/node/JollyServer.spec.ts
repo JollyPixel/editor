@@ -16,6 +16,7 @@ import {
   PROJECT_MANIFEST_FILE,
   ProjectManifest
 } from "#src/project/ProjectManifest.ts";
+import { PROJECT_URL_PATH } from "#src/project/api.ts";
 import { ProjectHosting } from "#src/projects/node/ProjectHosting.ts";
 import { JollyServer } from "#src/server/node/JollyServer.ts";
 import {
@@ -148,7 +149,8 @@ describe("JollyServer", () => {
     }
   });
 
-  test("answers a project whose packages the shell lacks with their names", async() => {
+  test("answers 503 to a project that cannot open, and logs why", async(t) => {
+    const logged = t.mock.method(console, "error", () => undefined);
     await using server = await HostedServer.open({
       single: true,
       files: {
@@ -162,11 +164,22 @@ describe("JollyServer", () => {
     });
 
     const page = await fetch(server.url);
+    const api = await fetch(new URL(PROJECT_URL_PATH, server.url));
+    const notice = "the project \"castle\" cannot open: the server log says why";
 
     assert.equal(page.status, 503);
-    assert.match(
-      await page.text(),
-      /lacks the editors voxel-map and the kinds @jolly-pixel\/asset\.voxel-map$/
-    );
+    assert.equal(await page.text(), notice);
+    assert.equal(api.status, 503);
+    assert.deepEqual(await api.json(), {
+      code: "project-unavailable",
+      message: notice
+    });
+    assert.equal(logged.mock.callCount(), 2);
+    for (const { arguments: [reason] } of logged.mock.calls) {
+      assert.match(
+        reason,
+        /lacks the editors voxel-map and the kinds @jolly-pixel\/asset\.voxel-map$/
+      );
+    }
   });
 });

@@ -1,4 +1,6 @@
 export class ProjectUnavailableError extends Error {
+  readonly notice: string;
+
   constructor(
     slug: string,
     cause: unknown
@@ -10,5 +12,6 @@ export class ProjectUnavailableError extends Error {
       { cause }
     );
     this.name = "ProjectUnavailableError";
+    this.notice = `the project "${slug}" cannot open: the server log says why`;
   }
 }
