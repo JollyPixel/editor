@@ -15,28 +15,23 @@ import type {
 import type { DeclaredProperty } from "@jolly-pixel/asset.scene/contract";
 import {
   convertSceneProperty,
-  SCENE_PROPERTY_TYPES,
   Systems,
   type ScenePropertyType
 } from "@jolly-pixel/ecs";
-import type {
-  JollyChangeDetail,
-  JollyOption
-} from "@jolly-pixel/ui";
+import type { JollyChangeDetail } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/button";
-import "@jolly-pixel/ui/elements/select";
 import "@jolly-pixel/ui/elements/text";
 
 // Import Internal Dependencies
 import {
-  addProperty,
   listText,
   parseList,
   removeProperty,
   renameProperty,
   scriptProperties,
   type ListedProperty,
-  type PropertyEntry
+  type PropertyEntry,
+  type StoredPropertyEntry
 } from "../../components/scriptProperties.ts";
 import {
   checkboxField,
@@ -54,18 +49,11 @@ export interface ScriptPropertiesChangeDetail {
 }
 
 interface KeyError {
-  row: string | null;
+  row: string;
   message: string;
 }
 
-interface KeyEdit {
-  readOnly: boolean;
-  rename: (key: string) => void;
-  retype: (type: ScenePropertyType) => void;
-}
-
 interface RowParts {
-  kind: ListedProperty["kind"] | "draft";
   head: TemplateResult;
   action: TemplateResult | typeof nothing;
 }
@@ -89,20 +77,11 @@ const kWideTypes: ReadonlySet<ScenePropertyType> = new Set([
   "string[]",
   "boolean[]"
 ]);
-const kTypeOptions: JollyOption<ScenePropertyType>[] = SCENE_PROPERTY_TYPES.map(
-  (type) => {
-    return {
-      value: type,
-      label: type[0].toUpperCase() + type.slice(1)
-    };
-  }
-);
 
 export class ScriptPropertiesEditor extends LitElement {
   #properties: Readonly<JSONObject> = {};
-  #declared: readonly DeclaredProperty[] = [];
+  #declared: readonly DeclaredProperty[] | undefined;
   #preview: Readonly<JSONObject> | null = null;
-  #draft = emptyDraft();
   #keyError: KeyError | null = null;
   #readOnly = false;
 
@@ -158,7 +137,7 @@ export class ScriptPropertiesEditor extends LitElement {
   }
 
   set declared(
-    value: readonly DeclaredProperty[]
+    value: readonly DeclaredProperty[] | undefined
   ) {
     this.#declared = value;
     this.requestUpdate();
@@ -178,7 +157,6 @@ export class ScriptPropertiesEditor extends LitElement {
         (property) => property.key,
         (property) => this.#renderListed(property)
       )}
-      ${this.#readOnly ? nothing : this.#renderDraft()}
     `;
   }
 
@@ -207,7 +185,6 @@ export class ScriptPropertiesEditor extends LitElement {
       const { declared } = property;
 
       return renderRow(property, edit, {
-        kind: "declared",
         head: html`
           <span class="name" title=${declared.description || nothing}>${declared.label}</span>
           <span class="type">${property.type}</span>
@@ -219,89 +196,28 @@ export class ScriptPropertiesEditor extends LitElement {
     }
 
     return renderRow(property, edit, {
-      kind: "stored",
-      head: this.#renderKey(property, key, {
-        readOnly,
-        rename: (next) => this.#rename(key, next),
-        retype: (type) => edit.commit(convertSceneProperty(property.value, type))
-      }),
+      head: this.#renderStoredHead(property),
       action: readOnly ? nothing : renderAction("trash", "Remove property", remove)
     });
   }
 
-  #renderDraft(): TemplateResult {
-    const draft = this.#draft;
-    const commit = (value: JSONValue): void => this.#editDraft({
-      ...draft,
-      value
-    });
-
-    return renderRow(draft, { readOnly: false, preview: commit, commit }, {
-      kind: "draft",
-      head: this.#renderKey(draft, null, {
-        readOnly: false,
-        rename: (key) => this.#add(key),
-        retype: (type) => this.#editDraft({
-          ...draft,
-          type,
-          value: convertSceneProperty(draft.value, type)
-        })
-      }),
-      action: nothing
-    });
-  }
-
-  #renderKey(
-    entry: PropertyEntry,
-    row: string | null,
-    edit: KeyEdit
+  #renderStoredHead(
+    { key, type }: StoredPropertyEntry
   ): TemplateResult {
-    const error = this.#keyError?.row === row ? this.#keyError.message : null;
+    const error = this.#keyError?.row === key ? this.#keyError.message : null;
 
     return html`
       <jolly-text
         label=""
-        placeholder=${row === null ? "New property" : nothing}
-        .value=${live(entry.key)}
+        .value=${live(key)}
         .error=${error}
-        ?readonly=${edit.readOnly}
-        @jolly-change=${(event: ChangeEvent<string>) => edit.rename(event.detail.value)}
+        ?readonly=${this.#readOnly}
+        @jolly-change=${(event: ChangeEvent<string>) => this.#rename(key, event.detail.value)}
       ></jolly-text>
-      <jolly-select
-        label=""
-        .options=${kTypeOptions}
-        .value=${entry.type}
-        ?readonly=${edit.readOnly}
-        @jolly-change=${(event: ChangeEvent<ScenePropertyType>) => edit.retype(event.detail.value)}
-      ></jolly-select>
+      ${this.#declared === undefined ?
+        html`<span class="type">${type}</span>` :
+        html`<span class="type" title="This script does not declare this property">Undeclared</span>`}
     `;
-  }
-
-  #add(
-    key: string
-  ): void {
-    const trimmed = key.trim();
-    if (trimmed === "") {
-      this.#editDraft({
-        ...this.#draft,
-        key: ""
-      });
-
-      return;
-    }
-    if (Object.hasOwn(this.#properties, trimmed)) {
-      this.#draft = {
-        ...this.#draft,
-        key: trimmed
-      };
-      this.#refuseKey(null);
-
-      return;
-    }
-
-    const { value } = this.#draft;
-    this.#draft = emptyDraft();
-    this.#write(addProperty(this.#properties, trimmed, value));
   }
 
   #rename(
@@ -313,30 +229,16 @@ export class ScriptPropertiesEditor extends LitElement {
       return;
     }
     if (Object.hasOwn(this.#properties, trimmed)) {
-      this.#refuseKey(from);
+      this.#keyError = {
+        row: from,
+        message: "Already exists"
+      };
+      this.requestUpdate();
 
       return;
     }
 
     this.#write(renameProperty(this.#properties, from, trimmed));
-  }
-
-  #refuseKey(
-    row: string | null
-  ): void {
-    this.#keyError = {
-      row,
-      message: "Already exists"
-    };
-    this.requestUpdate();
-  }
-
-  #editDraft(
-    draft: PropertyEntry
-  ): void {
-    this.#draft = draft;
-    this.#keyError = null;
-    this.requestUpdate();
   }
 
   #write(
@@ -353,16 +255,8 @@ export class ScriptPropertiesEditor extends LitElement {
   }
 }
 
-function emptyDraft(): PropertyEntry {
-  return {
-    key: "",
-    type: "number",
-    value: 0
-  };
-}
-
 function renderRow(
-  entry: PropertyEntry,
+  entry: ListedProperty,
   edit: FieldEdit,
   parts: RowParts
 ): TemplateResult {
@@ -371,7 +265,7 @@ function renderRow(
   const valueClass = parts.action === nothing ? "value fill" : "value";
 
   return html`
-    <div class="property ${parts.kind}">
+    <div class="property ${entry.kind}">
       ${parts.head}
       ${wide ? nothing : html`<div class=${valueClass}>${value}</div>`}
       ${parts.action}

@@ -84,6 +84,16 @@ describe("scriptForm", () => {
   test("falls back to a text field while the outline is not loaded", () => {
     assert.equal(scriptForm(picked(""), null)[0].control, "text");
   });
+
+  test("leaves the declared properties unknown without the picked behavior", () => {
+    const declared = [
+      scriptForm(picked("Idle"), kOutline),
+      scriptForm(picked("Removed"), kOutline),
+      scriptForm(picked("Player"), null)
+    ].map(([, row]) => (row.control === "properties" ? row.declared : null));
+
+    assert.deepEqual(declared, [[], undefined, undefined]);
+  });
 });
 
 describe("scriptSignals", () => {

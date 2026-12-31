@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
-  addProperty,
   listText,
   parseList,
   removeProperty,
@@ -45,7 +44,7 @@ describe("scriptProperties", () => {
     assert.deepEqual(parseList("true, no", "boolean[]"), [true, false]);
   });
 
-  test("adds, renames in place and removes a key, refusing a taken one", () => {
+  test("renames in place and removes a key, refusing a taken one", () => {
     const properties = { speed: 1, jump: 2, name: "a" };
 
     assert.deepEqual(
@@ -55,10 +54,5 @@ describe("scriptProperties", () => {
     assert.deepEqual(renameProperty(properties, "jump", "speed"), properties);
     assert.deepEqual(renameProperty(properties, "jump", "  "), { speed: 1, name: "a" });
     assert.deepEqual(removeProperty(properties, "jump"), { speed: 1, name: "a" });
-
-    assert.deepEqual(addProperty(properties, " up ", [0, 1, 0]), { ...properties, up: [0, 1, 0] });
-    for (const refused of ["speed", " "]) {
-      assert.deepEqual(addProperty(properties, refused, 5), properties);
-    }
   });
 });
