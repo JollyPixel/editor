@@ -113,7 +113,7 @@ export class ProjectPackages extends LitElement {
       });
     }
     catch (error) {
-      this.dispatchEvent(StudioErrorEvent.from(error));
+      StudioErrorEvent.report(this, error);
     }
     finally {
       this._adding = false;

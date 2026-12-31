@@ -1,10 +1,16 @@
 // Import Third-party Dependencies
 import type { FastifyInstance } from "fastify";
 import { AVATAR_MAX_BYTES } from "@jolly-pixel/accounts";
-import type { AccountsRealm } from "@jolly-pixel/accounts/node";
+import type {
+  Accounts,
+  AccountsRealm
+} from "@jolly-pixel/accounts/node";
 
 // Import Internal Dependencies
-import { signedInAccount } from "../../http/node/authentication.ts";
+import {
+  confirmChange,
+  signedInAccount
+} from "../../http/node/authentication.ts";
 import {
   BINARY_BODY_SCHEMA,
   binaryUpload
@@ -20,6 +26,7 @@ import {
 } from "../api.ts";
 
 export interface GolemRoutesOptions {
+  accounts: Accounts;
   realm: RequestScoped<AccountsRealm>;
 }
 
@@ -67,10 +74,11 @@ export async function golemRoutes(
       body: createAgentTokenBodySchema
     },
     handler: (request, reply) => {
+      const owner = signedInAccount(request);
       const created = options.realm(request).agentTokens.create({
-        ownerId: signedInAccount(request).id,
+        ownerId: owner.id,
         name: request.body.name
-      });
+      }, confirmChange(options.accounts, owner, request));
 
       return reply.code(201).send(created satisfies CreatedAgentTokenReply);
     }

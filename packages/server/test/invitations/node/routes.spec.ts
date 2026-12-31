@@ -31,7 +31,7 @@ async function invite(
   server: TestBackend,
   owner: SignedInBrowser
 ): Promise<CreatedInvitationReply> {
-  const response = await sendJson(owner, new URL(INVITATIONS_URL_PATH, server.url), {
+  const response = await sendJson(owner.confirmed, new URL(INVITATIONS_URL_PATH, server.url), {
     role: "member",
     email: null
   });

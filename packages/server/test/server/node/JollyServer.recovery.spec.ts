@@ -33,15 +33,16 @@ function hosted(
 }
 
 describe("JollyServer — recovery from the project storage", () => {
-  for (const single of [false, true]) {
-    test(`brings back ${single ? "the single project" : "every project"} of a lost disk`, async(t) => {
+  for (const hosting of ["folder", "single"] as const) {
+    const recovery = hosting === "single" ? "the single project" : "every project";
+    test(`brings back ${recovery} of a lost disk`, async(t) => {
       t.mock.method(console, "info", () => undefined);
       await using storage = await S3Storage.open();
       let assets;
       {
         await using server = await hosted(storage, {
           projects: { castle: { id: kCastleId, access: { join: "open", description: "Tall" } } },
-          single
+          hosting
         });
         ({ assets } = await server.archive(await server.signedIn("Alice")));
       }
@@ -53,7 +54,7 @@ describe("JollyServer — recovery from the project storage", () => {
 
       await using server = await hosted(storage, {
         projects: {},
-        single
+        hosting
       });
       const recovered = await server.archive(await server.signedIn("Alice"));
 

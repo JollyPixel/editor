@@ -23,14 +23,26 @@ import {
   readDownload
 } from "../project/readDownload.ts";
 
+export interface ProjectsClientOptions {
+  /**
+   * @default globalThis.fetch
+   */
+  fetch?: typeof globalThis.fetch;
+  /**
+   * Asks for the password of the account signed in to `accounts`, as
+   * `ApiEndpointOptions.confirm` does.
+   */
+  confirm?: (accounts: AccountsRoutesClient<Account>) => Promise<string | null>;
+}
+
 export class ProjectsClient {
   static at(
     root: string | URL,
-    fetch?: typeof globalThis.fetch
+    options: ProjectsClientOptions = {}
   ): ProjectsClient {
     return new ProjectsClient(
       new URL(root),
-      fetch
+      options
     );
   }
 
@@ -43,8 +55,9 @@ export class ProjectsClient {
 
   constructor(
     root: URL,
-    fetch?: typeof globalThis.fetch
+    options: ProjectsClientOptions = {}
   ) {
+    const { fetch, confirm } = options;
     this.projectsPage = new URL(`${PROJECTS_PAGE_DIR}/`, root);
     this.accounts = new AccountsRoutesClient({
       url: new URL(`.${ACCOUNTS_URL_PATH}`, root),
@@ -54,7 +67,8 @@ export class ProjectsClient {
     this.#fetch = fetch;
     this.#projects = new ApiEndpoint({
       url: new URL(`.${PROJECTS_URL_PATH}`, root),
-      fetch
+      fetch,
+      confirm: confirm && (() => confirm(this.accounts))
     });
   }
 

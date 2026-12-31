@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 
 // Import Internal Dependencies
+import type { ConfirmChange } from "../auth/ConfirmChange.ts";
 import { SecretToken } from "../auth/SecretToken.ts";
 import { AvatarImage } from "../avatar/AvatarImage.ts";
 import type { AvatarRepository } from "../avatar/AvatarRepository.ts";
@@ -54,7 +55,8 @@ export class AgentTokens {
   }
 
   create(
-    creation: AgentTokenCreation
+    creation: AgentTokenCreation,
+    confirm: ConfirmChange
   ): CreatedAgentToken {
     const name = agentTokenNameSchema.safeParse(
       creation.name ?? AGENT_TOKEN_DEFAULT_NAME
@@ -67,6 +69,7 @@ export class AgentTokens {
     if (this.#members.member(creation.ownerId) === null) {
       throw new AgentTokenRefusedError("the owner is not a member");
     }
+    confirm();
 
     const value = SecretToken.mint();
     const token: AgentToken = {

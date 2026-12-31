@@ -14,11 +14,14 @@ import {
   ACCOUNTS_ROUTES,
   AVATAR_MAX_BYTES,
   AVATAR_VERSION_PARAM,
+  confirmationBodySchema,
   credentialsBodySchema,
   joinBodySchema,
   registrationBodySchema,
   type Account,
   type AccountReply,
+  type ConfirmationBody,
+  type ConfirmationReply,
   type CredentialsBody,
   type JoinBody,
   type RegistrationBody
@@ -82,6 +85,10 @@ export interface ProjectTrustedSignInRoutesOptions
 
 interface RegisterRoute {
   Body: RegistrationBody;
+}
+
+interface ConfirmRoute {
+  Body: ConfirmationBody;
 }
 
 interface LoginRoute {
@@ -222,6 +229,7 @@ export async function accountsRoutes(
       };
     }
   });
+  confirmRoute(app, accounts);
   avatarRoute(app, accounts);
 
   await binaryUpload(app, (upload) => {
@@ -298,6 +306,7 @@ export async function serverAccountsRoutes(
       .header("set-cookie", accounts.signOut(requester(request)))
       .send()
   });
+  confirmRoute(app, accounts);
   avatarRoute(app, accounts);
 }
 
@@ -516,6 +525,30 @@ function sendAvatar(
     .header("x-content-type-options", "nosniff");
 
   return sendUnlessFresh(request, reply, `"${stored.hash}"`, stored.bytes);
+}
+
+function confirmRoute(
+  app: FastifyInstance,
+  accounts: Accounts
+): void {
+  const { confirm } = ACCOUNTS_ROUTES;
+
+  app.route<ConfirmRoute>({
+    method: confirm.method,
+    url: confirm.path,
+    schema: {
+      body: confirmationBodySchema
+    },
+    handler: async(request): Promise<ConfirmationReply> => {
+      return {
+        confirmation: await accounts.confirmPassword(
+          sessionAccount(accounts, request).id,
+          request.body,
+          requester(request)
+        )
+      };
+    }
+  });
 }
 
 function requester(

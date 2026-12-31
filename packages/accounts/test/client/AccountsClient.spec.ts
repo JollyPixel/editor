@@ -117,6 +117,20 @@ describe("AccountsClient", () => {
     );
   });
 
+  test("confirms the signed-in account's password, sent as its pre-hash", async() => {
+    const { client, requests } = stubClient([
+      Response.json({ account: kAlice }),
+      Response.json({ confirmation: "proof" })
+    ]);
+
+    assert.equal(await client.confirm("correct horse"), "proof");
+    const { method, url } = requests[1];
+    assert.deepEqual([method, new URL(url).pathname], ["POST", "/api/accounts/confirm"]);
+    assert.deepEqual(await requests[1].json(), {
+      password: await prehashPassword(kAlice.username, "correct horse")
+    });
+  });
+
   test("checks the password length and the avatar size before sending anything", async() => {
     const { client } = stubClient([]);
 

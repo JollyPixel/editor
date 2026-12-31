@@ -10,10 +10,11 @@ import {
   query,
   state
 } from "lit/decorators.js";
-import type {
-  Account,
-  AccountsRoutesClient,
-  JoinMode
+import {
+  ConfirmationDeclinedError,
+  type Account,
+  type AccountsRoutesClient,
+  type JoinMode
 } from "@jolly-pixel/accounts";
 import type {
   ArchivedProjectSummary,
@@ -30,6 +31,7 @@ import { errorMessage } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
 import { roleLabel } from "../../accounts/roleLabel.ts";
+import { PasswordDialog } from "../../shell/account/PasswordDialog.ts";
 import "../../shell/account/SignInDialog.ts";
 import type {
   SignInDialog,
@@ -127,7 +129,9 @@ export class ProjectsPage extends LitElement {
   @query("jolly-context-menu")
   declare _menu: HTMLElementTagNameMap["jolly-context-menu"];
 
-  #client = ProjectsClient.at(new URL("../", document.baseURI));
+  #client = ProjectsClient.at(new URL("../", document.baseURI), {
+    confirm: PasswordDialog.ask
+  });
   #actions = new ProjectActions(this.#client, {
     taken: () => this.#taken(),
     askName: (request) => this._projectName.open(request),
@@ -470,7 +474,9 @@ export class ProjectsPage extends LitElement {
       await action();
     }
     catch (error) {
-      this._error = errorMessage(error);
+      if (!(error instanceof ConfirmationDeclinedError)) {
+        this._error = errorMessage(error);
+      }
     }
   }
 }

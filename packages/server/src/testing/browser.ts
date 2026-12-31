@@ -4,6 +4,9 @@ import { AccountsClient } from "@jolly-pixel/accounts";
 import { WEBSOCKET_PROTOCOL } from "@jolly-pixel/network";
 import type { ClientSocket } from "@jolly-pixel/network/client";
 
+// Import Internal Dependencies
+import { CONFIRMATION_HEADER } from "../http/api.ts";
+
 export interface Browser {
   client: AccountsClient;
   cookies: Map<string, string>;
@@ -49,6 +52,28 @@ export function browser(
     }),
     cookies,
     fetch: jarFetch
+  };
+}
+
+export interface ConfirmingBrowser extends Pick<Browser, "fetch"> {
+  client: Pick<AccountsClient, "confirm">;
+}
+
+export function confirmedFetch(
+  account: ConfirmingBrowser,
+  password: string
+): typeof fetch {
+  return async(input, init: RequestInit = {}) => {
+    const headers = new Headers(init.headers);
+    headers.set(
+      CONFIRMATION_HEADER,
+      await account.client.confirm(password)
+    );
+
+    return account.fetch(input, {
+      ...init,
+      headers
+    });
   };
 }
 

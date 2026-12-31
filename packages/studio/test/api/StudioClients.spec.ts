@@ -50,7 +50,7 @@ describe("ApiEndpoint", () => {
     const endpoint = new ApiEndpoint({
       url: "http://localhost/api/",
       fetch: async(url, init) => {
-        sent.push([String(url), init?.headers]);
+        sent.push([String(url), Object.fromEntries(new Headers(init?.headers))]);
 
         return new Response("down", { status: 503, statusText: "Unavailable" });
       }
@@ -208,7 +208,7 @@ describe("StudioClients", () => {
 
   test("answers 401 without a session", async() => {
     await using backend = await serveBackend();
-    const { archive, preferences } = StudioClients.at(backend.url);
+    const { archive, preferences } = StudioClients.at(backend.url, { confirm: async() => null });
 
     await assert.rejects(archive.download(), refusal(401));
     await assert.rejects(preferences.list(), refusal(401));

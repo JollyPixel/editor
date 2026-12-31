@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 
 // Import Internal Dependencies
+import type { ConfirmChange } from "../auth/ConfirmChange.ts";
 import { SecretToken } from "../auth/SecretToken.ts";
 import type { MemberDirectory } from "../realm/MemberDirectory.ts";
 import {
@@ -45,13 +46,15 @@ export class Invitations {
 
   create(
     actorId: string,
-    creation: InvitationCreation
+    creation: InvitationCreation,
+    confirm: ConfirmChange
   ): CreatedInvitation {
     this.#assertAdmin(actorId);
     if (!this.#members.roles.has(creation.role)) {
       throw new InvitationRefusedError(`"${creation.role}" is not a role of the project`);
     }
     const email = parseEmail(creation.email);
+    confirm();
     const now = Date.now();
     const token = SecretToken.mint();
     const invitation: Invitation = {

@@ -5,7 +5,10 @@ import type {
 } from "@playwright/test";
 
 // Import Internal Dependencies
-import { E2E_PASSWORD } from "./account.ts";
+import {
+  E2E_PASSWORD,
+  confirmPassword
+} from "./account.ts";
 
 export class ProjectsPage {
   readonly root: Locator;
@@ -115,6 +118,7 @@ export class ProjectsPage {
   ): Promise<void> {
     await this.#choose(slug, "Delete…");
     await confirmDialog(this.#page, `Delete the project "${slug}"?`, "Delete");
+    await confirmPassword(this.#page);
   }
 
   async #choose(

@@ -22,7 +22,7 @@ export class HostedProject {
       null :
       new HostedProject(
         match[1],
-        ProjectsClient.at(new URL("../../", page), fetch)
+        ProjectsClient.at(new URL("../../", page), { fetch })
       );
   }
 

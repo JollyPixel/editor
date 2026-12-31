@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import { ConfirmationDeclinedError } from "@jolly-pixel/accounts";
 import { errorMessage } from "@jolly-pixel/utils";
 
 export interface StudioErrorDetail {
@@ -6,15 +7,18 @@ export interface StudioErrorDetail {
 }
 
 export class StudioErrorEvent extends CustomEvent<StudioErrorDetail> {
-  static from(
+  static report(
+    target: EventTarget,
     error: unknown,
     context?: string
-  ): StudioErrorEvent {
+  ): void {
+    if (error instanceof ConfirmationDeclinedError) {
+      return;
+    }
     const reason = errorMessage(error);
-
-    return new StudioErrorEvent(
+    target.dispatchEvent(new StudioErrorEvent(
       context === undefined ? reason : `${context}: ${reason}`
-    );
+    ));
   }
 
   constructor(

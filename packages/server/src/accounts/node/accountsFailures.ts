@@ -21,6 +21,7 @@ const kErrorStatuses: Record<AccountsErrorCode, number> = {
   "invitation-required": 403,
   "membership-required": 403,
   "invalid-credentials": 401,
+  "confirmation-required": 403,
   "invalid-avatar": 422,
   throttled: 429,
   "share-link-not-found": 404,

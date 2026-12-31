@@ -12,14 +12,17 @@ import {
 } from "./AccountsRealm.ts";
 import type { AccountsThrottleOptions } from "./auth/AccountsThrottle.ts";
 import { parseCredentials } from "./auth/parseCredentials.ts";
+import { PasswordConfirmations } from "./auth/PasswordConfirmations.ts";
 import type { StoredAvatar } from "./avatar/AvatarImage.ts";
 import type {
+  ConfirmationBody,
   CredentialsBody,
   RegistrationBody
 } from "./http/routes.schema.ts";
 import { MemberDirectory } from "./realm/MemberDirectory.ts";
 import { AccountsDatabase } from "./store/AccountsDatabase.ts";
 import type { PreferenceOverrides } from "./account/PreferenceRepository.ts";
+import { PasswordDigest } from "./session/PasswordDigest.ts";
 import { SessionCookie } from "./session/SessionCookie.ts";
 import { CookieSessions } from "./session/CookieSessions.ts";
 
@@ -98,6 +101,7 @@ export class Accounts implements Disposable {
   #database: AccountsDatabase;
   #directory: AccountDirectory;
   #sessions: CookieSessions;
+  #confirmations: PasswordConfirmations;
   #realms = new Map<string, AccountsRealm>();
 
   constructor(
@@ -117,6 +121,7 @@ export class Accounts implements Disposable {
       options.cookie ?? new SessionCookie()
     );
     this.cookie = this.#sessions.cookie;
+    this.#confirmations = new PasswordConfirmations(this.#directory);
   }
 
   get claimed(): boolean {
@@ -137,6 +142,7 @@ export class Accounts implements Disposable {
         accounts: this.#directory
       }),
       sessions: this.#sessions,
+      confirmations: this.#confirmations,
       database: this.#database,
       closed: () => this.#realms.delete(id)
     });
@@ -254,6 +260,25 @@ export class Accounts implements Disposable {
       account: this.#directory.toAccount(account),
       cookie: this.#sessions.open(account.id, requester.secure)
     };
+  }
+
+  confirmPassword(
+    accountId: string,
+    body: ConfirmationBody,
+    requester: Requester
+  ): Promise<string> {
+    return this.#confirmations.issue(
+      accountId,
+      PasswordDigest.parse(body.password),
+      requester.address
+    );
+  }
+
+  redeemConfirmation(
+    accountId: string,
+    confirmation?: string
+  ): void {
+    this.#confirmations.redeem(accountId, confirmation);
   }
 
   signOut(

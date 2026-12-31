@@ -20,6 +20,7 @@ import {
   type ServedBackend
 } from "#src/testing.ts";
 import { sendJson } from "./requests.ts";
+import type { SignedInBrowser } from "./serverBackend.ts";
 
 export class StudioClients implements Disposable {
   #backend: ServedBackend;
@@ -32,11 +33,11 @@ export class StudioClients implements Disposable {
   }
 
   async token(
-    owner: Browser,
+    owner: SignedInBrowser,
     name = "Golem"
   ): Promise<CreatedAgentTokenReply> {
     const url = new URL(GOLEM_TOKENS_URL_PATH, this.#backend.url);
-    const response = await sendJson(owner, url, { name });
+    const response = await sendJson(owner.confirmed, url, { name });
     assert.equal(response.status, 201);
 
     return createdAgentTokenReplySchema.parse(await response.json());

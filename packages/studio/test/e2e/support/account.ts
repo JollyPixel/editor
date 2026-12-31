@@ -10,8 +10,10 @@ import {
 } from "@playwright/test";
 import {
   ACCOUNTS_URL_PATH,
-  prehashPassword
+  prehashPassword,
+  type AccountReply
 } from "@jolly-pixel/accounts";
+import { CONFIRMATION_HEADER } from "@jolly-pixel/server";
 
 // CONSTANTS
 export const E2E_PASSWORD = "e2e-password";
@@ -52,6 +54,32 @@ export async function signInAccount(
     }
   });
   expect(response.ok()).toBe(true);
+}
+
+export async function confirmationHeaders(
+  request: APIRequestContext
+): Promise<Record<string, string>> {
+  const me = await request.get(`${ACCOUNTS_URL_PATH}me`);
+  const { account }: AccountReply = await me.json();
+  const response = await request.post(`${ACCOUNTS_URL_PATH}confirm`, {
+    data: {
+      password: await prehashPassword(account.username, E2E_PASSWORD)
+    }
+  });
+  expect(response.ok()).toBe(true);
+  const { confirmation } = await response.json();
+
+  return {
+    [CONFIRMATION_HEADER]: confirmation
+  };
+}
+
+export async function confirmPassword(
+  page: Page
+): Promise<void> {
+  const dialog = page.locator("studio-password");
+  await dialog.getByRole("textbox", { name: "Password" }).fill(E2E_PASSWORD);
+  await dialog.getByRole("button", { name: "Confirm" }).click();
 }
 
 export class SignInDialog {

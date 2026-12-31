@@ -53,6 +53,18 @@ Signs an account in server-wide, whatever project it belongs to. `body` is a `Cr
 
 Resolves to `{ account, cookie }`, where `cookie` is the `Set-Cookie` value of the new session, or throws `InvalidCredentialsError` or `AccountsThrottledError`, whose `retryAfterMs` gives the wait. A project's [`POST login`](#post-login) then checks the account with [`AccountsRealm.admit`](#admitaccountid).
 
+### `confirmPassword(accountId, body, requester)`
+
+Checks an account's password again before a sensitive change. `body` is a `ConfirmationBody`, `{ password }`, and `requester` is as in [`login`](#loginbody-requester), whose throttle and errors apply. Resolves to a confirmation for [`redeemConfirmation`](#redeemconfirmationaccountid-confirmation), kept in memory for a minute.
+
+### `redeemConfirmation(accountId, confirmation?)`
+
+Uses up a confirmation. Throws `ConfirmationRequiredError` (`confirmation-required`) when it is missing, expired, already used or another account's. An account [without a password](#haspasswordaccountid) always passes. The [`accounts` room](#accounts-room) calls it by itself; a host calls it for the other changes it wants confirmed.
+
+#### `ConfirmChange`
+
+`() => void`, the last argument of the methods that give rights. They call it once the change is allowed, right before making it, so a refused change never asks for a password. What it throws cancels the change. Pass `() => accounts.redeemConfirmation(accountId, confirmation)` for a change someone asked for, and `() => undefined` for one the host decides itself.
+
 ### `owner()`
 
 The `Account` that owns the server, or `null` while the database has no account.
@@ -67,7 +79,7 @@ The `Account` with that username, case ignored, or `null`. Throws `InvalidUserna
 
 ### `provision(username)`
 
-Creates an account without a password, which [`login`](#loginbody-requester) always refuses, for a host that signs its users in by other means (an identity provider, for example) and then opens their sessions with [`openSession`](#opensessionaccountid-secure). The account belongs to no realm: [`AccountsRealm.join`](#joinaccountid) or [`AccountsRealm.invite`](#inviteactorid-username-role) brings it into a project. Resolves to the new `Account`, or throws `UsernameTakenError`, `InvalidUsernameError`, or `AccountChangeRefusedError` while the server has no owner, since the first account must claim the server with a password.
+Creates an account without a password, which [`login`](#loginbody-requester) always refuses, for a host that signs its users in by other means (an identity provider, for example) and then opens their sessions with [`openSession`](#opensessionaccountid-secure). The account belongs to no realm: [`AccountsRealm.join`](#joinaccountid) or [`AccountsRealm.invite`](#inviteactorid-username-role-confirm) brings it into a project. Resolves to the new `Account`, or throws `UsernameTakenError`, `InvalidUsernameError`, or `AccountChangeRefusedError` while the server has no owner, since the first account must claim the server with a password.
 
 ### `hasPassword(accountId)`
 
@@ -147,9 +159,9 @@ Signs a member in. Resolves to `{ account, cookie }` with the `Member`, or throw
 
 Enters a signed-in account into the realm for [`POST join`](#post-join), following the `join` mode as [`register`](#registerbody-requester) does: `{ status: "active", account }` under `"open"`, `{ status: "pending" }` under `"request"`, and `InvitationRequiredError` under `"invite"`. A member, the owner, or an account whose request already waits gets its current standing back, and nothing changes.
 
-### `invite(actorId, username, role)`
+### `invite(actorId, username, role, confirm)`
 
-Makes an account a member of the realm with `role`, or approves its waiting request with that role, whatever the `join` mode. `actorId` must be an admin of the realm and `role` one of its roles. Returns the `Member`, or throws `AccountChangeRefusedError` when the actor is not an admin, the role is unknown, no account has that username, the account is the owner, or it is already a member.
+Makes an account a member of the realm with `role`, or approves its waiting request with that role, whatever the `join` mode. `actorId` must be an admin of the realm and `role` one of its roles. Returns the `Member`, or throws `AccountChangeRefusedError` when the actor is not an admin, the role is unknown, no account has that username, the account is the owner, or it is already a member. `confirm` is a [`ConfirmChange`](#confirmchange).
 
 ### `invitation(token, verifiedEmails?)`
 
@@ -335,9 +347,9 @@ Deletes the link and returns it. Only its creator or an admin of the realm may: 
 
 The agent tokens of one realm. A token lets a local AI agent connect to the realm's project as a peer with its owner's role there. Tokens never expire, and each member manages its own.
 
-### `create({ ownerId, name? })`
+### `create({ ownerId, name? }, confirm)`
 
-Creates a token for `ownerId` and returns `{ token, value }`: the [`AgentToken`](./Accounts.md#agenttoken) and the credential, 256 random bits. The database keeps only a SHA-256 digest of `value`, so it cannot be shown again. `name` defaults to `"Golem"` and is trimmed to 1 to 32 characters. Throws `AgentTokenRefusedError` for a name out of bounds or an `ownerId` that is not a member of the realm.
+Creates a token for `ownerId` and returns `{ token, value }`: the [`AgentToken`](./Accounts.md#agenttoken) and the credential, 256 random bits. The database keeps only a SHA-256 digest of `value`, so it cannot be shown again. `name` defaults to `"Golem"` and is trimmed to 1 to 32 characters. Throws `AgentTokenRefusedError` for a name out of bounds or an `ownerId` that is not a member of the realm. `confirm` is a [`ConfirmChange`](#confirmchange).
 
 ### `find(value)`
 
@@ -367,9 +379,9 @@ Encodes `image` with [`AvatarImage.encode`](#avatarimageencodeinput), stores it 
 
 The invitation links of one realm. Only an admin of the realm manages them; a link is used through [`AccountsRealm.register`](#registerbody-requester), [`redeem`](#redeemtoken-accountid-verifiedemails) or the `invitation` field of the [HTTP routes](#http-routes).
 
-### `create(actorId, { role, email? })`
+### `create(actorId, { role, email? }, confirm)`
 
-Creates an invitation for `role` and returns `{ invitation, token }`: the [`Invitation`](./Accounts.md#invitation) and the credential of its link, 256 random bits. The database keeps only a SHA-256 digest of `token`, so it cannot be shown again. An empty `email` means anyone with the link. Throws `InvitationRefusedError` when `actorId` is not an admin, `role` is not a role of the realm, or `email` is not an address.
+Creates an invitation for `role` and returns `{ invitation, token }`: the [`Invitation`](./Accounts.md#invitation) and the credential of its link, 256 random bits. The database keeps only a SHA-256 digest of `token`, so it cannot be shown again. An empty `email` means anyone with the link. Throws `InvitationRefusedError` when `actorId` is not an admin, `role` is not a role of the realm, or `email` is not an address. `confirm` is a [`ConfirmChange`](#confirmchange).
 
 ### `pending(actorId)`
 
@@ -482,6 +494,10 @@ Enters the session's account into the project, following its join mode: 201 with
 
 Closes the session, clears the cookie, revokes the account's open connections and answers 204.
 
+### `POST confirm`
+
+`{ password }`, pre-hashed as in `POST register`, answers 200 with `{ confirmation }` for the session's account, as [`confirmPassword`](#confirmpasswordaccountid-body-requester) gives it. A wrong password answers 401 `invalid-credentials` and counts as a failed login, past the limits 429 `throttled`, and without a session 401 `unauthenticated`.
+
 ### `GET me`
 
 Answers `{ account }` for the session, 403 `account-pending` or `membership-required` for a session whose account is not a member of the project, or 401 `unauthenticated` without one.
@@ -525,5 +541,7 @@ Commands carry a `requestId` and are answered with `accounts:applied` or `accoun
 - `accounts:invite` with `username` and `role`, which makes an existing account a member, or approves its access request with that role
 - `accounts:delete` with `username`, from the owner only, which deletes the account from every realm with its sessions, avatar, preferences, share links and agent tokens, and revokes them
 - `accounts:transfer-ownership` with `username`, from the owner only, to a member of the realm. The previous owner becomes an admin of every realm in the database and every open one
+
+`assign-role`, `approve`, `invite`, `delete` and `transfer-ownership` take a `confirmation` from [`POST confirm`](#post-confirm). Without a valid one, an account that has a password gets `accounts:rejected` with the `code` `confirmation-required`. A command that is refused anyway does not use the confirmation up.
 
 The room answers commands only when the sender is an admin of the realm now, or the owner for a transfer or a deletion, whatever role its socket connected with and whatever the rights table allows. A sender who is not is refused before the target is looked up. `role` must be declared. `invite` refuses an unknown account, the owner and a member. `assign-role`, `remove` and `transfer-ownership` refuse an access request and an account outside the realm like an unknown one, `approve` and `deny` refuse anything but an access request, and the owner's role cannot be changed nor the owner removed. Assigning a role or removing a member [revokes](#watchrevocationslistener) its open connections, and a transfer revokes those of the new owner.

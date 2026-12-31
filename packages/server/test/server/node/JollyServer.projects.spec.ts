@@ -167,7 +167,9 @@ describe("JollyServer projects", () => {
 
     const renamed = await sendJson(alice, new URL("castle/rename", projectsUrl), { slug: "keep" });
     const taken = await sendJson(alice, new URL("keep/rename", projectsUrl), { slug: "forest" });
-    const removed = await alice.fetch(new URL("forest", projectsUrl), { method: "DELETE" });
+    const removed = await alice.confirmed.fetch(new URL("forest", projectsUrl), {
+      method: "DELETE"
+    });
 
     assert.deepEqual([renamed.status, taken.status, removed.status], [204, 409, 204]);
     assert.deepEqual(memberships(await server.listed(bob)), [["keep", kSpectator]]);
@@ -242,7 +244,7 @@ describe("JollyServer projects", () => {
     assert.deepEqual((await server.listed(bob)).archives, []);
     assert.deepEqual((await server.listed(alice)).archives, archives);
     const unknown = new URL(`archives/${randomUUID()}`, projectsUrl);
-    await assertFailure(await alice.fetch(unknown, { method: "DELETE" }), 404, "not-found");
+    await assertFailure(await alice.confirmed.fetch(unknown, { method: "DELETE" }), 404, "not-found");
   });
 
   test("imports an archive as a project holding only its assets and settings, else keeps none", async() => {

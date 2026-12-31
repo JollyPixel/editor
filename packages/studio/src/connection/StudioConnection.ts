@@ -2,8 +2,7 @@
 import {
   AccountsClient,
   ACCOUNTS_URL_PATH,
-  INVITATION_PARAM,
-  type Member
+  INVITATION_PARAM
 } from "@jolly-pixel/accounts";
 import {
   CATALOG_TIMEOUT_MS,
@@ -24,6 +23,8 @@ import type { StudioUser } from "../accounts/StudioUser.ts";
 import { StudioClients } from "../api/StudioClients.ts";
 import type { PreferencesMirror } from "../preferences/PreferencesMirror.ts";
 import { HostedProject } from "../projects/HostedProject.ts";
+import { PasswordDialog } from "../shell/account/PasswordDialog.ts";
+import { withDialog } from "../shell/account/withDialog.ts";
 import "../shell/account/SignInDialog.ts";
 
 export interface StudioConnection {
@@ -60,8 +61,13 @@ async function connectOnline(
   });
   const user = await StudioSignedIn.open({
     accounts,
-    signIn: () => signIn(accounts),
-    api: StudioClients.at(document.baseURI),
+    signIn: () => withDialog(
+      document.createElement("studio-sign-in"),
+      (dialog) => dialog.open(accounts)
+    ),
+    api: StudioClients.at(document.baseURI, {
+      confirm: () => PasswordDialog.ask(accounts)
+    }),
     connect: (profile) => new Client({
       profile,
       socket: () => connectWebSocket({
@@ -92,17 +98,4 @@ async function connectOffline(): Promise<StudioConnection> {
   const offline = await import("./offline.ts");
 
   return offline.connect();
-}
-
-async function signIn(
-  accounts: AccountsClient
-): Promise<Member> {
-  const dialog = document.createElement("studio-sign-in");
-  (document.querySelector("jolly-scope") ?? document.body).append(dialog);
-  try {
-    return await dialog.open(accounts);
-  }
-  finally {
-    dialog.remove();
-  }
 }

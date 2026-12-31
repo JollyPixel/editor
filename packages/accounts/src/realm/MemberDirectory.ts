@@ -17,6 +17,7 @@ import type { AccountEntity } from "../account/AccountEntity.ts";
 import type { Username } from "../account/Username.ts";
 import { AccountChangeRefusedError } from "../account/errors/AccountChangeRefusedError.ts";
 import type { AccountRoles } from "../auth/AccountRoles.ts";
+import type { ConfirmChange } from "../auth/ConfirmChange.ts";
 import { accountSubjects } from "../auth/IssuedCredentials.ts";
 import { SecretToken } from "../auth/SecretToken.ts";
 import type { Invitation } from "../invitation/Invitation.ts";
@@ -356,13 +357,15 @@ export class MemberDirectory implements Iterable<Member>, Disposable {
   assignRole(
     actorId: string,
     username: Username,
-    role: string
+    role: string,
+    confirm: ConfirmChange
   ): Member {
     const { account, membership, from } = this.#store.transaction(() => {
       this.#assertAdmin(actorId);
       this.#assertDeclared(role);
       const target = this.#existingMember(username);
       const changed = target.membership.withRole(role);
+      confirm();
       this.#store.members.save(changed);
 
       return {
@@ -387,13 +390,15 @@ export class MemberDirectory implements Iterable<Member>, Disposable {
   approve(
     actorId: string,
     username: Username,
-    role: string
+    role: string,
+    confirm: ConfirmChange
   ): Member {
     const { account, membership } = this.#store.transaction(() => {
       this.#assertAdmin(actorId);
       this.#assertDeclared(role);
       const request = this.#existingRequest(username);
       const approved = request.membership.approved(role);
+      confirm();
       this.#store.members.save(approved);
 
       return {
@@ -464,7 +469,8 @@ export class MemberDirectory implements Iterable<Member>, Disposable {
   invite(
     actorId: string,
     username: Username,
-    role: string
+    role: string,
+    confirm: ConfirmChange
   ): Member {
     const { account, membership } = this.#store.transaction(() => {
       this.#assertAdmin(actorId);
@@ -484,6 +490,7 @@ export class MemberDirectory implements Iterable<Member>, Disposable {
       const invited = target.membership === null ?
         Membership.active(this.realmId, target.account.id, role) :
         target.membership.approved(role);
+      confirm();
       this.#store.members.save(invited);
 
       return {
@@ -504,9 +511,10 @@ export class MemberDirectory implements Iterable<Member>, Disposable {
 
   deleteAccount(
     actorId: string,
-    username: Username
+    username: Username,
+    confirm: ConfirmChange
   ): Account {
-    const account = this.#accounts.deleteAccount(actorId, username);
+    const account = this.#accounts.deleteAccount(actorId, username, confirm);
     this.#record({
       type: "deleted",
       actorId,
@@ -519,12 +527,13 @@ export class MemberDirectory implements Iterable<Member>, Disposable {
 
   transferOwnership(
     actorId: string,
-    username: Username
+    username: Username,
+    confirm: ConfirmChange
   ): Account {
     if (this.#store.members.byId(actorId)?.account.owner === true) {
       this.#existingMember(username);
     }
-    const owner = this.#accounts.transferOwnership(actorId, username);
+    const owner = this.#accounts.transferOwnership(actorId, username, confirm);
     this.#record({
       type: "owner-transferred",
       actorId,

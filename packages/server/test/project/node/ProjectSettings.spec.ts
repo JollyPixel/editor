@@ -106,9 +106,17 @@ describe("ProjectSettings.replace", () => {
     ] satisfies [SettingsUpdateSections, string][]) {
       await assert.rejects(harness.update(sections), { name: code });
     }
-    await assert.rejects(harness.settings.replace(bob, { revision, sections: CHANGED_SECTIONS }), {
-      name: "ProjectRightRefusedError"
-    });
+    function neverAsked(): void {
+      assert.fail("asked to confirm a refused change");
+    }
+    await assert.rejects(
+      harness.settings.replace(bob, { revision, sections: CHANGED_SECTIONS }, neverAsked),
+      { name: "ProjectRightRefusedError" }
+    );
+    await assert.rejects(
+      harness.settings.replace(harness.admin, { revision: "stale", sections: CHANGED_SECTIONS }, neverAsked),
+      { name: "StaleSettingsError" }
+    );
 
     assert.equal(harness.settings.revision, revision);
     assert.equal(harness.voxelMapChunkSize, chunkSize);

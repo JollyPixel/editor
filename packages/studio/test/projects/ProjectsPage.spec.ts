@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
 import type {
+  ApiFailure,
   ProjectsReply,
   ProjectSummary
 } from "@jolly-pixel/server";
@@ -44,11 +45,15 @@ const kForest: ProjectSummary = {
 
 async function projectsPage(
   t: TestContext,
-  reply: Partial<ProjectsReply>
+  reply: Partial<ProjectsReply>,
+  refusal?: ApiFailure
 ) {
   const calls: string[] = [];
   t.mock.method(globalThis, "fetch", async(url: URL | string, init?: RequestInit) => {
     calls.push(`${init?.method ?? "GET"} ${new URL(String(url)).pathname}`);
+    if (refusal !== undefined && init?.method === "DELETE") {
+      return Response.json(refusal, { status: 403 });
+    }
 
     return Response.json({
       account: null,
@@ -105,5 +110,37 @@ describe("ProjectsPage", () => {
     await settle(page.element);
 
     assert.equal(page.calls[1], "POST /api/projects/castle/archive");
+  });
+
+  test("keeps a project and shows no error once the password is declined", async(t) => {
+    using page = await projectsPage(t, {
+      account: {
+        id: "olga",
+        username: "olga",
+        owner: true
+      },
+      projects: [kCastle]
+    }, {
+      code: "confirmation-required",
+      message: "this change needs your password again"
+    });
+
+    await page.click("[data-project=castle] .more");
+    page.find("jolly-context-menu").dispatchEvent(new CustomEvent("jolly-context-action", {
+      detail: { id: "delete" }
+    }));
+    await answerConfirm("confirm");
+    const dialog = await t.waitFor(() => {
+      const asked = document.querySelector("studio-password");
+      assert.ok(asked?._dialog.open);
+
+      return asked;
+    });
+    dialog.renderRoot.querySelector<HTMLElement>("[data-action=cancel]")?.click();
+    await t.waitFor(() => assert.ok(document.querySelector("studio-password") === null));
+    await settle(page.element);
+
+    assert.deepEqual(page.calls, ["GET /api/projects/", "DELETE /api/projects/castle"]);
+    assert.equal(page.all("[role=alert]").length, 0);
   });
 });

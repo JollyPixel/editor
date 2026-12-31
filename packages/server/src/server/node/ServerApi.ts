@@ -250,14 +250,17 @@ export class ServerApi implements AsyncDisposable {
         });
         await signedIn.register(invitationsRoutes, {
           prefix: INVITATIONS_URL_PATH,
+          accounts: options.accounts,
           realm: fromProject("realm")
         });
         await signedIn.register(golemRoutes, {
           prefix: GOLEM_TOKENS_URL_PATH,
+          accounts: options.accounts,
           realm: fromProject("realm")
         });
         await signedIn.register(projectRoutes, {
           prefix: PROJECT_URL_PATH,
+          accounts: options.accounts,
           archive: fromProject("archive"),
           settings: fromProject("settings")
         });

@@ -30,7 +30,9 @@ import {
 } from "./agent/AgentToken.ts";
 import { AgentTokens } from "./agent/AgentTokens.ts";
 import type { AccountRoles } from "./auth/AccountRoles.ts";
+import type { ConfirmChange } from "./auth/ConfirmChange.ts";
 import { parseCredentials } from "./auth/parseCredentials.ts";
+import type { PasswordConfirmations } from "./auth/PasswordConfirmations.ts";
 import type {
   CredentialsBody,
   RegistrationBody
@@ -82,6 +84,7 @@ export type SignInRegistration =
 export interface AccountsRealmParts {
   members: MemberDirectory;
   sessions: CookieSessions;
+  confirmations: PasswordConfirmations;
   database: AccountsDatabase;
   closed: () => void;
 }
@@ -105,7 +108,10 @@ export class AccountsRealm implements AuthenticationProvider, Disposable {
     this.#sessions = parts.sessions;
     this.#closed = parts.closed;
     const store = parts.database.realm(this.id);
-    this.extension = new AccountsExtension(parts.members);
+    this.extension = new AccountsExtension(
+      parts.members,
+      parts.confirmations
+    );
     this.shareLinks = new ShareLinks(store.shareLinks, parts.members);
     this.agentTokens = new AgentTokens(
       store.agentTokens,
@@ -208,9 +214,15 @@ export class AccountsRealm implements AuthenticationProvider, Disposable {
   invite(
     actorId: string,
     username: string,
-    role: string
+    role: string,
+    confirm: ConfirmChange
   ): Member {
-    return this.#members.invite(actorId, Username.parse(username), role);
+    return this.#members.invite(
+      actorId,
+      Username.parse(username),
+      role,
+      confirm
+    );
   }
 
   invitation(

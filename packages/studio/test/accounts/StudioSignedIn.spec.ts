@@ -104,13 +104,16 @@ function signInHarness(
 
       return ALICE;
     },
-    api: StudioClients.at("http://localhost/", async(input, init) => {
-      const { pathname, search } = new URL(String(input));
-      requests.push(`${init?.method} ${pathname}${search}`);
+    api: StudioClients.at("http://localhost/", {
+      confirm: async() => null,
+      fetch: async(input, init) => {
+        const { pathname, search } = new URL(String(input));
+        requests.push(`${init?.method} ${pathname}${search}`);
 
-      return replies.shift() ?? (state.signedIn ?
-        Response.json(kAccountState[pathname]) :
-        new Response(null, { status: 401 }));
+        return replies.shift() ?? (state.signedIn ?
+          Response.json(kAccountState[pathname]) :
+          new Response(null, { status: 401 }));
+      }
     }),
     connect: (profile) => new Client({
       profile,

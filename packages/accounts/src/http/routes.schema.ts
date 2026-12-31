@@ -22,6 +22,14 @@ export const joinBodySchema = z.object({
   invitation: kInvitation
 });
 
+export const confirmationBodySchema = z.object({
+  password: z.string()
+});
+
+export const confirmationReplySchema = z.object({
+  confirmation: z.string()
+});
+
 export const accountReplySchema = z.object({
   account: memberSchema
 });
@@ -37,5 +45,7 @@ export const failureReplySchema = z.object({
 export type CredentialsBody = z.input<typeof credentialsBodySchema>;
 export type RegistrationBody = z.input<typeof registrationBodySchema>;
 export type JoinBody = z.input<typeof joinBodySchema>;
+export type ConfirmationBody = z.input<typeof confirmationBodySchema>;
+export type ConfirmationReply = z.input<typeof confirmationReplySchema>;
 export type AccountReply = z.input<typeof accountReplySchema>;
 export type FailureReply = z.input<typeof failureReplySchema>;

@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 
 // Import Internal Dependencies
 import {
+  confirmed,
   RealmHarness,
   cookieHeaders,
   createDatabase,
@@ -73,7 +74,7 @@ describe("AccountsDatabase", () => {
 
     for (const [table, create] of [
       ["sessions", () => accounts.openSession(alice, false)],
-      ["invitations", () => h.realm.invitations.create(alice, { role: "member" })]
+      ["invitations", () => h.realm.invitations.create(alice, { role: "member" }, confirmed)]
     ] as const) {
       create();
       create();
@@ -94,8 +95,8 @@ describe("AccountsDatabase", () => {
 
     for (const [table, value] of [
       ["sessions", cookie.split("=")[1]],
-      ["agent_tokens", h.realm.agentTokens.create({ ownerId: alice }).value],
-      ["invitations", h.realm.invitations.create(alice, { role: "member" }).token]
+      ["agent_tokens", h.realm.agentTokens.create({ ownerId: alice }, confirmed).value],
+      ["invitations", h.realm.invitations.create(alice, { role: "member" }, confirmed).token]
     ]) {
       const [row, ...others] = sqlite.prepare(`SELECT * FROM ${table}`).all();
 

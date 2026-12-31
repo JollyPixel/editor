@@ -165,7 +165,7 @@ export class SettingsHarness implements AsyncDisposable {
     return this.settings.replace(this.admin, {
       revision,
       sections
-    });
+    }, () => undefined);
   }
 
   async register(

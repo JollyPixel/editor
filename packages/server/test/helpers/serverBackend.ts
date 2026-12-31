@@ -6,6 +6,7 @@ import type { Member } from "@jolly-pixel/accounts";
 
 // Import Internal Dependencies
 import {
+  confirmedFetch,
   listenBackend,
   type Browser,
   type ListenBackendOptions,
@@ -18,6 +19,7 @@ import {
 
 export interface SignedInBrowser extends Browser {
   account: Member;
+  confirmed: Pick<Browser, "fetch">;
 }
 
 export interface TestBackend extends ServedBackend {
@@ -41,7 +43,10 @@ export async function serveBackend(
 
       return {
         ...browser,
-        account: registration.account
+        account: registration.account,
+        confirmed: {
+          fetch: confirmedFetch(browser, "correct horse")
+        }
       };
     }
   };

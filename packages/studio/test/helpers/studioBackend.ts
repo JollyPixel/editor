@@ -16,6 +16,9 @@ import {
 } from "../../node/workspace.ts";
 import { StudioClients } from "../../src/api/StudioClients.ts";
 
+// CONSTANTS
+export const PASSWORD = "correct horse";
+
 export async function serveBackend(
   options: ServeBackendOptions = {}
 ): Promise<ServedBackend> {
@@ -37,8 +40,11 @@ export async function signIn(
   username: string
 ): Promise<StudioClients> {
   const page = backend.browser();
-  const { status } = await page.client.register(username, "p".repeat(43));
+  const { status } = await page.client.register(username, PASSWORD);
   assert.equal(status, "active");
 
-  return StudioClients.at(backend.url, page.fetch);
+  return StudioClients.at(backend.url, {
+    fetch: page.fetch,
+    confirm: () => page.client.confirm(PASSWORD)
+  });
 }

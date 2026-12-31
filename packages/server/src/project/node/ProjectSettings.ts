@@ -6,7 +6,10 @@ import type {
   Account,
   Member
 } from "@jolly-pixel/accounts";
-import type { AccountsRealm } from "@jolly-pixel/accounts/node";
+import type {
+  AccountsRealm,
+  ConfirmChange
+} from "@jolly-pixel/accounts/node";
 import type { AssetBackend } from "@jolly-pixel/asset-server";
 import type { KindPackage } from "@jolly-pixel/asset-server/node";
 import type { Server } from "@jolly-pixel/network";
@@ -201,7 +204,8 @@ export class ProjectSettings {
 
   async replace(
     account: Member,
-    update: SettingsUpdate
+    update: SettingsUpdate,
+    confirm: ConfirmChange
   ): Promise<ProjectSettingsReply> {
     await this.#serialize(async() => {
       const rights = this.rights(account);
@@ -213,7 +217,11 @@ export class ProjectSettings {
       }
       this.#requireCurrent(update.revision);
 
-      await this.#write(account, this.#plans(update.sections));
+      const plans = this.#plans(update.sections);
+      if (plans.some(({ change }) => change.section === "access")) {
+        confirm();
+      }
+      await this.#write(account, plans);
     });
 
     return this.read(account);

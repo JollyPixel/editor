@@ -24,6 +24,10 @@ export const ACCOUNTS_ROUTES = {
     method: "GET",
     path: "me"
   },
+  confirm: {
+    method: "POST",
+    path: "confirm"
+  },
   replaceAvatar: {
     method: "PUT",
     path: "avatar"

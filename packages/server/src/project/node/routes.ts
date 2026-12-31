@@ -1,9 +1,13 @@
 // Import Third-party Dependencies
 import type { FastifyInstance } from "fastify";
+import type { Accounts } from "@jolly-pixel/accounts/node";
 import { UnknownAssetError } from "@jolly-pixel/asset-server";
 
 // Import Internal Dependencies
-import { signedInAccount } from "../../http/node/authentication.ts";
+import {
+  confirmChange,
+  signedInAccount
+} from "../../http/node/authentication.ts";
 import type { RequestScoped } from "../../http/node/RequestScoped.ts";
 import { domainFailures } from "../../http/node/apiFailure.ts";
 import { downloadRoute } from "../../http/node/downloadRoute.ts";
@@ -35,6 +39,7 @@ export const projectFailures = domainFailures([
 ]);
 
 export interface ProjectRoutesOptions {
+  accounts: Accounts;
   archive: RequestScoped<ProjectArchive>;
   settings: RequestScoped<ProjectSettings>;
 }
@@ -92,10 +97,15 @@ export async function projectRoutes(
     schema: {
       body: settingsUpdateSchema
     },
-    handler: (request) => options.settings(request).replace(
-      signedInAccount(request),
-      request.body
-    )
+    handler: (request) => {
+      const account = signedInAccount(request);
+
+      return options.settings(request).replace(
+        account,
+        request.body,
+        confirmChange(options.accounts, account, request)
+      );
+    }
   });
   app.route<AddPackageRoute>({
     method: addPackage.method,

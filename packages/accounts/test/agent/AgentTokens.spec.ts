@@ -6,7 +6,11 @@ import {
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import { RealmHarness } from "../helpers/RealmHarness.ts";
+import {
+  confirmed,
+  neverAsked,
+  RealmHarness
+} from "../helpers/RealmHarness.ts";
 import { solidPng } from "../helpers/solidPng.ts";
 import { AgentTokenNotFoundError } from "#src/agent/errors/AgentTokenNotFoundError.ts";
 import { AgentTokenRefusedError } from "#src/agent/errors/AgentTokenRefusedError.ts";
@@ -21,11 +25,11 @@ function createTokens(
 ) {
   const [alice, bob] = h.ids;
   const tokens = h.realm.agentTokens;
-  const live = tokens.create({ ownerId: alice });
+  const live = tokens.create({ ownerId: alice }, confirmed);
   const revoked = tokens.create({
     ownerId: alice,
     name: "  Builder "
-  });
+  }, confirmed);
   tokens.revoke(alice, revoked.token.id);
 
   return {
@@ -46,7 +50,7 @@ describe("AgentTokens", () => {
   test("finds a live token by its value, any token by its subject, and lists those of an owner", () => {
     using h = new RealmHarness(["Alice", "Bob"]);
     const { tokens, alice, bob, live, revoked } = createTokens(h);
-    const second = tokens.create({ ownerId: alice }).token;
+    const second = tokens.create({ ownerId: alice }, confirmed).token;
 
     assert.deepEqual([live.token.name, revoked.token.name], ["Golem", "Builder"]);
     assert.deepEqual(tokens.find(live.value), live.token);
@@ -129,7 +133,7 @@ describe("AgentTokens", () => {
       { ownerId: alice, name: "x".repeat(33) },
       { ownerId: "nobody" }
     ]) {
-      assert.throws(() => tokens.create(creation), AgentTokenRefusedError);
+      assert.throws(() => tokens.create(creation, neverAsked), AgentTokenRefusedError);
     }
     assert.equal(tokens.ownedBy(alice).length, 1);
   });

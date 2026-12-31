@@ -1,6 +1,14 @@
 // Import Third-party Dependencies
 import type * as z from "zod";
-import { apiFailureSchema, type ApiRoute } from "@jolly-pixel/server";
+import {
+  withConfirmation,
+  type ConfirmPassword
+} from "@jolly-pixel/accounts";
+import {
+  CONFIRMATION_HEADER,
+  apiFailureSchema,
+  type ApiRoute
+} from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import { ApiRequestError } from "./errors/ApiRequestError.ts";
@@ -18,6 +26,11 @@ export interface ApiEndpointOptions {
    * @default globalThis.fetch
    */
   fetch?: typeof fetch;
+  /**
+   * Asks for the account's password when the server wants it again, and
+   * resolves to a confirmation, or to `null` when the person declines.
+   */
+  confirm?: ConfirmPassword;
 }
 
 export interface ApiRequest {
@@ -41,22 +54,51 @@ export class ApiEndpoint {
   readonly url: URL;
 
   #fetch: typeof fetch;
+  #confirm: ConfirmPassword | undefined;
 
   constructor(
     options: ApiEndpointOptions
   ) {
     this.url = new URL(options.url);
     this.#fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
+    this.#confirm = options.confirm;
   }
 
-  async send(
+  send(
     route: ApiRoute,
     request: ApiRequest = {}
   ): Promise<Response> {
+    return withConfirmation(
+      (confirmation) => this.#attempt(route, request, confirmation),
+      this.#confirm
+    );
+  }
+
+  async json<T>(
+    route: ApiRoute,
+    schema: z.ZodType<T>,
+    request: ApiRequest = {}
+  ): Promise<T> {
+    const response = await this.send(route, request);
+
+    return schema.parse(await response.json());
+  }
+
+  async #attempt(
+    route: ApiRoute,
+    request: ApiRequest,
+    confirmation?: string
+  ): Promise<Response> {
+    const init = requestBody(request);
+    const headers = new Headers(init.headers);
+    if (confirmation !== undefined) {
+      headers.set(CONFIRMATION_HEADER, confirmation);
+    }
     const response = await this.#fetch(this.#urlTo(route, request), {
       method: route.method,
       keepalive: request.keepalive,
-      ...requestBody(request)
+      ...init,
+      headers
     });
     if (!response.ok) {
       const failure = apiFailureSchema.safeParse(
@@ -71,16 +113,6 @@ export class ApiEndpoint {
     }
 
     return response;
-  }
-
-  async json<T>(
-    route: ApiRoute,
-    schema: z.ZodType<T>,
-    request: ApiRequest = {}
-  ): Promise<T> {
-    const response = await this.send(route, request);
-
-    return schema.parse(await response.json());
   }
 
   #urlTo(
