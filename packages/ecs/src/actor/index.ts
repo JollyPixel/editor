@@ -1,6 +1,13 @@
-export * from "./Actor.ts";
-export * from "./ActorComponent.ts";
-export * from "./ActorComponents.ts";
+export {
+  Actor,
+  type ActorOptions
+} from "./Actor.ts";
+export {
+  ActorComponent,
+  type ActorComponentOptions,
+  type ComponentHooks,
+  type OwnedResource
+} from "./ActorComponent.ts";
 export { LayerMask } from "./LayerMask.ts";
 export {
   RenderHints,
@@ -15,11 +22,11 @@ export type {
   ActorRefOptions,
   ActorSearchScope,
   ComponentRef,
-  ComponentRefOptions,
+  ComponentSearchOptions,
   LiveRef,
-  OwnComponentRefOptions,
+  OwnComponentSearchOptions,
   RefTarget,
-  SearchedComponentRefOptions
+  ScopedComponentSearchOptions
 } from "./LiveRef.ts";
 export type {
   BindingCleanup,

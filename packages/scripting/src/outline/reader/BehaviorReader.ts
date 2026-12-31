@@ -19,12 +19,10 @@ import type { ScriptNames } from "./ScriptNames.ts";
 const kRequiresDecorator = "Requires";
 const kSignalClass = "SignalEvent";
 const kLifecycleMethods = new Set([
-  "bind",
   "awake",
   "start",
   "update",
   "fixedUpdate",
-  "destroy",
   "onDestroy"
 ]);
 

@@ -118,7 +118,7 @@ describe("FileScene.capture", () => {
     const coin = world.createActor("coin", { parent: hero });
     coin.addComponentAndGet(Coin).value = 3;
     new ActorComponent({ actor: coin, typeName: "Unowned" });
-    world.createActor("gone").markDestructionPending();
+    world.createActor("gone").destroy();
     const capture = scene.capture();
     const { actors } = capture;
     assert.deepEqual(
@@ -137,7 +137,7 @@ describe("FileScene.capture", () => {
     assert.equal(reloaded.hero.transform.local.position.x, 4);
     assert.equal(reloaded.patrol.speed, 7);
     assert.equal(reloaded.patrol.target, reloaded.door);
-    assert.equal(reloaded.hero.findComponentInChildren(Coin)?.value, 3);
+    assert.equal(reloaded.hero.findComponent(Coin, { scope: "descendants" })?.value, 3);
     assert.deepEqual(reloaded.scene.capture().actors[0], actors[0]);
   });
 
@@ -155,10 +155,10 @@ describe("FileScene.capture", () => {
     });
     const reloaded = await loadLevel(capture);
     assert.equal(reloaded.patrol.target, reloaded.hero);
-    assert.equal(reloaded.patrol.loot, reloaded.door.findComponentInChildren(Coin));
+    assert.equal(reloaded.patrol.loot, reloaded.door.findComponent(Coin, { scope: "descendants" }));
     assert.equal(reloaded.patrol.leader, null);
-    coin.actor.markDestructionPending();
-    hero.markDestructionPending();
+    coin.actor.destroy();
+    hero.destroy();
     assert.equal(scene.capture().actors[0].components[0]?.bindings, undefined);
   });
 });

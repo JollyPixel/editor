@@ -163,6 +163,9 @@ class SceneManager<TContext> {
 4. The frame is drawn.
 5. Components and actors removed during the frame are destroyed, children first.
 
+Those removed between two frames are destroyed before step 2, so they are never
+drawn again.
+
 An actor or component created during a frame is updated from the next one on. An
 actor whose components have no `update()` nor `fixedUpdate()` costs nothing per
 frame.

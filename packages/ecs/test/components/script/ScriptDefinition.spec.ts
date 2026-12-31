@@ -70,7 +70,7 @@ function createScripts(
   const { logger, warnings } = createCaptureLogger();
   const world = new HeadlessWorld({ logger });
   const actor = world.createActor("player");
-  actor.awake();
+  world.sceneManager.awake();
 
   return {
     world, actor, definition, warnings,

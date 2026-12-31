@@ -59,8 +59,9 @@ describe("ComponentDefinitions capture of a script", () => {
     const components = new ComponentDefinitions().register(
       new ScriptDefinition({}, { assetTypes: { Sound: jingleAsset } })
     );
-    const actor = new HeadlessWorld({ assetCoordinator }).createActor("chest");
-    actor.awake();
+    const world = new HeadlessWorld({ assetCoordinator });
+    const actor = world.createActor("chest");
+    world.sceneManager.awake();
     function build(
       entry: SceneComponentFile
     ) {

@@ -121,7 +121,7 @@ describe("SceneBinding preview", () => {
     document.transform("platform", { position: at(5) });
     const moved = slide();
     assert.notStrictEqual(moved, before);
-    assert.equal(before.status, "destroyed");
+    assert.equal(before.live, false);
     assert.equal(x(), 5);
 
     document.addComponent("platform", { type: "Marker" });

@@ -80,7 +80,7 @@ export class OrbitCamera extends Behavior {
 
       return () => player.outline.hide();
     });
-    this.listenTo(this.player, (player) => player.respawned, this.resetCamera);
+    this.listen(this.player, (player) => player.respawned, this.resetCamera);
   }
 }
 ```
@@ -90,7 +90,7 @@ export class OrbitCamera extends Behavior {
   matches, or when the component is destroyed.
 - An inactive target stays bound.
 
-`listenTo(ref, selectSignal, listener)` listens to a
+`listen(ref, selectSignal, listener)` listens to a
 [signal](../components/signal.md) of the current target, with `this` bound to the
 component. It hears nothing emitted before it was bound: use `bindTo` to start
 from the target's state.
@@ -133,12 +133,12 @@ interface Actor {
 }
 
 interface ActorComponent {
-  bindTo<T extends Actor | ActorComponent>(
+  protected bindTo<T extends Actor | ActorComponent>(
     ref: LiveRef<T>,
     setup: (target: T) => (() => void) | void
   ): void;
 
-  listenTo<T extends Actor | ActorComponent, TArgs extends unknown[]>(
+  protected listen<T extends Actor | ActorComponent, TArgs extends unknown[]>(
     ref: LiveRef<T>,
     selectSignal: (target: T) => SignalEvent<TArgs>,
     listener: (this: this, ...args: TArgs) => void

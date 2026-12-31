@@ -56,7 +56,7 @@ describe("SceneInstance.refresh", () => {
     const trunk = actor("a/trunk");
     scenes.tree = [createActorFile("stump")];
     instance.refresh("tree");
-    assert.equal(trunk.status, "destroyed");
+    assert.equal(trunk.live, false);
     assert.deepEqual(
       new Set(instance.actorIds()),
       new Set(["a", "a/stump", "g", "g/t", "g/t/stump", "removed"])

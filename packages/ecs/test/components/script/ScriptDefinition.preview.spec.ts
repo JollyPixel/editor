@@ -11,6 +11,7 @@ import {
   ScriptDefinition,
   SignalEvent
 } from "../../../src/index.ts";
+import { actorInternals } from "../../../src/actor/Actor.ts";
 import { ComponentBindings } from "../../../src/systems/scene/file/index.ts";
 import { HeadlessWorld } from "../../../src/systems/HeadlessWorld.ts";
 import { createCaptureLogger } from "../../helpers/captureLogger.ts";
@@ -84,7 +85,7 @@ SceneProperty({
 })(BrokenField.prototype, "door");
 class BrokenOwned extends Behavior {
   awake() {
-    this.ownComponent(BrokenUpdate);
+    this.own(this.actor.addComponentAndGet(BrokenUpdate));
   }
 }
 class BrokenTeardown extends Behavior {
@@ -104,7 +105,7 @@ function createPreviews() {
   const { logger, warnings, errors } = createCaptureLogger();
   const world = new HeadlessWorld({ logger });
   const actor = world.createActor("player");
-  actor.awake();
+  world.sceneManager.awake();
   const definition = new ScriptDefinition();
 
   return {
@@ -151,7 +152,7 @@ describe("ScriptDefinition createPreview", () => {
       sceneManager.fixedUpdate(0.5);
       sceneManager.update(0.5);
       sceneManager.update(0.5);
-      assert.equal(component?.pendingForDestruction ?? true, true);
+      assert.equal(component?.live ?? false, false);
       assert.equal(component?.needUpdate ?? false, false);
       assert.equal(component === null, broken === BrokenConstructor);
       assert.deepEqual([...actor.components], []);
@@ -173,21 +174,24 @@ describe("ScriptDefinition createPreview", () => {
   test("contains the errors of the previewed actor and its new children only", () => {
     const { world, actor, preview } = createPreviews();
     const other = world.createActor("camera");
-    assert.equal(actor.components.containsErrors, false);
+    assert.equal(actorInternals.components(actor).containsErrors, false);
     preview("Platform");
-    assert.equal(world.createActor("child", { parent: actor }).components.containsErrors, true);
-    assert.equal(other.components.containsErrors, false);
+    const child = world.createActor("child", { parent: actor });
+    assert.equal(actorInternals.components(child).containsErrors, true);
+    assert.equal(actorInternals.components(other).containsErrors, false);
   });
 
   test("finishes removing a behavior whose cleanup throws", () => {
     EditorPreview()(BrokenTeardown);
-    const { preview, errors } = createPreviews();
+    const { world, actor, preview, errors } = createPreviews();
     const component = preview("BrokenTeardown");
+    assert.ok(component);
     let released = false;
-    component?.addTeardown(() => {
+    component.addTeardown(() => {
       released = true;
     });
-    component?.destroy();
+    actor.removeComponent(component);
+    world.sceneManager.endFrame();
     assert.equal(released, true);
     assert.equal(errors.length, 1);
   });

@@ -89,7 +89,7 @@ describe("SceneInstance actors", () => {
     const dropped: unknown[] = [];
     instance.on("componentDropped", (component) => dropped.push(component));
     instance.remove("parent");
-    assert.deepEqual([parent.status, child.status], ["destroyed", "destroyed"]);
+    assert.deepEqual([parent.live, child.live], [false, false]);
     assert.equal(instance.actor("child"), null);
     assert.equal(instance.component("tag"), null);
     assert.deepEqual(dropped, [tag]);
@@ -180,7 +180,7 @@ describe("SceneInstance components", () => {
     instance.rebuildComponent("actor", createComponentFile("tag", "Tag", { label: "new" }));
     assert.equal(tag("tag").label, "new");
     assert.deepEqual([...actor("actor").components], [tag("tag")]);
-    assert.equal(old.status, "destroyed");
+    assert.equal(old.live, false);
   });
 });
 
@@ -221,7 +221,7 @@ describe("SceneInstance preview", () => {
     assert.deepEqual(Array.from(instance.previewedComponents(), ({ id }) => id), ["move"]);
     const moving = tag("move");
     instance.rebuildComponent("platform", createComponentFile("tag", "Tag"));
-    assert.equal(moving.status, "destroyed");
+    assert.equal(moving.live, false);
     assert.deepEqual([...actor("platform").components], [tag("tag"), tag("move")]);
   });
 
@@ -243,7 +243,7 @@ describe("SceneInstance preview", () => {
     previewed.clear();
     instance.refreshPreview(["platform"]);
     assert.equal(instance.component("move"), null);
-    assert.equal(moving.status, "destroyed");
+    assert.equal(moving.live, false);
     assert.deepEqual([...instance.previewedComponents()], []);
   });
 });

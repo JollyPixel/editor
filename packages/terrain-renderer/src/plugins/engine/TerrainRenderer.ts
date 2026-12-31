@@ -79,11 +79,9 @@ export class TerrainRenderer extends ActorComponent {
     this.#follow(ChunkCoord.containing(eye.x, eye.z));
   }
 
-  override destroy(): void {
+  protected override onDestroy(): void {
     this.actor.node.object3D.remove(this.view.root);
     this.view.dispose();
-
-    super.destroy();
   }
 }
 

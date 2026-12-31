@@ -88,7 +88,7 @@ import { BoxGeometry, Vector3 } from "three";
 
 export class Flock extends Behavior {
   awake() {
-    this.ownComponent(OrbitFlyControls).actor;
+    this.own(this.actor.addComponentAndGet(OrbitFlyControls)).actor;
     this.own(new BoxGeometry()).computeVertexNormals();
     this.own({ [Symbol.dispose]() {} });
     this.own(new Vector3());

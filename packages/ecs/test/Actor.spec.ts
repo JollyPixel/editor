@@ -1,5 +1,9 @@
 // Import Node.js Dependencies
-import { describe, test } from "node:test";
+import {
+  describe,
+  mock,
+  test
+} from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
@@ -48,35 +52,54 @@ function createFamily() {
 }
 
 describe("Actor lifecycle", () => {
-  test("goes from alive to pending to destroyed with its descendants, only once", () => {
+  test("ends with its descendants at once, and is torn down only once at the end of the frame", () => {
     const { world, root, arm, hand } = createFamily();
     const torn: string[] = [];
     for (const name of ["first", "second", "third"]) {
       root.addComponentAndGet(Health).addTeardown(() => torn.push(name));
     }
-    function statuses() {
-      return [root, arm, hand].map(({ status }) => status);
+    function living() {
+      return [root, arm, hand].map(({ live }) => live);
     }
-    assert.deepEqual(statuses(), ["alive", "alive", "alive"]);
-    root.markDestructionPending();
-    assert.deepEqual(statuses(), ["pending", "pending", "pending"]);
+    const invalidated = mock.fn();
+    world.on("invalidate", invalidated);
+    assert.deepEqual(living(), [true, true, true]);
     root.destroy();
     root.destroy();
-    root.markDestructionPending();
-    assert.deepEqual(statuses(), ["destroyed", "destroyed", "destroyed"]);
+    assert.equal(invalidated.mock.callCount(), 1);
+    assert.deepEqual(living(), [false, false, false]);
+    assert.deepEqual([torn, world.sceneManager.tree.children], [[], [root]]);
+    world.sceneManager.endFrame();
+    root.destroy();
+    world.sceneManager.endFrame();
+    assert.deepEqual(living(), [false, false, false]);
     assert.deepEqual(torn, ["third", "second", "first"]);
     assert.deepEqual([...root.components], []);
     assert.deepEqual(world.sceneManager.tree.children, []);
   });
 
+  test("still finds its components in their cleanup, when a live reference no longer does", () => {
+    const { world, root } = createFamily();
+    const health = root.addComponentAndGet(Health);
+    const ref = root.componentRef(Health);
+    assert.equal(ref.current, health);
+    const found: (Health | null)[] = [];
+    root.addComponentAndGet(Weapon).addTeardown(() => found.push(root.findComponent(Health), ref.current));
+    root.destroy();
+    world.sceneManager.endFrame();
+    assert.deepEqual(found, [health, null]);
+    assert.equal(root.findComponent(Health), null);
+  });
+
   test("awakes the components added while it awakes", () => {
-    const actor = new HeadlessWorld().createActor("hero");
+    const world = new HeadlessWorld();
+    const actor = world.createActor("hero");
     const log: string[] = [];
     actor.addComponent(Probe, {
       log,
       on: { awake: () => actor.addComponent(Probe, { log, label: "second" }) }
     });
-    actor.awake();
+    world.sceneManager.awake();
     assert.deepEqual(log, ["hero.awake", "second.awake"]);
   });
 
@@ -88,12 +111,12 @@ describe("Actor lifecycle", () => {
     const weapon = actor.addComponentAndGet(Weapon);
     world.sceneManager.beginFrame();
     paused.needUpdate = false;
-    actor.fixedUpdate(0);
+    world.sceneManager.fixedUpdate(0);
     assert.equal(weapon.updates, 0);
-    actor.update(0);
-    actor.markDestructionPending();
-    actor.fixedUpdate(0);
-    actor.update(0);
+    world.sceneManager.update(0);
+    actor.destroy();
+    world.sceneManager.fixedUpdate(0);
+    world.sceneManager.update(0);
     assert.equal(weapon.updates, 1);
     assert.deepEqual(probe.log, ["hero.awake", "hero.start", "hero.fixedUpdate", "hero.update"]);
     assert.deepEqual(paused.log, ["hero.awake", "hero.start"]);
@@ -101,8 +124,8 @@ describe("Actor lifecycle", () => {
 
   test("refuses a parent that is pending, and to move once pending", () => {
     const { world, root, arm, hand } = createFamily();
-    arm.markDestructionPending();
-    assert.throws(() => world.createActor("late", { parent: arm }), /pending for destruction/);
+    arm.destroy();
+    assert.throws(() => world.createActor("late", { parent: arm }), /to a destroyed parent/);
     assert.throws(() => root.reparent(arm), /to destroyed actor/);
     assert.throws(() => hand.reparent(root), /Cannot reparent destroyed actor/);
   });
@@ -120,10 +143,10 @@ describe("Actor components", () => {
     assert.equal(actor.findComponent("Weapon"), weapon);
     assert.deepEqual([...actor.findComponents(Health)], [health, shield]);
     assert.deepEqual([...actor.findComponents(Shield)], [shield]);
-    health.markDestructionPending();
+    actor.removeComponent(health);
     assert.equal(actor.findComponent(Health), shield);
     assert.deepEqual([...actor.findComponents(Health)], [shield]);
-    shield.markDestructionPending();
+    actor.removeComponent(shield);
     assert.equal(actor.hasComponent(Health), false);
     assert.equal(actor.hasComponent("Health"), false);
     assert.equal(actor.hasComponent(Weapon), true);
@@ -132,45 +155,44 @@ describe("Actor components", () => {
   test("are removed once, by their own actor, at the end of the frame", () => {
     const { world, root, arm } = createFamily();
     const health = root.addComponentAndGet(Health);
+    const destroyed = mock.fn();
+    health.addTeardown(destroyed);
     root.addComponent(Weapon);
     assert.equal(arm.removeComponent(health), false);
     assert.equal(arm.removeComponent(Health), false);
     assert.equal(root.removeComponent(health), true);
     assert.equal(root.removeComponent(health), false);
     assert.equal(root.removeComponent(Weapon), true);
-    assert.equal(health.status, "pending");
+    assert.deepEqual([health.live, destroyed.mock.callCount()], [false, 0]);
     world.sceneManager.endFrame();
-    assert.equal(health.status, "destroyed");
-  });
-
-  test("are ensured by returning the live one or adding a new one", () => {
-    const actor = new HeadlessWorld().createActor("hero");
-    const health = actor.addComponentAndGet(Health);
-    assert.equal(actor.ensureComponent(Health), health);
-    const weapon = actor.ensureComponent(Weapon);
-    assert.ok(weapon instanceof Weapon);
-    assert.deepEqual([...actor.components], [health, weapon]);
+    assert.deepEqual([health.live, destroyed.mock.callCount()], [false, 1]);
   });
 
   test("are found on the nearest live relative, never on the actor itself", () => {
-    const { root, arm, hand } = createFamily();
+    const { world, root, arm, hand } = createFamily();
     const [health, , sword] = [root, arm, hand].map((actor, index) => actor.addComponentAndGet(
       index === 0 ? Health : Weapon
     ));
     const [armWeapon] = arm.components;
-    assert.equal(root.findComponentInChildren(Weapon), armWeapon);
-    assert.equal(root.findComponentInChildren(Health), null);
-    assert.equal(arm.findComponentInChildren(Weapon), sword);
-    assert.equal(hand.findComponentInParent(Health), health);
-    assert.equal(hand.findComponentInParent(Weapon), armWeapon);
-    assert.equal(arm.findComponentInParent(Weapon), null);
-    assert.deepEqual([...root.findComponentsInChildren(Weapon)], [armWeapon, sword]);
-    assert.deepEqual([...hand.findComponentsInParent(ActorComponent)], [armWeapon, health]);
-    root.markDestructionPending();
-    assert.equal(root.findComponentInChildren(Weapon), null);
-    assert.equal(hand.findComponentInParent(Health), null);
-    assert.deepEqual([...root.findComponentsInChildren(Weapon)], []);
-    assert.deepEqual([...hand.findComponentsInParent(ActorComponent)], []);
+    const below = { scope: "descendants" } as const;
+    const above = { scope: "ancestors" } as const;
+    assert.equal(root.findComponent(Weapon, below), armWeapon);
+    assert.equal(root.findComponent(Health, below), null);
+    assert.equal(arm.findComponent("Weapon", below), sword);
+    assert.equal(hand.findComponent(Health, above), health);
+    assert.equal(hand.findComponent(Weapon, above), armWeapon);
+    assert.equal(arm.findComponent(Weapon, above), null);
+    assert.equal(arm.findComponent(Weapon, { scope: "self" }), armWeapon);
+    assert.deepEqual([...root.findComponents(Weapon, below)], [armWeapon, sword]);
+    assert.deepEqual([...hand.findComponents(ActorComponent, above)], [armWeapon, health]);
+    const other = world.createActor("other");
+    assert.equal(other.findComponent(Weapon, { scope: "scene", actor: "hand" }), sword);
+    assert.deepEqual([...other.findComponents(Weapon, { scope: "scene" })], [armWeapon, sword]);
+    root.destroy();
+    assert.equal(root.findComponent(Weapon, below), null);
+    assert.equal(hand.findComponent(Health, above), null);
+    assert.deepEqual([...root.findComponents(Weapon, below)], []);
+    assert.deepEqual([...hand.findComponents(ActorComponent, above)], []);
   });
 });
 
@@ -197,9 +219,9 @@ describe("Actor hierarchy", () => {
     assert.equal(hand.findAncestor("arm"), arm);
     assert.equal(hand.findAncestor("root"), root);
     assert.equal(hand.findAncestor("hand"), null);
-    marker.markDestructionPending();
+    marker.destroy();
     assert.equal(arm.findSibling("marker"), null);
-    root.markDestructionPending();
+    root.destroy();
     assert.equal(hand.findAncestor("root"), null);
   });
 
@@ -252,5 +274,6 @@ test("Actor pushes its name, visibility, seat and changed layers to its node, th
   actor.transform.visible = false;
   actor.transform.seat({ matrix }).attach(null);
   actor.destroy();
+  world.sceneManager.endFrame();
   assert.deepEqual(pushed, [false, matrix, null, "disposed"]);
 });

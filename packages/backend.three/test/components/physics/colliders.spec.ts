@@ -175,7 +175,8 @@ describe("ColliderOutline", () => {
 
     actor.transform.visible = true;
     outline.update();
-    outline.destroy();
+    outline.actor.removeComponent(outline);
+    outline.actor.world.sceneManager.endFrame();
     assert.ok(drawnBounds(scene).isEmpty());
   });
 

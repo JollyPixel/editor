@@ -93,7 +93,8 @@ describe("Components.LightDefinition", () => {
     assert.strictEqual(spot.parent, actor.node.object3D);
     assert.ok(Math.abs(spot.angle - (Math.PI / 6)) < 1e-9);
 
-    component.destroy();
+    component.actor.removeComponent(component);
+    component.actor.world.sceneManager.endFrame();
     assert.strictEqual(spot.parent, null);
     assert.deepEqual([...actor.components], []);
   });

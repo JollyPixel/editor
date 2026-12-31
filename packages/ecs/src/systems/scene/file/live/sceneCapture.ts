@@ -19,7 +19,7 @@ export function captureSceneActors(
   const files: SceneActorFile[] = [];
 
   for (const { actor, parent } of tree.walk()) {
-    if (actor.pendingForDestruction) {
+    if (!actor.live) {
       continue;
     }
 

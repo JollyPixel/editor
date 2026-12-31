@@ -86,9 +86,7 @@ function play(
     definitions: [new ScriptDefinition({ Door, IronDoor, Lever })],
     ...options
   });
-  for (const { actor } of setup.tree.walk()) {
-    actor.awake();
-  }
+  setup.world.sceneManager.awake();
 
   return {
     ...setup,
@@ -228,7 +226,7 @@ describe("script references", () => {
     }));
     previous.add([door]);
     next.add([door, lever]);
-    next.actor("lever")?.awake();
+    world.sceneManager.awake();
     const pull = next.component("pull");
     assert.ok(pull instanceof Lever);
     assert.equal(next.component("hinge"), null);
@@ -238,7 +236,7 @@ describe("script references", () => {
 
   test("of a preview follow their target when it is built again, even both ways", () => {
     const label = createComponentFile("label", "Tag");
-    const { instance, actor, component, lever } = play({
+    const { world, instance, actor, component, lever } = play({
       mode: "edit",
       previewing: () => true,
       definitions: [kPreviewDefinition],
@@ -276,7 +274,7 @@ describe("script references", () => {
         components: [label, script("b", "Lever", { next: { component: "a" } })]
       })
     ]);
-    actor("right").awake();
+    world.sceneManager.awake();
     assert.equal(lever("a"), kept);
     assertLinked();
   });

@@ -79,7 +79,8 @@ describe("UI.UINode", () => {
     world.renderer.emit("resize");
     assert.strictEqual(position.x, -20);
 
-    node.destroy();
+    actor.removeComponent(node);
+    world.sceneManager.endFrame();
     world.input.screen.bounds.left = -30;
     world.renderer.emit("resize");
     assert.strictEqual(position.x, -20);
@@ -138,7 +139,8 @@ describe("UI.UISprite", () => {
     assert.deepStrictEqual(step("left"), ["pointerExited"]);
     assert.strictEqual(material.color.getHex(), 0xff0000);
     const disposals = [countDisposals(material), countDisposals(geometry)];
-    sprite.destroy();
+    sprite.actor.removeComponent(sprite);
+    sprite.actor.world.sceneManager.endFrame();
     assert.deepStrictEqual(disposals.map((count) => count()), [1, 1]);
   });
 });
@@ -181,7 +183,8 @@ describe("UI.UIRenderer", () => {
     assert.deepStrictEqual([overlay.style.width, overlay.style.height], ["320px", "180px"]);
     assert.strictEqual(overlay.textContent, "Play");
     assert.strictEqual((overlay.firstElementChild as HTMLElement).style.color, "red");
-    component.destroy();
+    component.actor.removeComponent(component);
+    component.actor.world.sceneManager.endFrame();
     assert.deepStrictEqual(renderer.removeRenderComponent.mock.calls[0].arguments, [registered]);
     assert.strictEqual(parent.contains(overlay), false);
   });

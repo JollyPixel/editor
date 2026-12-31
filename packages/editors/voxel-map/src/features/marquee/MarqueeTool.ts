@@ -122,7 +122,7 @@ export class MarqueeTool extends ActorComponent {
     this.actor.node.object3D.add(this.#box);
   }
 
-  override destroy(): void {
+  protected override onDestroy(): void {
     for (const unsubscribe of this.#unsubscribers.splice(0)) {
       unsubscribe();
     }
@@ -130,8 +130,6 @@ export class MarqueeTool extends ActorComponent {
     this.#show(null);
     this.#box.removeFromParent();
     this.#box.dispose();
-
-    super.destroy();
   }
 
   update(): void {

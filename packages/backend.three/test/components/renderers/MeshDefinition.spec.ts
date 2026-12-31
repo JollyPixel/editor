@@ -121,7 +121,8 @@ describe("Components.MeshDefinition", () => {
     assert.strictEqual(standardMaterial(right.mesh).color.getHexString(), "ff0000");
     assert.equal(disposals(), 0);
 
-    right.component.destroy();
+    right.component.actor.removeComponent(right.component);
+    right.component.actor.world.sceneManager.endFrame();
     assert.equal(disposals(), 1);
   });
 
@@ -188,7 +189,8 @@ describe("Components.MeshDefinition shader slot", () => {
 
     assert.deepEqual([...world.keepAlives].map((keepAlive) => keepAlive()), [true]);
     assert.strictEqual(still.world.keepAlives.size, 0);
-    component.destroy();
+    component.actor.removeComponent(component);
+    component.actor.world.sceneManager.endFrame();
     assert.strictEqual(world.keepAlives.size, 0);
     assert.strictEqual(disposals(), 1);
   });

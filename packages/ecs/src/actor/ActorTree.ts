@@ -58,7 +58,7 @@ export class ActorTree<
     const isPatternMatching = compileWildcard(pattern);
 
     for (const { actor } of this.walk()) {
-      if (isPatternMatching(actor.name) && !actor.pendingForDestruction) {
+      if (isPatternMatching(actor.name) && actor.live) {
         yield actor;
       }
     }
@@ -72,7 +72,7 @@ export class ActorTree<
     }
 
     for (const { actor } of this.walk()) {
-      if (actor.name === name && !actor.pendingForDestruction) {
+      if (actor.name === name && actor.live) {
         return actor;
       }
     }
@@ -100,7 +100,7 @@ export class ActorTree<
 
     for (const part of splitPath(path)) {
       current = candidates.find(
-        (child) => child.name === part && !child.pendingForDestruction
+        (child) => child.name === part && child.live
       ) ?? null;
       if (current === null) {
         return null;
@@ -119,7 +119,7 @@ export class ActorTree<
 
   * [Symbol.iterator](): IterableIterator<Actor<TContext>> {
     for (const rootActor of this.children) {
-      if (!rootActor.pendingForDestruction) {
+      if (rootActor.live) {
         yield rootActor;
       }
     }
@@ -154,13 +154,13 @@ function* matchPath<TContext>(
   const isLast = index === matchers.length - 1;
 
   for (const candidate of candidates) {
-    if (candidate.pendingForDestruction) {
+    if (!candidate.live) {
       continue;
     }
 
     if (matcher === "**") {
       for (const { actor } of walkDepthFirst(candidate)) {
-        if (actor.pendingForDestruction) {
+        if (!actor.live) {
           continue;
         }
 

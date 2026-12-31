@@ -247,14 +247,14 @@ describe("FileScene assets", () => {
 
 describe("FileScene signals", () => {
   test("are wired before the actors awake, until their target is destroyed", async() => {
-    const { load, find } = createLevel(leverAndDoor(kConnection));
+    const { world, load, find } = createLevel(leverAndDoor(kConnection));
     await load();
     const door = find("door", Door);
     const { pulled } = find("lever", Lever);
     pulled.emit(4);
-    door.markDestructionPending();
+    door.actor.removeComponent(door);
     pulled.emit(5);
-    door.destroy();
+    world.sceneManager.endFrame();
     pulled.emit(6);
     assert.deepEqual(door.forces, [1, 4]);
   });

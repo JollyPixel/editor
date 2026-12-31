@@ -102,26 +102,23 @@ for (const component of actor.components) {
 }
 ```
 
-`hasComponent` takes the same class or type name and returns a
-boolean. `ensureComponent` returns the component of that class when
-the actor has one, and adds it with the given options otherwise:
+`hasComponent` takes the same class or type name and returns a boolean.
 
 ```ts
 const isCamera = actor.hasComponent("Camera");
-const health = actor.ensureComponent(HealthBehavior);
 ```
 
-`findComponentInChildren` searches the actor's descendants depth-first
-and `findComponentInParent` walks up its ancestors, nearest first.
-Neither looks at the actor itself or at an actor pending destruction.
-Both return `null` when nothing matches. `findComponentsInChildren` and
-`findComponentsInParent` iterate over every match in the same order.
+Both lookups search other actors with a `scope`: `"descendants"` depth-first,
+`"ancestors"` nearest first, or the whole `"scene"`. The first two leave out the
+actor itself. Add `actor` to keep only the actors of that name, as in
+[live references](live-ref.md#component-references).
 
 ```ts
-const weapon = player.findComponentInChildren(WeaponBehavior);
-const vehicle = seat.findComponentInParent(VehicleBehavior);
+const weapon = player.findComponent(WeaponBehavior, { scope: "descendants" });
+const vehicle = seat.findComponent(VehicleBehavior, { scope: "ancestors" });
+const score = this.actor.findComponent(ScoreBehavior, { scope: "scene", actor: "Hud" });
 
-for (const model of player.findComponentsInChildren(ModelRenderer)) {
+for (const model of player.findComponents(ModelRenderer, { scope: "descendants" })) {
   model.group.visible = false;
 }
 ```
@@ -132,7 +129,7 @@ A lookup result goes stale once the component is removed. Keep a
 ## Removing components
 
 `removeComponent` takes a component instance or a class, and destroys the
-component at the end of the frame; lookups stop finding it at once. It
+component like [an actor](#destruction): lookups stop finding it at once. It
 returns `false` when there was nothing to remove.
 
 ```ts
@@ -152,7 +149,7 @@ for (const child of player) {
 `findChild` looks among the direct children only, `findSibling` among the
 other children of the same parent, or the other root actors, and
 `findAncestor` walks up from the parent, nearest first. They match an exact
-name, skip actors pending destruction and return `null` when nothing matches.
+name, skip destroyed actors and return `null` when nothing matches.
 
 ```ts
 const start = platform.findSibling("Start");
@@ -203,21 +200,30 @@ an inactive parent pauses it.
 
 ## Destruction
 
-`status` is `"alive"`, `"pending"` or `"destroyed"`.
-`markDestructionPending()` marks the actor and its descendants pending: their
-components receive no more callbacks, they cannot be used as a parent, and they
-are destroyed at the end of the frame.
+`destroy()` destroys the actor and its descendants. From then on `live` is
+`false`, lookups skip them, their components receive no more callbacks, and they
+cannot be used as a parent.
 
 ```ts
-player.markDestructionPending();
-
-if (player.pendingForDestruction) {
-  // …
-}
+enemy.destroy();
+enemy.live; // false
 ```
 
-`destroy()` destroys the actor at once, and only once.
-`pendingForDestruction` is `true` while pending and once destroyed.
+Their cleanup and their removal from the screen come at the end of the frame, or
+before the next one when `destroy()` is called between two frames. Calling it
+again does nothing.
+
+A destroyed actor still finds its own components until they are cleaned up, so
+`onDestroy()` can use them. A [live reference](live-ref.md) to them is already
+`null`.
+
+Check `live` before using an actor kept in a field:
+
+```ts
+if (this.target?.live) {
+  this.follow(this.target);
+}
+```
 
 ## Persistent actors
 

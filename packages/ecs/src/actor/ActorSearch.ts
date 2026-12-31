@@ -32,11 +32,11 @@ export class ActorSearch<TContext> implements Iterable<Actor<TContext>> {
     return this[Symbol.iterator]().next().value ?? null;
   }
 
-  findComponent<T extends ActorComponent<any>>(
+  find<T extends ActorComponent<any>>(
     type: string | ComponentClass<T>
   ): T | null {
     for (const actor of this) {
-      const component = actor.components.find(type);
+      const component = actor.findComponent(type);
       if (component !== null) {
         return component;
       }
@@ -45,10 +45,18 @@ export class ActorSearch<TContext> implements Iterable<Actor<TContext>> {
     return null;
   }
 
+  * matching<T extends ActorComponent<any>>(
+    type: ComponentClass<T>
+  ): IterableIterator<T> {
+    for (const actor of this) {
+      yield* actor.findComponents(type);
+    }
+  }
+
   * [Symbol.iterator](): IterableIterator<Actor<TContext>> {
     switch (this.#scope) {
       case "self":
-        if (!this.#origin.pendingForDestruction) {
+        if (this.#origin.live) {
           yield this.#origin;
         }
         break;
@@ -65,7 +73,7 @@ export class ActorSearch<TContext> implements Iterable<Actor<TContext>> {
   * #liveAncestors(): IterableIterator<Actor<TContext>> {
     let ancestor = this.#origin.parent;
     while (ancestor !== null) {
-      if (!ancestor.pendingForDestruction && this.#matches(ancestor.name)) {
+      if (ancestor.live && this.#matches(ancestor.name)) {
         yield ancestor;
       }
       ancestor = ancestor.parent;
@@ -83,7 +91,7 @@ export class ActorSearch<TContext> implements Iterable<Actor<TContext>> {
   #named(): Iterable<Actor<TContext>> {
     const { actors } = this.#origin.world.sceneManager;
     const named = actors.named(this.#pattern).filter(
-      (actor) => !actor.pendingForDestruction &&
+      (actor) => actor.live &&
         (this.#scope === "scene" || this.#origin.hasDescendant(actor))
     );
 

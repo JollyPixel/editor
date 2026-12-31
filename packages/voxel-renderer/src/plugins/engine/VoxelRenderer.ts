@@ -197,13 +197,11 @@ export class VoxelRenderer extends ActorComponent {
     this.view.focus = this.#focusPoint;
   }
 
-  override destroy(): void {
+  protected override onDestroy(): void {
     this.actor.node.object3D.remove(this.view.root);
     this.view.dispose();
     if (this.#ownsDocument) {
       this.document.dispose();
     }
-
-    super.destroy();
   }
 }

@@ -84,7 +84,7 @@ export class PeerBrushes extends ActorComponent {
     this.#renderAll();
   }
 
-  override destroy(): void {
+  protected override onDestroy(): void {
     this.#unsubscribePeers();
     this.#channel.off("change", this.#onPeerChange);
     this.#channel.destroy();
@@ -92,8 +92,6 @@ export class PeerBrushes extends ActorComponent {
     for (const clientId of [...this.#meshes.keys()]) {
       this.#removeMesh(clientId);
     }
-
-    super.destroy();
   }
 
   #renderAll(): void {

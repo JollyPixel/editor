@@ -25,7 +25,7 @@ const suite = defineSuite("ecs / actor lifecycle", (bench) => {
       const actor = churn.createActor("churn");
       actor.addComponent(IdleBehavior);
       churn.tick();
-      actor.markDestructionPending();
+      actor.destroy();
       churn.tick();
     })
     .add("findComponent by class", () => {
@@ -44,6 +44,7 @@ const suite = defineSuite("ecs / actor lifecycle", (bench) => {
     actor.addComponent(IdleBehavior);
     crowd.tick();
     actor.destroy();
+    crowd.world.sceneManager.endFrame();
   });
 });
 

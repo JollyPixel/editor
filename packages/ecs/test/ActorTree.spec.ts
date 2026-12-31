@@ -55,15 +55,15 @@ describe("ActorTree", () => {
     assert.equal(player.findChild("Weapon"), null);
     assert.equal(tree.findChild("Player"), player);
     assert.equal(tree.findChild("Player/Body"), null);
-    direct.markDestructionPending();
+    direct.destroy();
     assert.equal(body.findChild("Weapon"), null);
-    assert.equal(nested.pendingForDestruction, false);
+    assert.equal(nested.live, true);
   });
 
   test("skips pending actors, and never resolves a path through one", () => {
     const { tree, player, body, enemy, names } = createTree();
-    body.markDestructionPending();
-    enemy.markDestructionPending();
+    body.destroy();
+    enemy.destroy();
     assert.deepEqual([...tree], [player]);
     assert.equal(tree.findActor("Enemy"), null);
     assert.equal(tree.findActor("Player/Body/RightHand"), null);

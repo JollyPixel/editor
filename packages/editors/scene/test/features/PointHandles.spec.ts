@@ -137,7 +137,8 @@ describe("PointHandles", () => {
     assert.deepEqual(marked(), [[-1, true], [1, false]]);
     assert.ok(markers().every((marker, index) => marker === drawn[index]));
 
-    handles.destroy();
+    handles.actor.removeComponent(handles);
+    handles.actor.world.sceneManager.endFrame();
     assert.deepEqual(markers(), []);
   });
 

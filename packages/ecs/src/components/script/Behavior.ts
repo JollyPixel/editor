@@ -6,6 +6,7 @@ import {
   type Actor,
   ActorComponent
 } from "../../actor/index.ts";
+import { lifecycleOf } from "../../actor/ActorComponent.ts";
 import { BehaviorWiring } from "./BehaviorWiring.ts";
 
 export interface BehaviorOptions {
@@ -20,9 +21,7 @@ export interface BehaviorOptions {
 export class Behavior<
   TContext = WorldDefaultContext
 > extends ActorComponent<TContext> {
-  #initialProperties: Readonly<Record<string, unknown>> | null;
   #previewing: boolean;
-  #wiring: BehaviorWiring | null = null;
 
   constructor(
     actor: Actor<TContext>,
@@ -32,24 +31,11 @@ export class Behavior<
       actor,
       typeName: "ScriptBehavior"
     });
-    this.#initialProperties = options.properties ?? null;
     this.#previewing = options.previewing ?? false;
+    lifecycleOf(this).wire(new BehaviorWiring(this, options.properties));
   }
 
   get previewing(): boolean {
     return this.#previewing;
-  }
-
-  bind(): void {
-    if (this.#initialProperties !== null) {
-      Object.assign(this, this.#initialProperties);
-      this.#initialProperties = null;
-    }
-    this.#wiring = BehaviorWiring.for(this);
-    this.#wiring?.connect();
-  }
-
-  override prepareHooks(): boolean {
-    return super.prepareHooks() && (this.#wiring?.meetRequirements() ?? true);
   }
 }

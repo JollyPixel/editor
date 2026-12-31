@@ -84,14 +84,12 @@ export class PeerBrushRings extends ActorComponent {
     }
   }
 
-  override destroy(): void {
+  protected override onDestroy(): void {
     this.#brushes.off("change", this.#onBrushChange);
     this.#brushes.destroy();
     for (const clientId of [...this.#rings.keys()]) {
       this.#removeRing(clientId);
     }
-
-    super.destroy();
   }
 
   #render(

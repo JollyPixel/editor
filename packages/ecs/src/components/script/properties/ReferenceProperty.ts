@@ -4,6 +4,7 @@ import {
   ActorComponent,
   type RefTarget
 } from "../../../actor/index.ts";
+import { lifecycleOf } from "../../../actor/ActorComponent.ts";
 import type { ActorRegistry } from "../../../systems/scene/ActorRegistry.ts";
 import { SceneReference } from "../../../systems/scene/file/definitions/ComponentBindings.ts";
 import type { ComponentIds } from "../../../systems/scene/file/definitions/ComponentDefinition.ts";
@@ -78,11 +79,12 @@ export class ReferenceProperty implements BehaviorProperty {
   #accept(
     target: unknown
   ): RefTarget | null {
-    if (!(target instanceof this.#targetClass()) || target.pendingForDestruction) {
+    if (!(target instanceof this.#targetClass())) {
       return null;
     }
+    const live = (target instanceof Actor ? target : lifecycleOf(target)).live;
 
-    return target;
+    return live ? target : null;
   }
 
   #targetClass(): typeof Actor<any> | ComponentClass {

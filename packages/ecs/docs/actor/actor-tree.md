@@ -47,8 +47,8 @@ type ActorTreeNode = {
 
 ### `children: readonly Actor[]`
 
-The direct child actors, in the order they joined, those pending destruction
-included.
+The direct child actors, in the order they joined, those destroyed during the
+frame included.
 
 ### `findActor(name): Actor | null`
 
@@ -56,13 +56,13 @@ Returns the first actor whose `name` matches exactly, searching the
 whole tree depth-first. A name containing `/` is a path anchored at
 the root actors (e.g. `"Player/RightHand/Weapon"`), matched segment
 by segment with exact names. Returns `null` if no match is found.
-Actors pending for destruction are excluded.
+Destroyed actors are excluded.
 
 ### `findChild(name): Actor | null`
 
 Returns the first direct child whose `name` matches exactly, or `null`.
-It never looks deeper and does not read `/` as a path. Actors pending for
-destruction are excluded.
+It never looks deeper and does not read `/` as a path. Destroyed actors are
+excluded.
 
 ### `findActors(pattern): IterableIterator<Actor>`
 
@@ -77,7 +77,7 @@ every other character, `.` included, matches itself. Supports:
 - Double-star `**`: matches zero or more levels, and can be followed
   by further segments (`"**/RightHand/Weapon"`).
 
-Actors pending for destruction are excluded.
+Destroyed actors are excluded.
 
 ### `walk(): IterableIterator<ActorTreeNode>`
 
@@ -87,8 +87,7 @@ pairs. `parent` is the actor's parent, or `undefined` for a root actor.
 
 ### `[Symbol.iterator](): IterableIterator<Actor>`
 
-Yields the direct children, skipping any that are pending for
-destruction.
+Yields the direct children, skipping the destroyed ones.
 
 ```ts
 for (const actor of tree) {

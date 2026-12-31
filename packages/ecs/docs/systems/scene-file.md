@@ -310,7 +310,7 @@ world.sceneManager.loadScene(new Systems.FileScene("Level 1", save, { components
 
 What is saved:
 
-- Every actor not pending destruction, those created at runtime included, with
+- Every live actor, those created at runtime included, with
   its name, visibility, layers, local transform and anchor.
 - The `@SceneProperty` fields of a [behavior](../components/behavior.md). Its
   other fields are not saved. A `Sound` field is saved when the game loaded its

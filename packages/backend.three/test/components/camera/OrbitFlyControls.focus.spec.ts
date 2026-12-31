@@ -150,7 +150,8 @@ describe("OrbitFlyControls lock focus", () => {
     assert.equal(marker.visible, true);
     assert.deepEqual(harness.markers, [marker]);
 
-    controls.destroy();
+    controls.actor.removeComponent(controls);
+    controls.actor.world.sceneManager.endFrame();
     assert.deepEqual(harness.markers, []);
     assert.equal(harness.world.keepAlives.size, 0);
   });
@@ -244,7 +245,8 @@ describe("OrbitFlyControls elastic focus", () => {
       assert.equal(harness.controls.isOrbiting, true);
       assert.equal(harness.markers.length, 0);
       harness.controls.exitOrbitFocus();
-      harness.controls.destroy();
+      harness.controls.actor.removeComponent(harness.controls);
+      harness.controls.actor.world.sceneManager.endFrame();
       assert.equal(harness.markers.length, 0);
     }
   });

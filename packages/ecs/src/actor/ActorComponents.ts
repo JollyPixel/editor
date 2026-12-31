@@ -1,8 +1,9 @@
 // Import Internal Dependencies
 import type { Actor } from "./Actor.ts";
-import type {
-  ActorComponent,
-  HookedComponent
+import {
+  type ActorComponent,
+  type HookedComponent,
+  lifecycleOf
 } from "./ActorComponent.ts";
 import type { ComponentClass } from "../components/types.ts";
 
@@ -20,6 +21,7 @@ export class ActorComponents implements Iterable<HookedComponent> {
   #updating: readonly HookedComponent[] = [];
   #actor: Actor<any>;
   #containsErrors: boolean;
+  #awoken = false;
 
   constructor(
     actor: Actor<any>,
@@ -37,10 +39,8 @@ export class ActorComponents implements Iterable<HookedComponent> {
     return this.#updating.length > 0;
   }
 
-  has(
-    component: HookedComponent
-  ): boolean {
-    return this.#all.includes(component);
+  get awoken(): boolean {
+    return this.#awoken;
   }
 
   attach(
@@ -99,7 +99,7 @@ export class ActorComponents implements Iterable<HookedComponent> {
 
   * [Symbol.iterator](): IterableIterator<HookedComponent> {
     for (const component of this.#all) {
-      if (!component.pendingForDestruction) {
+      if (!lifecycleOf(component).removed) {
         yield component;
       }
     }
@@ -116,7 +116,7 @@ export class ActorComponents implements Iterable<HookedComponent> {
     }
     catch (error) {
       for (const component of this.#all.filter((added) => !existing.has(added))) {
-        component.destroy();
+        lifecycleOf(component).destroy();
       }
       this.#logStopped(name, error);
 
@@ -138,37 +138,28 @@ export class ActorComponents implements Iterable<HookedComponent> {
     }
     catch (error) {
       component.needUpdate = false;
-      component.markDestructionPending();
+      lifecycleOf(component).remove();
       this.#logStopped(component.constructor.name, error);
 
       return undefined;
     }
   }
 
-  whileLive<TOwner extends ActorComponent<any>, TArgs extends unknown[]>(
-    component: TOwner,
-    callback: ComponentCallback<TOwner, TArgs>
-  ): (...args: TArgs) => void {
-    return (...args) => {
-      if (component.live) {
-        this.run(component, callback, ...args);
-      }
-    };
-  }
-
   awake(): void {
     for (let i = 0; i < this.#all.length; i++) {
       this.awakeOne(this.#all[i]);
     }
+    this.#awoken = true;
   }
 
   awakeOne(
     component: HookedComponent
   ): void {
-    if (component.live) {
-      this.run(component, component.bind);
+    const lifecycle = lifecycleOf(component);
+    if (lifecycle.live) {
+      this.run(component, () => lifecycle.connect());
     }
-    if (component.live) {
+    if (lifecycle.live) {
       this.run(component, component.awake);
     }
   }
@@ -179,7 +170,7 @@ export class ActorComponents implements Iterable<HookedComponent> {
   ): void {
     if (this.#containsErrors) {
       this.#runUpdating((component) => {
-        if (component.prepareHooks()) {
+        if (lifecycleOf(component).ready) {
           component.update?.(deltaTime, alpha);
         }
       });
@@ -188,7 +179,7 @@ export class ActorComponents implements Iterable<HookedComponent> {
     }
 
     for (const component of this.#updating) {
-      if (component.prepareHooks()) {
+      if (lifecycleOf(component).ready) {
         component.update?.(deltaTime, alpha);
       }
     }
@@ -199,13 +190,13 @@ export class ActorComponents implements Iterable<HookedComponent> {
     stepIndex: number
   ): void {
     if (this.#containsErrors) {
-      this.#runUpdating((component) => component.fixedStep(deltaTime, stepIndex));
+      this.#runUpdating((component) => lifecycleOf(component).fixedStep(deltaTime, stepIndex));
 
       return;
     }
 
     for (const component of this.#updating) {
-      component.fixedStep(deltaTime, stepIndex);
+      lifecycleOf(component).fixedStep(deltaTime, stepIndex);
     }
   }
 
@@ -232,7 +223,7 @@ export class ActorComponents implements Iterable<HookedComponent> {
 
   destroy(): void {
     for (const component of this.#all.toReversed()) {
-      component.destroy();
+      lifecycleOf(component).destroy();
     }
   }
 }

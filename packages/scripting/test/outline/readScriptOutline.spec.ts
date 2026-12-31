@@ -127,7 +127,7 @@ describe("readScriptOutline", () => {
         protected regenerate() {}
         #reset() {}
         static spawn() {}
-        bind() {} awake() {} start() {} update() {} fixedUpdate() {} destroy() {} onDestroy() {}
+        awake() {} start() {} update() {} fixedUpdate() {} onDestroy() {}
       }
     `);
 

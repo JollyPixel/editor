@@ -13,14 +13,15 @@ import {
   type ActorRef,
   type ActorRefOptions,
   type ComponentRef,
-  type ComponentRefOptions
+  type ComponentSearchOptions
 } from "./LiveRef.ts";
 import { ActorSearch } from "./ActorSearch.ts";
 import type { World, WorldDefaultContext } from "../systems/World.ts";
 import type { BackendActorNode } from "../systems/SceneBackend.ts";
-import type {
-  ActorComponent,
-  HookedComponent
+import {
+  type ActorComponent,
+  type HookedComponent,
+  lifecycleOf
 } from "./ActorComponent.ts";
 import type {
   ComponentClass,
@@ -49,25 +50,42 @@ export interface ActorOptions<
   render?: RenderHints;
 }
 
+export interface ActorInternals {
+  components(
+    actor: Actor<any>
+  ): ActorComponents;
+  destroy(
+    actor: Actor<any>
+  ): void;
+}
+
+let internals: ActorInternals;
+
 export class Actor<
   TContext = WorldDefaultContext
 > extends ActorTree<TContext> {
-  world: World<any, TContext>;
+  static {
+    internals = {
+      components: (actor) => actor.#components,
+      destroy: (actor) => actor.#destroy()
+    };
+  }
+
+  readonly world: World<any, TContext>;
 
   readonly id: number;
   readonly persistentId: string;
   persistent: boolean;
 
-  readonly components: ActorComponents;
   readonly render: RenderHints;
   readonly node: BackendActorNode;
   readonly transform: Transform;
 
+  #components: ActorComponents;
   #name: string;
   #layers: LayerMask;
   #parent: Actor<TContext> | null;
   #active = true;
-  #awoken = false;
   #status: ActorStatus = "alive";
 
   constructor(
@@ -87,9 +105,9 @@ export class Actor<
 
     if (
       parent !== null &&
-      parent.pendingForDestruction
+      !parent.live
     ) {
-      throw new Error("Cannot add actor to a parent that is pending for destruction.");
+      throw new Error("Cannot add actor to a destroyed parent.");
     }
 
     const { actors, graph } = world.sceneManager;
@@ -99,7 +117,7 @@ export class Actor<
     this.#parent = parent;
     this.persistentId = persistentId ?? actors.newPersistentId();
     this.persistent = persistent;
-    this.components = new ActorComponents(this, parent?.components.containsErrors ?? false);
+    this.#components = new ActorComponents(this, parent !== null && parent.#components.containsErrors);
     this.render = render;
 
     this.node = graph.createNode(this);
@@ -147,16 +165,12 @@ export class Actor<
     }
   }
 
-  get status(): ActorStatus {
-    return this.#status;
+  get components(): Iterable<ActorComponent<any>> {
+    return this.#components;
   }
 
-  get pendingForDestruction(): boolean {
-    return this.#status !== "alive";
-  }
-
-  get awoken(): boolean {
-    return this.#awoken;
+  get live(): boolean {
+    return this.#status === "alive";
   }
 
   get active(): boolean {
@@ -208,97 +222,61 @@ export class Actor<
     ...args: ComponentOptionsArgs<T>
   ): InstanceType<T> {
     const component: HookedComponent = new componentClass(this, args[0]);
-    if (this.#awoken) {
-      this.components.awakeOne(component);
+    if (this.#components.awoken) {
+      this.#components.awakeOne(component);
     }
 
     return component as InstanceType<T>;
   }
 
   findComponent<TName extends keyof ComponentTypes>(
-    typeName: TName
+    typeName: TName,
+    options?: ComponentSearchOptions
   ): ComponentTypes[TName] | null;
   findComponent<T extends ActorComponent<any>>(
-    typeNameOrClass: string | ComponentClass<T>
+    typeNameOrClass: string | ComponentClass<T>,
+    options?: ComponentSearchOptions
   ): T | null;
   findComponent(
-    typeNameOrClass: string | ComponentClass
+    typeNameOrClass: string | ComponentClass,
+    options?: ComponentSearchOptions
   ): ActorComponent<any> | null {
-    return this.components.find(typeNameOrClass);
+    return this.#searched(options).find(typeNameOrClass);
   }
 
   findComponents<T extends ActorComponent<any>>(
-    componentClass: ComponentClass<T>
+    componentClass: ComponentClass<T>,
+    options?: ComponentSearchOptions
   ): IterableIterator<T> {
-    return this.components.matching(componentClass);
+    return this.#searched(options).matching(componentClass);
+  }
+
+  #searched(
+    options: ComponentSearchOptions = {}
+  ): ActorComponents | ActorSearch<TContext> {
+    const { scope = "self", actor: pattern } = options;
+
+    return scope === "self" ?
+      this.#components :
+      new ActorSearch(this, scope, pattern);
   }
 
   hasComponent(
     typeNameOrClass: string | ComponentClass
   ): boolean {
-    return this.components.find(typeNameOrClass) !== null;
-  }
-
-  ensureComponent<T extends ComponentConstructor>(
-    componentClass: T,
-    ...args: ComponentOptionsArgs<T>
-  ): InstanceType<T> {
-    for (const component of this.components) {
-      if (isInstance(component, componentClass)) {
-        return component;
-      }
-    }
-
-    return this.addComponentAndGet(componentClass, ...args);
+    return this.#components.find(typeNameOrClass) !== null;
   }
 
   removeComponent(
     componentOrClass: ActorComponent<any> | ComponentClass
   ): boolean {
     const component = typeof componentOrClass === "function" ?
-      this.components.find(componentOrClass) :
+      this.#components.find(componentOrClass) :
       componentOrClass;
-    if (
-      component === null ||
-      component.actor !== this ||
-      component.pendingForDestruction
-    ) {
-      return false;
-    }
 
-    component.markDestructionPending();
-
-    return true;
-  }
-
-  findComponentInChildren<T extends ActorComponent<any>>(
-    componentClass: ComponentClass<T>
-  ): T | null {
-    return this.findComponentsInChildren(componentClass).next().value ?? null;
-  }
-
-  * findComponentsInChildren<T extends ActorComponent<any>>(
-    componentClass: ComponentClass<T>
-  ): IterableIterator<T> {
-    for (const { actor } of this.walk()) {
-      if (!actor.pendingForDestruction) {
-        yield* actor.components.matching(componentClass);
-      }
-    }
-  }
-
-  findComponentInParent<T extends ActorComponent<any>>(
-    componentClass: ComponentClass<T>
-  ): T | null {
-    return this.findComponentsInParent(componentClass).next().value ?? null;
-  }
-
-  * findComponentsInParent<T extends ActorComponent<any>>(
-    componentClass: ComponentClass<T>
-  ): IterableIterator<T> {
-    for (const ancestor of new ActorSearch(this, "ancestors")) {
-      yield* ancestor.components.matching(componentClass);
-    }
+    return component !== null &&
+      component.actor === this &&
+      lifecycleOf(component).remove();
   }
 
   findAncestor(
@@ -327,22 +305,22 @@ export class Actor<
 
   componentRef<TName extends keyof ComponentTypes>(
     typeName: TName,
-    options?: ComponentRefOptions
+    options?: ComponentSearchOptions
   ): ComponentRef<ComponentTypes[TName]>;
   componentRef<T extends ActorComponent<any>>(
     typeNameOrClass: string | ComponentClass<T>,
-    options?: ComponentRefOptions
+    options?: ComponentSearchOptions
   ): ComponentRef<T>;
   componentRef(
     typeNameOrClass: string | ComponentClass,
-    options: ComponentRefOptions = {}
+    options: ComponentSearchOptions = {}
   ): ComponentRef {
     const { scope = "self", actor: pattern } = options;
     const { actors } = this.world.sceneManager;
     const search = new ActorSearch(this, scope, pattern);
 
     return new LiveRef(actors, {
-      find: () => search.findComponent(typeNameOrClass),
+      find: () => search.find(typeNameOrClass),
       hasStarted: (component) => actors.hasStarted(component)
     });
   }
@@ -356,38 +334,36 @@ export class Actor<
 
     return new LiveRef(this.world.sceneManager.actors, {
       find: () => search.first(),
-      hasStarted: (actor) => actor.awoken
+      hasStarted: (actor) => actor.#components.awoken
     });
-  }
-
-  awake() {
-    this.components.awake();
-    this.#awoken = true;
-  }
-
-  update(
-    deltaTime: number,
-    alpha = 0
-  ) {
-    if (!this.pendingForDestruction) {
-      this.components.update(deltaTime, alpha);
-    }
-  }
-
-  fixedUpdate(
-    deltaTime: number,
-    stepIndex = 0
-  ) {
-    if (!this.pendingForDestruction) {
-      this.components.fixedUpdate(deltaTime, stepIndex);
-    }
   }
 
   override toString(): string {
     return `${this.name}:${this.id}-${this.persistentId}`;
   }
 
-  destroy() {
+  destroy(): void {
+    if (this.#status !== "alive") {
+      return;
+    }
+
+    this.#markPending();
+    this.world.invalidate();
+  }
+
+  #markPending(): void {
+    if (this.#status !== "alive") {
+      return;
+    }
+    this.#status = "pending";
+
+    this.world.sceneManager.actors.destroyActorLater(this);
+    for (const child of this.children) {
+      child.#markPending();
+    }
+  }
+
+  #destroy(): void {
     if (this.#status === "destroyed") {
       return;
     }
@@ -396,35 +372,23 @@ export class Actor<
     const { actors } = this.world.sceneManager;
     actors.detach(this);
     for (const child of [...this.children]) {
-      child.destroy();
+      child.#destroy();
     }
-    this.components.destroy();
+    this.#components.destroy();
 
     unlinkActor(this.#parent ?? actors.tree, this);
     this.transform.detach();
     this.node.dispose();
   }
 
-  markDestructionPending() {
-    if (this.#status !== "alive") {
-      return;
-    }
-    this.#status = "pending";
-
-    this.world.sceneManager.actors.destroyActorLater(this);
-    for (const child of this.children) {
-      child.markDestructionPending();
-    }
-  }
-
   reparent(
     newParent: Actor<TContext> | null,
     keepLocal = false
   ) {
-    if (this.pendingForDestruction) {
+    if (!this.live) {
       throw new Error("Cannot reparent destroyed actor");
     }
-    if (newParent?.pendingForDestruction) {
+    if (newParent?.live === false) {
       throw new Error("Cannot reparent actor to destroyed actor");
     }
 
@@ -438,9 +402,4 @@ export class Actor<
   }
 }
 
-function isInstance<T extends ComponentConstructor>(
-  component: ActorComponent<any>,
-  componentClass: T
-): component is InstanceType<T> {
-  return component instanceof componentClass;
-}
+export { internals as actorInternals };

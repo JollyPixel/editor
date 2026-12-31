@@ -130,8 +130,10 @@ describe("Components.Camera.CameraComponent", () => {
   test("should unregister from the renderer once", () => {
     const { camera, renderer } = createCamera();
     camera.awake();
-    camera.destroy();
-    camera.destroy();
+    for (let removal = 0; removal < 2; removal++) {
+      camera.actor.removeComponent(camera);
+      camera.actor.world.sceneManager.endFrame();
+    }
 
     assert.deepStrictEqual(
       renderer.removeRenderComponent.mock.calls.map((call) => call.arguments),
@@ -197,7 +199,7 @@ describe("Components.CameraDefinition", () => {
       definition.parse({ fov: 60, viewport: { x: 0.5 } }),
       createTestContext({}, {}, mode)
     );
-    actor.awake();
+    world.sceneManager.awake();
 
     return { component, rendered: world.renderer.addRenderComponent.mock.callCount() };
   }

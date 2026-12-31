@@ -86,6 +86,7 @@ export function createInstance(
   instance.add(actors);
 
   return {
+    world,
     instance,
     warnings,
     resolved,

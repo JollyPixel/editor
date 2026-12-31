@@ -161,6 +161,7 @@ export class AssetRenderer {
     }
     finally {
       actor.destroy();
+      await this.#runtime.nextFrame();
     }
   }
 }

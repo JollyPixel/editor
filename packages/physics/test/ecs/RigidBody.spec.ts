@@ -166,7 +166,8 @@ describe("RigidBody", () => {
       signal.connect(() => assert.fail("reported a contact"));
     }
 
-    rigidBody.destroy();
+    rigidBody.actor.removeComponent(rigidBody);
+    rigidBody.actor.world.sceneManager.endFrame();
     physics.pendingContacts.push(
       { started: true, first, second: first, touch: null },
       { started: false, first, second: first, touch: null }

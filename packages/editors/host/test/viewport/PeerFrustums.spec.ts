@@ -77,7 +77,8 @@ describe("PeerFrustums", () => {
     room.addPeer("peer-a");
     assert.equal(invalidations(), awake + 1);
 
-    frustums.destroy();
+    frustums.actor.removeComponent(frustums);
+    frustums.actor.world.sceneManager.endFrame();
     const destroyed = invalidations();
     room.addPeer("peer-b");
     assert.equal(invalidations(), destroyed);

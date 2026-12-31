@@ -108,7 +108,7 @@ export class ObjectLayerRenderer extends ActorComponent {
     this.#syncAll();
   }
 
-  override destroy(): void {
+  protected override onDestroy(): void {
     this.#canvas?.removeEventListener(
       "pointerdown",
       this.#onPointerDown,
@@ -124,8 +124,6 @@ export class ObjectLayerRenderer extends ActorComponent {
     this.#controls = null;
     this.#selectedKey = null;
     this.#scene.dispose();
-
-    super.destroy();
   }
 
   #syncAll(): void {

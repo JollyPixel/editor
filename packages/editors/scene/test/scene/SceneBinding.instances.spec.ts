@@ -40,7 +40,7 @@ describe("SceneBinding prefab instances", () => {
     selection.select(["home", "home/door"]);
 
     house.addActor({ id: "window", name: "Window", components: [component("probe", "Patched")] });
-    assert.strictEqual(door.pendingForDestruction, true);
+    assert.strictEqual(door.live, false);
     assert.strictEqual(binding.actor("home/window")?.parent, home);
     assert.ok(binding.component("home/probe") !== null);
     assert.deepEqual(selection.ids, ["home", "home/door"]);

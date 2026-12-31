@@ -44,7 +44,8 @@ describe("Components.ScriptDefinition asset properties", () => {
   const definition = new ScriptDefinition({ Jukebox }, { assetTypes: SCRIPT_ASSET_TYPES });
 
   test("hands a Sound property the sound set in its slot, and null otherwise", () => {
-    const actor = createTestWorld().createActor("jukebox");
+    const world = createTestWorld();
+    const actor = world.createActor("jukebox");
     const theme = new Sound(fakeAudioBuffer());
     const jukebox = definition.create(actor, definition.parse({ behavior: "Jukebox" }), {
       ...createTestContext(definition, {}, "play"),
@@ -52,7 +53,7 @@ describe("Components.ScriptDefinition asset properties", () => {
         resolve: <TValue>() => theme as TValue
       })
     }) as Jukebox;
-    actor.awake();
+    world.sceneManager.awake();
 
     assert.deepStrictEqual([jukebox.theme, jukebox.hit, jukebox.scratch], [theme, null, null]);
   });
