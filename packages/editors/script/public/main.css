@@ -93,9 +93,32 @@ jolly-scope {
 #shader-preview .preview-controls {
   position: absolute;
   inset-block-start: var(--jolly-space-2);
-  inset-inline-start: var(--jolly-space-2);
+  inset-inline: var(--jolly-space-2);
   display: flex;
+  flex-wrap: wrap;
+  pointer-events: none;
   gap: var(--jolly-space-2);
+}
+
+#shader-preview .preview-controls > * {
+  pointer-events: auto;
+}
+
+#shader-preview .preview-plane:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--jolly-space-1);
+  padding: var(--jolly-space-1) var(--jolly-space-2);
+  border-radius: var(--jolly-radius-sm);
+  background: var(--jolly-surface-raised);
+  color: var(--jolly-text);
+}
+
+#shader-preview .preview-plane input[type="number"] {
+  width: 7ch;
+  color-scheme: dark;
+  font: inherit;
 }
 
 #shader-preview jolly-select {

@@ -21,6 +21,13 @@
             <div class="preview-controls">
               <jolly-select class="preview-geometry" aria-label="Preview geometry" title="Preview geometry"></jolly-select>
               <jolly-select class="preview-size" aria-label="Preview size" title="Preview size"></jolly-select>
+              <div class="preview-plane" hidden>
+                <span>Segments</span>
+                <input type="number" name="widthSegments" aria-label="Width segments" min="1" required>
+                ×
+                <input type="number" name="heightSegments" aria-label="Height segments" min="1" required>
+                <label><input type="checkbox" name="upright"> Upright</label>
+              </div>
             </div>
           </div>
           <jolly-shader-output></jolly-shader-output>
