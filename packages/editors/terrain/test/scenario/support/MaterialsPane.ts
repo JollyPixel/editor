@@ -23,9 +23,12 @@ export class MaterialsPane {
   swatch(
     name: string
   ): Locator {
-    return this.#palette.getByRole("option").filter({
-      has: this.#page.getByText(name, { exact: true })
-    });
+    return this.#palette
+      .getByRole("listbox", { name: "Materials" })
+      .getByRole("option")
+      .filter({
+        has: this.#page.getByText(name, { exact: true })
+      });
   }
 
   async select(

@@ -3,284 +3,231 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
-import { Emitter } from "@openally/emitt";
 import * as THREE from "three";
 
 // Import Internal Dependencies
-import { ChunkCoord } from "#src/terrain/grid/ChunkCoord.ts";
-import { Terrain } from "#src/terrain/Terrain.ts";
-import type { TerrainEvents } from "#src/terrain/TerrainEvents.ts";
 import {
+  ChunkCoord,
+  DEFAULT_WALKABLE_SLOPE,
+  LodRanges,
+  MAX_WALKABLE_SLOPE,
   TILE_SAMPLE_COUNT,
   TileCoord,
-  TILES_PER_CHUNK
-} from "#src/terrain/grid/TileCoord.ts";
+  type SelectedNode,
+  type TerrainView
+} from "#src/index.ts";
+import { NODE_RESOLUTION } from "#src/view/lod/LodRanges.ts";
 import {
-  LodRanges,
-  NODE_RESOLUTION
-} from "#src/view/lod/LodRanges.ts";
-import {
-  DEFAULT_WALKABLE_SLOPE,
-  MAX_WALKABLE_SLOPE,
   NODE_DATA_ATTRIBUTE,
   NODE_FADE_ATTRIBUTE,
+  NODE_MORPH_CORNERS_ATTRIBUTE,
+  NODE_MORPH_EDGES_ATTRIBUTE,
   NODE_SEAM_CORNERS_ATTRIBUTE,
-  NODE_SEAM_EDGES_ATTRIBUTE,
-  SEAM_NONE
+  NODE_SEAM_EDGES_ATTRIBUTE
 } from "#src/view/shading/terrainNodes.ts";
-import { TerrainView } from "#src/view/TerrainView.ts";
+import {
+  NO_MORPH,
+  SEAM_NONE
+} from "#src/view/shading/vertexSurface.ts";
+import {
+  stripTerrain,
+  buildTerrain,
+  type ChunkSpec
+} from "../helpers/terrain.ts";
+import {
+  camera,
+  mockClock,
+  rows,
+  viewSetup
+} from "../helpers/view.ts";
 
-type BatchMesh = THREE.Mesh<THREE.InstancedBufferGeometry>;
+// CONSTANTS
+const kInstanceAttributes: Record<string, (node: SelectedNode) => number[]> = {
+  [NODE_FADE_ATTRIBUTE]: () => [1, 1],
+  [NODE_SEAM_EDGES_ATTRIBUTE]: ({ seams }) => seams.edges.map((lod) => lod ?? SEAM_NONE),
+  [NODE_SEAM_CORNERS_ATTRIBUTE]: ({ seams }) => seams.corners.map((lod) => lod ?? SEAM_NONE),
+  [NODE_MORPH_EDGES_ATTRIBUTE]: ({ seams }) => seams.edgeMorphEnds.map(encodeMorph),
+  [NODE_MORPH_CORNERS_ATTRIBUTE]: ({ seams }) => seams.cornerMorphEnds.map(encodeMorph)
+};
 
-function camera(
-  position: THREE.Vector3Like,
-  target: THREE.Vector3Like,
-  fov = 60
-): THREE.PerspectiveCamera {
-  const result = new THREE.PerspectiveCamera(fov, 1, 0.1, 10_000);
-  result.position.copy(position);
-  result.lookAt(target.x, target.y, target.z);
-
-  return result;
+function encodeMorph(
+  morphEnd: number
+): number {
+  return morphEnd === Infinity ? NO_MORPH : morphEnd;
 }
 
-function stripTerrain(
-  length: number
-): Terrain {
-  const terrain = new Terrain();
-  for (let x = 0; x < length; x++) {
-    terrain.addChunk(new ChunkCoord(x, 0));
-  }
+function placedIn(
+  view: TerrainView,
+  { x, y, z }: THREE.Vector3Like,
+  scale = 1
+): THREE.Group {
+  const placement = new THREE.Group();
+  placement.position.set(x, y, z);
+  placement.scale.setScalar(scale);
+  placement.add(view.root);
 
-  return terrain;
-}
-
-function batches(
-  view: TerrainView
-): BatchMesh[] {
-  return view.root.children as BatchMesh[];
+  return placement;
 }
 
 describe("TerrainView", () => {
-  test("every selected node becomes one instance of the full or quarter mesh", () => {
-    const view = new TerrainView(stripTerrain(20));
-    const selected = view.update(camera({ x: 10, y: 30, z: -40 }, { x: 600, y: 0, z: 32 }));
-    const [nodes, quarters] = batches(view);
-    const { ranges } = view.selection;
+  test("every selected node is one instance of the full or quarter mesh, past the capacity too", () => {
+    const square = Array.from({ length: 256 }, (_, index): ChunkSpec => [index % 16, index >> 4, 0]);
+    const cases = [
+      [viewSetup(stripTerrain(20)), camera({ x: 10, y: 30, z: -40 })],
+      [
+        viewSetup(buildTerrain(...square), { ranges: new LodRanges({ leafRange: 300 }) }),
+        camera({ x: 512, y: 300, z: 512 }, { x: 512, y: 0, z: 512.1 }, 170)
+      ]
+    ] as const;
+    for (const [{ view, batches }, eye] of cases) {
+      view.focusOn([{ chunks: [{ x: 1, z: 0 }], lodBias: 1, minLevel: 0 }]);
+      const selected = view.update(eye);
+      const { ranges } = view.selection;
+      const quarters = selected.filter(({ size, level }) => size < ranges.nodeSize(level));
+      const full = selected.filter((node) => !quarters.includes(node));
 
-    const full = selected.filter((node) => node.size === ranges.nodeSize(node.level));
-    const quarter = selected.filter((node) => node.size === ranges.nodeSize(node.level) / 2);
-
-    assert.ok(quarter.length > 0);
-    assert.equal(full.length + quarter.length, selected.length);
-    assert.equal(nodes.geometry.instanceCount, full.length);
-    assert.equal(nodes.geometry.instanceCount + quarters.geometry.instanceCount, selected.length);
+      assert.ok(quarters.length > 0);
+      for (const [index, nodes] of [full, quarters].entries()) {
+        for (const [name, encode] of Object.entries(kInstanceAttributes)) {
+          assert.deepEqual(rows(batches[index], name), nodes.map(encode), name);
+        }
+        assert.deepEqual(
+          rows(batches[index], NODE_DATA_ATTRIBUTE),
+          nodes.map((node) => [
+            node.x,
+            node.z,
+            ranges.nodeSize(node.level) / NODE_RESOLUTION,
+            encodeMorph(node.morphEnd)
+          ])
+        );
+      }
+    }
   });
 
-  test("an instance carries its corner, grid spacing, fade and seam levels of detail", () => {
-    const view = new TerrainView(stripTerrain(20));
-    const selected = view.update(camera({ x: 10, y: 30, z: -40 }, { x: 600, y: 0, z: 32 }));
-    const [nodes] = batches(view);
-    const { ranges } = view.selection;
-    const first = selected.find((node) => node.size === ranges.nodeSize(node.level));
-    assert.ok(first);
-    const spacing = ranges.nodeSize(first.level) / NODE_RESOLUTION;
-    const data = nodes.geometry.getAttribute(NODE_DATA_ATTRIBUTE);
-    const fade = nodes.geometry.getAttribute(NODE_FADE_ATTRIBUTE);
-    const edges = nodes.geometry.getAttribute(NODE_SEAM_EDGES_ATTRIBUTE);
-    const corners = nodes.geometry.getAttribute(NODE_SEAM_CORNERS_ATTRIBUTE);
-    function seamLods(
-      attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute
-    ): number[] {
-      return [attribute.getX(0), attribute.getY(0), attribute.getZ(0), attribute.getW(0)];
-    }
-    function expectedLods(
-      lods: readonly (number | null)[]
-    ): number[] {
-      return lods.map((lod) => Math.fround(lod ?? SEAM_NONE));
-    }
-
-    assert.deepEqual(
-      [data.getX(0), data.getY(0), data.getZ(0)],
-      [first.x, first.z, spacing]
-    );
-    assert.deepEqual([fade.getX(0), fade.getY(0)], [1, 1]);
-    assert.deepEqual(seamLods(edges), expectedLods(first.seams.edges));
-    assert.deepEqual(seamLods(corners), expectedLods(first.seams.corners));
-    assert.ok(selected.some(({ seams }) => seams.edges.some((lod) => lod !== null)));
-  });
-
-  test("tiles raised after a frame refine the nodes over them on the next frame", () => {
-    const terrain = stripTerrain(4);
-    const changes = new Emitter<TerrainEvents>();
-    const view = new TerrainView(terrain, { changes });
-    const eye = camera({ x: 150, y: 601, z: 30 }, { x: 150, y: 0, z: 31 });
+  test("raised tiles stretch the bounds and refine the nodes over them on the next frame", () => {
+    const { view, terrain, changes } = viewSetup(stripTerrain(4));
+    const placement = placedIn(view, { x: 100, y: 0, z: 0 });
+    const eye = camera({ x: 250, y: 601, z: 30 }, { x: 250, y: 0, z: 31 });
     view.update(eye);
 
-    const chunk = new ChunkCoord(2, 0);
-    const tiles = Array.from(
-      { length: TILES_PER_CHUNK ** 2 },
-      (_, index) => TileCoord.fromIndex(chunk, index)
-    );
+    const tiles = [...TileCoord.all(new ChunkCoord(2, 0))];
     for (const tile of tiles) {
       terrain.writeTile(tile, new Float32Array(TILE_SAMPLE_COUNT).fill(600));
     }
     changes.emit("tilesChanged", "heights", tiles);
     const under = view.update(eye).filter((node) => node.x <= 150 && node.x + node.size > 150);
+    const { min, max } = new THREE.Box3().expandByObject(placement);
 
     assert.deepEqual(under.map(({ level }) => level), [0]);
+    assert.deepEqual([min.toArray(), max.toArray()], [[100, 0, 0], [356, 600, 64]]);
   });
 
-  test("nodes behind the camera are culled", () => {
-    const view = new TerrainView(stripTerrain(20));
-    const selected = view.update(camera({ x: 640, y: 30, z: 32 }, { x: 1280, y: 0, z: 32 }));
+  test("nodes behind the camera are culled, unless they cast shadows", () => {
+    const eye = camera({ x: 640, y: 30, z: 32 }, { x: 1280, y: 0, z: 32 });
+    const lit = viewSetup(stripTerrain(20)).view.update(eye);
+    const { view, batches } = viewSetup(stripTerrain(20), { castShadow: true });
+    const casting = view.update(eye);
 
-    assert.ok(selected.length > 0);
-    assert.ok(selected.every((node) => node.x + node.size > 600));
+    assert.ok(lit.length > 0 && lit.every((node) => node.x + node.size > 600));
+    assert.ok(casting.some((node) => node.x + node.size < 600));
+    assert.ok(batches.every((mesh) => mesh.castShadow));
+  });
+
+  test("without a camera every node is drawn, finest around the middle", () => {
+    const { view } = viewSetup(stripTerrain(20));
+    const selected = view.update(null);
+
+    assert.deepEqual(view.eye.toArray(), [640, 0, 32]);
+    assert.ok(selected.reduce((sum, { size }) => sum + size ** 2, 0) >= 1280 * 64);
+    assert.ok(selected.every(({ x, size, level }) => level === 0 || x > 640 || x + size <= 640));
   });
 
   test("a moved, turned and scaled terrain selects what the same view of it at the origin selects", () => {
-    const eye = { x: 10, y: 30, z: -40 };
-    const target = { x: 600, y: 0, z: 32 };
-    const expected = new TerrainView(stripTerrain(20)).update(camera(eye, target));
-
-    const view = new TerrainView(stripTerrain(20));
-    const placement = new THREE.Group();
-    placement.position.set(500, 20, -300);
+    const eye = new THREE.Vector3(10, 30, -40);
+    const target = new THREE.Vector3(600, 0, 32);
+    const expected = viewSetup(stripTerrain(20)).view.update(camera(eye, target));
+    const { view } = viewSetup(stripTerrain(20));
+    const placement = placedIn(view, { x: 500, y: 20, z: -300 }, 2);
     placement.rotation.y = 1;
-    placement.scale.setScalar(2);
-    placement.add(view.root);
     placement.updateMatrixWorld();
-    const placed = camera(
-      new THREE.Vector3().copy(eye).applyMatrix4(placement.matrixWorld),
-      new THREE.Vector3().copy(target).applyMatrix4(placement.matrixWorld)
-    );
-    const selected = view.update(placed);
+    const selected = view.update(camera(placement.localToWorld(eye.clone()), placement.localToWorld(target)));
 
     assert.ok(selected.length > 0);
     assert.deepEqual(selected, expected);
     assert.ok(view.eye.distanceTo(eye) < 1e-3);
   });
 
-  test("a terrain casting shadows keeps the nodes behind the camera", () => {
-    const view = new TerrainView(stripTerrain(20), { castShadow: true });
-    const selected = view.update(camera({ x: 640, y: 30, z: 32 }, { x: 1280, y: 0, z: 32 }));
-
-    assert.ok(selected.some((node) => node.x + node.size < 600));
-    assert.ok(batches(view).every((mesh) => mesh.castShadow));
-  });
-
-  test("without a camera every node is drawn, finest around the middle", () => {
-    const view = new TerrainView(stripTerrain(20));
-    const selected = view.update(null);
-    const area = selected.reduce((sum, { size }) => sum + size ** 2, 0);
-    const middle = selected.filter(({ x, size }) => x <= 640 && x + size > 640);
-
-    assert.deepEqual(view.eye.toArray(), [640, 0, 32]);
-    assert.ok(area >= 1280 * 64);
-    assert.ok(middle.every(({ level }) => level === 0));
-  });
-
-  test("the bounds cover every known chunk and follow edits", () => {
-    const terrain = stripTerrain(2);
-    const changes = new Emitter<TerrainEvents>();
-    const view = new TerrainView(terrain, { changes });
-    const placement = new THREE.Group();
-    placement.position.set(100, 0, 0);
-    placement.add(view.root);
-    const tile = new TileCoord(new ChunkCoord(0, 0), 0, 0);
-    terrain.writeTile(tile, new Float32Array(TILE_SAMPLE_COUNT).fill(12));
-    changes.emit("tilesChanged", "heights", [tile]);
-    view.update(null);
-    const box = new THREE.Box3().expandByObject(placement);
-
-    assert.deepEqual(box.min.toArray(), [100, 0, 0]);
-    assert.deepEqual(box.max.toArray(), [228, 12, 64]);
-  });
-
   test("a raycaster hits the surface once, in world space", () => {
-    const view = new TerrainView(stripTerrain(2));
-    const placement = new THREE.Group();
-    placement.position.set(0, 5, 0);
-    placement.scale.setScalar(2);
-    placement.add(view.root);
+    const placement = placedIn(viewSetup(stripTerrain(2)).view, { x: 0, y: 5, z: 0 }, 2);
     placement.updateMatrixWorld();
-    const down = new THREE.Vector3(0, -1, 0);
-    const raycaster = new THREE.Raycaster(new THREE.Vector3(50, 25, 50), down);
+    const raycaster = new THREE.Raycaster(new THREE.Vector3(50, 25, 50), new THREE.Vector3(0, -1, 0));
     const hits = raycaster.intersectObject(placement);
 
-    assert.equal(hits.length, 1);
-    assert.equal(hits[0].distance, 20);
-    assert.deepEqual(hits[0].point.toArray(), [50, 5, 50]);
+    assert.deepEqual(hits.map(({ distance, point }) => [distance, ...point.toArray()]), [[20, 50, 5, 50]]);
     raycaster.far = 10;
     assert.deepEqual(raycaster.intersectObject(placement), []);
   });
 
-  test("more nodes than the initial capacity still all get an instance", () => {
-    const terrain = new Terrain();
-    for (let x = 0; x < 16; x++) {
-      for (let z = 0; z < 16; z++) {
-        terrain.addChunk(new ChunkCoord(x, z));
+  test("each setting starts at its default, reads back and asks for a frame, both ways", () => {
+    const { view, batches, requests } = viewSetup(stripTerrain(1));
+    const { material } = view;
+    const settings: [keyof TerrainView, initial: unknown, next: unknown, shown?: unknown][] = [
+      ["wireframe", false, true],
+      ["overlay", "none", "slope"],
+      ["revealHoles", false, true],
+      ["revealChunks", false, true],
+      ["castShadow", false, true],
+      ["receiveShadow", false, true],
+      ["highlightedMaterial", null, 3],
+      ["cliff", null, { slot: 1, angle: 40 }],
+      ["materialTextureSize", 1024, 512],
+      ["lodRanges", view.lodRanges, new LodRanges({ leafRange: 200 })],
+      ["walkableSlope", DEFAULT_WALKABLE_SLOPE, 30],
+      ["walkableSlope", DEFAULT_WALKABLE_SLOPE, -10, 0],
+      ["walkableSlope", DEFAULT_WALKABLE_SLOPE, 120, MAX_WALKABLE_SLOPE],
+      ["walkableSlope", DEFAULT_WALKABLE_SLOPE, NaN, DEFAULT_WALKABLE_SLOPE]
+    ];
+    for (const [name, initial, next, shown = next] of settings) {
+      assert.deepEqual(view[name], initial, name);
+      for (const [value, expected] of [[next, shown], [initial, initial]]) {
+        requests.frames = 0;
+        Reflect.set(view, name, value);
+        assert.deepEqual([view[name], requests.frames], [expected, 1], `${name} ${value}`);
       }
     }
-    const view = new TerrainView(terrain, { ranges: new LodRanges({ leafRange: 300 }) });
-    const selected = view.update(camera({ x: 512, y: 300, z: 512 }, { x: 512, y: 0, z: 512.1 }, 170));
-    const [nodes, quarters] = batches(view);
-
-    assert.ok(selected.length > 64);
-    assert.equal(nodes.geometry.instanceCount + quarters.geometry.instanceCount, selected.length);
+    assert.deepEqual([view.material, view.root.children], [material, batches]);
+    view.receiveShadow = true;
+    assert.ok(batches.every((mesh) => mesh.receiveShadow));
   });
 
-  test("the walkable slope starts at its default, stays within its bounds and redraws on change", () => {
-    let frames = 0;
-    const view = new TerrainView(stripTerrain(1), { requestFrame: () => frames++ });
-    frames = 0;
-    const slopes = [DEFAULT_WALKABLE_SLOPE];
-    for (const degrees of [30, -10, 120, Number.NaN]) {
-      view.walkableSlope = degrees;
-      slopes.push(view.walkableSlope);
-    }
+  test("new LoD ranges and points of interest apply to the next frame", () => {
+    const { view, requests } = viewSetup(stripTerrain(20));
+    const eye = camera({ x: 10, y: 30, z: -40 });
+    const initial = view.update(eye).length;
+    view.lodRanges = new LodRanges({ leafRange: 200, rangeRatio: 3 });
+    const ranged = view.update(eye).length;
+    requests.frames = 0;
+    view.focusOn([{ chunks: [{ x: 12, z: 0 }], lodBias: 4, minLevel: 0 }]);
 
-    assert.deepEqual(slopes, [DEFAULT_WALKABLE_SLOPE, 30, 0, MAX_WALKABLE_SLOPE, DEFAULT_WALKABLE_SLOPE]);
-    assert.equal(frames, 4);
-  });
-
-  test("new LoD ranges apply to the next frame and ask for one", () => {
-    let frames = 0;
-    const view = new TerrainView(stripTerrain(20), { requestFrame: () => frames++ });
-    const eye = camera({ x: 10, y: 30, z: -40 }, { x: 600, y: 0, z: 32 });
-    const before = view.update(eye).length;
-    frames = 0;
-    const ranges = new LodRanges({ leafRange: 200, rangeRatio: 3 });
-    view.lodRanges = ranges;
-
-    assert.equal(view.lodRanges, ranges);
-    assert.equal(frames, 1);
-    assert.ok(view.update(eye).length > before);
+    assert.equal(requests.frames, 1);
+    assert.ok(initial < ranged && ranged < view.update(eye).length);
   });
 
   test("a chunk streamed in fades from its overview over half a second, then settles", (t) => {
-    let now = 1000;
-    t.mock.method(performance, "now", () => now);
-    const terrain = stripTerrain(2);
-    const changes = new Emitter<TerrainEvents>();
-    const view = new TerrainView(terrain, { changes });
+    const clock = mockClock(t);
+    const { view, terrain, changes } = viewSetup(stripTerrain(2));
     const eye = camera({ x: 10, y: 30, z: -40 }, { x: 100, y: 0, z: 32 });
-    const streamed = new ChunkCoord(2, 0);
+    const [streamed, late] = [new ChunkCoord(2, 0), new ChunkCoord(3, 0)];
 
     assert.equal(view.chunkFade(new ChunkCoord(0, 0)), 1);
     terrain.addChunk(streamed);
     changes.emit("chunkAdded", streamed);
-    assert.equal(view.chunkFade(streamed), 0);
+    for (const [elapsed, fade] of [[0, 0], [250, 0.5], [650, 1]]) {
+      clock.now = 1000 + elapsed;
+      view.update(eye);
+      assert.equal(view.chunkFade(streamed), fade, `after ${elapsed} ms`);
+    }
 
-    now += 250;
-    view.update(eye);
-    assert.equal(view.chunkFade(streamed), 0.5);
-    now += 400;
-    view.update(eye);
-    assert.equal(view.chunkFade(streamed), 1);
-
-    const late = new ChunkCoord(3, 0);
     terrain.addChunk(late);
     changes.emit("chunkAdded", late);
     changes.emit("reset");

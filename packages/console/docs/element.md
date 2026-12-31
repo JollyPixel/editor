@@ -27,8 +27,8 @@ interface Console extends LitElement {
 }
 ```
 
-Ctrl+K (Cmd+K on macOS) toggles it, even from a text field. `isToggleShortcut(event)`, from the
-main entry, recognizes that shortcut.
+Ctrl+K (Cmd+K on macOS) toggles it, even from a text field, and the page does not receive that
+keydown. `isToggleShortcut(event)`, from the main entry, recognizes that shortcut.
 
 ## Styling
 

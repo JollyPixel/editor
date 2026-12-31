@@ -3,13 +3,16 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import { ThreeSceneGraph } from "@jolly-pixel/backend.three";
+import { Systems } from "@jolly-pixel/ecs";
 import * as THREE from "three";
 
 // Import Internal Dependencies
-import { TerrainDefinition } from "#src/plugins/engine/TerrainDefinition.ts";
-import { TerrainRenderer } from "#src/plugins/engine/TerrainRenderer.ts";
-import { makeActor } from "../../helpers/engineActor.ts";
-import { hills } from "../../helpers/hills.ts";
+import {
+  TerrainDefinition,
+  TerrainRenderer
+} from "#src/plugins/engine/index.ts";
+import { hills } from "../../helpers/terrain.ts";
 
 function cameraAt(
   x: number,
@@ -24,25 +27,24 @@ function cameraAt(
 describe("TerrainRenderer", () => {
   test("follows the first camera of the world, then the middle of the terrain without one", () => {
     const followed: string[] = [];
-    const components = [
+    const renderComponents = [
       { depth: 1, threeCamera: cameraAt(10, 10) },
       { depth: 0, threeCamera: cameraAt(130, 70) }
     ];
-    const renderer = new TerrainRenderer(makeActor(components), {
+    const world = new Systems.HeadlessWorld({
+      graph: new ThreeSceneGraph(),
+      renderer: { source: {}, renderComponents } as unknown as Systems.Renderer<any>
+    });
+    const actor = world.createActor("terrain");
+    const renderer = new TerrainRenderer(actor, {
       terrain: hills(),
       follow: (chunk) => followed.push(chunk.key)
     });
-
     renderer.update();
-    components.length = 0;
+    renderComponents.length = 0;
     renderer.update();
 
     assert.deepEqual(followed, ["2,1", "1,1"]);
-  });
-
-  test("goes by the names its package registers", () => {
-    const actor = makeActor([]);
-    const renderer = new TerrainRenderer(actor, { terrain: hills() });
     assert.ok(actor.findComponent("TerrainRenderer") === renderer);
     assert.equal(new TerrainDefinition().className, TerrainRenderer.name);
   });

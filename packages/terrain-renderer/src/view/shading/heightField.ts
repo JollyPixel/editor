@@ -6,11 +6,9 @@ import type {
 } from "three/webgpu";
 import {
   clamp,
-  exp2,
   float,
   floor,
   Fn,
-  fract,
   If,
   int,
   ivec2,
@@ -29,7 +27,6 @@ import {
   OVERVIEW_SPACING
 } from "../../terrain/grid/overviewGrid.ts";
 import type { ChunkTier } from "../../terrain/grid/ChunkGrid.ts";
-import { LEAF_SPACING } from "../lod/LodRanges.ts";
 import {
   APRON_MARGIN,
   apronSize
@@ -95,7 +92,6 @@ export interface HeightField {
   chunkEntry(chunk: Vec2Node): ChunkEntry;
   chunkKnown(chunk: Vec2Node): BoolNode;
   heightAt(target: Vec2Node): FloatNode;
-  levelSurface(sample: Vec2Node, level: FloatNode): FloatNode;
   overviewSlope(sample: Vec2Node): Vec2Node;
   loadHeight(
     tier: FloatNode,
@@ -332,50 +328,28 @@ export function createHeightField(
     })() as Vec2Node;
   }
 
-  function heightAt(
-    target: Vec2Node
-  ): FloatNode {
-    const sample = knownSample(target);
+  const heightAt = Fn(([point]: [Vec2Node]) => {
+    const sample = knownSample(point);
     const chunk = floor(sample.div(CHUNK_SAMPLES));
     const unloaded = chunkEntry(chunk).layer.lessThan(int(0)).and(chunkKnown(chunk));
     const overview = overviewAt(sample).x;
 
     return select(unloaded, overview, mix(overview, chunkHeight(sample), chunkFade(chunk)));
-  }
-
-  function levelSurface(
-    sample: Vec2Node,
-    level: FloatNode
-  ): FloatNode {
-    const levelSpacing = exp2(level).mul(LEAF_SPACING);
-    const position = sample.div(levelSpacing);
-    const cell = floor(position);
-    const u = position.x.sub(cell.x);
-    const v = position.y.sub(cell.y);
-    const origin = cell.mul(levelSpacing);
-    const h00 = heightAt(origin);
-    const h10 = heightAt(origin.add(vec2(levelSpacing, 0)));
-    const h01 = heightAt(origin.add(vec2(0, levelSpacing)));
-    const h11 = heightAt(origin.add(vec2(levelSpacing, levelSpacing)));
-    const mainHeight = select(
-      u.greaterThanEqual(v),
-      h00.add(u.mul(h10.sub(h00))).add(v.mul(h11.sub(h10))),
-      h00.add(v.mul(h01.sub(h00))).add(u.mul(h11.sub(h01)))
-    );
-    const antiHeight = select(
-      u.add(v).lessThanEqual(1),
-      h00.add(u.mul(h10.sub(h00))).add(v.mul(h01.sub(h00))),
-      h11.add(float(1).sub(u).mul(h01.sub(h11))).add(float(1).sub(v).mul(h10.sub(h11)))
-    );
-
-    return select(fract(cell.x.add(cell.y).mul(0.5)).lessThan(0.25), mainHeight, antiHeight);
-  }
+  }).setLayout({
+    name: "terrainHeightAt",
+    type: "float",
+    inputs: [
+      {
+        name: "point",
+        type: "vec2"
+      }
+    ]
+  });
 
   return {
     chunkEntry,
     chunkKnown,
-    heightAt,
-    levelSurface,
+    heightAt: (target) => heightAt(target) as FloatNode,
     overviewSlope: (sample) => overviewAt(sample).zw,
     loadHeight,
     loadHole,

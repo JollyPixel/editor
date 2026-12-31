@@ -187,6 +187,12 @@ morphs each node into its parent's surface before the parent takes over:
   coarser of theirs, and each vertex on it lies on that level's surface, so
   the two meshes coincide. Corners take the highest level of the seams that
   meet there, or the seam of a larger neighbour whose edge they sit on.
+- The vertex shader looks heights up from one place. A vertex lists its sample
+  points, 5 for its height and mesh normal, 2 more to morph or 4 more on a
+  seam, and one loop reads them all. Each call to the height lookup costs
+  compile time, even as a shared function, because it spans chunks, tiers and
+  the overview: with a call per point the pipeline took over a minute to
+  compile, and closing the tab froze the browser meanwhile.
 - A node can cover ground with no chunk; its fragments there are discarded.
   Chunk borders fall on vertex lines at every level, so no triangle straddles
   one.
@@ -208,9 +214,9 @@ triangle it reaches a whole number, or the quad's diagonal, only on the
 triangle's own edges, wherever seams and morphs move the vertices, so the
 lines are those edges at every LoD level. A uniform toggles it, like the
 overlay modes: no second draw and no shader recompile. A separate line
-material would draw the same edges but compiles a pipeline of its own, which
-takes a minute with this vertex stage. The editor's overlay toolbar toggles
-the wireframe and saves it in the browser with the other view settings.
+material would draw the same edges but compile a pipeline of its own. The
+editor's overlay toolbar toggles the wireframe and saves it in the browser
+with the other view settings.
 
 ### Slope overlay
 

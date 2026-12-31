@@ -13,6 +13,7 @@ import {
 export interface KeyInput extends ShortcutInput {
   isComposing?: boolean;
   preventDefault(): void;
+  stopPropagation(): void;
 }
 
 export interface KeyState {
@@ -106,6 +107,7 @@ export class KeyboardController implements ReactiveController {
       this.#options.toggle()
     ) {
       event.preventDefault();
+      event.stopPropagation();
     }
   };
 

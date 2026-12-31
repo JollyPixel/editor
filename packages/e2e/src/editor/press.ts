@@ -38,12 +38,22 @@ export async function hoverAt(
   }
 
   const box = await measureBox(target);
-  await target.hover({
-    position: {
-      x: point.x - box.x,
-      y: point.y - box.y
-    }
-  });
+  const position = {
+    x: point.x - box.x,
+    y: point.y - box.y
+  };
+  if (
+    position.x < 0 ||
+    position.y < 0 ||
+    position.x >= box.width ||
+    position.y >= box.height
+  ) {
+    throw new RangeError(
+      `The point (${Math.round(position.x)}, ${Math.round(position.y)}) is outside its ` +
+      `${box.width}x${box.height} target. Did the camera move?`
+    );
+  }
+  await target.hover({ position });
 }
 
 export async function pressAt(

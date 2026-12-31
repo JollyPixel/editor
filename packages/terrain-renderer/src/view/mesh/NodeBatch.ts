@@ -15,10 +15,12 @@ import {
   NODE_MORPH_CORNERS_ATTRIBUTE,
   NODE_MORPH_EDGES_ATTRIBUTE,
   NODE_SEAM_CORNERS_ATTRIBUTE,
-  NODE_SEAM_EDGES_ATTRIBUTE,
+  NODE_SEAM_EDGES_ATTRIBUTE
+} from "../shading/terrainNodes.ts";
+import {
   NO_MORPH,
   SEAM_NONE
-} from "../shading/terrainNodes.ts";
+} from "../shading/vertexSurface.ts";
 import type { NodeMeshData } from "./buildGridMesh.ts";
 
 // CONSTANTS
