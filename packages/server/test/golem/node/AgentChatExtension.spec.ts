@@ -32,6 +32,7 @@ import {
   type AgentChatActivity,
   type AgentChatCommand
 } from "#src/golem/chat.ts";
+import { GOLEM_ASSET_ID_MAX_LENGTH } from "#src/golem/assetIdSchema.ts";
 import { AgentChatRefusedError } from "#src/golem/errors/AgentChatRefusedError.ts";
 import { AgentChatUnavailableError } from "#src/golem/errors/AgentChatUnavailableError.ts";
 import {
@@ -245,7 +246,7 @@ describe("AgentChatExtension", { timeout: kTimeoutMs }, () => {
     await assert.rejects(said, /the chat was closed/);
   });
 
-  test("refuses a message from a role that only reads, or longer than the text limit", async() => {
+  test("refuses a message from a role that only reads, or past the text and asset id limits", async() => {
     await using backend = await serveBackend({
       defaultRole: "spectator"
     });
@@ -261,6 +262,10 @@ describe("AgentChatExtension", { timeout: kTimeoutMs }, () => {
 
     const text = "x".repeat(AGENT_CHAT_TEXT_MAX_LENGTH + 1);
     await assert.rejects(alice.say(text), AgentChatRefusedError);
+    await assert.rejects(
+      alice.say("Hello", { assetId: "x".repeat(GOLEM_ASSET_ID_MAX_LENGTH + 1) }),
+      AgentChatRefusedError
+    );
     alice.room.send({
       type: AGENT_CHAT_SAY,
       text

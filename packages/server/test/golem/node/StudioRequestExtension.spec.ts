@@ -13,6 +13,7 @@ import type {
 } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
+import { GOLEM_ASSET_ID_MAX_LENGTH } from "#src/golem/assetIdSchema.ts";
 import { StudioRequestExtension } from "#src/golem/node/StudioRequestExtension.ts";
 import {
   STUDIO_REQUEST_ASK,
@@ -24,6 +25,7 @@ import {
   type StudioRequestBody,
   type StudioRequestMessage
 } from "#src/golem/studioRequest.ts";
+import { studioRequestCommandProtocol } from "#src/golem/studioRequest.schema.ts";
 
 // CONSTANTS
 const kCapture: StudioRequestBody = {
@@ -222,6 +224,25 @@ describe("StudioRequestExtension", () => {
       ["golem-1", "The studio closed before it answered."],
       ["golem-1", "The studio did not answer within 0.005 s."]
     ]);
+  });
+
+  test("bounds the asset ids a studio publishes", () => {
+    const targets = {
+      type: STUDIO_REQUEST_TARGETS,
+      play: false
+    };
+
+    for (const [length, accepted] of [
+      [GOLEM_ASSET_ID_MAX_LENGTH, true],
+      [GOLEM_ASSET_ID_MAX_LENGTH + 1, false]
+    ] as const) {
+      const parsed = studioRequestCommandProtocol.schema.safeParse({
+        ...targets,
+        assetIds: ["x".repeat(length)]
+      });
+
+      assert.equal(parsed.success, accepted);
+    }
   });
 
   test("answers nothing once disposed", (t) => {

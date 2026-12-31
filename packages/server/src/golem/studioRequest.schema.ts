@@ -6,6 +6,7 @@ import {
 import * as z from "zod";
 
 // Import Internal Dependencies
+import { golemAssetIdSchema } from "./assetIdSchema.ts";
 import {
   STUDIO_REQUEST_ASK,
   STUDIO_REQUEST_ASKED,
@@ -25,7 +26,7 @@ export const studioRequestCommandProtocol = new MessageProtocol(
   z.union([
     z.object({
       type: z.literal(STUDIO_REQUEST_TARGETS),
-      assetIds: z.array(z.string().min(1)).max(STUDIO_REQUEST_TARGETS_MAX_LENGTH),
+      assetIds: z.array(golemAssetIdSchema).max(STUDIO_REQUEST_TARGETS_MAX_LENGTH),
       play: z.boolean()
     }),
     z.object({
