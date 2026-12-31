@@ -20,10 +20,7 @@ import { Teardown } from "@jolly-pixel/utils";
 import * as THREE from "three/webgpu";
 
 // Import Internal Dependencies
-import type {
-  PreviewGeometry,
-  ShaderPreviewSetup
-} from "./ShaderPreviewSetup.ts";
+import type { ShaderPreviewSetup } from "./ShaderPreviewSetup.ts";
 
 export interface ShaderPreviewSceneOptions {
   preferences: EditorContext["preferences"];
@@ -55,14 +52,7 @@ const kCameraPreset = {
   pivotMarkerSize: 0.05
 } as const;
 const kStanding = new THREE.Euler();
-const kPlaneShape: PreviewShape = {
-  geometry: {
-    ...MESH_GEOMETRY_DEFAULTS.plane,
-    width: 6,
-    height: 6
-  },
-  rotation: new THREE.Euler(-Math.PI / 2, 0, 0)
-};
+const kHorizontal = new THREE.Euler(-Math.PI / 2, 0, 0);
 
 export class ShaderPreviewScene extends Systems.Scene {
   #preferences: EditorContext["preferences"];
@@ -144,9 +134,9 @@ export class ShaderPreviewScene extends Systems.Scene {
   ) {
     const previous = this.#setup;
     this.#setup = setup;
-    if (setup.geometry !== previous.geometry) {
+    if (setup.geometry !== previous.geometry || setup.geometry === "plane") {
       this.#renderer?.configure({
-        geometry: previewShape(setup.geometry).geometry
+        geometry: previewShape(setup).geometry
       });
     }
     if (setup.size !== previous.size) {
@@ -176,7 +166,7 @@ export class ShaderPreviewScene extends Systems.Scene {
       this.#actor.removeComponent(this.#renderer);
     }
     this.#renderer = this.#actor.addComponentAndGet(MeshRenderer, {
-      geometry: previewShape(this.#setup.geometry).geometry,
+      geometry: previewShape(this.#setup).geometry,
       shader: this.#shader
     });
     this.#place();
@@ -187,9 +177,9 @@ export class ShaderPreviewScene extends Systems.Scene {
       return;
     }
 
-    const { geometry, size } = this.#setup;
+    const { size } = this.#setup;
     const { local } = this.#actor.transform;
-    local.eulerAngles = previewShape(geometry).rotation;
+    local.eulerAngles = previewShape(this.#setup).rotation;
     local.scale = {
       x: size,
       y: size,
@@ -205,10 +195,20 @@ export class ShaderPreviewScene extends Systems.Scene {
 }
 
 function previewShape(
-  kind: PreviewGeometry
+  setup: ShaderPreviewSetup
 ): PreviewShape {
+  const { geometry: kind, plane } = setup;
   if (kind === "plane") {
-    return kPlaneShape;
+    return {
+      geometry: {
+        ...MESH_GEOMETRY_DEFAULTS.plane,
+        width: 6,
+        height: 6,
+        widthSegments: plane.widthSegments,
+        heightSegments: plane.heightSegments
+      },
+      rotation: plane.upright ? kStanding : kHorizontal
+    };
   }
 
   return {

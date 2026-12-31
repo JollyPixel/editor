@@ -1,5 +1,5 @@
 // Import Third-party Dependencies
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { SHADER_KIND } from "@jolly-pixel/asset.script";
 
 // Import Internal Dependencies
@@ -14,9 +14,39 @@ export default function material() {
 }
 `;
 
+const kSegmentShader = `
+import { DoubleSide, MeshBasicNodeMaterial } from "three/webgpu";
+import { uv, vec3 } from "three/tsl";
+
+export default function material() {
+  const mesh = new MeshBasicNodeMaterial({ color: 0x00ff00, side: DoubleSide });
+  const row = uv().y.mul(287).round();
+  const width = row.sub(143.5).abs().lessThan(1).select(1, 0);
+  mesh.positionNode = vec3(uv().x.sub(0.5).mul(width), row.sub(143.5).clamp(-1, 1), 0);
+  return mesh;
+}
+`;
+
 const test = assetEditor("Green.tsl.ts", kShader, SHADER_KIND);
 
 test("the shader preview frames the mesh on first load", async({ page }) => {
+  await expectGreenCenter(page);
+});
+
+const planeTest = assetEditor("Segments.tsl.ts", kSegmentShader, SHADER_KIND);
+
+planeTest("a vertex shader can draw on the interior rows of an upright plane", async({ page }) => {
+  await page.locator(".preview-geometry").getByRole("combobox").selectOption({ label: "Plane" });
+  const height = page.getByLabel("Height segments");
+  await height.fill("287");
+  await height.blur();
+  await page.getByLabel("Upright").check();
+  await expectGreenCenter(page);
+});
+
+async function expectGreenCenter(
+  page: Page
+): Promise<void> {
   const canvas = page.locator("#shader-preview canvas");
   await expect(canvas).toBeVisible();
   await expect.poll(async() => {
@@ -35,4 +65,4 @@ test("the shader preview frames the mesh on first load", async({ page }) => {
       return green - Math.max(red, blue);
     }, Array.from(screenshot));
   }).toBeGreaterThan(80);
-});
+}

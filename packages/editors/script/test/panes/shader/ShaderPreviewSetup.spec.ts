@@ -41,13 +41,63 @@ describe("ShaderPreviewSetup", () => {
     }
   });
 
+  test("keeps plane settings across changes of geometry, scale and saved preferences", () => {
+    const legacy = ShaderPreviewSetup.parse('{"geometry":"plane","size":4}');
+    assert.deepEqual(legacy.plane, {
+      widthSegments: 1,
+      heightSegments: 1,
+      upright: false
+    });
+    const plane = {
+      widthSegments: 1,
+      heightSegments: 287,
+      upright: true
+    };
+    const setup = legacy.configurePlane(plane);
+    assert.ok(!legacy.equals(setup));
+    const saved = setup.reshape("box").rescale(8).reshape("plane");
+    assert.deepEqual(ShaderPreviewSetup.parse(JSON.stringify(saved)).plane, plane);
+    plane.heightSegments = 2;
+    assert.equal(setup.plane.heightSegments, 287);
+    assert.ok(Object.isFrozen(setup.plane));
+  });
+
+  test("rejects invalid subdivisions before allocating geometry", () => {
+    for (const heightSegments of [0, -1, 1.5, 513]) {
+      const plane = {
+        widthSegments: 1,
+        heightSegments,
+        upright: false
+      };
+      assert.throws(() => ShaderPreviewSetup.default.configurePlane(plane));
+      const saved = JSON.stringify({
+        geometry: "plane",
+        size: 2,
+        plane
+      });
+      assert.equal(ShaderPreviewSetup.parse(saved), ShaderPreviewSetup.default);
+    }
+  });
+
   test("reshape and rescale return new setups", () => {
     const reshaped = ShaderPreviewSetup.default.reshape("capsule");
     const rescaled = reshaped.rescale(8);
 
-    assert.deepEqual(ShaderPreviewSetup.default.toJSON(), { geometry: "sphere", size: 1 });
-    assert.deepEqual(reshaped.toJSON(), { geometry: "capsule", size: 1 });
-    assert.deepEqual(rescaled.toJSON(), { geometry: "capsule", size: 8 });
+    assert.deepEqual(ShaderPreviewSetup.default.toJSON(), {
+      geometry: "sphere",
+      size: 1,
+      plane: ShaderPreviewSetup.default.plane
+    });
+    assert.deepEqual(reshaped.toJSON(), {
+      geometry: "capsule",
+      size: 1,
+      plane: ShaderPreviewSetup.default.plane
+    });
+    assert.deepEqual(rescaled.toJSON(), {
+      geometry: "capsule",
+      size: 8,
+      plane: ShaderPreviewSetup.default.plane
+    });
     assert.ok(Object.isFrozen(rescaled));
   });
 });

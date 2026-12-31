@@ -22,6 +22,7 @@ import "./ShaderOutput.ts";
 import { ShaderPreviewMemory } from "./ShaderPreviewMemory.ts";
 import { ShaderPreviewScene } from "./ShaderPreviewScene.ts";
 import {
+  MAX_PLANE_SEGMENTS,
   PREVIEW_GEOMETRIES,
   PREVIEW_SIZES,
   type PreviewGeometry,
@@ -69,7 +70,9 @@ export async function bindShaderPreview(
   const output = view?.querySelector("jolly-shader-output") ?? null;
   const geometry = view?.querySelector<PreviewSelect>("jolly-select.preview-geometry") ?? null;
   const size = view?.querySelector<PreviewSelect>("jolly-select.preview-size") ?? null;
+  const plane = view?.querySelector<HTMLElement>(".preview-plane") ?? null;
   if (
+    plane === null ||
     view === null ||
     canvas === null ||
     output === null ||
@@ -100,9 +103,13 @@ export async function bindShaderPreview(
     });
     await editorRuntime.load(scene);
 
+    plane.hidden = scene.setup.geometry !== "plane";
+    teardown.defer(bindPlane(plane, scene, memory));
+
     teardown.defer(
       bindSelect(geometry, kGeometries, scene.setup.geometry, (kind) => {
         present(scene, memory, scene.setup.reshape(kind));
+        plane.hidden = kind !== "plane";
       })
     );
     teardown.defer(
@@ -139,6 +146,52 @@ export async function bindShaderPreview(
   catch (error) {
     throw teardown.unwind(error);
   }
+}
+
+function bindPlane(
+  plane: HTMLElement,
+  scene: ShaderPreviewScene,
+  memory: ShaderPreviewMemory
+): () => void {
+  function field(
+    name: string
+  ): HTMLInputElement {
+    const input = plane.querySelector<HTMLInputElement>(`[name=${name}]`);
+    if (input === null) {
+      throw new Error(`Missing preview plane field: ${name}`);
+    }
+
+    return input;
+  }
+
+  const width = field("widthSegments");
+  const height = field("heightSegments");
+  const upright = field("upright");
+
+  function syncPlane(): void {
+    const setup = scene.setup.plane;
+    width.valueAsNumber = setup.widthSegments;
+    height.valueAsNumber = setup.heightSegments;
+    upright.checked = setup.upright;
+  }
+
+  function updatePlane(): void {
+    if (width.validity.valid && height.validity.valid) {
+      present(scene, memory, scene.setup.configurePlane({
+        widthSegments: width.valueAsNumber,
+        heightSegments: height.valueAsNumber,
+        upright: upright.checked
+      }));
+    }
+    syncPlane();
+  }
+
+  width.max = String(MAX_PLANE_SEGMENTS);
+  height.max = String(MAX_PLANE_SEGMENTS);
+  syncPlane();
+  plane.addEventListener("change", updatePlane);
+
+  return () => plane.removeEventListener("change", updatePlane);
 }
 
 function present(
