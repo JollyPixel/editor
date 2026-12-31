@@ -30,7 +30,7 @@ Opens an `AccountsDatabase` at `location` (in memory by default, see [`AccountsD
 
 - `database`: an open `AccountsDatabase`. Disposing the accounts closes it, after disposing every open realm.
 - `cookie`: a `SessionCookie`. Defaults to `new SessionCookie()`.
-- `throttle.attempts`: failed logins allowed per client address within `throttle.windowMs`. Defaults to 10.
+- `throttle.attempts`: failed logins allowed per client address within `throttle.windowMs`. Defaults to 10. The IPv6 addresses of one /64 block count as one client address, here and for registrations.
 - `throttle.usernameAttempts`: failed logins allowed per username, from every address together, within `throttle.windowMs`. Defaults to 100.
 - `throttle.registrations`: registrations allowed per client address within `throttle.windowMs`. Defaults to 10.
 - `throttle.windowMs`: defaults to 15 minutes.
@@ -228,7 +228,7 @@ A new avatar reaches open connections through [`watchProfiles`](#watchprofilesli
 
 Calls `listener` with the account id after a role change or a removal in the realm's [`accounts` room](#accounts-room), and after a [`POST logout`](#post-logout) that closed a session. It returns a function that stops the calls. The network server watches it, so every open connection of that account is closed and authenticates again: a removed or signed-out account is refused, and a new role applies at once. A logout also reconnects the account's other devices, whose sessions stay valid.
 
-It also calls `listener` with a link's guest subject, `share:<link id>`, when the link is revoked, expires, or its creator is removed from the realm, so its guests are disconnected and refused.
+It also calls `listener` with a link's guest subject, `share:<link id>`, when the link is revoked, expires, or its creator is removed from the realm, so its guests are disconnected and refused. It is called for each live link of an account whose role changes too: its guests reconnect, and the host decides whether the new role still shares the asset.
 
 It calls `listener` with an agent subject, `agent:<token id>`, when the token is revoked, and for each live token of the realm whose owner's role changes or who is removed. A reconnecting agent then gets the owner's new role, or is refused. An ownership transfer revokes the new owner and its agents in every realm. A logout does not reach the account's agents.
 
@@ -298,6 +298,10 @@ Replaces the join mode for later registrations. Waiting requests stay.
 ### `holders(role)`
 
 The ids of the members and access requests of the realm that store `role`. The owner holds no stored role.
+
+### `revokeHolders(role)`
+
+Reconnects the holders of `role`, their agents and the guests of their share links, through [`watchRevocations`](#watchrevocationslistener). Call it once the rights of a role changed.
 
 ### `[Symbol.dispose]()`
 

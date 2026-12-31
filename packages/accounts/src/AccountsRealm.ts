@@ -142,6 +142,12 @@ export class AccountsRealm implements AuthenticationProvider, Disposable {
     return this.#members.holders(role);
   }
 
+  revokeHolders(
+    role: string
+  ): void {
+    this.#members.revokeHolders(role);
+  }
+
   member(
     accountId: string
   ): Member | null {

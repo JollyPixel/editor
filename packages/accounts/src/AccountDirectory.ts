@@ -24,10 +24,7 @@ import {
   type AccountsThrottleOptions
 } from "./auth/AccountsThrottle.ts";
 import { InvalidCredentialsError } from "./auth/errors/InvalidCredentialsError.ts";
-import {
-  accountSubjects,
-  roleSubjects
-} from "./auth/IssuedCredentials.ts";
+import { accountSubjects } from "./auth/IssuedCredentials.ts";
 import { AvatarImage } from "./avatar/AvatarImage.ts";
 import { avatarPath } from "./http/routes.ts";
 import { MasterPassword } from "./registration/MasterPassword.ts";
@@ -224,7 +221,7 @@ export class AccountDirectory extends Emitter<AccountDirectoryEventMap> {
       return target.withOwnership(true);
     });
     this.emit("changed");
-    for (const subject of roleSubjects(owner.id, this.database.issuedBy(owner.id))) {
+    for (const subject of accountSubjects(owner.id, this.database.issuedBy(owner.id))) {
       this.revoke(subject);
     }
 

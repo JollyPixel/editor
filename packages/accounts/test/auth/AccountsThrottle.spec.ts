@@ -38,9 +38,15 @@ async function claimedAccounts(
 function from(
   host: number
 ) {
+  return at(`198.51.100.${host}`);
+}
+
+function at(
+  address: string
+) {
   return {
     ...REQUESTER,
-    address: `198.51.100.${host}`
+    address
   };
 }
 
@@ -69,6 +75,24 @@ describe("AccountsThrottle", () => {
       await assert.rejects(accounts.login(kWrong, from(1)), AccountsThrottledError);
     }
     await assert.rejects(accounts.login(kWrong, from(2)), InvalidCredentialsError);
+  });
+
+  test("counts the addresses of one IPv6 /64 as one client", async() => {
+    using accounts = await claimedAccounts({
+      attempts: 1,
+      registrations: 1
+    });
+    const realm = accounts.realm("project", { roles: ROLES });
+
+    await assert.rejects(accounts.login(kWrong, at("2001:db8:0:1::1")), InvalidCredentialsError);
+    await assert.rejects(accounts.login(kWrong, at("2001:db8:0:1:a:b:c:d")), AccountsThrottledError);
+    await assert.rejects(accounts.login(kWrong, at("2001:db8:0:2::1")), InvalidCredentialsError);
+
+    await realm.register(credentials("Bob"), at("2001:db8:0:1::1"));
+    await assert.rejects(
+      realm.register(credentials("Carol"), at("2001:db8:0:1::2")),
+      AccountsThrottledError
+    );
   });
 
   test("throttles a username across addresses until a login succeeds", async() => {

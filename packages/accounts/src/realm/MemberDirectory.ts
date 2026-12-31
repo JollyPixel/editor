@@ -17,10 +17,7 @@ import type { AccountEntity } from "../account/AccountEntity.ts";
 import type { Username } from "../account/Username.ts";
 import { AccountChangeRefusedError } from "../account/errors/AccountChangeRefusedError.ts";
 import type { AccountRoles } from "../auth/AccountRoles.ts";
-import {
-  accountSubjects,
-  roleSubjects
-} from "../auth/IssuedCredentials.ts";
+import { accountSubjects } from "../auth/IssuedCredentials.ts";
 import { SecretToken } from "../auth/SecretToken.ts";
 import type { Invitation } from "../invitation/Invitation.ts";
 import { InvitationNotFoundError } from "../invitation/errors/InvitationNotFoundError.ts";
@@ -348,6 +345,14 @@ export class MemberDirectory implements Iterable<Member>, Disposable {
     return this.#store.members.holders(role);
   }
 
+  revokeHolders(
+    role: string
+  ): void {
+    for (const accountId of this.holders(role)) {
+      this.#revokeRole(accountId);
+    }
+  }
+
   assignRole(
     actorId: string,
     username: Username,
@@ -610,7 +615,7 @@ export class MemberDirectory implements Iterable<Member>, Disposable {
   #revokeRole(
     accountId: string
   ): void {
-    for (const subject of roleSubjects(accountId, this.#store.issuedBy(accountId))) {
+    for (const subject of accountSubjects(accountId, this.#store.issuedBy(accountId))) {
       this.events.emit("revoked", subject);
     }
   }

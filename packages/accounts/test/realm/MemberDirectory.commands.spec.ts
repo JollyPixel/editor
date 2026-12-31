@@ -31,11 +31,11 @@ function assertRefused(
 }
 
 describe("MemberDirectory commands", () => {
-  test("assigns a role in its realm only, revoking the member and its agents there", () => {
+  test("assigns a role in its realm only, revoking the member, its links and its agents there", () => {
     using h = new RealmHarness(["Alice", "Bob"]);
     const [alice, bob] = h.ids;
     h.enroll(Membership.active(OTHER_REALM, bob, "spectator"));
-    const { agent } = h.issue(bob);
+    const { link, agent } = h.issue(bob);
     h.issue(bob, OTHER_REALM);
 
     const member = h.members.assignRole(alice, name("BOB"), "admin");
@@ -43,7 +43,7 @@ describe("MemberDirectory commands", () => {
     assert.deepEqual([member.id, member.role], [bob, "admin"]);
     assert.deepEqual(h.roster, ["Alice:admin", "Bob:admin"]);
     assert.equal(h.membership(OTHER_REALM, bob)?.role, "spectator");
-    assert.deepEqual(h.revoked, [bob, agent]);
+    assert.deepEqual(h.revoked, [bob, link, agent]);
     assert.equal(h.changes, 1);
     assert.deepEqual(h.activity, [
       {
@@ -152,7 +152,7 @@ describe("MemberDirectory commands", () => {
     using h = new RealmHarness(["Alice", "Bob"], { openRealmIds: () => ["open"] });
     const [alice, bob] = h.ids;
     h.enroll(Membership.active(OTHER_REALM, bob, "member"));
-    const agents = [h.issue(bob).agent, h.issue(bob, OTHER_REALM).agent];
+    const issued = [h.issue(bob), h.issue(bob, OTHER_REALM)];
 
     const owner = h.members.transferOwnership(alice, name("bob"));
 
@@ -164,7 +164,10 @@ describe("MemberDirectory commands", () => {
     for (const realmId of [REALM, OTHER_REALM, "open"]) {
       assert.deepEqual(h.membership(realmId, alice), Membership.active(realmId, alice, "admin"));
     }
-    assert.deepEqual(h.revoked, [bob, ...agents]);
+    assert.deepEqual(
+      h.revoked.toSorted(),
+      [bob, ...issued.flatMap(({ link, agent }) => [link, agent])].toSorted()
+    );
     assert.deepEqual(h.activity.map(({ type }) => type), ["owner-transferred"]);
     assert.equal(h.changes, 1);
   });
