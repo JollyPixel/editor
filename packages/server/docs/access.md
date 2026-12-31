@@ -76,6 +76,10 @@ one person join with a chosen role, whatever the join mode.
 A share link opens one asset and its dependencies, view-only, without an account.
 It lasts 1, 7 or 30 days, or never expires. Its creator or an admin revokes it.
 
+A link gives no more than its creator's current role: it stops opening once that
+role can no longer share or open the asset, and works again if the role can. A
+dependency the creator cannot open stays closed to its guests.
+
 ## Agent tokens
 
 An agent token lets an AI agent join as a peer through `@jolly-pixel/golem`.

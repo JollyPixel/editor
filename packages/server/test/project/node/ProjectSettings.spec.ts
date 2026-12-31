@@ -161,8 +161,6 @@ describe("ProjectSettings.replace", () => {
     await using harness = await SettingsHarness.open();
     const bob = await harness.register("Bob");
     const access = harness.project.access.toJSON();
-    const accountsRevoked: string[] = [];
-    harness.realm.watchRevocations((subject) => accountsRevoked.push(subject));
 
     await harness.update({
       access: {
@@ -182,8 +180,7 @@ describe("ProjectSettings.replace", () => {
 
     assert.equal(harness.realm.member(bob.id)?.role, "viewer");
     assert.deepEqual([...harness.realm.roles], ["admin", "member", "viewer"]);
-    assert.deepEqual(accountsRevoked, [bob.id]);
-    assert.deepEqual(harness.revoked, []);
+    assert.deepEqual(harness.revoked, [bob.id]);
   });
 });
 

@@ -85,7 +85,7 @@ export interface ProjectSettingsOptions {
    * @default {}
    */
   accountsPolicy?: AccountsPolicy;
-  server: Pick<Server, "replaceRights" | "revoke">;
+  server: Pick<Server, "replaceRights">;
   backend: SettingsBackend;
   audit: AuditLog;
   retention: SettingsRetention;
@@ -104,7 +104,7 @@ export class ProjectSettings {
   #project: Project;
   #realm: AccountsRealm;
   #accountsPolicy: AccountsPolicy;
-  #server: Pick<Server, "replaceRights" | "revoke">;
+  #server: Pick<Server, "replaceRights">;
   #backend: SettingsBackend;
   #audit: AuditLog;
   #retention: SettingsRetention;
@@ -444,9 +444,7 @@ export class ProjectSettings {
             !moved.has(role) &&
             !isDeepStrictEqual(before.roles[role], after.roles[role])
           ) {
-            for (const accountId of this.#realm.holders(role)) {
-              this.#server.revoke(accountId);
-            }
+            this.#realm.revokeHolders(role);
           }
         }
       }

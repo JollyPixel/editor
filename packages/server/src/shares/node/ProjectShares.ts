@@ -90,19 +90,7 @@ export class ProjectShares {
   opened(
     token: string
   ): SharedAsset | null {
-    const link = this.#realm.shareLinks.find(token);
-    if (link === null) {
-      return null;
-    }
-
-    const record = this.#catalog.record(link.assetId);
-
-    return record === undefined ?
-      null :
-      {
-        assetId: link.assetId,
-        kind: record.kind.value
-      };
+    return this.#shared(this.#realm.shareLinks.find(token));
   }
 
   scope(
@@ -112,8 +100,9 @@ export class ProjectShares {
       return null;
     }
 
-    return this.#realm.shareLinks.bySubject(identity.subject)?.assetId ??
-      null;
+    return this.#shared(
+      this.#realm.shareLinks.bySubject(identity.subject)
+    )?.assetId ?? null;
   }
 
   admits(
@@ -124,8 +113,8 @@ export class ProjectShares {
       return true;
     }
 
-    const assetId = this.scope(identity);
-    if (assetId === null) {
+    const link = this.#realm.shareLinks.bySubject(identity.subject);
+    if (link === null || this.#shared(link) === null) {
       return false;
     }
     if (room === CATALOG_VIEW_ROOM) {
@@ -135,6 +124,40 @@ export class ProjectShares {
     const assetRoom = AssetRoom.parse(room);
 
     return assetRoom !== null &&
-      this.#catalog.reachableFrom(assetId).has(assetRoom.assetId.value);
+      this.#creatorOpens(link, room) &&
+      this.#catalog.reachableFrom(link.assetId).has(assetRoom.assetId.value);
+  }
+
+  #shared(
+    link: ShareLink | null
+  ): SharedAsset | null {
+    if (link === null) {
+      return null;
+    }
+    const { assetId } = link;
+    const record = this.#catalog.record(assetId);
+    if (
+      record === undefined ||
+      !this.#creatorOpens(link, new AssetRoom(record.kind, assetId).toString())
+    ) {
+      return null;
+    }
+
+    return {
+      assetId,
+      kind: record.kind.value
+    };
+  }
+
+  #creatorOpens(
+    link: ShareLink,
+    room: string
+  ): boolean {
+    const creator = this.#realm.member(link.createdBy);
+    const { access } = this.#project;
+
+    return creator !== null &&
+      access.projectRights(creator.role).allows("share") &&
+      access.opens(creator.role, room);
   }
 }
