@@ -98,6 +98,21 @@ describe("ProjectAccess.read", () => {
     }
   });
 
+  test("tells the roles that write from those that only join and show their presence", () => {
+    const access = readAccess({
+      roles: {
+        ...DEFAULT_ACCESS.roles,
+        reviewer: {
+          "voxelmap.$presence": "write",
+          "agent-chat.*": "write",
+          "*": "read"
+        }
+      }
+    });
+
+    assert.deepEqual(kRoles.filter((role) => access.writes(role)), ["admin", "member", "reviewer"]);
+  });
+
   test("refuses a built-in role, a default role naming none and an unknown right", () => {
     const { roles } = DEFAULT_ACCESS;
 
