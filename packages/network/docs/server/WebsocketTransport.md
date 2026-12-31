@@ -29,6 +29,23 @@ frame also needs its sender to pass `{ compress: true }`
 since media such as PNG or Opus barely shrinks. It decodes the credential offered by
 [`connectWebSocket`](../client/connectWebSocket.md) into `request.credential`.
 
+`maxPayload` limits every client message, to 16 MiB by default. `restricted`
+gives a smaller limit to the clients its `applies(identity)` returns `true`
+for, asked once as each client connects:
+
+```ts
+const transport = new WebsocketTransport({
+  server,
+  maxPayload: 128 * 1024 * 1024,
+  restricted: {
+    maxPayload: 1024 * 1024,
+    applies: (identity) => identity.role === "guest"
+  }
+});
+```
+
+A larger message closes the socket with code 1009.
+
 Without `httpServer` and `path`, the transport listens to nothing and takes
 the upgrades another listener hands to `handleUpgrade`.
 

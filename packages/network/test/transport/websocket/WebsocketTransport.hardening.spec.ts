@@ -39,6 +39,7 @@ const kUpgradeHeaders = {
   "Sec-WebSocket-Version": "13",
   "Sec-WebSocket-Protocol": WEBSOCKET_PROTOCOL
 };
+const kInvalidFrame = Buffer.from([0xff, 0x80, 0, 0, 0, 0]);
 
 describe("WebsocketTransport hardening", () => {
   let httpServer: HttpServer;
@@ -195,6 +196,76 @@ describe("WebsocketTransport hardening", () => {
 
     assert.strictEqual(code, 1009);
     assert.deepEqual(extension.messages, []);
+  });
+
+  test("holds only the restricted clients to the restricted maxPayload", async() => {
+    const extension = mount("/ws-restricted", {
+      maxPayload: 4096,
+      restricted: {
+        maxPayload: 1024,
+        applies: ({ role }) => role === "guest"
+      }
+    }, {
+      authenticate: ({ clientId, url }) => {
+        return {
+          subject: clientId,
+          role: url.endsWith("guest") ? "guest" : "member"
+        };
+      }
+    });
+    const [guest, member] = ["guest", "member"].map((role) => new NodeWebSocket(
+      `ws://127.0.0.1:${port}/ws-restricted?${role}`,
+      WEBSOCKET_PROTOCOL
+    ));
+    await Promise.all([once(guest, "open"), once(member, "open")]);
+
+    guest.send("x".repeat(2048));
+    member.send("x".repeat(2048));
+    const [code] = await once(guest, "close");
+    const pong = once(member, "pong");
+    member.ping();
+    await pong;
+
+    assert.strictEqual(code, 1009);
+    assert.strictEqual(member.readyState, NodeWebSocket.OPEN);
+    assert.deepEqual(extension.messages, []);
+    member.close();
+  });
+
+  test("survives a refused client that answers its close with an invalid frame", async() => {
+    mount("/ws-refused", {}, {
+      authenticate: () => null
+    });
+    const failures: unknown[] = [];
+    function record(error: unknown): void {
+      failures.push(error);
+    }
+    process.on("uncaughtException", record);
+
+    try {
+      const { promise, resolve, reject } = Promise.withResolvers<void>();
+      const req = request({
+        host: "127.0.0.1",
+        port,
+        path: "/ws-refused",
+        headers: kUpgradeHeaders
+      });
+      req.on("error", reject);
+      req.on("upgrade", (_response, socket) => {
+        socket.on("error", reject);
+        socket.on("close", () => resolve());
+        socket.on("end", () => socket.end());
+        socket.resume();
+        socket.write(kInvalidFrame);
+      });
+      req.end();
+      await promise;
+    }
+    finally {
+      process.off("uncaughtException", record);
+    }
+
+    assert.deepEqual(failures, []);
   });
 
   test("terminates a socket that stops answering pings", async() => {
