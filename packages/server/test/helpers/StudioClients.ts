@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import { GUEST_PARAM } from "@jolly-pixel/accounts";
 import {
   Client,
   connectWebSocket,
@@ -47,6 +48,15 @@ export class StudioClients implements Disposable {
     account: Browser
   ): Client {
     return this.#open(() => signedInSocket(this.#backend.socketUrl, account));
+  }
+
+  guest(
+    visitor: Browser
+  ): Client {
+    return this.#open(() => signedInSocket(
+      `${this.#backend.socketUrl}?${GUEST_PARAM}`,
+      visitor
+    ));
   }
 
   holder(

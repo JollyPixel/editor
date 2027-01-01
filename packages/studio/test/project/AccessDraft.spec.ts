@@ -21,6 +21,7 @@ const kAccess = {
     }
   },
   join: "open",
+  guests: false,
   listed: false,
   description: ""
 } as const;

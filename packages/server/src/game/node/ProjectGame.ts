@@ -1,5 +1,4 @@
 // Import Third-party Dependencies
-import type { Member } from "@jolly-pixel/accounts";
 import { AssetRoom } from "@jolly-pixel/asset";
 import {
   PlayableGame,
@@ -29,7 +28,7 @@ export class ProjectGame {
   }
 
   playable(
-    account: Member
+    role: string
   ): PlayableGame {
     const { access, physicsPackages } = this.#project;
 
@@ -38,7 +37,7 @@ export class ProjectGame {
       settings: this.#project,
       physicsModules: physicsPackages,
       opens: (record) => access.opens(
-        account.role,
+        role,
         new AssetRoom(record.kind, record.id).toString()
       )
     });

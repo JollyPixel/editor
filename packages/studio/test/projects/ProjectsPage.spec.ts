@@ -37,6 +37,7 @@ const kForest: ProjectSummary = {
   slug: "forest",
   access: {
     join: "request",
+    guests: false,
     listed: true,
     description: "A shared forest"
   },

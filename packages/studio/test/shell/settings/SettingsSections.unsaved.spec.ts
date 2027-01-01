@@ -65,6 +65,7 @@ function projectDrafts(): ProjectDrafts {
         member: {}
       },
       join: "open",
+      guests: false,
       listed: false,
       description: ""
     },

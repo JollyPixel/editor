@@ -14,6 +14,7 @@ import { mount } from "../../../helpers/elements.ts";
 // CONSTANTS
 const kSection = {
   join: "open",
+  guests: false,
   listed: false,
   description: "",
   defaultRole: "guest",

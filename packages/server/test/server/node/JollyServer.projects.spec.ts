@@ -66,6 +66,7 @@ describe("JollyServer projects", () => {
 
     const access = {
       listed: false,
+      guests: false,
       description: ""
     };
     const moon = await fetch(server.projectUrl(`/${PROJECT_MANIFEST_FILE}`, "moon"));
@@ -94,6 +95,7 @@ describe("JollyServer projects", () => {
     const forest = {
       join: "request",
       listed: true,
+      guests: false,
       description: "A shared forest"
     };
     await using server = await HostedServer.open({
@@ -122,6 +124,18 @@ describe("JollyServer projects", () => {
     const requested = await server.listed(bob);
     assert.equal(requested.account?.username, "Bob");
     assert.deepEqual(memberships(requested), [["forest", { status: "pending" }]]);
+  });
+
+  test("shows a visitor the listed projects open to guests, invitation or not", async() => {
+    await using server = await HostedServer.open({
+      projects: {
+        castle: { access: { join: "invite", guests: true } },
+        keep: { access: { join: "invite", listed: true, guests: true } }
+      }
+    });
+    await server.signedIn("Alice");
+
+    assert.deepEqual(memberships(await server.listed()), [["keep", null]]);
   });
 
   test("marks the projects that cannot open, for the owner and members", async() => {

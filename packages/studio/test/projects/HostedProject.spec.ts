@@ -27,6 +27,7 @@ function project(
     unavailable: null,
     access: {
       join: "request",
+      guests: false,
       listed: false,
       description: ""
     }

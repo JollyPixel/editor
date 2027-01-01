@@ -32,6 +32,7 @@ describe("ProjectAccess.read", () => {
     assert.deepEqual(Object.keys(access.rights), ["admin", "guest", "member", "spectator"]);
     assert.deepEqual([...access.roles], ["admin", "member", "spectator"]);
     assert.equal(access.join, "request");
+    assert.equal(access.guests, false);
   });
 
   test("reads the join mode, the declared roles and their rule order", () => {
@@ -82,13 +83,14 @@ describe("ProjectAccess.read", () => {
     }
   });
 
-  test("keeps guests out of the catalog and accounts rooms, read-only elsewhere", () => {
+  test("keeps guests out of the accounts room, read-only elsewhere", () => {
     const access = readAccess();
     const table = new RightsTable(access.rights, access.roles.defaultRole);
 
     for (const [key, right] of [
-      ["asset-catalog.$join", "void"],
       ["accounts.$join", "void"],
+      ["asset-catalog.$join", "write"],
+      ["asset-catalog.create", "read"],
       ["asset-catalog-view.$join", "write"],
       ["voxelmap.$join", "write"],
       ["voxelmap.$presence", "write"],

@@ -22,7 +22,10 @@ import {
 } from "@jolly-pixel/game";
 
 // Import Internal Dependencies
-import { signedInAccount } from "../../http/node/authentication.ts";
+import {
+  admittedRole,
+  signedInAccount
+} from "../../http/node/authentication.ts";
 import type { RequestScoped } from "../../http/node/RequestScoped.ts";
 import { sendUnlessFresh } from "../../http/node/sendUnlessFresh.ts";
 import { domainFailures } from "../../http/node/apiFailure.ts";
@@ -34,6 +37,9 @@ export const gameFailures = domainFailures(GAME_FAILURES);
 
 export interface GameRoutesOptions {
   game: RequestScoped<ProjectGame>;
+}
+
+export interface GameExportRoutesOptions {
   gameExport: RequestScoped<GameExport>;
 }
 
@@ -58,8 +64,7 @@ export async function gameRoutes(
     manifest,
     artifact,
     module,
-    physics,
-    export: exportRoute
+    physics
   } = GAME_ROUTES;
 
   app.route<ManifestRoute>({
@@ -69,7 +74,7 @@ export async function gameRoutes(
       querystring: gameQuerySchema
     },
     handler: (request) => options.game(request)
-      .playable(signedInAccount(request))
+      .playable(admittedRole(request))
       .manifest(request.query.start)
   });
   app.route<ArtifactRoute>({
@@ -85,7 +90,7 @@ export async function gameRoutes(
       request,
       reply,
       await options.game(request)
-        .playable(signedInAccount(request))
+        .playable(admittedRole(request))
         .artifact(request.params.assetId, request.params.revision)
     )
   });
@@ -103,7 +108,7 @@ export async function gameRoutes(
       request,
       reply,
       await options.game(request)
-        .playable(signedInAccount(request))
+        .playable(admittedRole(request))
         .module(request.params["*"], request.query.revision)
     )
   });
@@ -117,12 +122,18 @@ export async function gameRoutes(
       request,
       reply,
       await options.game(request)
-        .playable(signedInAccount(request))
+        .playable(admittedRole(request))
         .physicsModule()
     )
   });
+}
+
+export async function gameExportRoutes(
+  app: FastifyInstance,
+  options: GameExportRoutesOptions
+): Promise<void> {
   downloadRoute<GameExportQuery>(app, {
-    route: exportRoute,
+    route: GAME_ROUTES.export,
     schema: {
       querystring: gameExportQuerySchema
     },

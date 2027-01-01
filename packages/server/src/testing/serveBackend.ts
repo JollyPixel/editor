@@ -42,7 +42,11 @@ export interface ServedBackend extends AsyncDisposable {
 
 export interface ServeBackendOptions extends Pick<
   ServerBackendOptions,
-  "requestsPerMinute" | "trustProxy" | "compression" | "trustedSignInSecret"
+  | "requestsPerMinute"
+  | "trustProxy"
+  | "compression"
+  | "trustedSignInSecret"
+  | "maxGuestConnections"
 > {
   /**
    * @default "member"
@@ -53,6 +57,10 @@ export interface ServeBackendOptions extends Pick<
    * @default "open"
    */
   join?: JoinMode;
+  /**
+   * @default false
+   */
+  guests?: boolean;
   throttle?: NonNullable<ServerBackendOptions["accounts"]>["throttle"];
 }
 
@@ -69,12 +77,13 @@ export async function listenBackend(
   project: Project,
   options: ListenBackendOptions
 ): Promise<ServedBackend> {
-  const { join = "open" } = options;
-  if (project.access.join !== join) {
+  const { join = "open", guests = false } = options;
+  if (project.access.join !== join || project.access.guests !== guests) {
     await project.file.replace({
       access: {
         ...project.access.toJSON(),
-        join
+        join,
+        guests
       }
     });
   }
@@ -90,6 +99,7 @@ export async function listenBackend(
     trustProxy: options.trustProxy,
     trustedSignInSecret: options.trustedSignInSecret,
     compression: options.compression,
+    maxGuestConnections: options.maxGuestConnections,
     accountsPolicy: {
       defaultRole: options.defaultRole ?? "member"
     },

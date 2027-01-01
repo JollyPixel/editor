@@ -35,6 +35,7 @@ await writeProject(SEEDED_PROJECTS.copy, castleId, {
 });
 await writeProject(SEEDED_PROJECTS.forest, randomUUID(), {
   join: "request",
+  guests: false,
   listed: true,
   description: FOREST_DESCRIPTION
 });

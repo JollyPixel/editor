@@ -29,11 +29,15 @@ import {
 } from "../../accounts/node/routes.ts";
 import { auditRoutes } from "../../audit/node/routes.ts";
 import {
+  gameExportRoutes,
   gameFailures,
   gameRoutes
 } from "../../game/node/routes.ts";
 import { golemRoutes } from "../../golem/node/routes.ts";
-import { authenticate } from "../../http/node/authentication.ts";
+import {
+  admitRole,
+  authenticate
+} from "../../http/node/authentication.ts";
 import { ApiError } from "../../http/node/errors/ApiError.ts";
 import {
   apiFailure,
@@ -57,6 +61,7 @@ import {
 } from "../../preferences/node/routes.ts";
 import {
   projectFailures,
+  projectGuestRoutes,
   projectRoutes
 } from "../../project/node/routes.ts";
 import { sharesRoutes } from "../../shares/node/routes.ts";
@@ -140,6 +145,7 @@ export class ServerApi implements AsyncDisposable {
     });
 
     app.decorateRequest("account", null);
+    app.decorateRequest("role", null);
     app.decorateRequest("project", null);
     app.setErrorHandler((error: FastifyError, request, reply) => {
       let failure = apiFailure(error, kDomainFailures);
@@ -237,7 +243,8 @@ export class ServerApi implements AsyncDisposable {
       await project.register(accountsRoutes, {
         prefix: ACCOUNTS_URL_PATH,
         accounts: options.accounts,
-        realm: fromProject("realm")
+        realm: fromProject("realm"),
+        guests: fromProject("guests")
       });
       if (options.trustedSignInSecret !== undefined) {
         await project.register(projectTrustedSignInRoutes, {
@@ -247,6 +254,21 @@ export class ServerApi implements AsyncDisposable {
           secret: options.trustedSignInSecret
         });
       }
+      await project.register(async(openToGuests) => {
+        openToGuests.addHook(
+          "preParsing",
+          admitRole(fromProject("realm"))
+        );
+
+        await openToGuests.register(projectGuestRoutes, {
+          prefix: PROJECT_URL_PATH,
+          settings: fromProject("settings")
+        });
+        await openToGuests.register(gameRoutes, {
+          prefix: GAME_URL_PATH,
+          game: fromProject("game")
+        });
+      });
       await project.register(async(signedIn) => {
         signedIn.addHook(
           "preParsing",
@@ -277,9 +299,8 @@ export class ServerApi implements AsyncDisposable {
           prefix: AUDIT_URL_PATH,
           feed: fromProject("audit")
         });
-        await signedIn.register(gameRoutes, {
+        await signedIn.register(gameExportRoutes, {
           prefix: GAME_URL_PATH,
-          game: fromProject("game"),
           gameExport: fromProject("gameExport")
         });
         await signedIn.register(preferencesRoutes, {
