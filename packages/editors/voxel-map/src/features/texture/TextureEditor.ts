@@ -16,6 +16,7 @@ import {
   BLOCKSET_KIND
 } from "@jolly-pixel/asset.voxel-map/client";
 import {
+  PixelArtViewMirror,
   PixelDrawPanel,
   type TextureChangeDetail,
   type TextureEditRequestDetail,
@@ -100,6 +101,7 @@ export class TextureEditor extends EditingElement {
   ]));
   #tabs = new Map<string, BlocksetTab>();
   #placeholders = new Set<string>();
+  #mirror: PixelArtViewMirror | null = null;
   #panel: PixelDrawPanel | null = null;
   #reconciling: Promise<void> = Promise.resolve();
   #followedBlocksetId: string | null = null;
@@ -228,6 +230,11 @@ export class TextureEditor extends EditingElement {
       panel.activeTextureId = active;
     }
     this.#followActiveCanvas();
+    this.#mirror ??= new PixelArtViewMirror({
+      room: editing.room,
+      panel,
+      embedded: true
+    });
   }
 
   #followActiveCanvas(): void {
@@ -283,6 +290,8 @@ export class TextureEditor extends EditingElement {
   }
 
   #releasePanel(): void {
+    this.#mirror?.dispose();
+    this.#mirror = null;
     const panel = this.#panel;
     panel?.removeEventListener("texture-change", this.#onTextureChange);
     panel?.removeEventListener("texture-create-request", this.#addBlockset);

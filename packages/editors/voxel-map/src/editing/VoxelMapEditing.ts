@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import type { Room } from "@jolly-pixel/network/client";
 import type {
   VoxelView,
   VoxelWorldJSON
@@ -29,6 +30,7 @@ import type { MapMaterials } from "../features/materials/MapMaterials.ts";
 import type { MapGrants } from "../access/MapAccess.ts";
 
 export interface VoxelMapEditing {
+  room: Room;
   state: EditorState;
   access: MapGrants;
   editorMap: EditorMap;

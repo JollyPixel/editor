@@ -566,6 +566,7 @@ export class EditorScene extends Systems.Scene {
     }
 
     this.#editing.resolve({
+      room: session.room,
       state,
       access,
       editorMap,
