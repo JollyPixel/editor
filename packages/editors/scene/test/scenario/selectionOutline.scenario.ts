@@ -51,9 +51,17 @@ async function goldEdges(
 test("a combined model has only an outer selection ring", async({ page }) => {
   await new ScenePage(page).openOffline();
   const editor = await resolveEditor(page);
-  await editor.evaluate(({ editing }) => {
+  const ownerId = await editor.evaluate(({ editing }) => {
     const { document, selection } = editing;
-    const parentId = document.addActor({ name: "Model" });
+    const parentId = document.addActor({
+      name: "Model",
+      components: [{
+        id: "body",
+        type: "RigidBody",
+        data: { colliders: [{ shape: { type: "box" } }] },
+        assets: {}
+      }]
+    });
     if (parentId === null) {
       throw new Error("The scene refused the model.");
     }
@@ -69,9 +77,23 @@ test("a combined model has only an outer selection ring", async({ page }) => {
       });
     }
     selection.select([parentId]);
+
+    return parentId;
   });
 
   await expect.poll(() => goldEdges(page)).toBe(2);
+  await editor.evaluate(({ editing }, id) => {
+    editing.selection.focus({ ownerId: id, componentId: "body" });
+  }, ownerId);
+  await expect.poll(() => goldEdges(page)).toBe(0);
+  const colliders = page.getByRole("button", { name: "Colliders", exact: true });
+  await colliders.click();
+  await expect.poll(() => goldEdges(page)).toBe(2);
+  await colliders.click();
+  await expect.poll(() => goldEdges(page)).toBe(0);
+  await editor.evaluate(({ editing }) => editing.selection.blur());
+  await expect.poll(() => goldEdges(page)).toBe(2);
+
   await page.keyboard.down("h");
   await expect.poll(() => goldEdges(page)).toBe(0);
   await page.keyboard.up("h");

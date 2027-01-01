@@ -34,12 +34,15 @@ export class SelectionHighlight extends ActorComponent {
   #options: SelectionHighlightOptions;
   #highlight: MeshHighlight;
   #screenSpace = false;
+  #covered: string | null = null;
 
   #sync = (): void => {
     const { selection, presence, preferences } = this.#options;
     const { bounds, highlights, xray } = preferences.values(SCENE_PREFERENCES);
     const highlight = this.#highlight;
-    const targets = this.#wantedTargets();
+    this.#covered = this.#coveredActor();
+    const local = highlights ? selection.ids.filter((id) => id !== this.#covered) : [];
+    const targets = this.#wantedTargets(local);
     if (highlight.appearance.xray !== xray) {
       highlight.configure({ xray });
     }
@@ -48,13 +51,7 @@ export class SelectionHighlight extends ActorComponent {
       technique: bounds ? "boundingBox" : "silhouette"
     });
 
-    const { focused } = selection;
-    const covered = focused !== null && this.#options.helpers.showsComponent(focused.componentId) ?
-      focused.ownerId :
-      null;
-    const [primary = null, ...others] = selection.ids.filter(
-      (id) => highlights && id !== covered && targets.has(id)
-    );
+    const [primary = null, ...others] = local.filter((id) => targets.has(id));
     highlight.select(primary);
     highlight.emphasize(others);
     highlight.peers.replace("selection", Array.from(
@@ -119,6 +116,9 @@ export class SelectionHighlight extends ActorComponent {
   }
 
   update(): void {
+    if (this.#covered !== this.#coveredActor()) {
+      this.#sync();
+    }
     this.#highlight.update();
     if (!this.#screenSpace) {
       this.#highlight.render();
@@ -132,10 +132,21 @@ export class SelectionHighlight extends ActorComponent {
     }
   }
 
-  #wantedTargets(): Map<string, THREE.Object3D> {
-    const { binding, selection, presence } = this.#options;
+  #coveredActor(): string | null {
+    const { selection, helpers } = this.#options;
+    const { focused } = selection;
+
+    return focused !== null && helpers.showsComponent(focused.componentId) ?
+      focused.ownerId :
+      null;
+  }
+
+  #wantedTargets(
+    local: Iterable<string>
+  ): Map<string, THREE.Object3D> {
+    const { binding, presence } = this.#options;
     const targets = new Map<string, THREE.Object3D>();
-    for (const id of [...selection.ids, ...presence.selections.keys()]) {
+    for (const id of [...local, ...presence.selections.keys()]) {
       const actor = binding.actor(id);
       if (actor !== null) {
         targets.set(id, actor.node.object3D);
