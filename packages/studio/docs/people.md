@@ -23,6 +23,15 @@ The studio asks for your password before most of these changes.
 Only the owner sees "Delete account" (`/users delete`) and can transfer the server
 (`/users transfer`).
 
+## Choosing who you see
+
+The people button in the header picks whose cursors, cameras, selections and avatars
+you see: Everyone, Members (agents included, without guests and share-link visitors)
+or Only me. It follows your account and changes nothing for the others.
+
+Edits, locks, the Users pane, "Watching you" and the warning before deleting an asset
+someone has open always show.
+
 ## Following someone
 
 From the context menu of a person or agent in the Users pane:

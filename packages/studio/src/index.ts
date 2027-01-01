@@ -1,6 +1,7 @@
 // Import Third-party Dependencies
 import {
   PageAppearance,
+  followPeoplePreferences,
   mountConsole
 } from "@jolly-pixel/editor.host";
 import { followThemeColor } from "@jolly-pixel/editor.host/frame";
@@ -96,6 +97,7 @@ async function boot(): Promise<void> {
   );
   restoreMirrored(preferences, scopes, mirrored);
   appearance.follow(preferences);
+  followPeoplePreferences(preferences);
   const editors = createEditorRegistry(manifest, connection.editorQuery);
   const settings = new SettingsSections({
     user,

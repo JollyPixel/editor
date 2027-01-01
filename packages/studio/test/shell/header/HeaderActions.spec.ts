@@ -6,12 +6,18 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import { PEOPLE_PREFERENCES } from "@jolly-pixel/editor.host/preferences";
+import { Preferences } from "@jolly-pixel/preferences";
 import { ProjectRights } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import { AccountBadge } from "../../../src/shell/account/AccountBadge.ts";
 import { HeaderActions } from "../../../src/shell/header/HeaderActions.ts";
-import { mount } from "../../helpers/elements.ts";
+import { PeopleMenu } from "../../../src/shell/header/PeopleMenu.ts";
+import {
+  mount,
+  settle
+} from "../../helpers/elements.ts";
 
 describe("HeaderActions", () => {
   test("asks the shell for the console, the docs and the settings", async() => {
@@ -47,6 +53,23 @@ describe("HeaderActions", () => {
 
       assert.equal(actions.find("[label=Export]").hasAttribute("disabled"), !allowed);
     }
+  });
+});
+
+describe("PeopleMenu", () => {
+  test("saves who is shown and says when people are hidden", async() => {
+    const preferences = new Preferences();
+    using menu = await mount(Object.assign(new PeopleMenu(), { preferences }));
+    assert.equal(menu.find("jolly-button").getAttribute("icon"), "users");
+
+    menu.find("jolly-context-menu").dispatchEvent(new CustomEvent("jolly-context-action", {
+      detail: { id: "members" }
+    }));
+    await settle(menu.element);
+
+    assert.equal(preferences.values(PEOPLE_PREFERENCES).shown, "members");
+    assert.equal(menu.find("jolly-button").getAttribute("icon"), "users-off");
+    assert.equal(menu.find("jolly-button").getAttribute("label"), "Show people: Members");
   });
 });
 

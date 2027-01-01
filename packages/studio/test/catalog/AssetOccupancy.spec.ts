@@ -52,6 +52,21 @@ describe("AssetOccupancy", () => {
     );
   });
 
+  test("leaves out the people a predicate refuses", () => {
+    const occupancy = new AssetOccupancy([
+      [{ clientId: "a", displayName: "Ada", color: "red" }, { open: ["map-1"], focused: null }],
+      [
+        { clientId: "g", displayName: "Guest1", color: "blue", visitor: true },
+        { open: ["map-1"], focused: null }
+      ]
+    ] as never);
+
+    const members = occupancy.filter((peer) => peer.visitor !== true);
+
+    assert.deepEqual(members.occupants("map-1").map(({ peer }) => peer.displayName), ["Ada"]);
+    assert.equal(occupancy.occupants("map-1").length, 2);
+  });
+
   test("warns before a removal with the name of each occupant, once", () => {
     const occupancy = new AssetOccupancy([
       [peer("Eve"), { open: ["map-1"], focused: null }],

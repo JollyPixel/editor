@@ -36,6 +36,7 @@ import type { ExportStartEvent } from "../export/ExportStartEvent.ts";
 import { ExportTargets } from "../export/ExportTargets.ts";
 import { runExport } from "../export/runExport.ts";
 import { SettingsOpenEvent } from "../settings/SettingsOpenEvent.ts";
+import "./PeopleMenu.ts";
 
 @customElement("studio-header-actions")
 export class HeaderActions extends LitElement {
@@ -112,7 +113,8 @@ export class HeaderActions extends LitElement {
   }
 
   override render(): TemplateResult {
-    const canExport = this.#user.current?.rights.allows("export") === true;
+    const user = this.#user.current;
+    const canExport = user?.rights.allows("export") === true;
 
     return html`
       <jolly-button
@@ -137,6 +139,9 @@ export class HeaderActions extends LitElement {
         title="Docs"
         @click=${this.#openDocs}
       ></jolly-button>
+      ${user?.online ? html`
+        <studio-people-menu .preferences=${user.preferences}></studio-people-menu>
+      ` : nothing}
       <jolly-button
         icon="settings"
         icon-only
