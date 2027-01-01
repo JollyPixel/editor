@@ -184,6 +184,10 @@ export const SCENE_KEYBINDINGS = defineKeyBindings({
       label: "Toggle snapping",
       group: "Gizmo"
     },
+    "view.hideOverlays": {
+      label: "Hide overlays while held",
+      group: "View"
+    },
     "view.frame": {
       label: "Frame the selection",
       group: "View"

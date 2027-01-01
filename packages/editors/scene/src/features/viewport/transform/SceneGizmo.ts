@@ -40,7 +40,7 @@ const kPatchFields: Readonly<Record<GizmoMode, keyof SceneTransformPatch>> = {
 export interface SceneGizmoOptions {
   flyControls: Pick<ViewportFlyControls, "camera" | "enabled">;
   canvas: HTMLCanvasElement;
-  scene: THREE.Scene;
+  scene: THREE.Object3D;
   binding: Pick<SceneBinding, "actor" | "actorEntry">;
   document: Pick<SceneDocument, "on" | "off">;
   draft: DraftChannel<SceneTransformPatch>;

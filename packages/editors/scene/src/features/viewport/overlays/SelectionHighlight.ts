@@ -108,6 +108,16 @@ export class SelectionHighlight extends ActorComponent {
     this.#sync();
   }
 
+  get visible(): boolean {
+    return this.#highlight.visible;
+  }
+
+  set visible(
+    visible: boolean
+  ) {
+    this.#highlight.visible = visible;
+  }
+
   update(): void {
     this.#highlight.update();
     if (!this.#screenSpace) {
@@ -116,7 +126,7 @@ export class SelectionHighlight extends ActorComponent {
   }
 
   drawSilhouettes(): void {
-    if (this.#screenSpace) {
+    if (this.#screenSpace && this.visible) {
       this.actor.world.sceneManager.graph.batches.showSources();
       this.#highlight.render();
     }

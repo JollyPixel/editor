@@ -27,6 +27,7 @@ import type { ComponentHelper } from "./markers/ComponentHelper.ts";
 import { LightMarker } from "./markers/LightMarker.ts";
 
 export interface SceneHelpersOptions {
+  overlays?: THREE.Object3D;
   binding: SceneBinding;
   preferences: Preferences;
   selection: Pick<SelectionStore, "has" | "subscribe">;
@@ -95,7 +96,8 @@ export class SceneHelpers extends ActorComponent {
     this.#preferences = options.preferences;
     this.#selection = options.selection;
     this.#root.visible = this.#preferences.values(SCENE_PREFERENCES).helpers;
-    actor.world.sceneManager.graph.scene.add(this.#root);
+    const overlays = options.overlays ?? actor.world.sceneManager.graph.scene;
+    overlays.add(this.#root);
 
     for (const bound of this.#binding.components()) {
       this.#add(bound);

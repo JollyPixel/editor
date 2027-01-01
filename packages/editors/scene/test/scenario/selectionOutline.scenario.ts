@@ -72,6 +72,11 @@ test("a combined model has only an outer selection ring", async({ page }) => {
   });
 
   await expect.poll(() => goldEdges(page)).toBe(2);
+  await page.keyboard.down("h");
+  await expect.poll(() => goldEdges(page)).toBe(0);
+  await page.keyboard.up("h");
+  await expect.poll(() => goldEdges(page)).toBe(2);
+
   await page.getByRole("button", { name: "Selection highlights", exact: true }).click();
   await expect.poll(() => goldEdges(page)).toBe(0);
 });

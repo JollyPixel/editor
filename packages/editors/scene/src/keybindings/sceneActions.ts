@@ -13,6 +13,7 @@ export const SCENE_KEY_BINDINGS = Object.freeze({
   "gizmo.scale": "Digit3",
   "gizmo.space": "x",
   "gizmo.snap": "g",
+  "view.hideOverlays": "h",
   "view.frame": "f"
 } as const satisfies KeyBindingDefaults<string>);
 
