@@ -46,6 +46,7 @@ export class BrushAimResolver {
   #aimPointer = new THREE.Vector2(NaN, NaN);
   #aimView = new THREE.Matrix4();
   #aimDistance = 0;
+  #recessed = false;
 
   constructor(
     options: BrushAimResolverOptions
@@ -89,6 +90,21 @@ export class BrushAimResolver {
     return this.#aim;
   }
 
+  resolvePlacement(
+    pointer: THREE.Vector2,
+    canMerge: (position: VoxelCoord) => boolean
+  ): BrushAim | null {
+    const aim = this.resolve(pointer);
+    if (aim === null || !this.#recessed || !canMerge(aim.remove)) {
+      return aim;
+    }
+
+    return {
+      ...aim,
+      place: aim.remove
+    };
+  }
+
   firstCellAlong(
     pointer: THREE.Vector2,
     matches: (cell: VoxelCoord) => boolean
@@ -112,6 +128,7 @@ export class BrushAimResolver {
   #castAim(
     pointer: THREE.Vector2
   ): BrushAim | null {
+    this.#recessed = false;
     const hit = this.#viewRay.cast(this.#solid, pointer);
     if (
       hit === null ||
@@ -144,6 +161,13 @@ export class BrushAimResolver {
       hit.normal,
       "back"
     );
+
+    const front = floorVoxelPosition({
+      x: hit.point.x + (hit.normal.x * kProbeStep),
+      y: hit.point.y + (hit.normal.y * kProbeStep),
+      z: hit.point.z + (hit.normal.z * kProbeStep)
+    });
+    this.#recessed = front.x === cell.x && front.y === cell.y && front.z === cell.z;
 
     const face = CellFace.fromDirection(
       cellFaceStep(this.#viewRay.ray, cell) ?? hit.normal

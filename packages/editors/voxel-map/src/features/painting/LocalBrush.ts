@@ -416,18 +416,11 @@ export class LocalBrush extends ActorComponent {
     }
 
     const { input } = this.actor.world;
-    const aim = this.#aimer.resolve(
-      input.mouse.viewportPositionTo(this.#pointer)
-    );
     const paint = this.#paint();
-    this.#frameAim = aim !== null &&
-      paint !== null &&
-      this.#mergesAt(aim.remove, paint) ?
-      {
-        ...aim,
-        place: aim.remove
-      } :
-      aim;
+    this.#frameAim = this.#aimer.resolvePlacement(
+      input.mouse.viewportPositionTo(this.#pointer),
+      (position) => paint !== null && this.#mergesAt(position, paint)
+    );
 
     return this.#frameAim;
   }
