@@ -32,6 +32,9 @@
       "path": "../loop"
     },
     {
+      "path": "../math"
+    },
+    {
       "path": "../physics"
     },
     {

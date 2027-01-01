@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 // Import Third-party Dependencies
+import { SCRIPT_IMPORTS } from "@jolly-pixel/scripting";
 import {
   normalizePath,
   type Plugin
@@ -25,37 +26,12 @@ const kIgnoredFiles = new Set([
 ]);
 const kLabelOverrides = new Map([
   ["ui", "UI"],
-  ["api", "API"]
+  ["api", "API"],
+  ["ecs", "ECS"]
 ]);
 const kAbsoluteUrl = /^(?:[a-z][a-z\d+.-]*:|\/|#)/i;
 const kImageSource = /(?<=<img\b[^>]*\bsrc=")[^"]+|(?<=!\[[^\]]*\]\()[^)\s]+/g;
-const kScriptDocPackages: readonly DocumentedPackage[] = [
-  {
-    dir: "ecs",
-    label: "ECS"
-  },
-  {
-    dir: "backend.three",
-    label: "Backend Three"
-  },
-  {
-    dir: "controls",
-    label: "Controls"
-  },
-  {
-    dir: "loop",
-    label: "Loop"
-  },
-  {
-    dir: "physics",
-    label: "Physics"
-  }
-];
-
-export interface DocumentedPackage {
-  dir: string;
-  label: string;
-}
+const kPackageScope = "@jolly-pixel/";
 
 interface PageFile {
   id: string;
@@ -77,8 +53,14 @@ interface BookFiles {
 
 export function scriptDocs(
   packagesRoot: string,
-  packages: readonly DocumentedPackage[] = kScriptDocPackages
+  modules: Iterable<string> = SCRIPT_IMPORTS.modules
 ): Plugin {
+  const packages = new Set(
+    Array.from(modules)
+      .filter((specifier) => specifier.startsWith(kPackageScope))
+      .map((specifier) => specifier.split("/")[1])
+  );
+
   return {
     name: "studio-script-docs",
     resolveId(id) {
@@ -86,7 +68,7 @@ export function scriptDocs(
     },
     load(id) {
       if (id === kResolvedModule) {
-        const books = packages.map((entry) => bookFiles(packagesRoot, entry));
+        const books = Array.from(packages, (dir) => bookFiles(packagesRoot, dir));
         for (const book of books) {
           const pages = [
             book.pages,
@@ -109,14 +91,12 @@ export function scriptDocs(
 
 function bookFiles(
   packagesRoot: string,
-  entry: DocumentedPackage
+  dir: string
 ): BookFiles {
-  const root = path.join(packagesRoot, entry.dir);
+  const root = path.join(packagesRoot, dir);
   const docs = path.join(root, kDocsFolder);
-  const found = fs.existsSync(docs) ?
-    fs.readdirSync(docs, { recursive: true, encoding: "utf8" }) :
-    [];
-  const pages = found
+  const pages = fs
+    .readdirSync(docs, { recursive: true, encoding: "utf8" })
     .map((relative) => normalizePath(relative))
     .filter((relative) => isPage(relative))
     .map((relative): PageFile => {
@@ -124,7 +104,7 @@ function bookFiles(
       const [folder, ...rest] = relative.split("/");
 
       return {
-        id: `${entry.dir}/${kDocsFolder}/${relative}`,
+        id: `${dir}/${kDocsFolder}/${relative}`,
         file,
         title: readTitle(file),
         folder: rest.length === 0 ? null : folder
@@ -134,7 +114,7 @@ function bookFiles(
   const readme = path.join(root, kReadme);
   if (fs.existsSync(readme)) {
     pages.unshift({
-      id: `${entry.dir}/${kReadme}`,
+      id: `${dir}/${kReadme}`,
       file: readme,
       title: "Introduction",
       folder: null
@@ -158,7 +138,7 @@ function bookFiles(
   }
 
   return {
-    label: entry.label,
+    label: titleize(dir),
     pages: ungrouped,
     sections: [...sections.values()]
   };
@@ -187,7 +167,7 @@ function titleize(
   slug: string
 ): string {
   return kLabelOverrides.get(slug.toLowerCase()) ?? slug
-    .split(/[-_]/g)
+    .split(/[-_.]/g)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
 }

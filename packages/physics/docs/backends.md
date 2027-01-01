@@ -51,9 +51,9 @@ interface PhysicsBackendModule {
 
 `module` is one browser-ready ES module file inside the package. Bundle
 everything into it, with the WebAssembly inlined as base64: the player serves
-and exports this file alone. It may import `@jolly-pixel/physics`, which the
-player provides; mark it as external in your bundler. Bundle
-`@jolly-pixel/math`, which the player does not provide.
+and exports this file alone. It may import `@jolly-pixel/physics` and
+`@jolly-pixel/math`, which the player provides; mark both as external in your
+bundler.
 
 A package is listed when it is in the `dependencies` of the project's own
 `package.json` and declares both fields.

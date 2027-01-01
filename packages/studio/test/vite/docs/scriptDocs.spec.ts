@@ -39,20 +39,21 @@ describe("scriptDocs", () => {
 
   before(async() => {
     dir = await TempDir.create({
-      "alpha/README.md": kReadme,
-      "alpha/docs/banner.png": "png",
-      "alpha/docs/asset.md": "# `Asset`\n",
-      "alpha/docs/systems/world.md": "# World\n",
-      "alpha/docs/systems/systems.md": "# Systems overview\n",
-      "alpha/docs/guides/hello-world.md": kGuide,
-      "alpha/docs/internals/backend.md": "# Backend\n",
-      "alpha/docs/CHANGELOG.md": "# Changes\n",
-      "alpha/docs/notes.txt": "not a page"
+      "alpha.one/README.md": kReadme,
+      "alpha.one/docs/banner.png": "png",
+      "alpha.one/docs/asset.md": "# `Asset`\n",
+      "alpha.one/docs/systems/world.md": "# World\n",
+      "alpha.one/docs/systems/systems.md": "# Systems overview\n",
+      "alpha.one/docs/guides/hello-world.md": kGuide,
+      "alpha.one/docs/internals/backend.md": "# Backend\n",
+      "alpha.one/docs/CHANGELOG.md": "# Changes\n",
+      "alpha.one/docs/notes.txt": "not a page"
     });
     server = await devServer(dir.root, [
       scriptDocs(dir.root, [
-        { dir: "alpha", label: "Alpha" },
-        { dir: "absent", label: "Absent" }
+        "@jolly-pixel/alpha.one",
+        "@jolly-pixel/alpha.one/ecs",
+        "three"
       ])
     ]);
     books = (await server.vite.ssrLoadModule(DOCS_MODULE)).default;
@@ -72,17 +73,16 @@ describe("scriptDocs", () => {
       ]),
       [
         [
-          "Alpha",
-          ["alpha/README.md: Introduction", "alpha/docs/asset.md: Asset"],
+          "Alpha One",
+          ["alpha.one/README.md: Introduction", "alpha.one/docs/asset.md: Asset"],
           [
-            ["Guides", ["alpha/docs/guides/hello-world.md: Hello World"]],
+            ["Guides", ["alpha.one/docs/guides/hello-world.md: Hello World"]],
             ["Systems", [
-              "alpha/docs/systems/systems.md: Systems overview",
-              "alpha/docs/systems/world.md: World"
+              "alpha.one/docs/systems/systems.md: Systems overview",
+              "alpha.one/docs/systems/world.md: World"
             ]]
           ]
-        ],
-        ["Absent", [], []]
+        ]
       ]
     );
   });
