@@ -25,6 +25,7 @@ interface PeerRosterOptions {
   room: Room;
   publish: (peers: readonly PresencePeer[]) => void;
   log?: LogQueue; // receives "has joined" and "has left" lines
+  people?: PeopleFilter; // PeopleFilter.page, whose joins and leaves are logged
 }
 ```
 
@@ -121,6 +122,46 @@ interface DriveSession {
 // { kind: "driving" }
 // { kind: "following", driver, joined }
 ```
+
+## Choosing who is shown
+
+`PeopleFilter` holds whose cursors, selections and avatars a page draws.
+
+```ts
+import { PeopleFilter, VisibleRoom } from "@jolly-pixel/ui/network";
+
+PeopleFilter.page.shown = "members"; // no visitor
+
+const marks = new PeerMarkTracker({
+  room: new VisibleRoom(room),
+  ...options
+});
+```
+
+```ts
+type ShownPeople =
+  | "everyone"
+  | "members" // everyone but visitors, people without an account
+  | "nobody";
+
+class PeopleFilter {
+  static readonly page: PeopleFilter;
+
+  shown: ShownPeople; // "everyone"
+
+  shows(peer: Pick<PresencePeer, "self" | "visitor">): boolean; // always true for the local peer
+  watch(listener: () => void, signal: AbortSignal): void; // on every change
+}
+```
+
+- `new VisibleRoom(room, filter?)` is the room without the people the filter hides:
+  they are not in `peers`, and no `peer-*` event tells of them. It emits `sync` when
+  the filter changes, and passes everything else through. Dispose it with its view.
+- `new VisiblePeers(source, filter?)` is a `PeerListSource` without them, for
+  `bindPresenceStack()`.
+
+Give locks, peer names and `FollowedPeer` the room itself, so that they keep
+working for someone hidden.
 
 ## Following a person
 

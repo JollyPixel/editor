@@ -12,6 +12,7 @@ import {
   groupPeers,
   roomPeers
 } from "./peerProfile.ts";
+import { PeopleFilter } from "./people/PeopleFilter.ts";
 import { RoomMember } from "./RoomMember.ts";
 
 export interface PeerRosterOptions {
@@ -20,6 +21,11 @@ export interface PeerRosterOptions {
     peers: readonly PresencePeer[]
   ) => void;
   log?: LogQueue;
+  /**
+   * Whose arrivals and departures the log tells.
+   * @default PeopleFilter.page
+   */
+  people?: PeopleFilter;
 }
 
 export class PeerRoster {
@@ -28,6 +34,7 @@ export class PeerRoster {
     peers: readonly PresencePeer[]
   ) => void;
   #log: LogQueue | undefined;
+  #filter: PeopleFilter;
   #known = new Map<string, PresencePeer>();
   #people: ReadonlyMap<string, PresencePeer> = new Map();
 
@@ -80,6 +87,7 @@ export class PeerRoster {
     this.#room = options.room;
     this.#publishPeers = options.publish;
     this.#log = options.log;
+    this.#filter = options.people ?? PeopleFilter.page;
 
     this.#room.on("sync", this.#publish);
     this.#room.on("peer-joined", this.#onPeerJoined);
@@ -106,6 +114,10 @@ export class PeerRoster {
     person: PresencePeer,
     verb: "joined" | "left"
   ): void {
+    if (!this.#filter.shows(person)) {
+      return;
+    }
+
     this.#log?.push(html`<b style="color: ${person.color}">${
       person.displayName
     }</b> has ${verb}`);

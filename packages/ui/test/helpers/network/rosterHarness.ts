@@ -6,6 +6,7 @@ import { render } from "lit";
 import { LogQueue } from "../../../src/feedback/LogQueue.ts";
 import type { PresencePeer } from "../../../src/peer/PresencePeer.ts";
 import { PeerRoster } from "../../../src/network/PeerRoster.ts";
+import type { PeopleFilter } from "../../../src/network/people/PeopleFilter.ts";
 import {
   createRoomHarness,
   type RoomHarness
@@ -26,7 +27,7 @@ export interface RosterHarness extends RoomHarness {
 }
 
 export function createRosterHarness(
-  options: { log?: boolean; } = {}
+  options: { log?: boolean; people?: PeopleFilter; } = {}
 ): RosterHarness {
   const harness = createRoomHarness(LOCAL_PROFILE);
   const log = new LogQueue();
@@ -37,7 +38,8 @@ export function createRosterHarness(
     publish: (next) => {
       peers = next;
     },
-    log: options.log === false ? undefined : log
+    log: options.log === false ? undefined : log,
+    people: options.people
   });
 
   return {

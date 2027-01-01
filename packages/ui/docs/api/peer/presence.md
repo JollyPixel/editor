@@ -37,6 +37,7 @@ interface PresencePeer {
   avatar?: string; // image URL
   badge?: string; // short label after the name
   activity?: string; // such as "Placing trees"
+  visitor?: boolean; // has no account
 }
 
 interface PresenceEvents {
