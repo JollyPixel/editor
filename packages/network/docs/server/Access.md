@@ -25,7 +25,7 @@ optionally through a promise. Identity lasts for one connection.
 Client profile cannot assign identity or role; server profile fields override it.
 Fields the identity's `profile` leaves out keep the client's claim, so a
 provider that sets no `profile` lets each client pick its own `username`,
-`peerId`, `via` and `observer`. Set the fields peers must trust.
+`peerId`, `via`, `observer` and `visitor`. Set the fields peers must trust.
 
 `request.credential` is the credential the client offered, decoded by its
 transport, or `undefined`. A malformed WebSocket credential is refused with
