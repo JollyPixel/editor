@@ -28,7 +28,7 @@ export interface SceneViewBarEditing {
 }
 
 interface ViewToggle {
-  field: "grid" | "axes" | "colliders";
+  field: "grid" | "axes" | "colliders" | "highlights";
   icon: string;
   label: string;
   disabled?: boolean;
@@ -99,11 +99,16 @@ export class SceneViewBar extends LitElement {
         })}
       </div>
       <span class="separator" role="separator" aria-orientation="vertical"></span>
-      <div class="group" role="group" aria-label="Physics">
+      <div class="group" role="group" aria-label="Overlays">
         ${this.#toggle(editing, {
           field: "colliders",
           icon: "actor-rigid-body",
           label: "Colliders"
+        })}
+        ${this.#toggle(editing, {
+          field: "highlights",
+          icon: "view-highlights",
+          label: "Selection highlights"
         })}
       </div>
       <span class="separator" role="separator" aria-orientation="vertical"></span>

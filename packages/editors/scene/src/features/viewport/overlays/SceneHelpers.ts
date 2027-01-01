@@ -10,6 +10,7 @@ import {
   CameraComponent,
   LightComponent
 } from "@jolly-pixel/backend.three";
+import { ColliderOutline } from "@jolly-pixel/backend.three/physics";
 import type { Preferences } from "@jolly-pixel/preferences";
 
 // Import Internal Dependencies
@@ -26,6 +27,7 @@ import type { ComponentHelper } from "./markers/ComponentHelper.ts";
 import { LightMarker } from "./markers/LightMarker.ts";
 
 export interface SceneHelpersOptions {
+  overlays?: THREE.Object3D;
   binding: SceneBinding;
   preferences: Preferences;
   selection: Pick<SelectionStore, "has" | "subscribe">;
@@ -94,7 +96,8 @@ export class SceneHelpers extends ActorComponent {
     this.#preferences = options.preferences;
     this.#selection = options.selection;
     this.#root.visible = this.#preferences.values(SCENE_PREFERENCES).helpers;
-    actor.world.sceneManager.graph.scene.add(this.#root);
+    const overlays = options.overlays ?? actor.world.sceneManager.graph.scene;
+    overlays.add(this.#root);
 
     for (const bound of this.#binding.components()) {
       this.#add(bound);
@@ -114,6 +117,22 @@ export class SceneHelpers extends ActorComponent {
       }
       this.#root.removeFromParent();
     });
+  }
+
+  showsComponent(
+    componentId: string
+  ): boolean {
+    const component = this.#binding.component(componentId);
+    if (component === null || !component.actor.transform.visibleInHierarchy) {
+      return false;
+    }
+
+    const { colliders, helpers } = this.#preferences.values(SCENE_PREFERENCES);
+    if (component instanceof ColliderOutline) {
+      return colliders && component.settings.colliders.length > 0;
+    }
+
+    return helpers && this.#helpers.has(component);
   }
 
   update(): void {

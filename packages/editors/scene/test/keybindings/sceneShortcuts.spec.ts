@@ -23,6 +23,7 @@ function setup() {
   const shortcuts = sceneShortcuts({
     ...scene,
     mover,
+    hideOverlays: () => calls.push("hide"),
     frameSelection: () => calls.push("frame")
   });
 
@@ -79,6 +80,7 @@ describe("sceneShortcuts", () => {
 
     assert.equal(press("edit.dropToGround"), true);
     press("view.frame");
-    assert.deepEqual(calls, ["drop", "frame"]);
+    press("view.hideOverlays");
+    assert.deepEqual(calls, ["drop", "frame", "hide"]);
   });
 });

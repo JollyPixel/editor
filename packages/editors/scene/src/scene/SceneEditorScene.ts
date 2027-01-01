@@ -23,6 +23,7 @@ import type {
 import type { SceneAssetContext } from "@jolly-pixel/asset.scene/contract";
 import { Teardown } from "@jolly-pixel/utils";
 import type { Preferences } from "@jolly-pixel/preferences";
+import { Group } from "three";
 import { Grid } from "@jolly-pixel/three";
 import type { LogQueue } from "@jolly-pixel/ui";
 import { Emitter } from "@openally/emitt";
@@ -61,6 +62,7 @@ import { followGridPreferences } from "../features/viewport/followGridPreference
 import { GizmoSettings } from "../features/viewport/transform/GizmoSettings.ts";
 import { SceneGizmo } from "../features/viewport/transform/SceneGizmo.ts";
 import { ScenePreview } from "../features/preview/ScenePreview.ts";
+import { OverlayShortcut } from "../features/viewport/overlays/OverlayShortcut.ts";
 import { SceneHelpers } from "../features/viewport/overlays/SceneHelpers.ts";
 import { SelectionHighlight } from "../features/viewport/overlays/SelectionHighlight.ts";
 import { ViewportClick } from "../features/viewport/ViewportClick.ts";
@@ -158,9 +160,11 @@ export class SceneEditorScene extends Systems.Scene {
       cell: { size: 1 },
       section: { size: 10 }
     });
-    scene.add(grid);
+    const overlays = new Group();
+    overlays.add(grid);
+    scene.add(overlays);
     teardown.defer(() => {
-      scene.remove(grid);
+      overlays.removeFromParent();
       grid.dispose();
     });
 
@@ -204,6 +208,7 @@ export class SceneEditorScene extends Systems.Scene {
     });
     teardown.defer(() => binding.dispose());
     function recordDraw(): void {
+      highlight.drawSilhouettes();
       binding.recordFrame(world.renderer.source.info.render.drawCalls);
     }
     function showSources(): void {
@@ -251,16 +256,18 @@ export class SceneEditorScene extends Systems.Scene {
       access
     });
     const gizmo = new GizmoSettings();
-    world
+    const helpers = world
       .createActor("scene-helpers")
-      .addComponent(SceneHelpers, {
+      .addComponentAndGet(SceneHelpers, {
+        overlays,
         binding,
         preferences: this.#options.preferences,
         selection
       });
-    world
+    const highlight = world
       .createActor("selection-highlight")
-      .addComponent(SelectionHighlight, {
+      .addComponentAndGet(SelectionHighlight, {
+        helpers,
         renderer: world.renderer.source,
         camera: flyControls.camera.threeCamera,
         binding,
@@ -271,7 +278,7 @@ export class SceneEditorScene extends Systems.Scene {
     const sceneGizmo = new SceneGizmo({
       flyControls,
       canvas: world.renderer.canvas,
-      scene,
+      scene: overlays,
       binding,
       document,
       draft: draft.transforms,
@@ -298,6 +305,7 @@ export class SceneEditorScene extends Systems.Scene {
     const pointHandles = world
       .createActor("point-handles")
       .addComponentAndGet(PointHandles, {
+        overlays,
         flyControls,
         binding,
         document,
@@ -311,6 +319,7 @@ export class SceneEditorScene extends Systems.Scene {
     const colliderHandles = world
       .createActor("collider-handles")
       .addComponentAndGet(ColliderHandles, {
+        overlays,
         flyControls,
         binding,
         document,
@@ -322,6 +331,7 @@ export class SceneEditorScene extends Systems.Scene {
     const anchorMarkers = world
       .createActor("anchor-markers")
       .addComponentAndGet(AnchorMarkers, {
+        overlays,
         live: binding,
         selection
       });
@@ -367,6 +377,12 @@ export class SceneEditorScene extends Systems.Scene {
       this.#options.preferences,
       invalidate
     ));
+    const shortcut = new OverlayShortcut((visible) => {
+      overlays.visible = visible;
+      highlight.visible = visible;
+      colliderHandles.refreshOutlines();
+    });
+    teardown.defer(shortcut.restore);
     teardown.defer(this.#options.keyBindings.bind(
       world.input.keyboard,
       sceneShortcuts({
@@ -375,6 +391,7 @@ export class SceneEditorScene extends Systems.Scene {
         preferences: this.#options.preferences,
         mover,
         selection,
+        hideOverlays: shortcut.hold,
         frameSelection
       })
     ));

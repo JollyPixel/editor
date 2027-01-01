@@ -64,6 +64,7 @@ const kRay = new THREE.Ray();
 type Colliders = readonly Readonly<SceneColliderSettings>[];
 
 export interface ColliderHandlesOptions {
+  overlays?: THREE.Object3D;
   flyControls: Pick<ViewportFlyControls, "camera" | "enabled">;
   binding: Pick<
     SceneBinding,
@@ -215,7 +216,8 @@ export class ColliderHandles extends ActorComponent {
     this.#group.name = "ColliderHandles";
     this.#group.visible = false;
     this.#group.add(this.#fill, this.#marquee);
-    actor.world.sceneManager.graph.scene.add(this.#group);
+    const overlays = options.overlays ?? actor.world.sceneManager.graph.scene;
+    overlays.add(this.#group);
 
     const { binding, preferences } = options;
     for (const { component } of binding.components()) {
@@ -225,10 +227,7 @@ export class ColliderHandles extends ActorComponent {
       this.#showOutline(component);
     }));
     this.addTeardown(preferences.watch(SCENE_PREFERENCES, () => {
-      for (const { component } of binding.components()) {
-        this.#showOutline(component);
-      }
-      actor.world.invalidate();
+      this.refreshOutlines();
     }));
     this.addTeardown(actor.world.keepAlive(() => this.#group.visible));
     this.addTeardown(() => {
@@ -243,6 +242,13 @@ export class ColliderHandles extends ActorComponent {
       this.#marquee.dispose();
       this.#fill.dispose();
     });
+  }
+
+  refreshOutlines(): void {
+    for (const { component } of this.#options.binding.components()) {
+      this.#showOutline(component);
+    }
+    this.actor.world.invalidate();
   }
 
   get busy(): boolean {
@@ -289,9 +295,9 @@ export class ColliderHandles extends ActorComponent {
     component: ActorComponent<any>
   ): void {
     if (component instanceof ColliderOutline) {
-      component.shown = this.#options.preferences
-        .values(SCENE_PREFERENCES)
-        .colliders;
+      const { overlays, preferences } = this.#options;
+      component.shown = overlays?.visible !== false &&
+        preferences.values(SCENE_PREFERENCES).colliders;
     }
   }
 

@@ -50,6 +50,7 @@ const kLineMaterial = {
 } as const;
 
 export interface PointHandlesOptions {
+  overlays?: THREE.Object3D;
   flyControls: Pick<ViewportFlyControls, "camera" | "enabled">;
   binding: Pick<
     SceneBinding,
@@ -71,6 +72,7 @@ interface ScenePoint {
 
 export class PointHandles extends ActorComponent {
   #options: PointHandlesOptions;
+  #overlays: THREE.Object3D;
   #controls: TransformControls;
   #gesture: DraftGesture<ComponentChange>;
   #points: readonly ScenePoint[] = [];
@@ -159,7 +161,8 @@ export class PointHandles extends ActorComponent {
     this.#controls.addEventListener("end", this.#onEnd);
     this.#lines.renderOrder = kLineRenderOrder;
     this.#lines.frustumCulled = false;
-    world.sceneManager.graph.scene.add(this.#lines, this.#controls.helper);
+    this.#overlays = options.overlays ?? world.sceneManager.graph.scene;
+    this.#overlays.add(this.#lines, this.#controls.helper);
 
     this.addTeardown(selection.subscribe("change", this.#refresh));
     this.addTeardown(document.subscribe("change", this.#sync));
@@ -321,7 +324,7 @@ export class PointHandles extends ActorComponent {
     while (this.#markers.length < count) {
       const marker = new AnchorGizmo();
       this.#markers.push(marker);
-      this.actor.world.sceneManager.graph.scene.add(marker);
+      this.#overlays.add(marker);
     }
     this.#lines.geometry.dispose();
     this.#lines.geometry = new THREE.BufferGeometry();

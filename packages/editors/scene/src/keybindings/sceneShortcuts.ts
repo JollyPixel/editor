@@ -23,6 +23,7 @@ export interface SceneShortcutsOptions {
   preferences: Pick<Preferences, "values" | "update">;
   mover: Pick<ActorMover, "dropToGround" | "dragging">;
   selection: Pick<SelectionStore, "ids" | "select">;
+  hideOverlays(event: KeyboardEvent): void;
   frameSelection(): void;
 }
 
@@ -84,6 +85,7 @@ export function sceneShortcuts(
       const { snap } = preferences.values(SCENE_PREFERENCES);
       preferences.update(SCENE_PREFERENCES, { snap: !snap });
     },
+    "view.hideOverlays": options.hideOverlays,
     "view.frame": () => {
       options.frameSelection();
     }

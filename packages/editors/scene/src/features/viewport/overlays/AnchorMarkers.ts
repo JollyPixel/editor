@@ -30,6 +30,7 @@ const kOwnerWorld = new THREE.Matrix4();
 const kAnchorLocal = new THREE.Matrix4();
 
 export interface AnchorMarkersOptions {
+  overlays?: THREE.Object3D;
   live: Pick<
     SceneBinding,
     "actor" | "actorEntry" | "anchors" | "findAnchor" | "subscribe"
@@ -49,7 +50,7 @@ interface DrawnAnchor extends ShownAnchor {
 
 export class AnchorMarkers extends ActorComponent {
   #options: AnchorMarkersOptions;
-  #scene: THREE.Scene;
+  #scene: THREE.Object3D;
   #drawn: DrawnAnchor[] = [];
 
   #sync = (): void => {
@@ -77,7 +78,7 @@ export class AnchorMarkers extends ActorComponent {
       typeName: "AnchorMarkers"
     });
     this.#options = options;
-    this.#scene = actor.world.sceneManager.graph.scene;
+    this.#scene = options.overlays ?? actor.world.sceneManager.graph.scene;
 
     const { live, selection } = options;
     const subscriptions = [

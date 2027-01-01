@@ -3,6 +3,7 @@ import * as THREE from "three/webgpu";
 import { vec4, uniform } from "three/tsl";
 
 // Import Internal Dependencies
+import { isHighlightOverlay } from "../overlays/HighlightOverlay.ts";
 import type { HighlightEntry } from "./HighlightPass.ts";
 import { InstancedHighlightMask } from "./InstancedHighlightMask.ts";
 
@@ -14,6 +15,10 @@ export interface HighlightMaskTextureOptions {
 type RenderObjectFunction = Parameters<
   THREE.WebGPURenderer["setRenderObjectFunction"]
 >[0];
+
+type MaskEntry = HighlightEntry & {
+  opacity?: number;
+};
 
 interface MaskLayer {
   roots: Set<THREE.Object3D>;
@@ -32,7 +37,9 @@ export class HighlightMask {
   #scene: THREE.Scene;
   #camera: THREE.Camera;
 
-  #entries: HighlightEntry[] = [];
+  #entries: MaskEntry[] = [];
+  #opacity = new Map<THREE.Mesh, number>();
+  #alpha = uniform(1);
   #entryByMesh = new Map<THREE.Mesh, THREE.Color>();
   #priorityMeshes = new Set<THREE.Mesh>();
   #isolatedEntryByMesh = new Map<THREE.Mesh, THREE.Color>();
@@ -70,7 +77,7 @@ export class HighlightMask {
     const maskColorNode = uniform(this.#maskColor);
     this.#material = new THREE.NodeMaterial();
     this.#material.name = "HighlightMask.shared";
-    this.#material.colorNode = vec4(maskColorNode, 1);
+    this.#material.fragmentNode = vec4(maskColorNode, this.#alpha);
 
     this.#onTopMaterial = new THREE.NodeMaterial();
     this.#onTopMaterial.name = "HighlightMask.onTop";
@@ -99,14 +106,15 @@ export class HighlightMask {
     };
   }
 
-  get entries(): HighlightEntry[] {
+  get entries(): MaskEntry[] {
     return [...this.#entries];
   }
 
   set entries(
-    entries: HighlightEntry[]
+    entries: MaskEntry[]
   ) {
     this.#entries = [...entries];
+    this.#opacity.clear();
     this.#entryByMesh.clear();
     this.#priorityMeshes.clear();
     this.#isolatedEntryByMesh.clear();
@@ -115,7 +123,7 @@ export class HighlightMask {
       layer.roots.clear();
     }
 
-    for (const { target, color, priority = false, isolated = false, instanceId } of entries) {
+    for (const { target, color, opacity = 1, priority = false, isolated = false, instanceId } of entries) {
       const threeColor = color instanceof THREE.Color ? color.clone() : new THREE.Color(color);
 
       if (instanceId !== undefined) {
@@ -135,7 +143,7 @@ export class HighlightMask {
       }
 
       target.traverse((object) => {
-        if (!(object instanceof THREE.Mesh)) {
+        if (!(object instanceof THREE.Mesh) || isHighlightOverlay(object)) {
           return;
         }
         if (isolated) {
@@ -144,6 +152,7 @@ export class HighlightMask {
           return;
         }
         this.#entryByMesh.set(object, threeColor);
+        this.#opacity.set(object, opacity);
         if (priority) {
           this.#priorityMeshes.add(object);
         }
@@ -243,6 +252,7 @@ export class HighlightMask {
 
   dispose(): void {
     this.#entries = [];
+    this.#opacity.clear();
     this.#entryByMesh.clear();
     this.#priorityMeshes.clear();
     this.#isolatedEntryByMesh.clear();
@@ -300,6 +310,7 @@ export class HighlightMask {
       }
 
       this.#maskColor.copy(color);
+      this.#alpha.value = this.#opacity.get(object) ?? 1;
       renderer.renderObject(
         object,
         objectScene,

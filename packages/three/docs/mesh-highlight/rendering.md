@@ -89,6 +89,12 @@ Returns the bounds of the meshes under `target`, in its local space, without the
 
 Tells whether an object was added by a highlight. Use it to skip overlays when walking the scene.
 
+## Screen-space silhouettes
+
+Pass `rendererFactory: (context) => new SilhouetteRenderer(context)` to `MeshHighlight` and register targets with `technique: "silhouette"`. Call `highlight.render()` after drawing the scene, with its depth buffer still active. The renderer adds a two-pixel outer ring to the current framebuffer. It never clears or redraws your scene. Other techniques use object overlays.
+
+The mask combines visible mesh geometry, including overlapping parts and merged blocks. It follows holes and concave edges and ignores material transparency. Touching selections share a perimeter. Set `appearance.xray` to draw through occluders. Dispose the highlight when finished.
+
 ## Standalone passes
 
 `HighlightPass` and `HighlightPassJfa` are the postprocess passes behind the modes. Use them directly to highlight single instances of an `InstancedMesh`.
