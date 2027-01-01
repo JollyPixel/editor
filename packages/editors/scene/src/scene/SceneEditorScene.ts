@@ -204,6 +204,7 @@ export class SceneEditorScene extends Systems.Scene {
     });
     teardown.defer(() => binding.dispose());
     function recordDraw(): void {
+      highlight.drawSilhouettes();
       binding.recordFrame(world.renderer.source.info.render.drawCalls);
     }
     function showSources(): void {
@@ -258,9 +259,9 @@ export class SceneEditorScene extends Systems.Scene {
         preferences: this.#options.preferences,
         selection
       });
-    world
+    const highlight = world
       .createActor("selection-highlight")
-      .addComponent(SelectionHighlight, {
+      .addComponentAndGet(SelectionHighlight, {
         helpers,
         renderer: world.renderer.source,
         camera: flyControls.camera.threeCamera,

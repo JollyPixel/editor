@@ -9,6 +9,7 @@ import {
   GIZMO_SELECTED_COLOR,
   MeshHighlight,
   PeerHighlights,
+  SilhouetteRenderer,
   createListedColorAllocator
 } from "@jolly-pixel/three";
 
@@ -18,10 +19,6 @@ import type { SceneBinding } from "../../../scene/SceneBinding.ts";
 import type { PresenceStore } from "../../../state/PresenceStore.ts";
 import type { SelectionStore } from "../../../state/SelectionStore.ts";
 import type { SceneHelpers } from "./SceneHelpers.ts";
-
-// CONSTANTS
-const kOutlineThickness = 0.04;
-const kOccludedOpacityScale = 0.25;
 
 export interface SelectionHighlightOptions {
   renderer: THREE.WebGPURenderer;
@@ -36,6 +33,7 @@ export interface SelectionHighlightOptions {
 export class SelectionHighlight extends ActorComponent {
   #options: SelectionHighlightOptions;
   #highlight: MeshHighlight;
+  #screenSpace = false;
 
   #sync = (): void => {
     const { selection, presence, preferences } = this.#options;
@@ -43,8 +41,9 @@ export class SelectionHighlight extends ActorComponent {
     const highlight = this.#highlight;
     const targets = this.#wantedTargets();
     if (highlight.appearance.xray !== xray) {
-      highlight.appearance = highlight.appearance.with({ xray });
+      highlight.configure({ xray });
     }
+    this.#screenSpace = !bounds && targets.size > 0;
     highlight.replaceTargets(targets, {
       technique: bounds ? "boundingBox" : "silhouette"
     });
@@ -80,19 +79,15 @@ export class SelectionHighlight extends ActorComponent {
       renderer: options.renderer,
       scene: actor.world.sceneManager.graph.scene,
       camera: options.camera,
-      mode: "outline",
-      renderScene: false,
+      rendererFactory: (context) => new SilhouetteRenderer(context),
       chips: true,
       appearance: {
         xray: preferences.values(SCENE_PREFERENCES).xray,
-        xrayDepthWrite: true,
         selected: { color: GIZMO_SELECTED_COLOR },
         hovered: {
           color: GIZMO_SELECTED_COLOR,
           opacity: 0.55
-        },
-        outline: { linewidth: kOutlineThickness },
-        occludedOpacityScale: kOccludedOpacityScale
+        }
       },
       peers: new PeerHighlights({
         colorAllocator: createListedColorAllocator(() => presence.peers)
@@ -115,7 +110,16 @@ export class SelectionHighlight extends ActorComponent {
 
   update(): void {
     this.#highlight.update();
-    this.#highlight.render();
+    if (!this.#screenSpace) {
+      this.#highlight.render();
+    }
+  }
+
+  drawSilhouettes(): void {
+    if (this.#screenSpace) {
+      this.actor.world.sceneManager.graph.batches.showSources();
+      this.#highlight.render();
+    }
   }
 
   #wantedTargets(): Map<string, THREE.Object3D> {

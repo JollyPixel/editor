@@ -30,6 +30,7 @@ export {
   type MeshHighlightRendererContext,
   type MeshHighlightRendererFactory
 } from "./MeshHighlight.ts";
+export { SilhouetteRenderer } from "./renderers/SilhouetteRenderer.ts";
 export type { MeshHighlightRenderer } from "./renderers/MeshHighlightRenderer.ts";
 export {
   ObjectOverlayRenderer,
