@@ -9,6 +9,7 @@ import {
   type AccountsRealm,
   type AccountsThrottleOptions
 } from "@jolly-pixel/accounts/node";
+import type { Logger } from "@jolly-pixel/network";
 import {
   databaseFiles,
   IN_MEMORY_LOCATION
@@ -42,13 +43,9 @@ export interface ServerAccountsOptions {
   masterPassword?: string;
   /**
    * Warned when the master password is short, or missing so that registration
-   * is open.
+   * is open, unless the accounts are in memory.
    */
-  logger?: ServerAccountsLogger;
-}
-
-export interface ServerAccountsLogger {
-  warn(message: string): void;
+  logger?: Logger;
 }
 
 export async function openServerAccounts(
@@ -58,14 +55,15 @@ export async function openServerAccounts(
   const masterPassword = options.masterPassword === "" ?
     undefined :
     options.masterPassword;
+  const logger = options.inMemory === true ? undefined : options.logger;
   if (masterPassword === undefined) {
-    options.logger?.warn(
+    logger?.warn(
       `${MASTER_PASSWORD_ENV} is not set: anyone who reaches this server ` +
       "can register, and the first account owns it"
     );
   }
   else if (masterPassword.length < kMasterPasswordAdvisedLength) {
-    options.logger?.warn(
+    logger?.warn(
       `${MASTER_PASSWORD_ENV} is easy to guess: use ` +
       `${kMasterPasswordAdvisedLength} characters or more`
     );

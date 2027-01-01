@@ -48,6 +48,8 @@ against `packages/studio/`.
 - `JOLLY_S3_BUCKET`, `JOLLY_S3_PREFIX`, `JOLLY_S3_ENDPOINT`,
   `JOLLY_S3_PATH_STYLE` and `AWS_*`: keep the assets in a bucket. See
   [storage](./storage.md).
+- `JOLLY_LOG_LEVEL`, `JOLLY_LOG_TRANSPORT` and `JOLLY_LOG_TRANSPORT_OPTIONS`: what
+  the server logs, and where it forwards it. See [logging](./logging.md).
 
 ## Reverse proxy
 

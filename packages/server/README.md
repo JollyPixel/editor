@@ -59,6 +59,7 @@ Running a server:
 - [Hosting](./docs/hosting.md): build, environment variables, reverse proxy and
   backups.
 - [VPS](./docs/vps.md): the same on Linux, with systemd and Caddy.
+- [Logging](./docs/logging.md): the log level, and forwarding logs elsewhere.
 - [Storage](./docs/storage.md): keeping projects in an S3 bucket.
 - [Projects](./docs/projects.md): hosting one or several projects, and what
   archiving and deleting do.

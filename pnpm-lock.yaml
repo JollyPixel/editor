@@ -962,6 +962,9 @@ importers:
       '@jolly-pixel/golem':
         specifier: workspace:*
         version: link:../golem
+      '@jolly-pixel/network':
+        specifier: workspace:*
+        version: link:../network
       '@jolly-pixel/pixel-draw.renderer':
         specifier: workspace:*
         version: link:../pixel-draw-renderer
@@ -2251,6 +2254,9 @@ importers:
       '@jolly-pixel/utils':
         specifier: workspace:*
         version: link:../utils
+      '@loglayer/transport-pino':
+        specifier: 3.3.0
+        version: 3.3.0(pino@10.4.0)
       '@openally/atomic-fs':
         specifier: 1.0.0
         version: 1.0.0
@@ -2272,6 +2278,12 @@ importers:
       fastify:
         specifier: 5.12.8
         version: 5.12.8
+      loglayer:
+        specifier: 9.4.0
+        version: 9.4.0
+      pino:
+        specifier: 10.4.0
+        version: 10.4.0
       zod:
         specifier: 4.6.7
         version: 4.6.7

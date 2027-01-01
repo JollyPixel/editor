@@ -11,6 +11,8 @@ import {
   openProjectRealm,
   openServerAccounts
 } from "#src/accounts/node/openServerAccounts.ts";
+import { recordingLogger } from "../../helpers/recordingLogger.ts";
+import { TempFolder } from "../../helpers/tempFolder.ts";
 import { voxelMapProject } from "../../helpers/voxelMapProject.ts";
 
 // CONSTANTS
@@ -49,21 +51,23 @@ describe("openServerAccounts", () => {
   });
 
   test("warns that registration is open without a master password, or that it is short", async() => {
-    const warnings: string[] = [];
+    await using folder = await TempFolder.create();
+    const { logger, logs } = recordingLogger();
 
     for (const masterPassword of ["", "open sesame", "open sesames"]) {
-      using _accounts = await openServerAccounts(kRoot, {
-        inMemory: true,
+      using _accounts = await openServerAccounts(folder.path, {
         masterPassword,
-        logger: {
-          warn: (message) => warnings.push(message)
-        }
+        logger
       });
     }
+    using _inMemory = await openServerAccounts(kRoot, {
+      inMemory: true,
+      logger
+    });
 
-    assert.equal(warnings.length, 2);
-    assert.match(warnings[0], /JOLLY_MASTER_PASSWORD is not set/);
-    assert.match(warnings[1], /JOLLY_MASTER_PASSWORD is easy to guess: use 12 characters or more/);
+    assert.deepEqual(logs.map(({ level }) => level), ["warn", "warn"]);
+    assert.match(logs[0].message, /JOLLY_MASTER_PASSWORD is not set/);
+    assert.match(logs[1].message, /JOLLY_MASTER_PASSWORD is easy to guess: use 12 characters or more/);
   });
 
   test("names the session cookie after the server state folder", async() => {

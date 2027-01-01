@@ -51,7 +51,7 @@ Used by the server, including the one that runs in the browser offline.
 | Package | License | Used by | Why |
 | --- | --- | --- | --- |
 | [@fastify/rate-limit](https://www.npmjs.com/package/@fastify/rate-limit) | MIT | gate, server | Limits requests per client on HTTP routes |
-| [@loglayer/transport-pino](https://www.npmjs.com/package/@loglayer/transport-pino) | MIT | network | Connects `loglayer` to `pino` |
+| [@loglayer/transport-pino](https://www.npmjs.com/package/@loglayer/transport-pino) | MIT | network, server | Connects `loglayer` to `pino` |
 | [@mediabunny/server](https://www.npmjs.com/package/@mediabunny/server) | MPL-2.0 | asset.sound | Audio codecs for `mediabunny` in Node.js |
 | [@platformatic/fast-s3](https://www.npmjs.com/package/@platformatic/fast-s3) | Apache-2.0 | server | Keeps assets in an S3 bucket |
 | [@platformatic/sqlite-js-stream](https://www.npmjs.com/package/@platformatic/sqlite-js-stream) | Apache-2.0 | sqlite | Copies a SQLite database to another storage |
@@ -62,11 +62,11 @@ Used by the server, including the one that runs in the browser offline.
 | [fastify](https://www.npmjs.com/package/fastify) | MIT | gate, server | HTTP server |
 | [fflate](https://www.npmjs.com/package/fflate) | MIT | asset-server, game | Reads and writes zip archives |
 | [hyperid](https://www.npmjs.com/package/hyperid) | MIT | network | Generates ids for pending worker calls |
-| [loglayer](https://www.npmjs.com/package/loglayer) | MIT | asset-server, network | Logging interface shared by client and server |
+| [loglayer](https://www.npmjs.com/package/loglayer) | MIT | asset-server, network, server | Logging interface shared by client and server |
 | [lru-cache](https://www.npmjs.com/package/lru-cache) | BlueOak-1.0.0 | asset-server | Caches data derived from assets within a byte limit |
 | [oxlint](https://www.npmjs.com/package/oxlint) | MIT | scripting | Lints user scripts |
 | [picomatch](https://www.npmjs.com/package/picomatch) | MIT | asset-server, asset-source, asset.script | Matches asset paths against glob patterns |
-| [pino](https://www.npmjs.com/package/pino) | MIT | network | Writes server logs |
+| [pino](https://www.npmjs.com/package/pino) | MIT | network, server | Writes server logs |
 | [rate-limiter-flexible](https://www.npmjs.com/package/rate-limiter-flexible) | ISC | accounts | Throttles sign-in attempts |
 | [secure-json-parse](https://www.npmjs.com/package/secure-json-parse) | BSD-3-Clause | network | Parses network messages without prototype pollution |
 | [sharp](https://www.npmjs.com/package/sharp) | Apache-2.0 | accounts | Processes avatar images |

@@ -19,10 +19,20 @@ export const PROJECT_RECORD_SCHEMA = z.object({
 
 export type ProjectRecord = z.infer<typeof PROJECT_RECORD_SCHEMA>;
 
+export interface UnreadableRecord {
+  key: string;
+  error: unknown;
+}
+
+export interface StoredRecords {
+  readable: ProjectRecord[];
+  unreadable: UnreadableRecord[];
+}
+
 export interface ProjectStorage {
   assets(projectId: string): AssetSource;
   events(projectId: string): Promise<ReplicaClient>;
   saveRecord(record: ProjectRecord): Promise<void>;
-  records(): Promise<ProjectRecord[]>;
+  records(): Promise<StoredRecords>;
   remove(projectId: string): Promise<void>;
 }

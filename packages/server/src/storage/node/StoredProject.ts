@@ -11,6 +11,7 @@ import {
   persistence,
   type TypedEventStore
 } from "@jolly-pixel/event-store";
+import type { Logger } from "@jolly-pixel/network";
 import { ReplicatedDatabase } from "@jolly-pixel/sqlite";
 
 // Import Internal Dependencies
@@ -26,7 +27,8 @@ interface StoredProjectParts {
 export class StoredProject implements AsyncDisposable {
   static async open(
     storage: ProjectStorage,
-    project: Project
+    project: Project,
+    logger: Logger
   ): Promise<StoredProject> {
     await using opening = new AsyncDisposableStack();
     const replicated = opening.use(await ReplicatedDatabase.open(
@@ -34,16 +36,14 @@ export class StoredProject implements AsyncDisposable {
       {
         client: await storage.events(project.id),
         onError: (error) => {
-          console.error("Replicating the events of the project \"%s\" failed", project.name, error);
+          logger.withError(error).error("events not replicated");
         }
       }
     ));
     if (replicated.setAside !== null) {
-      console.warn(
-        "The storage held newer events for the project \"%s\", the local ones were moved to \"%s\"",
-        project.name,
-        replicated.setAside
-      );
+      logger
+        .withMetadata({ setAside: replicated.setAside })
+        .warn("the storage held newer events, the local ones were set aside");
     }
     const eventStore = opening.use(
       await persistence.sqlite<AssetEventDataMap>(replicated.database)

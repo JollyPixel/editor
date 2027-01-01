@@ -5,6 +5,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import type { Logger } from "@jolly-pixel/network";
 import { ProjectFile } from "@jolly-pixel/asset-server/node";
 
 // Import Internal Dependencies
@@ -15,17 +16,20 @@ import { ProjectRecords } from "#src/projects/node/ProjectRecords.ts";
 import type { ProjectRegistry } from "#src/projects/node/ProjectRegistry.ts";
 import { SingleProject } from "#src/projects/node/SingleProject.ts";
 import type { ProjectRecord } from "#src/storage/node/ProjectStorage.ts";
+import { recordingLogger } from "../../helpers/recordingLogger.ts";
 import { S3Storage } from "../../helpers/S3Storage.ts";
 import { TempFolder } from "../../helpers/tempFolder.ts";
 
 function openRecords(
   storage: S3Storage,
-  registry: ProjectRegistry
+  registry: ProjectRegistry,
+  logger: Logger = recordingLogger().logger
 ): ProjectRecords {
   return new ProjectRecords({
     storage: storage.projects,
     registry,
-    ids: new ProjectIds(registry)
+    ids: new ProjectIds(registry),
+    logger
   });
 }
 
@@ -83,22 +87,25 @@ describe("ProjectRecords.refresh", () => {
     assert.equal(storage.service.objects.size, 0);
   });
 
-  test("reports a record that cannot be saved, without failing", async(t) => {
-    const errors = t.mock.method(console, "error", () => undefined);
+  test("reports a record that cannot be saved, without failing", async() => {
+    const log = recordingLogger();
     await using storage = await S3Storage.open();
     await using folder = await TempFolder.create();
     storage.service.refuses = /^/;
 
-    await openRecords(storage, new ProjectFolder(folder.path))
+    await openRecords(storage, new ProjectFolder(folder.path), log.logger)
       .refresh({ slug: "castle", file: file(randomUUID()) });
 
-    assert.equal(errors.mock.callCount(), 1);
+    assert.partialDeepStrictEqual(log.logs, [{
+      level: "error",
+      message: "project record not saved",
+      fields: { project: "castle" }
+    }]);
   });
 });
 
 describe("ProjectRecords.recover", () => {
-  test("recovers two projects of one name, the second under its id", async(t) => {
-    t.mock.method(console, "info", () => undefined);
+  test("recovers two projects of one name, the second under its id", async() => {
     await using storage = await S3Storage.open();
     await using folder = await TempFolder.create();
     const ids = [randomUUID(), randomUUID()].sort();
@@ -120,9 +127,27 @@ describe("ProjectRecords.recover", () => {
     }
   });
 
+  test("recovers past a record it cannot read, logging which", async() => {
+    const log = recordingLogger();
+    await using storage = await S3Storage.open();
+    await using folder = await TempFolder.create();
+    const registry = new ProjectFolder(folder.path);
+    storage.service.objects.set("records/broken.json", {
+      body: Buffer.from("{"),
+      metadata: {}
+    });
+
+    await openRecords(storage, registry, log.logger).recover();
+
+    assert.partialDeepStrictEqual(log.logs, [{
+      level: "error",
+      message: "project record not read",
+      fields: { key: "records/broken.json" }
+    }]);
+  });
+
   test("brings back at the next start what an interrupted recovery left", async(t) => {
-    t.mock.method(console, "info", () => undefined);
-    const errors = t.mock.method(console, "error", () => undefined);
+    const log = recordingLogger();
     await using storage = await S3Storage.open();
     await using folder = await TempFolder.create();
     for (const slug of ["castle", "forest", "keep"]) {
@@ -138,19 +163,21 @@ describe("ProjectRecords.recover", () => {
         fill :
         () => Promise.reject(new Error("no space left")));
     });
-    await openRecords(storage, registry).recover();
+    await openRecords(storage, registry, log.logger).recover();
     assert.equal((await slugs(registry)).length, 1);
-    assert.equal(errors.mock.callCount(), 2);
+    assert.deepEqual(log.logs.map(({ message }) => message).sort(), [
+      "project not recovered",
+      "project not recovered",
+      "project recovered from its storage"
+    ]);
     t.mock.restoreAll();
-    t.mock.method(console, "info", () => undefined);
 
     await openRecords(storage, registry).recover();
 
     assert.deepEqual(await slugs(registry), ["castle", "forest", "keep"]);
   });
 
-  test("leaves alone the projects it holds, archived or unreadable ones included", async(t) => {
-    t.mock.method(console, "info", () => undefined);
+  test("leaves alone the projects it holds, archived or unreadable ones included", async() => {
     await using storage = await S3Storage.open();
     await using folder = await TempFolder.create();
     const registry = new ProjectFolder(folder.path);
@@ -168,8 +195,7 @@ describe("ProjectRecords.recover", () => {
     assert.deepEqual(await slugs(registry), ["keep", "tower"]);
   });
 
-  test("recovers a single project only from the record of its folder name", async(t) => {
-    t.mock.method(console, "info", () => undefined);
+  test("recovers a single project only from the record of its folder name", async() => {
     await using storage = await S3Storage.open();
     await using folder = await TempFolder.create();
     const id = randomUUID();

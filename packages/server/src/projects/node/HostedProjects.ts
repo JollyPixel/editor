@@ -6,6 +6,7 @@ import type {
 } from "@jolly-pixel/asset-server";
 import { ProjectFile } from "@jolly-pixel/asset-server/node";
 import { MemoryAssetSource } from "@jolly-pixel/asset-source";
+import type { Logger } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
 import type {
@@ -81,6 +82,7 @@ export interface HostedProjectsOptions<TBackend extends HostedBackend> {
    * Told the id of each project removed for good, failed imports included.
    */
   forget: (projectId: string) => Promise<void>;
+  logger: Logger;
 }
 
 export interface ProjectStatus extends ProjectEntry {
@@ -108,10 +110,13 @@ implements ProjectHost, AsyncDisposable {
   #archives: HostedArchives | null;
   #unseeded = new Set<string>();
   #fitted = new Map<string, string>();
+  #logger: Logger;
 
   constructor(
     options: HostedProjectsOptions<TBackend>
   ) {
+    const { logger } = options;
+    this.#logger = logger;
     this.#registry = options.registry;
     this.#openProject = options.openProject;
     this.#start = options.start;
@@ -123,7 +128,8 @@ implements ProjectHost, AsyncDisposable {
       new ProjectRecords({
         storage: options.storage,
         registry: options.registry,
-        ids: this.#ids
+        ids: this.#ids,
+        logger
       });
     this.#forget = async(projectId) => {
       await this.#records?.remove(projectId);
@@ -131,7 +137,8 @@ implements ProjectHost, AsyncDisposable {
     };
     this.#opened = new OpenProjects({
       idleMs: options.idleMs,
-      open: (slug) => this.#launch(slug)
+      open: (slug) => this.#launch(slug),
+      logger
     });
     this.#archives = options.registry.archives === null ?
       null :
@@ -145,7 +152,8 @@ implements ProjectHost, AsyncDisposable {
             new MemoryAssetSource()
         ),
         restored: (slug) => this.#refreshRecord(slug),
-        forget: this.#forget
+        forget: this.#forget,
+        logger
       });
   }
 
@@ -304,6 +312,11 @@ implements ProjectHost, AsyncDisposable {
       return backend;
     }
     catch (error) {
+      this.#logger
+        .withMetadata({ project: slug })
+        .withError(error)
+        .error("project not opened");
+
       throw new ProjectUnavailableError(slug, error);
     }
   }
@@ -361,7 +374,13 @@ implements ProjectHost, AsyncDisposable {
       await this.#forget(id);
     }
     catch (error) {
-      console.error("The failed import of \"%s\" left data of the project %s", slug, id, error);
+      this.#logger
+        .withMetadata({
+          project: slug,
+          projectId: id
+        })
+        .withError(error)
+        .error("failed import left data behind");
     }
   }
 

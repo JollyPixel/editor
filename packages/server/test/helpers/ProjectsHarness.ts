@@ -5,6 +5,10 @@ import { PROJECT_FILE_PATH } from "@jolly-pixel/asset-server";
 import { Project } from "#src/project/node/Project.ts";
 import { HostedProjects } from "#src/projects/node/HostedProjects.ts";
 import { ProjectFolder } from "#src/projects/node/ProjectFolder.ts";
+import {
+  recordingLogger,
+  type RecordingLogger
+} from "./recordingLogger.ts";
 import { TempFolder } from "./tempFolder.ts";
 
 export interface ProjectsHarnessHooks {
@@ -29,6 +33,7 @@ export class ProjectsHarness implements AsyncDisposable {
   readonly projects: HostedProjects<never>;
   readonly opened: string[] = [];
   readonly forgotten: string[] = [];
+  readonly log: RecordingLogger = recordingLogger();
 
   constructor(
     folder: TempFolder,
@@ -47,7 +52,8 @@ export class ProjectsHarness implements AsyncDisposable {
       forget: async(projectId) => {
         await forget?.();
         this.forgotten.push(projectId);
-      }
+      },
+      logger: this.log.logger
     });
   }
 

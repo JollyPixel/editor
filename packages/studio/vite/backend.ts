@@ -1,8 +1,5 @@
 // Import Third-party Dependencies
-import {
-  createLogger,
-  type Plugin
-} from "vite";
+import type { Plugin } from "vite";
 import type { RunMode } from "@jolly-pixel/e2e";
 import {
   PLAY_PAGE_DIR,
@@ -50,6 +47,7 @@ export function backend(
     player
   } = options;
   let opened: ServerBackend | null = null;
+  const log = settings.openLog(files.root);
 
   return {
     name: "studio-backend",
@@ -72,7 +70,8 @@ export function backend(
           playPage: {
             html: pages.claim(PLAY_PAGE_DIR)
           },
-          allowedHosts: server.config.server.allowedHosts
+          allowedHosts: server.config.server.allowedHosts,
+          logger: log.logger
         }
       );
       server.middlewares.use(opened.middleware);
@@ -87,6 +86,7 @@ export function backend(
       async handler() {
         await opened?.[Symbol.asyncDispose]();
         opened = null;
+        await log[Symbol.asyncDispose]();
       }
     }
   };
@@ -113,8 +113,7 @@ function backendOptions(
   return {
     inMemory,
     accounts: {
-      masterPassword: settings.masterPassword,
-      logger: createLogger()
+      masterPassword: settings.masterPassword
     }
   };
 }

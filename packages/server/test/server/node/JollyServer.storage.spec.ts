@@ -14,6 +14,7 @@ import {
   projectSettingsReplySchema
 } from "#src/project/api.ts";
 import { projectArchive } from "../../helpers/projectArchive.ts";
+import { recordingLogger } from "../../helpers/recordingLogger.ts";
 import { sendJson } from "../../helpers/requests.ts";
 import { S3Storage } from "../../helpers/S3Storage.ts";
 import { testSeed } from "../../helpers/testProject.ts";
@@ -137,16 +138,17 @@ describe("JollyServer — project storage", () => {
       assert.equal(changed.status, 200);
     }
 
-    const [record] = await storage.projects.records();
+    const { readable: [record] } = await storage.projects.records();
     assert.deepEqual(record.file.links, links);
   });
 
-  test("closes without its storage, saying which project failed to replicate", async(t) => {
-    const errors = t.mock.method(console, "error", () => undefined);
+  test("closes without its storage, saying which project failed to replicate", async() => {
+    const log = recordingLogger();
     await using storage = await S3Storage.open();
     storage.service.refuses = /^PUT .*\/events\//;
     {
       await using server = await HostedServer.open({
+        logger: log.logger,
         projects: { castle: { id: kCastleId } },
         inMemory: false,
         projectStorage: storage.projects
@@ -154,9 +156,13 @@ describe("JollyServer — project storage", () => {
       await server.archive(await server.signedIn("Alice"));
     }
 
-    assert.ok(errors.mock.calls.some(
-      ({ arguments: [message, name] }) => /^Replicating/.test(message) && name === "castle"
-    ));
+    assert.partialDeepStrictEqual(
+      log.logs.find(({ message }) => message === "events not replicated")?.fields,
+      {
+        project: "castle",
+        projectId: kCastleId
+      }
+    );
   });
 
   test("leaves its storage alone in memory", async() => {

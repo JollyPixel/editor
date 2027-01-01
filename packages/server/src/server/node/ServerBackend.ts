@@ -10,7 +10,10 @@ import type { Duplex } from "node:stream";
 
 // Import Third-party Dependencies
 import type { Accounts } from "@jolly-pixel/accounts/node";
-import { DEFAULT_WEBSOCKET_PATH } from "@jolly-pixel/network";
+import {
+  DEFAULT_WEBSOCKET_PATH,
+  type Logger
+} from "@jolly-pixel/network";
 import { HandshakePolicy } from "@jolly-pixel/network/node";
 import { splitTarget } from "@openally/servo";
 
@@ -21,6 +24,7 @@ import {
 } from "../../accounts/node/openServerAccounts.ts";
 import type { Middleware } from "../../http/node/Middleware.ts";
 import { requestPathname } from "../../http/node/requestPathname.ts";
+import { ServerLog } from "../../logging/node/ServerLog.ts";
 import { PROJECT_PAGES_PREFIX } from "../../projects/api.ts";
 import type { Project } from "../../project/node/Project.ts";
 import type { ShellPackages } from "../../project/node/ShellPackages.ts";
@@ -57,7 +61,7 @@ const kNotFoundUpgrade = [
 ].join("\r\n");
 
 export interface ServerBackendOptions extends Omit<
-  ProjectBackendOptions, "accounts" | "restart"
+  ProjectBackendOptions, "accounts" | "restart" | "logger"
 > {
   hosting: ProjectHosting;
   /**
@@ -70,7 +74,7 @@ export interface ServerBackendOptions extends Omit<
    * it, a project may list any package and is offered none.
    */
   shellPackages?: ShellPackages;
-  accounts?: Omit<ServerAccountsOptions, "inMemory">;
+  accounts?: Omit<ServerAccountsOptions, "inMemory" | "logger">;
   /**
    * @default 300
    */
@@ -92,6 +96,11 @@ export interface ServerBackendOptions extends Omit<
    * @default DEFAULT_PROJECT_IDLE_MS
    */
   idleMs?: number | null;
+  /**
+   * Receives every log of the server. The caller disposes what it writes to.
+   * @default the logger of a new ServerLog
+   */
+  logger?: Logger;
 }
 
 export interface AttachOptions {
@@ -110,6 +119,7 @@ interface ServerBackendParts {
   projects: HostedProjects<ProjectBackend>;
   api: ServerApi;
   hosts: HandshakePolicy;
+  logger: Logger;
 }
 
 export class ServerBackend implements AsyncDisposable {
@@ -126,6 +136,7 @@ export class ServerBackend implements AsyncDisposable {
       trustedSignInSecret,
       idleMs,
       projectStorage: configuredStorage,
+      logger = new ServerLog().logger,
       ...projectOptions
     } = options;
     const projectStorage = options.inMemory === true ?
@@ -134,7 +145,8 @@ export class ServerBackend implements AsyncDisposable {
     await using opening = new AsyncDisposableStack();
     const accounts = opening.use(await openServerAccounts(hosting.state, {
       ...accountsOptions,
-      inMemory: options.inMemory
+      inMemory: options.inMemory,
+      logger
     }));
     const projects = opening.use(new HostedProjects({
       registry: hosting.registry,
@@ -148,8 +160,10 @@ export class ServerBackend implements AsyncDisposable {
         ...projectOptions,
         ...startOptions,
         projectStorage,
-        accounts
-      })
+        accounts,
+        logger
+      }),
+      logger
     }));
     await projects.recover();
     const api = opening.use(await ServerApi.open({
@@ -164,7 +178,8 @@ export class ServerBackend implements AsyncDisposable {
         }),
       requestsPerMinute,
       trustProxy,
-      trustedSignInSecret
+      trustedSignInSecret,
+      logger
     }));
 
     if (options.inMemory !== true) {
@@ -179,7 +194,8 @@ export class ServerBackend implements AsyncDisposable {
       api,
       hosts: new HandshakePolicy({
         allowedHosts: options.allowedHosts
-      })
+      }),
+      logger
     });
   }
 
@@ -190,6 +206,7 @@ export class ServerBackend implements AsyncDisposable {
   #mount: ProjectMount;
   #projects: HostedProjects<ProjectBackend>;
   #listeners = new DisposableStack();
+  #logger: Logger;
 
   private constructor(
     parts: ServerBackendParts
@@ -199,6 +216,7 @@ export class ServerBackend implements AsyncDisposable {
     this.accounts = parts.accounts;
     this.#mount = mount;
     this.#projects = parts.projects;
+    this.#logger = parts.logger;
     this.middleware = (request, response, next) => {
       if (!hosts.admitsHost(request.headers.host ?? "")) {
         sendPlainText(response, 403);
@@ -281,11 +299,13 @@ export class ServerBackend implements AsyncDisposable {
           sendPlainText(response, 404);
         }
         else if (error instanceof ProjectUnavailableError) {
-          console.error(error.message);
           sendPlainText(response, 503, error.notice);
         }
         else {
-          console.error(error);
+          this.#logger
+            .withMetadata({ project: location.slug })
+            .withError(error)
+            .error("project not served");
           sendPlainText(response, 500);
         }
       }

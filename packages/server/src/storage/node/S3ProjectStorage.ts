@@ -8,7 +8,9 @@ import type { S3Client } from "@platformatic/fast-s3";
 import {
   PROJECT_RECORD_SCHEMA,
   type ProjectRecord,
-  type ProjectStorage
+  type ProjectStorage,
+  type StoredRecords,
+  type UnreadableRecord
 } from "./ProjectStorage.ts";
 import { S3ObjectStore } from "./S3ObjectStore.ts";
 
@@ -98,11 +100,12 @@ export class S3ProjectStorage implements ProjectStorage, AsyncDisposable {
     );
   }
 
-  async records(): Promise<ProjectRecord[]> {
+  async records(): Promise<StoredRecords> {
     const keys: string[] = [];
     for await (const key of this.#store.list(this.#path("records/"))) {
       keys.push(key);
     }
+    const unreadable: UnreadableRecord[] = [];
     const records = await mapConcurrently(keys, kReadConcurrency, async(key) => {
       const data = await this.#store.get(key);
       try {
@@ -111,13 +114,16 @@ export class S3ProjectStorage implements ProjectStorage, AsyncDisposable {
         );
       }
       catch (error) {
-        console.error("\"%s\" is not a project record", key, error);
+        unreadable.push({ key, error });
 
         return null;
       }
     });
 
-    return records.filter((record) => record !== null);
+    return {
+      readable: records.filter((record) => record !== null),
+      unreadable
+    };
   }
 
   async remove(

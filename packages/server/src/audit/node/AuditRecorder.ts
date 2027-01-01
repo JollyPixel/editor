@@ -8,6 +8,7 @@ import {
   type CatalogActivity,
   type CatalogActivityEntry
 } from "@jolly-pixel/asset-server";
+import type { Logger } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
 import {
@@ -32,6 +33,7 @@ export interface AuditRecorderOptions {
   summarize: ChangeSummary;
   activity: CatalogActivity;
   retention: AuditSection;
+  logger: Logger;
 }
 
 export type ChangeSummary = (
@@ -54,6 +56,7 @@ export class AuditRecorder implements AsyncDisposable {
   #activity: CatalogActivity;
   #points: HistoryPoints;
   #retention: AuditSection;
+  #logger: Logger;
   #runs = new Map<string, OpenRun>();
   #checkpoints = new Map<string, number>();
   #queue: Promise<void> = Promise.resolve();
@@ -71,6 +74,7 @@ export class AuditRecorder implements AsyncDisposable {
     this.#summarize = options.summarize;
     this.#activity = options.activity;
     this.#retention = options.retention;
+    this.#logger = options.logger;
     this.#points = new HistoryPoints(options.eventStore.tags, options.audit);
     this.#unsubscribe = options.eventStore.subscribe(
       (event) => void this.#enqueue(() => this.#appended(event))
@@ -127,7 +131,7 @@ export class AuditRecorder implements AsyncDisposable {
   ): Promise<void> {
     const run = this.#queue.then(task);
     this.#queue = run.catch((error: unknown) => {
-      console.error(error);
+      this.#logger.withError(error).error("audit log not updated");
     });
 
     return run;

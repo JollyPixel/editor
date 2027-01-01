@@ -19,7 +19,10 @@ import type {
   GamePlayer,
   PlayerPageSource
 } from "@jolly-pixel/game";
-import type { Server } from "@jolly-pixel/network";
+import type {
+  Logger,
+  Server
+} from "@jolly-pixel/network";
 import { WebsocketTransport } from "@jolly-pixel/network/node";
 
 // Import Internal Dependencies
@@ -118,6 +121,10 @@ export interface ProjectBackendOptions {
    * @default {}
    */
   seed?: AssetSeedMap;
+  /**
+   * Each line adds the name and id of the project.
+   */
+  logger: Logger;
 }
 
 interface ProjectBackendParts {
@@ -142,6 +149,10 @@ export class ProjectBackend implements AsyncDisposable {
     options: ProjectBackendOptions
   ): Promise<ProjectBackend> {
     const { accounts, projectStorage } = options;
+    const logger = options.logger.child().withContext({
+      project: project.name,
+      projectId: project.id
+    });
     await using opening = new AsyncDisposableStack();
     const realm = opening.use(
       openProjectRealm(accounts, project, options.accountsPolicy)
@@ -156,7 +167,7 @@ export class ProjectBackend implements AsyncDisposable {
     }));
     const stored = projectStorage === undefined ?
       undefined :
-      opening.use(await StoredProject.open(projectStorage, project));
+      opening.use(await StoredProject.open(projectStorage, project, logger));
     const assetServer = await AssetServer.open({
       root: project.file.root,
       ignore: project.assetIgnores(),
@@ -185,7 +196,8 @@ export class ProjectBackend implements AsyncDisposable {
       admits: (identity, room) => shares.admits(identity, room),
       content: {
         compression: options.compression === true
-      }
+      },
+      logger
     });
     opening.defer(() => assetServer.close());
     const { backend, network } = assetServer;
@@ -196,7 +208,8 @@ export class ProjectBackend implements AsyncDisposable {
         await backend.tags.summarize(assetId, from, to)
       ).unwrapOr(null),
       activity: backend.activity,
-      retention: project.audit
+      retention: project.audit,
+      logger
     });
     opening.defer(async() => {
       await backend.flush();

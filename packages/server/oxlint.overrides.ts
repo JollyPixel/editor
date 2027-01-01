@@ -17,6 +17,12 @@ export default [
     message: "Only a concern's node/routes.ts, src/http/node/ and ServerApi speak Fastify."
   }),
   {
+    files: ["packages/server/src/**"],
+    rules: {
+      "no-console": "error" as const
+    }
+  },
+  {
     files: [
       "packages/server/src/*/node/routes.ts",
       "packages/server/src/http/node/**",

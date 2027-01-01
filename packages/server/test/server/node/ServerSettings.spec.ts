@@ -35,7 +35,11 @@ describe("ServerSettings", () => {
       compression: true,
       masterPassword: undefined,
       trustedSignInSecret: undefined,
-      s3: undefined
+      s3: undefined,
+      log: {
+        level: "info",
+        transport: undefined
+      }
     });
   });
 
@@ -50,7 +54,17 @@ describe("ServerSettings", () => {
       ["JOLLY_TRUST_PROXY", "loopback", { trustProxy: ["loopback"] }],
       ["JOLLY_TRUST_PROXY", "127.0.0.1, 10.0.0.0/8", { trustProxy: ["127.0.0.1", "10.0.0.0/8"] }],
       ["JOLLY_MASTER_PASSWORD", "open sesame", { masterPassword: "open sesame" }],
-      ["JOLLY_TRUSTED_SIGN_IN_SECRET", kSecret, { trustedSignInSecret: kSecret }]
+      ["JOLLY_TRUSTED_SIGN_IN_SECRET", kSecret, { trustedSignInSecret: kSecret }],
+      ["JOLLY_LOG_LEVEL", "debug", { log: { level: "debug", transport: undefined } }],
+      ["JOLLY_LOG_TRANSPORT", "./forward.ts", {
+        log: {
+          level: "info",
+          transport: {
+            target: "./forward.ts",
+            options: undefined
+          }
+        }
+      }]
     ] satisfies [string, string, Partial<ServerSettingsData>][]) {
       assert.deepEqual({ ...ServerSettings.parse({ [name]: value }) }, {
         ...ServerSettings.parse({}),
@@ -64,10 +78,30 @@ describe("ServerSettings", () => {
       [{ JOLLY_PROJECT: "castle", JOLLY_PROJECTS: "games" }, /not both/],
       [{ JOLLY_S3_PREFIX: "games" }, /need JOLLY_S3_BUCKET/],
       [{ JOLLY_S3_PATH_STYLE: "false" }, /need JOLLY_S3_BUCKET/],
-      [{ JOLLY_S3_BUCKET: "assets", JOLLY_S3_ENDPOINT: "localhost:9000" }, /JOLLY_S3_ENDPOINT/]
+      [{ JOLLY_S3_BUCKET: "assets", JOLLY_S3_ENDPOINT: "localhost:9000" }, /JOLLY_S3_ENDPOINT/],
+      [{ JOLLY_LOG_LEVEL: "verbose" }, /JOLLY_LOG_LEVEL/],
+      [{ JOLLY_LOG_TRANSPORT_OPTIONS: "{}" }, /needs JOLLY_LOG_TRANSPORT/],
+      [{ JOLLY_LOG_TRANSPORT: "x", JOLLY_LOG_TRANSPORT_OPTIONS: "[]" }, /JOLLY_LOG_TRANSPORT_OPTIONS/]
     ] as const) {
       assert.throws(() => ServerSettings.parse(env), message);
     }
+  });
+
+  test("gives the log transport its JSON options, left out of the error when broken", () => {
+    const env = { JOLLY_LOG_TRANSPORT: "pino-loki" };
+    const options = {
+      host: "http://localhost:3100",
+      labels: { app: "studio" }
+    };
+
+    assert.deepEqual(ServerSettings.parse({
+      ...env,
+      JOLLY_LOG_TRANSPORT_OPTIONS: JSON.stringify(options)
+    }).log.transport?.options, options);
+    assert.throws(() => ServerSettings.parse({
+      ...env,
+      JOLLY_LOG_TRANSPORT_OPTIONS: "{\"password\": hunter2}"
+    }), (error: Error) => /not valid JSON/.test(error.message) && !/hunter2/.test(error.message));
   });
 
   test("keeps the assets in a bucket only once one is named", async() => {

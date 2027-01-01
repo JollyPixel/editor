@@ -45,7 +45,7 @@ describe("ArchivedProjects", () => {
     await archives.restore(archive, "keep");
 
     assert.equal(await fs.readFile(folder.join("keep", "map.json"), "utf8"), "{}");
-    assert.deepEqual(await archives.records(), []);
+    assert.deepEqual((await archives.records()).readable, []);
   });
 
   test("leaves no record of a project that could not move", async() => {
@@ -57,7 +57,7 @@ describe("ArchivedProjects", () => {
       root: folder.join("castle")
     }));
 
-    assert.deepEqual(await archives.records(), []);
+    assert.deepEqual((await archives.records()).readable, []);
   });
 
   test("hides a record without its project, as a crash before the move leaves", async() => {
@@ -70,17 +70,19 @@ describe("ArchivedProjects", () => {
 
     assert.deepEqual(await archives.list(), []);
     await assert.rejects(archives.find(archive.id), UnknownArchiveError);
-    assert.deepEqual(await archives.records(), [archive]);
+    assert.deepEqual((await archives.records()).readable, [archive]);
   });
 
-  test("lists past a record that cannot be read, logging it, but answers no question on ids", async(t) => {
-    const logged = t.mock.method(console, "error", () => undefined);
+  test("lists past a record that cannot be read, reporting it, but answers no question on ids", async() => {
     await using folder = await TempFolder.create();
     await folder.write(`${STATE_DIRECTORY}/archives/stray/archive.json`, "{");
     const archives = new ArchivedProjects(folder.path);
 
     assert.deepEqual(await archives.list(), []);
-    assert.equal(logged.mock.callCount(), 1);
+    const { readable, unreadable } = await archives.records();
+    assert.deepEqual(readable, []);
+    assert.deepEqual(unreadable.map(({ id }) => id), ["stray"]);
+    assert.ok(unreadable[0].error instanceof ProjectFolderError);
     await assert.rejects(archives.holds(randomUUID()), ProjectFolderError);
   });
 });

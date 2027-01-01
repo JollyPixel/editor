@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 // Import Third-party Dependencies
 import { newCredentialsBody } from "@jolly-pixel/accounts";
 import type { Accounts } from "@jolly-pixel/accounts/node";
+import { consoleLogger } from "@jolly-pixel/network/client";
 import {
   JollyServer,
   ProjectHosting,
@@ -141,7 +142,8 @@ export async function openStudioServer(
       ...await files.backendFiles(),
       accounts: {
         masterPassword: randomBytes(32).toString("base64url")
-      }
+      },
+      logger: consoleLogger().setLevel("info")
     }
   });
   hosting.registry.on("changed", onProjectsChanged);
