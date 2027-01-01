@@ -78,6 +78,7 @@ export * from "./preferences/hostPreferences.ts";
 export * from "./preferences/LocalPreferences.ts";
 export * from "./preferences/adapters/PreferenceStorage.ts";
 export * from "./preferences/adapters/followKeyBindings.ts";
+export * from "./preferences/adapters/followPeoplePreferences.ts";
 export * from "./preferences/appearance/PageAppearance.ts";
 export * from "./console/mountConsole.ts";
 export * from "./debug/readDebugLogger.ts";

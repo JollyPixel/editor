@@ -6,7 +6,9 @@ import {
 } from "@jolly-pixel/ui";
 import {
   personKey,
-  PeerFollow
+  PeerFollow,
+  PeopleFilter,
+  VisiblePeers
 } from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
@@ -18,6 +20,7 @@ const kJoinPatienceMs = 30_000;
 
 export interface PeerStackOptions {
   follow?: PeerFollow;
+  people?: PeopleFilter;
 }
 
 export function bindPeerStack(
@@ -26,7 +29,7 @@ export function bindPeerStack(
   onSelect: (clientId: string) => void,
   options: PeerStackOptions = {}
 ): () => void {
-  const { follow = PeerFollow.page } = options;
+  const { follow = PeerFollow.page, people } = options;
   const awaited = new AwaitedArrival(kJoinPatienceMs);
   const joining = new AbortController();
 
@@ -39,7 +42,11 @@ export function bindPeerStack(
     }
   }
 
-  const unbind = bindPresenceStack(element, source, onSelect);
+  const unbind = bindPresenceStack(
+    element,
+    new VisiblePeers(source, people),
+    onSelect
+  );
   const unsubscribe = source.subscribe("peersChange", arrive);
   follow.onJoin((personId) => {
     awaited.await(personId);

@@ -177,7 +177,7 @@ describe("SettingsSections under You", () => {
 
     for (const [id, forms, keys] of [
       ["appearance", ["studio"], []],
-      ["studio", ["studio-general", "lantern"], []],
+      ["studio", ["studio-general", "people", "lantern"], []],
       ["viewport", ["runtime", "camera"], ["camera"]],
       ["color-picker", ["color-picker"], []]
     ] as const) {

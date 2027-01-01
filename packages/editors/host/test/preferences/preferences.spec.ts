@@ -11,6 +11,7 @@ import {
   defineKeyBindings
 } from "@jolly-pixel/preferences";
 import type { ColorPickerPreferenceSource } from "@jolly-pixel/ui";
+import { PeopleFilter } from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
 import {
@@ -19,9 +20,11 @@ import {
   LANTERN_PREFERENCES,
   LOCAL_PREFERENCES_KEY_PREFIX,
   LocalPreferences,
+  PEOPLE_PREFERENCES,
   PreferenceStorage,
   RUNTIME_PREFERENCES,
-  followKeyBindings
+  followKeyBindings,
+  followPeoplePreferences
 } from "#src/index.ts";
 import {
   followColorPickerPreferences
@@ -100,6 +103,24 @@ describe("PreferenceStorage", () => {
     preferences.reset(LANTERN_PREFERENCES);
     assert.equal(storage.get("basics"), null);
     assert.throws(() => new PreferenceStorage(preferences, RUNTIME_PREFERENCES, "stats"), TypeError);
+  });
+});
+
+describe("followPeoplePreferences", () => {
+  test("applies the stored choice, then each change until stopped", () => {
+    const preferences = new Preferences({
+      overrides: [["people", { shown: "members" }]]
+    });
+    const people = new PeopleFilter();
+    const stop = followPeoplePreferences(preferences, people);
+    assert.equal(people.shown, "members");
+
+    preferences.assign(PEOPLE_PREFERENCES, "shown", "nobody");
+    assert.equal(people.shown, "nobody");
+
+    stop();
+    preferences.assign(PEOPLE_PREFERENCES, "shown", "everyone");
+    assert.equal(people.shown, "nobody");
   });
 });
 

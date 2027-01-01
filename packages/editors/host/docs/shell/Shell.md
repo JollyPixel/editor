@@ -91,7 +91,8 @@ const unbind = bindPeerStack(presenceStack, peers, (clientId) => {
 ```
 
 `bindPeerStack(element, source, onSelect)` takes what `bindPresenceStack()` of
-`@jolly-pixel/ui` takes and returns the function that unbinds it.
+`@jolly-pixel/ui` takes and returns the function that unbinds it. The stack leaves out
+the people `PeopleFilter.page` hides; a join still reaches them.
 
 ## Follows
 

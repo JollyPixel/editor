@@ -11,7 +11,10 @@ import type {
   PeerListSource,
   PresencePeer
 } from "@jolly-pixel/ui";
-import { PeerFollow } from "@jolly-pixel/ui/network";
+import {
+  PeerFollow,
+  PeopleFilter
+} from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
 import { bindPeerStack } from "#src/shell/bindPeerStack.ts";
@@ -67,13 +70,21 @@ function boundStack(
   document.body.append(stack);
   const peers = new FakePeerList();
   const selected: string[] = [];
-  const unbind = bindPeerStack(stack, peers, (clientId) => selected.push(clientId), { follow });
+  const people = new PeopleFilter();
+  const unbind = bindPeerStack(
+    stack,
+    peers,
+    (clientId) => selected.push(clientId),
+    { follow, people }
+  );
   context.after(() => {
     unbind();
     stack.remove();
   });
 
   return {
+    stack,
+    people,
     follow,
     peers,
     selected,
@@ -90,6 +101,23 @@ describe("bindPeerStack", () => {
     unbind();
     dispatch("jolly-peer-select", { clientId: "client-9" });
 
+    assert.deepEqual(selected, ["client-7"]);
+  });
+
+  test("lists the people shown only, and still joins a hidden one", (t) => {
+    const { stack, people, follow, peers, selected } = boundStack(t);
+    peers.change(kAda, { ...kGuest, visitor: true });
+    function listed() {
+      return stack.peers.map(({ clientId }) => clientId);
+    }
+    assert.deepEqual(listed(), ["self", "client-7", "guest-3"]);
+
+    people.shown = "members";
+    assert.deepEqual(listed(), ["self", "client-7"]);
+    people.shown = "nobody";
+    assert.deepEqual(listed(), ["self"]);
+
+    follow.join("ada");
     assert.deepEqual(selected, ["client-7"]);
   });
 

@@ -12,7 +12,10 @@ import { Systems } from "@jolly-pixel/ecs";
 import { ThreeSceneGraph } from "@jolly-pixel/backend.three";
 import { FakeRoom } from "@jolly-pixel/network/testing";
 import { PeerFrustum } from "@jolly-pixel/three";
-import { PeerFollow } from "@jolly-pixel/ui/network";
+import {
+  PeerFollow,
+  PeopleFilter
+} from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
 import { PeerFrustums } from "#src/viewport/PeerFrustums.ts";
@@ -29,6 +32,7 @@ function setup() {
   const room = new FakeRoom({ id: "voxel-map:test" });
   const visibility = new EditorVisibility(new FakePage());
   const follow = new PeerFollow();
+  const people = new PeopleFilter();
   const landed: number[] = [];
   const world = new Systems.HeadlessWorld({
     graph: new ThreeSceneGraph()
@@ -40,6 +44,7 @@ function setup() {
     room,
     visibility,
     follow,
+    people,
     landed,
     scene: world.sceneManager.graph.scene,
     invalidations: () => invalidations,
@@ -51,7 +56,8 @@ function setup() {
       camera: new THREE.PerspectiveCamera(),
       teleport: (pose) => landed.push(pose.position.x),
       visibility,
-      follow
+      follow,
+      people
     })
   };
 }
@@ -135,6 +141,25 @@ describe("PeerFrustums", () => {
 
       assert.equal(frustum?.visible, visible);
     }
+  });
+
+  test("hides a visitor's frustum as soon as visitors are hidden", (t) => {
+    fakeCanvasText(t);
+    const { room, people, frustums, scene, invalidations } = setup();
+    frustums.awake();
+    room.addPeer("guest", {
+      profile: { visitor: true },
+      presence: { frustum: kPose }
+    });
+    frustums.update(0);
+    const frustum = scene.children.find((child) => child instanceof PeerFrustum);
+    assert.equal(frustum?.visible, true);
+
+    const before = invalidations();
+    people.shown = "members";
+
+    assert.equal(frustum?.visible, false);
+    assert.equal(invalidations(), before + 1);
   });
 
   test("moves to the connection that shares a camera, once its pose arrives", (t) => {

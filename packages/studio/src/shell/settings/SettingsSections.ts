@@ -9,6 +9,7 @@ import {
   CAMERA_PREFERENCES,
   COLOR_PICKER_PREFERENCES,
   LANTERN_PREFERENCES,
+  PEOPLE_PREFERENCES,
   RUNTIME_PREFERENCES
 } from "@jolly-pixel/editor.host/preferences";
 import {
@@ -56,7 +57,11 @@ const kYouScopePages: readonly ScopePage[] = [
     label: "Studio",
     icon: "desktop",
     tone: "violet",
-    scopes: [STUDIO_GENERAL_PREFERENCES.name, LANTERN_PREFERENCES.name]
+    scopes: [
+      STUDIO_GENERAL_PREFERENCES.name,
+      PEOPLE_PREFERENCES.name,
+      LANTERN_PREFERENCES.name
+    ]
   }
 ];
 const kAllEditorsScopePages: readonly ScopePage[] = [

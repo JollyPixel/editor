@@ -11,7 +11,8 @@ import {
 } from "@jolly-pixel/three/network";
 import {
   peerProfileColor,
-  PeerFollow
+  PeerFollow,
+  PeopleFilter
 } from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
@@ -31,6 +32,7 @@ export interface PeerFrustumsOptions {
   teleport: (pose: PeerFrustumPose) => void;
   visibility?: EditorVisibility;
   follow?: PeerFollow;
+  people?: PeopleFilter;
 }
 
 export class PeerFrustums extends ActorComponent {
@@ -39,6 +41,7 @@ export class PeerFrustums extends ActorComponent {
   #camera: THREE.PerspectiveCamera;
   #visibility: EditorVisibility;
   #follow: PeerFollow;
+  #people: PeopleFilter;
   #teleport: (pose: PeerFrustumPose) => void;
   #view: ViewFollow | null = null;
   #awaited = new AwaitedArrival(kPosePatienceMs);
@@ -58,12 +61,16 @@ export class PeerFrustums extends ActorComponent {
     this.#teleport = options.teleport;
     this.#visibility = options.visibility ?? EditorVisibility.page;
     this.#follow = options.follow ?? PeerFollow.page;
+    this.#people = options.people ?? PeopleFilter.page;
     this.#sync = new PeerFrustumSync({
       room: options.room,
       presenceKey: kPoseKey,
       parent: this.actor.world.sceneManager.graph.scene,
       color: peerProfileColor,
-      shows: (clientId) => clientId !== this.#view?.clientId,
+      shows: (clientId, profile) => clientId !== this.#view?.clientId &&
+        this.#people.shows({
+          visitor: profile.visitor === true
+        }),
       hideWithin: kHideWithin,
       fadeWithin: kFadeWithin,
       frustum: {
@@ -81,6 +88,7 @@ export class PeerFrustums extends ActorComponent {
       this.#shown = visible;
       this.#share();
     }, watching.signal);
+    this.#people.watch(() => this.#sync.refreshVisibility(), watching.signal);
     const view = new ViewFollow({
       room: this.#room,
       surface: this.actor.world.renderer.canvas,

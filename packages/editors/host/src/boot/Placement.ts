@@ -36,6 +36,7 @@ import {
 } from "../preferences/hostPreferences.ts";
 import { PreferenceStorage } from "../preferences/adapters/PreferenceStorage.ts";
 import { followColorPickerPreferences } from "../preferences/adapters/followColorPickerPreferences.ts";
+import { followPeoplePreferences } from "../preferences/adapters/followPeoplePreferences.ts";
 import { LastOpenedLaunchSource } from "../launch/sources/LastOpenedLaunchSource.ts";
 import { EditorAccess } from "../session/EditorAccess.ts";
 import type { AssetLeases } from "../lease/AssetLeases.ts";
@@ -159,6 +160,7 @@ export class Placement {
         scope: CAMERA_PREFERENCES,
         layout: this.#keyboardLayout
       }));
+      teardown.defer(followPeoplePreferences(this.#preferences));
       teardown.defer(followColorPickerPreferences(
         ColorPicker,
         this.#preferences
