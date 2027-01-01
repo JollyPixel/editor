@@ -4,6 +4,7 @@ import type { JollyOption } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import type { OfflineUser } from "../../accounts/OfflineUser.ts";
+import type { StudioGuest } from "../../accounts/StudioGuest.ts";
 import type { StudioSignedIn } from "../../accounts/StudioSignedIn.ts";
 import type { ExportTarget } from "./ExportTarget.ts";
 import { ProjectSourcesExport } from "./ProjectSourcesExport.ts";
@@ -47,19 +48,25 @@ const kOfflineTiles = kStudioTiles.map((tile) => (tile.value === "project" ?
   tile));
 
 export type ExportUser =
-  | Pick<StudioSignedIn, "online" | "exportGame" | "exportProject">
-  | Pick<OfflineUser, "online" | "exportGame">;
+  | Pick<StudioSignedIn, "kind" | "exportGame" | "exportProject">
+  | Pick<OfflineUser, "kind" | "exportGame">
+  | Pick<StudioGuest, "kind">;
 
 export class ExportTargets {
   static offeredTo(
     user: ExportUser
-  ): ExportTargets {
-    return user.online ?
-      new ExportTargets(kStudioTiles, [
-        new WebGameExport(user),
-        new ProjectSourcesExport(user)
-      ]) :
-      new ExportTargets(kOfflineTiles, [new WebGameExport(user)]);
+  ): ExportTargets | null {
+    switch (user.kind) {
+      case "member":
+        return new ExportTargets(kStudioTiles, [
+          new WebGameExport(user),
+          new ProjectSourcesExport(user)
+        ]);
+      case "offline":
+        return new ExportTargets(kOfflineTiles, [new WebGameExport(user)]);
+      case "guest":
+        return null;
+    }
   }
 
   #tiles: readonly JollyOption<string>[];

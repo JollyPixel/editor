@@ -12,6 +12,8 @@ import {
   signInAccount,
   uniqueUsername
 } from "../support/account.ts";
+import { MAP } from "../support/assets.ts";
+import { PlayerWindow } from "../support/game.ts";
 import { ProjectsPage } from "../support/projects.ts";
 import { StudioShell } from "../support/studio.ts";
 import { SEEDED_PROJECTS } from "./seededProjects.ts";
@@ -20,6 +22,7 @@ import { SEEDED_PROJECTS } from "./seededProjects.ts";
 const kOwner = uniqueUsername();
 const kCastle = `/p/${SEEDED_PROJECTS.castle}`;
 const kForest = `/p/${SEEDED_PROJECTS.forest}`;
+const kGarden = `/p/${SEEDED_PROJECTS.garden}`;
 
 test.describe.configure({ mode: "serial" });
 
@@ -78,6 +81,46 @@ test("an account joins another project on request, once an admin approves it", a
   finally {
     await admin.close();
   }
+});
+
+test("a guest without an account watches a project, seen by its members until they hide guests", async({
+  page,
+  studio,
+  browser,
+  baseURL
+}) => {
+  test.slow();
+  const projects = new ProjectsPage(page);
+  await projects.goto();
+  await projects.row(SEEDED_PROJECTS.garden).getByRole("button", { name: "Open as guest" }).click();
+  const badge = page.locator("studio-guest");
+  await expect(badge).toContainText(/Guest\d+/);
+  await studio.assets.open(MAP);
+  await studio.frames.expectReady(studio.frames.only());
+
+  const admin = await browser.newContext({ baseURL });
+  try {
+    const adminStudio = new StudioShell(await admin.newPage());
+    await signInAccount(adminStudio.page.request, kOwner);
+    await adminStudio.goto(`${kGarden}/`);
+    await expect(adminStudio.roster.row(/Guests/)).toContainText("1");
+    await adminStudio.assets.open(MAP);
+    const frame = adminStudio.frames.only();
+    await adminStudio.frames.expectReady(frame);
+    const guest = frame.locator("jolly-presence-stack").getByRole("button", { name: /^Select Guest\d+/ });
+    await expect(guest).toBeVisible();
+
+    await adminStudio.page.getByRole("button", { name: "Show people: Everyone" }).click();
+    await adminStudio.page.getByRole("menuitemcheckbox", { name: "Members" }).click();
+
+    await expect(guest).toHaveCount(0);
+  }
+  finally {
+    await admin.close();
+  }
+
+  await page.goto(`${kGarden}/play/`);
+  await expect(new PlayerWindow(page).error).toContainText("no default scene");
 });
 
 test("the owner signs in, then creates, renames, deletes and imports projects", async({ page }) => {

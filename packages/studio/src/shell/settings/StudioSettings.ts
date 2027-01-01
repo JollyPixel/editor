@@ -220,7 +220,7 @@ export class StudioSettings extends LitElement {
     if (user?.project) {
       this.#project.attach(user.project);
     }
-    if (user?.online) {
+    if (user?.kind === "member") {
       this.#roster.attach(user.roster);
     }
   }
@@ -447,12 +447,14 @@ export class StudioSettings extends LitElement {
       case "offline-game":
         return html`
           <studio-offline-game
-            .settings=${user?.online === false ? user.game : null}
+            .settings=${user?.kind === "offline" ? user.game : null}
             .catalog=${this.catalog}
           ></studio-offline-game>
         `;
       default:
-        return user?.online ? this.#projectContent(section, user) : nothing;
+        return user?.kind === "member" ?
+          this.#projectContent(section, user) :
+          nothing;
     }
   }
 

@@ -24,9 +24,11 @@ import type {
 import "@jolly-pixel/ui/elements/context-menu";
 import { showConfirm } from "@jolly-pixel/ui/elements/dialog";
 import "@jolly-pixel/ui/elements/tree";
+import { personKey } from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
 import {
+  GUESTS_NODE_ID,
   UsersTreeModel,
   parseRoleAction,
   type UsersMenuTarget
@@ -36,6 +38,10 @@ import {
   type ChatAgent,
   type StudioAgentChat
 } from "../../golem/StudioAgentChat.ts";
+import {
+  CATALOG_PRESENCE_CHANGE,
+  type CatalogPresence
+} from "../../catalog/CatalogPresence.ts";
 import { ChangeController } from "../ChangeController.ts";
 import type { AssetBrowserOptions } from "../assets/AssetBrowser.ts";
 import { OpenedEditors } from "./OpenedEditors.ts";
@@ -48,6 +54,12 @@ import { StudioErrorEvent } from "../StudioErrorEvent.ts";
 interface PersonRequest {
   subject: OpenedEditorsSubject;
   menu: PersonMenu;
+}
+
+interface PersonDescription {
+  personId: string;
+  name: string;
+  online: boolean;
 }
 
 interface OpenedMenu {
@@ -98,13 +110,18 @@ export class UsersPane extends LitElement {
   #roster = new RosterController(this);
   #agentChat = new ChangeController<StudioAgentChat>(this, AGENT_CHAT_CHANGE);
 
+  #presence = new ChangeController<CatalogPresence>(
+    this,
+    CATALOG_PRESENCE_CHANGE
+  );
+
   #opened: OpenedMenu | null = null;
 
   constructor() {
     super();
     this.self = null;
     this.assets = null;
-    this._collapsed = new Set();
+    this._collapsed = new Set([GUESTS_NODE_ID]);
   }
 
   set roster(
@@ -117,6 +134,13 @@ export class UsersPane extends LitElement {
     chat: StudioAgentChat
   ) {
     this.#agentChat.attach(chat);
+  }
+
+  protected override willUpdate(): void {
+    const presence = this.assets?.presence ?? null;
+    if (presence !== null) {
+      this.#presence.attach(presence);
+    }
   }
 
   override render(): TemplateResult {
@@ -147,13 +171,14 @@ export class UsersPane extends LitElement {
       return UsersTreeModel.EMPTY;
     }
 
-    return new UsersTreeModel(
-      roster.roles,
-      roster,
-      roster.requests,
-      this.self?.id ?? null,
-      this.#agentChat.current?.agents ?? []
-    );
+    return new UsersTreeModel({
+      roles: roster.roles,
+      entries: roster,
+      requests: roster.requests,
+      selfId: this.self?.id ?? null,
+      agents: this.#agentChat.current?.agents ?? [],
+      guests: this.#presence.current?.people.visitors() ?? []
+    });
   }
 
   #expanded(
@@ -230,7 +255,7 @@ export class UsersPane extends LitElement {
     else if (target.type === "request") {
       this.#onRequestAction(target.request, event.detail.id);
     }
-    else if (event.detail.id === "disconnect") {
+    else if (target.type === "agent" && event.detail.id === "disconnect") {
       void this.#disconnect(target.agent);
     }
   };
@@ -244,17 +269,7 @@ export class UsersPane extends LitElement {
       return null;
     }
 
-    const { personId, name, online } = target.type === "user" ?
-      {
-        personId: target.entry.id,
-        name: target.entry.username,
-        online: target.entry.online
-      } :
-      {
-        personId: target.agent.tokenId,
-        name: target.agent.username,
-        online: true
-      };
+    const { personId, name, online } = describePerson(target);
     if (personId === this.self?.id) {
       return null;
     }
@@ -392,6 +407,31 @@ export class UsersPane extends LitElement {
     change.catch((error: unknown) => {
       StudioErrorEvent.report(this, error);
     });
+  }
+}
+
+function describePerson(
+  target: Exclude<UsersMenuTarget, { type: "request"; }>
+): PersonDescription {
+  switch (target.type) {
+    case "user":
+      return {
+        personId: target.entry.id,
+        name: target.entry.username,
+        online: target.entry.online
+      };
+    case "agent":
+      return {
+        personId: target.agent.tokenId,
+        name: target.agent.username,
+        online: true
+      };
+    case "guest":
+      return {
+        personId: personKey(target.guest),
+        name: target.guest.displayName,
+        online: true
+      };
   }
 }
 

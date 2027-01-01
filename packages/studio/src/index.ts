@@ -140,7 +140,7 @@ async function boot(): Promise<void> {
   });
   settingsConsole(editorConsole.commands, studio, settings);
   docsConsole(editorConsole.commands, studio, docs);
-  if (user.online) {
+  if (user.kind === "member") {
     if (user.rights.allows("manageAccess")) {
       usersConsole(editorConsole.commands, user.roster);
     }

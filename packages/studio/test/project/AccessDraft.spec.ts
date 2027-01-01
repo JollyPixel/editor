@@ -40,6 +40,13 @@ describe("AccessDraft", () => {
     }
   });
 
+  test("takes guests without changing who may join", () => {
+    const draft = saved.withGuests(true);
+
+    assert.deepEqual(draft.toJSON(), { ...kAccess, guests: true });
+    assert.equal(saved.guests, false);
+  });
+
   test("refuses to delete the default role", () => {
     assert.throws(() => saved.deleteRole("spectator"), RangeError);
     assert.deepEqual(saved.deleteRole("member").roles, ["spectator"]);

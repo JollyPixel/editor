@@ -110,12 +110,21 @@ joins asset rooms as an observer and never writes.
 
 ### Studio user
 
-Who the shell runs for: the signed-in account online, or nobody offline. It
+Who the shell runs for: the signed-in account or a **guest** online, or nobody
+offline. It
 holds the **project rights**, what a role may do with the project rather than
 its assets (share, export, settings, audit, access), and the account's
 preferences. Offline, only export is allowed.
 
 *In code:* `StudioUser`, `ProjectRights`.
+
+### Guest
+
+Someone in the project without an account, under a random name, view-only. Only a
+project whose settings turn guests on takes them. Guests and share-link visitors
+are the **visitors** the people button can hide.
+
+*In code:* `StudioGuest`, `access.guests` in the project file, `PeopleFilter`.
 
 ### Server owner
 

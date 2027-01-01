@@ -58,6 +58,10 @@ export class AccessDraft {
     return this.#section.join;
   }
 
+  get guests(): boolean {
+    return this.#section.guests;
+  }
+
   get listed(): boolean {
     return this.#section.listed;
   }
@@ -173,6 +177,12 @@ export class AccessDraft {
     join: JoinMode
   ): AccessDraft {
     return this.#with({ join });
+  }
+
+  withGuests(
+    guests: boolean
+  ): AccessDraft {
+    return this.#with({ guests });
   }
 
   withListing(

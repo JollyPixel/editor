@@ -358,11 +358,19 @@ export class ProjectsPage extends LitElement {
       null :
       kJoinLabels[project.access.join].action;
 
-    return action === null ? nothing : html`
-      <jolly-button
-        variant="accent"
-        @click=${() => void this.#join(project)}
-      >${action}</jolly-button>
+    return html`
+      ${project.access?.guests ? html`
+        <jolly-button
+          data-action="guest"
+          @click=${() => location.assign(this.#client.projectPage(project.slug))}
+        >Open as guest</jolly-button>
+      ` : nothing}
+      ${action === null ? nothing : html`
+        <jolly-button
+          variant="accent"
+          @click=${() => void this.#join(project)}
+        >${action}</jolly-button>
+      `}
     `;
   }
 

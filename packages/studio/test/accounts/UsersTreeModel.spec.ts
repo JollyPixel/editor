@@ -72,13 +72,14 @@ function usersModel(
   viewer: RosterEntry,
   agents: ChatAgent[] = []
 ): UsersTreeModel {
-  return new UsersTreeModel(
-    ["admin", "member", "spectator"],
-    [kOwner, kAlice, kBob, kCarol],
-    [kRequest],
-    viewer.id,
-    agents
-  );
+  return new UsersTreeModel({
+    roles: ["admin", "member", "spectator"],
+    entries: [kOwner, kAlice, kBob, kCarol],
+    requests: [kRequest],
+    selfId: viewer.id,
+    agents,
+    guests: []
+  });
 }
 
 function rows(
@@ -105,6 +106,32 @@ function submenu(
 }
 
 describe("UsersTreeModel", () => {
+  test("gathers the guests in a last group, with no role action", () => {
+    const model = new UsersTreeModel({
+      roles: ["admin"],
+      entries: [kAlice],
+      requests: [],
+      selfId: kAlice.id,
+      agents: [],
+      guests: ["Guest2", "Guest1"].map((displayName) => {
+        return {
+          clientId: displayName,
+          peerId: displayName,
+          displayName,
+          color: "#123456",
+          visitor: true
+        };
+      })
+    });
+
+    const group = model.nodes.at(-1);
+    assert.deepEqual(rows(model.nodes), [["Admin", "1/1"], ["Guests", "2"]]);
+    assert.deepEqual(group?.children?.map(({ label }) => label), ["Guest1", "Guest2"]);
+    const target = model.target("guest:Guest1");
+    assert.ok(target);
+    assert.deepEqual(model.menu(target), []);
+  });
+
   test("lists access requests, then the accounts under every role with an online count", () => {
     const { nodes } = usersModel(kAlice);
 

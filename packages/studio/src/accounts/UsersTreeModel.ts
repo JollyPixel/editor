@@ -6,15 +6,19 @@ import {
 } from "@jolly-pixel/accounts";
 import type {
   ContextMenuEntry,
+  PresencePeer,
   TreeBadge,
   TreeNode
 } from "@jolly-pixel/ui";
+import { personKey } from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
 import type { ChatAgent } from "../golem/StudioAgentChat.ts";
 import { roleLabel } from "./roleLabel.ts";
 
 // CONSTANTS
+export const GUESTS_NODE_ID = "guests";
+const kGuestPrefix = "guest:";
 const kRolePrefix = "role:";
 const kRequestsNodeId = "requests";
 const kRequestPrefix = "request:";
@@ -39,6 +43,10 @@ export type UsersMenuTarget =
   | {
     type: "agent";
     agent: ChatAgent;
+  }
+  | {
+    type: "guest";
+    guest: PresencePeer;
   };
 
 export type UsersNodeData =
@@ -52,18 +60,31 @@ export type UsersNodeData =
   | {
     type: "agents";
   }
+  | {
+    type: "guests";
+  }
   | UsersMenuTarget;
 
 export type UsersTreeNode = TreeNode<UsersNodeData>;
 
+export interface UsersTreeModelOptions {
+  roles: readonly string[];
+  entries: Iterable<RosterEntry>;
+  requests: readonly AccessRequest[];
+  selfId: string | null;
+  agents: readonly ChatAgent[];
+  guests: readonly PresencePeer[];
+}
+
 export class UsersTreeModel {
-  static readonly EMPTY = new UsersTreeModel(
-    [],
-    [],
-    [],
-    null,
-    []
-  );
+  static readonly EMPTY = new UsersTreeModel({
+    roles: [],
+    entries: [],
+    requests: [],
+    selfId: null,
+    agents: [],
+    guests: []
+  });
 
   readonly roles: readonly string[];
   readonly nodes: UsersTreeNode[];
@@ -73,12 +94,16 @@ export class UsersTreeModel {
   #targets = new Map<string, UsersMenuTarget>();
 
   constructor(
-    roles: readonly string[],
-    entries: Iterable<RosterEntry>,
-    requests: readonly AccessRequest[],
-    selfId: string | null,
-    agents: readonly ChatAgent[]
+    options: UsersTreeModelOptions
   ) {
+    const {
+      roles,
+      entries,
+      requests,
+      selfId,
+      agents,
+      guests
+    } = options;
     this.roles = roles;
     const byRole = new Map<string, RosterEntry[]>(
       roles.map((role) => [role, []])
@@ -98,7 +123,8 @@ export class UsersTreeModel {
     this.nodes = [
       ...(agents.length === 0 ? [] : [this.#agentsNode(agents)]),
       ...(requests.length === 0 ? [] : [this.#requestsNode(requests)]),
-      ...roleNodes
+      ...roleNodes,
+      ...(guests.length === 0 ? [] : [this.#guestsNode(guests)])
     ];
   }
 
@@ -114,7 +140,7 @@ export class UsersTreeModel {
     if (target.type === "agent") {
       return this.#agentMenu(target.agent);
     }
-    if (this.#viewer?.role !== ADMIN_ROLE) {
+    if (target.type === "guest" || this.#viewer?.role !== ADMIN_ROLE) {
       return [];
     }
 
@@ -304,6 +330,44 @@ export class UsersTreeModel {
       label: request.username,
       avatar: {
         peerId: request.id
+      },
+      data
+    };
+  }
+
+  #guestsNode(
+    guests: readonly PresencePeer[]
+  ): UsersTreeNode {
+    return {
+      id: GUESTS_NODE_ID,
+      label: "Guests",
+      detail: String(guests.length),
+      data: {
+        type: "guests"
+      },
+      children: guests
+        .toSorted((left, right) => left.displayName.localeCompare(right.displayName))
+        .map((guest) => this.#guestNode(guest))
+    };
+  }
+
+  #guestNode(
+    guest: PresencePeer
+  ): UsersTreeNode {
+    const data: UsersMenuTarget = {
+      type: "guest",
+      guest
+    };
+    const personId = personKey(guest);
+    const id = `${kGuestPrefix}${personId}`;
+    this.#targets.set(id, data);
+
+    return {
+      id,
+      label: guest.displayName,
+      avatar: {
+        peerId: personId,
+        presence: "online"
       },
       data
     };

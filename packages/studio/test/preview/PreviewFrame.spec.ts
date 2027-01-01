@@ -35,6 +35,7 @@ function heldPreviewFrame(
       }
     },
     identity: () => null,
+    socket: new URL("ws://localhost/ws"),
     onRefused: () => calls.push("refused"),
     container,
     launchOrigin: FRAME_ORIGIN,

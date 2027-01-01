@@ -176,7 +176,7 @@ export class StudioHome extends LitElement {
             .project=${user?.online ? user.project : null}
           ></project-link-bar>
         </project-readme>
-        ${user?.online && this.agentChat !== null ?
+        ${user?.kind === "member" && this.agentChat !== null ?
           this.#usersDock(user, this.agentChat) :
           nothing}
       </jolly-dock-layout>

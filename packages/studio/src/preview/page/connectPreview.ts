@@ -53,7 +53,7 @@ export async function connectPreview(
       observer: true
     }),
     socket: () => connectWebSocket({
-      url: new URL(`..${DEFAULT_WEBSOCKET_PATH}`, document.baseURI)
+      url: shell.socket ?? new URL(`..${DEFAULT_WEBSOCKET_PATH}`, document.baseURI)
     })
   });
   shell.renewWhenRefused(client);

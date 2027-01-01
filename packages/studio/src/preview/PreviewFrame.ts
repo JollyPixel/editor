@@ -45,6 +45,7 @@ export interface PreviewFrameOptions {
   url: string;
   share: Pick<CatalogShare, "serve">;
   identity: () => LaunchIdentity | null;
+  socket: URL;
   onRefused: () => void;
   editorsIdle: () => Promise<void>;
   /**
@@ -168,6 +169,7 @@ export class PreviewFrame implements PreviewSource {
       type: "jolly-launch",
       target: frame.id,
       identity: this.#options.identity(),
+      socket: this.#options.socket.href,
       preferences: {},
       ports: {
         catalog: catalog.port2

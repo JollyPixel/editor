@@ -87,6 +87,16 @@ export class ProjectGeneral extends LitElement {
           this.#edit(access.withListing(event.detail.value));
         }}
       ></jolly-checkbox>
+      <jolly-checkbox
+        data-field="guests"
+        label="Guests"
+        description="Let anyone with the address watch the project and play its game without an account"
+        description-display="caption"
+        .value=${access.guests}
+        @jolly-change=${(event: CustomEvent<JollyChangeDetail<boolean>>) => {
+          this.#edit(access.withGuests(event.detail.value));
+        }}
+      ></jolly-checkbox>
     `;
   }
 

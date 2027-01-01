@@ -80,6 +80,15 @@ export type SignInOutcome<TAccount extends Account = Member> =
     status: "dismissed";
   };
 
+interface SignInRequest {
+  mode: SignInMode;
+  /**
+   * Whether the user may close the dialog without an account.
+   */
+  optional: boolean;
+  notice: string | null;
+}
+
 interface ModeLabels {
   heading: string;
   switchTo: string;
@@ -156,9 +165,14 @@ export class SignInDialog<TAccount extends Account = Member> extends LitElement 
   }
 
   async open(
-    accounts: AccountsRoutesClient<TAccount>
+    accounts: AccountsRoutesClient<TAccount>,
+    notice: string | null = null
   ): Promise<TAccount> {
-    const outcome = await this.#show(accounts, "login", false);
+    const outcome = await this.#show(accounts, {
+      mode: "login",
+      optional: false,
+      notice
+    });
     if (outcome?.status !== "active") {
       throw new Error("Another sign-in request replaced this one");
     }
@@ -170,20 +184,25 @@ export class SignInDialog<TAccount extends Account = Member> extends LitElement 
     accounts: AccountsRoutesClient<TAccount>,
     mode: SignInMode
   ): Promise<SignInOutcome<TAccount>> {
-    return await this.#show(accounts, mode, true) ?? {
+    const outcome = await this.#show(accounts, {
+      mode,
+      optional: true,
+      notice: null
+    });
+
+    return outcome ?? {
       status: "dismissed"
     };
   }
 
   async #show(
     accounts: AccountsRoutesClient<TAccount>,
-    mode: SignInMode,
-    optional: boolean
+    { mode, optional, notice }: SignInRequest
   ): Promise<SignInOutcome<TAccount> | null> {
     this.#accounts = accounts;
     this._mode = mode;
     this._optional = optional;
-    this._notice = accounts.invitation === undefined ? null : kInvitedNotice;
+    this._notice = accounts.invitation === undefined ? notice : kInvitedNotice;
     this._error = globalThis.crypto?.subtle === undefined ?
       "Signing in needs HTTPS or localhost." :
       null;

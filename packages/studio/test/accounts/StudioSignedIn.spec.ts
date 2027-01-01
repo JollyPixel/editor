@@ -13,12 +13,7 @@ import {
   type Member
 } from "@jolly-pixel/accounts";
 import { UNAUTHORIZED_CLOSE_CODE } from "@jolly-pixel/network";
-import {
-  Client,
-  type ClientSocket,
-  type ClientSocketEvent,
-  type ClientSocketEventType
-} from "@jolly-pixel/network/client";
+import { Client } from "@jolly-pixel/network/client";
 import { ProjectRights } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
@@ -29,8 +24,10 @@ import {
 } from "../../src/accounts/StudioSignedIn.ts";
 import { STUDIO_USER_CHANGE } from "../../src/accounts/StudioUser.ts";
 import { StudioClients } from "../../src/api/StudioClients.ts";
+import { StudioProjectSettings } from "../../src/project/StudioProjectSettings.ts";
 import { ALICE } from "../helpers/account.ts";
 import { DEFAULT_SECTIONS } from "../helpers/gameSettings.ts";
+import { IdleSocket } from "../helpers/idleSocket.ts";
 
 // CONSTANTS
 const kAccountState: Record<string, unknown> = {
@@ -42,36 +39,6 @@ const kAccountState: Record<string, unknown> = {
   "/api/project/sections": DEFAULT_SECTIONS
 };
 const kNativeChannel = globalThis.BroadcastChannel;
-
-class IdleSocket implements ClientSocket {
-  #listeners: Array<[ClientSocketEventType, (event: ClientSocketEvent) => void]> = [];
-
-  send(): void {
-    return undefined;
-  }
-
-  close(): void {
-    this.emit("close", { code: 1000 });
-  }
-
-  addEventListener(
-    type: ClientSocketEventType,
-    listener: (event: ClientSocketEvent) => void
-  ): void {
-    this.#listeners.push([type, listener]);
-  }
-
-  emit(
-    type: ClientSocketEventType,
-    event: ClientSocketEvent
-  ): void {
-    for (const [listened, listener] of this.#listeners) {
-      if (listened === type) {
-        listener(event);
-      }
-    }
-  }
-}
 
 function signInHarness(
   accounts: Partial<StudioAccountsClient> = {}
@@ -133,7 +100,13 @@ function signInHarness(
     sockets,
     replies,
     state,
-    open: () => StudioSignedIn.open(options),
+    open: async() => {
+      const project = StudioProjectSettings.open(options.api.project);
+      project.catch(() => undefined);
+
+      return await StudioSignedIn.resume(options, project) ??
+        StudioSignedIn.signIn(options);
+    },
     [Symbol.dispose]: () => {
       for (const channel of channels) {
         channel.close();
@@ -146,7 +119,7 @@ afterEach(() => {
   globalThis.BroadcastChannel = kNativeChannel;
 });
 
-describe("StudioSignedIn.open", () => {
+describe("StudioSignedIn.resume", () => {
   test("reads the account state once, while it checks the session", async() => {
     const session = Promise.withResolvers<Member>();
     using harness = signInHarness({
@@ -164,7 +137,7 @@ describe("StudioSignedIn.open", () => {
     assert.equal(signedIn.rights.allows("share"), true);
   });
 
-  test("asks an outsider to sign in, then reads the account state again", async() => {
+  test("resumes no session for an outsider, whose sign-in reads the account state again", async() => {
     for (const me of [
       async() => null,
       () => Promise.reject(new AccountsRequestError(403, "membership-required", "no")),
