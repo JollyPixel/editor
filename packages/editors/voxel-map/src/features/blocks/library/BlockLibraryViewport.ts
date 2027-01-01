@@ -11,6 +11,7 @@ import {
   state
 } from "lit/decorators.js";
 import type { ResolvedBlockDefinition } from "@jolly-pixel/voxel.renderer";
+import type { Room } from "@jolly-pixel/network/client";
 import { ResizeHandle } from "@jolly-pixel/resize-handle";
 import {
   LocalStorageAdapter,
@@ -21,6 +22,7 @@ import "@jolly-pixel/ui/elements/icon";
 
 // Import Internal Dependencies
 import { blockLibraryViewportStyles } from "./BlockLibraryViewport.styles.ts";
+import { BlockLibraryMirror } from "./BlockLibraryMirror.ts";
 import { BlockLibraryRenderer } from "./BlockLibraryRenderer.ts";
 import type { BlockLibraryPreviews } from "./BlockLibraryPreviews.ts";
 import type { PreviewStage } from "../../preview/PreviewStage.ts";
@@ -62,6 +64,12 @@ interface MarkedCell {
 @customElement("block-library-viewport")
 export class BlockLibraryViewport extends LitElement {
   static override styles = blockLibraryViewportStyles;
+
+  @property({ attribute: false })
+  declare room: Room;
+
+  @property({ attribute: false })
+  declare libraryKey: string;
 
   @property({ attribute: false })
   declare stage: PreviewStage;
@@ -117,6 +125,7 @@ export class BlockLibraryViewport extends LitElement {
   @query(".ghost > canvas")
   declare private _ghostCanvas: HTMLCanvasElement | null;
 
+  #mirror: BlockLibraryMirror | null = null;
   #renderer: BlockLibraryRenderer | null = null;
   #shown = false;
   #visibilityObserver: IntersectionObserver | null = null;
@@ -167,6 +176,8 @@ export class BlockLibraryViewport extends LitElement {
     this.#shown = false;
     this.#renderer?.dispose();
     this.#renderer = null;
+    this.#mirror?.dispose();
+    this.#mirror = null;
     this.#disconnectResizeHandle();
   }
 
@@ -199,6 +210,8 @@ export class BlockLibraryViewport extends LitElement {
       this.#renderer.selectedId = this.selectedId;
     }
     if (
+      changed.has("room") ||
+      changed.has("libraryKey") ||
       changed.has("stage") ||
       changed.has("previews") ||
       this.#renderer === null
@@ -221,7 +234,7 @@ export class BlockLibraryViewport extends LitElement {
     const grid = this._grid;
     const scroller = this._scroller;
     const index = this._laidOut.findIndex((block) => block.id === id);
-    if (grid === null || index < 0 || !scroller) {
+    if (grid === null || index < 0 || !scroller || this.#mirror?.following) {
       return;
     }
 
@@ -542,14 +555,23 @@ export class BlockLibraryViewport extends LitElement {
 
   #build(): void {
     this.#renderer?.dispose();
-    this.#renderer = new BlockLibraryRenderer(
+    this.#mirror?.dispose();
+    this.#mirror = new BlockLibraryMirror({
+      room: this.room,
+      key: this.libraryKey
+    }, this._scroller);
+    const renderer = new BlockLibraryRenderer(
       this._scroller,
       this.stage,
       this.previews
     );
+    this.#renderer = renderer;
     this.#renderer.selectedId = this.selectedId;
     this.#renderer.showBlocks(this._laidOut);
-    this.#renderer.onLayoutChange = () => this.#syncGrid();
+    renderer.onLayoutChange = () => {
+      this.#syncGrid();
+      this.#mirror?.layout(renderer.grid, this._laidOut);
+    };
   }
 
   #syncGrid(): void {

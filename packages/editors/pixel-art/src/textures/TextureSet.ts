@@ -198,6 +198,7 @@ export class TextureSet extends Emitter<TextureSetEvents> {
     }
     else {
       this.#show(this.#active?.host ?? null);
+      this.#host.dispatchEvent(new Event("canvas-change"));
       this.#host.requestUpdate();
     }
 

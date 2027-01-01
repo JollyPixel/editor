@@ -34,7 +34,12 @@ From the context menu of a person or agent in the Users pane:
   in an editor.
 
 In-eye follows their tabs and pages, and in the 3D editors their camera, pointer,
-tool and selection. Meanwhile your editors take no input, but the chat and the Users
+tool and selection. Pixel Art and the texture canvas in Voxel Map follow their
+pan and zoom. Voxel Map also follows scrolling in the Blocks and Materials
+lists by keeping the same block in the top row when space allows. Press Escape
+to return to your own view.
+
+While watching, your editors take no input, but the chat and the Users
 pane still work. The people you watch see it and can stop you. You cannot watch
 someone who is watching you.
 

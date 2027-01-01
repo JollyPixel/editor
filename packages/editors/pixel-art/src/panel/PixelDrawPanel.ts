@@ -333,6 +333,7 @@ export class PixelDrawPanel extends LitElement {
     this.#textures.subscribe("active-change", () => {
       this.#status.clear();
       this.#uvNets.followActiveTexture();
+      this.dispatchEvent(new Event("canvas-change"));
     });
   }
 
