@@ -10,6 +10,8 @@ export const ACCOUNTS_ERROR_CODES = [
   "access-requests-full",
   "invitation-required",
   "membership-required",
+  "guests-refused",
+  "guests-full",
   "invalid-credentials",
   "confirmation-required",
   "invalid-avatar",

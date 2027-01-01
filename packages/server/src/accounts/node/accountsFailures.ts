@@ -20,6 +20,8 @@ const kErrorStatuses: Record<AccountsErrorCode, number> = {
   "access-requests-full": 429,
   "invitation-required": 403,
   "membership-required": 403,
+  "guests-refused": 403,
+  "guests-full": 503,
   "invalid-credentials": 401,
   "confirmation-required": 403,
   "invalid-avatar": 422,

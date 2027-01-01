@@ -18,6 +18,7 @@ export {
   type ConfirmationReply,
   type CredentialsBody,
   type FailureReply,
+  type GuestReply,
   type JoinBody,
   type RegistrationBody
 } from "./http/routes.schema.ts";
@@ -42,6 +43,7 @@ export * from "./client/errors/ConfirmationDeclinedError.ts";
 export * from "./session/errors/InvalidPasswordError.ts";
 export * from "./account/errors/InvalidUsernameError.ts";
 export * from "./avatar/errors/InvalidAvatarError.ts";
+export * from "./guest/Guest.ts";
 export * from "./share/ShareLink.ts";
 export * from "./share/errors/ShareLinkNotFoundError.ts";
 export * from "./share/errors/ShareLinkRefusedError.ts";

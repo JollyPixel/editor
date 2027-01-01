@@ -13,11 +13,13 @@ import {
 import {
   confirmationReplySchema,
   failureReplySchema,
+  guestReplySchema,
   type ConfirmationBody,
   type CredentialsBody,
   type JoinBody,
   type RegistrationBody
 } from "../http/routes.schema.ts";
+import type { Guest } from "../guest/Guest.ts";
 import { AccountsRequestError } from "./errors/AccountsRequestError.ts";
 import type { RegisterOptions } from "../registration/RegisterOptions.ts";
 import type { RegistrationResult } from "../registration/RegistrationResult.ts";
@@ -143,6 +145,12 @@ export class AccountsRoutesClient<TAccount extends Account> {
       }
       throw error;
     }
+  }
+
+  async enterAsGuest(): Promise<Guest> {
+    const response = await this.#request("guest");
+
+    return guestReplySchema.parse(await response.json()).guest;
   }
 
   async confirm(

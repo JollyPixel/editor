@@ -24,6 +24,10 @@ export const ACCOUNTS_ROUTES = {
     method: "GET",
     path: "me"
   },
+  guest: {
+    method: "POST",
+    path: "guest"
+  },
   confirm: {
     method: "POST",
     path: "confirm"
