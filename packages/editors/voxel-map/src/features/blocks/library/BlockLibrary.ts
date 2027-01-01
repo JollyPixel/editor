@@ -208,6 +208,8 @@ export class BlockLibrary extends EditingElement {
       ${cleanable ? this.#renderOrphans(editing) : nothing}
       ${this.#renderNoMatches()}
       <block-library-viewport
+        .room=${editing.room}
+        .libraryKey=${this.editable ? "block-library" : "material-block-library"}
         .stage=${editing.previewStage}
         .previews=${editing.blockPreviews}
         .blocks=${this._shown.blocks}

@@ -37,6 +37,7 @@ interface LiftedBlock {
 export class BlockLibraryRenderer extends Turntable {
   onLayoutChange: (() => void) | null = null;
 
+  #layoutChanged = false;
   readonly #meshes: BlockPreviewMeshes;
   readonly #thumbnails: BlockThumbnails;
   readonly #stopWatchingThumbnails: () => void;
@@ -125,6 +126,7 @@ export class BlockLibraryRenderer extends Turntable {
     blocks: readonly ResolvedBlockDefinition[]
   ): void {
     this.#blocks = blocks;
+    this.#layoutChanged = true;
     this.#angles.keep(blocks.map((block) => block.id));
     this.#relayout();
     this.wake();
@@ -184,6 +186,7 @@ export class BlockLibraryRenderer extends Turntable {
 
   protected override resized(): void {
     this.#layoutDirty = true;
+    this.#layoutChanged = true;
   }
 
   protected override draw(): boolean {
@@ -191,6 +194,10 @@ export class BlockLibraryRenderer extends Turntable {
       this.#relayout();
     }
     const settling = this.#syncCanvasSize();
+    if (this.#layoutChanged) {
+      this.#layoutChanged = false;
+      this.onLayoutChange?.();
+    }
     if (this.#canvasWidth === 0 || this.#canvasHeight === 0) {
       return settling;
     }
@@ -387,11 +394,7 @@ export class BlockLibraryRenderer extends Turntable {
     const paddingH = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
     const grid = BlockGrid.fit(this.container.clientWidth - paddingH);
 
-    const changed = !grid.equals(this.#grid);
     this.#grid = grid;
-    if (changed) {
-      this.onLayoutChange?.();
-    }
   }
 
   #syncCanvasSize(): boolean {
