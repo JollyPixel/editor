@@ -10,6 +10,7 @@ import {
   CameraComponent,
   LightComponent
 } from "@jolly-pixel/backend.three";
+import { ColliderOutline } from "@jolly-pixel/backend.three/physics";
 import type { Preferences } from "@jolly-pixel/preferences";
 
 // Import Internal Dependencies
@@ -114,6 +115,22 @@ export class SceneHelpers extends ActorComponent {
       }
       this.#root.removeFromParent();
     });
+  }
+
+  showsComponent(
+    componentId: string
+  ): boolean {
+    const component = this.#binding.component(componentId);
+    if (component === null || !component.actor.transform.visibleInHierarchy) {
+      return false;
+    }
+
+    const { colliders, helpers } = this.#preferences.values(SCENE_PREFERENCES);
+    if (component instanceof ColliderOutline) {
+      return colliders && component.settings.colliders.length > 0;
+    }
+
+    return helpers && this.#helpers.has(component);
   }
 
   update(): void {

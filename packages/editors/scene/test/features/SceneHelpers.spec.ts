@@ -9,11 +9,13 @@ import {
   ComponentChange,
   SceneDocument
 } from "@jolly-pixel/asset.scene/client";
+import { RIGID_BODY_DEFINITION } from "@jolly-pixel/asset.scene/runtime";
 import { Systems } from "@jolly-pixel/ecs";
 
 // Import Internal Dependencies
 import { SceneHelpers } from "#src/features/viewport/overlays/SceneHelpers.ts";
 import { AudioZoneMarker } from "#src/features/viewport/overlays/markers/AudioZoneMarker.ts";
+import { SCENE_PREFERENCES } from "#src/preferences.ts";
 import { SelectionStore } from "#src/state/SelectionStore.ts";
 import { at, component } from "../helpers/levels.ts";
 import { createSceneBinding } from "../helpers/sceneBinding.ts";
@@ -42,6 +44,38 @@ function createZone(
 }
 
 describe("SceneHelpers", () => {
+  test("keeps the actor outline when colliders are hidden", () => {
+    const document = new SceneDocument();
+    document.addActor({
+      name: "Sphere",
+      components: [component("body", "RigidBody", {
+        colliders: [{ shape: { type: "box" } }]
+      })]
+    });
+    const { world, binding, preferences } = createSceneBinding(
+      document,
+      new Systems.ComponentDefinitions().register(RIGID_BODY_DEFINITION)
+    );
+    const helpers = world.createActor("helpers").addComponentAndGet(SceneHelpers, {
+      binding,
+      preferences,
+      selection: new SelectionStore(document, binding)
+    });
+
+    assert.equal(helpers.showsComponent("body"), true);
+    preferences.update(SCENE_PREFERENCES, { colliders: false });
+    assert.equal(helpers.showsComponent("body"), false);
+  });
+
+  test("only replaces the actor outline for a visible component helper", () => {
+    const { helpers, preferences } = createZone({});
+
+    assert.equal(helpers.showsComponent("sound"), true);
+    assert.equal(helpers.showsComponent("missing"), false);
+    preferences.update(SCENE_PREFERENCES, { helpers: false });
+    assert.equal(helpers.showsComponent("sound"), false);
+  });
+
   test("outlines an audio zone where its actor stands, redrawn when its shape changes", () => {
     const { document, world, helpers } = createZone({ size: at(2, 4, 6) });
     const { scene } = world.sceneManager.graph;

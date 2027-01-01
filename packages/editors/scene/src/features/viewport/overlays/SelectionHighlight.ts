@@ -18,6 +18,7 @@ import { SCENE_PREFERENCES } from "../../../preferences.ts";
 import type { SceneBinding } from "../../../scene/SceneBinding.ts";
 import type { PresenceStore } from "../../../state/PresenceStore.ts";
 import type { SelectionStore } from "../../../state/SelectionStore.ts";
+import type { SceneHelpers } from "./SceneHelpers.ts";
 
 // CONSTANTS
 const kOutlineThickness = 0.04;
@@ -27,6 +28,7 @@ export interface SelectionHighlightOptions {
   renderer: THREE.WebGPURenderer;
   camera: THREE.Camera;
   binding: Pick<SceneBinding, "actor" | "subscribe">;
+  helpers: Pick<SceneHelpers, "showsComponent">;
   selection: SelectionStore;
   presence: PresenceStore;
   preferences: Preferences;
@@ -43,8 +45,12 @@ export class SelectionHighlight extends ActorComponent {
     const targets = this.#wantedTargets();
     highlight.replaceTargets(targets, { technique: this.#technique });
 
+    const { focused } = selection;
+    const covered = focused !== null && this.#options.helpers.showsComponent(focused.componentId) ?
+      focused.ownerId :
+      null;
     const [primary = null, ...others] = selection.ids.filter(
-      (id) => targets.has(id)
+      (id) => id !== covered && targets.has(id)
     );
     highlight.select(primary);
     highlight.emphasize(others);
@@ -92,10 +98,8 @@ export class SelectionHighlight extends ActorComponent {
       binding.subscribe("actorsChange", this.#sync),
       preferences.watch(SCENE_PREFERENCES, (values) => {
         const technique = selectionTechnique(values.bounds);
-        if (technique !== this.#technique) {
-          this.#technique = technique;
-          this.#sync();
-        }
+        this.#technique = technique;
+        this.#sync();
       })
     ];
     this.addTeardown(() => {

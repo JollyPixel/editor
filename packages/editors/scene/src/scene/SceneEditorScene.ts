@@ -251,9 +251,9 @@ export class SceneEditorScene extends Systems.Scene {
       access
     });
     const gizmo = new GizmoSettings();
-    world
+    const helpers = world
       .createActor("scene-helpers")
-      .addComponent(SceneHelpers, {
+      .addComponentAndGet(SceneHelpers, {
         binding,
         preferences: this.#options.preferences,
         selection
@@ -261,6 +261,7 @@ export class SceneEditorScene extends Systems.Scene {
     world
       .createActor("selection-highlight")
       .addComponent(SelectionHighlight, {
+        helpers,
         renderer: world.renderer.source,
         camera: flyControls.camera.threeCamera,
         binding,
