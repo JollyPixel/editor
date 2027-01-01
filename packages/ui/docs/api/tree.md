@@ -63,6 +63,7 @@ interface TreeNode<TData = unknown> {
   children?: TreeNode<TData>[]; // even empty, marks a branch
   collapsible?: boolean; // false: always open, no toggle
   icon?: IconName;
+  iconColor?: string;
   avatar?: PeerAvatar; // drawn instead of the icon
   visible?: boolean; // adds an eye toggle
   // Adds a lock toggle. "inherited": locked by a row above, no toggle.
@@ -88,6 +89,8 @@ interface TreeSwatch {
   ring?: string; // outline colour
 }
 ```
+
+Set `iconColor` to a CSS color to override the row icon’s tone, including on hover and selection. Omit it to use the registered tone.
 
 ## Events
 

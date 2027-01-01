@@ -118,6 +118,7 @@ describe("Data.TreeRowView", () => {
     const changes: Partial<TreeNode>[] = [
       { label: "Villain" },
       { icon: "folder" },
+      { iconColor: "#f4008d" },
       { avatar: undefined },
       { avatar: { peerId: "lin", color: "#f00" } },
       { avatar: { peerId: "ada", color: "#00f" } },

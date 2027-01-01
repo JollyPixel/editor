@@ -15,6 +15,7 @@ import {
 } from "../../state/index.ts";
 import { EditorMap } from "../../map/EditorMap.ts";
 import type { LayerVisibilityStore } from "./LayerVisibilityStore.ts";
+import { MapObject } from "./objects/MapObject.ts";
 import type { MapLayers } from "./MapLayers.ts";
 
 export function collectLayerSelections(
@@ -68,6 +69,7 @@ export function layerTreeNodes(
             id: objectId,
             label: object.name,
             icon: "object-area",
+            iconColor: new MapObject(object).color,
             visible: visibility.resolve(objectId, object.visible),
             locked: lockable ? object.locked ?? false : undefined,
             renamable: true,
