@@ -47,9 +47,9 @@ async function exportGame(
   const gameExport = new GameExport({
     project: {
       access: GAME_ACCESS,
-      game: { start },
       name: "Quest",
-      ...playedProject(options.physics)
+      ...playedProject(options.physics),
+      game: { start }
     },
     backend: project.backend,
     player: {

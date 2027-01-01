@@ -2,4 +2,4 @@
 "@jolly-pixel/three": minor
 ---
 
-`PeerFrustumSync.concealedPeer` hides one peer's frustum at any distance, and `showWatchers()` draws one dot per watcher on a frustum's name box.
+The `shows` option of `PeerFrustumSync` picks whose frustum is drawn, and `showWatchers()` draws one dot per watcher on a frustum's name box.

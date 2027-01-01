@@ -22,6 +22,7 @@ import type { RequestScoped } from "./RequestScoped.ts";
 declare module "fastify" {
   interface FastifyRequest {
     account: Member | null;
+    role: string | null;
   }
 }
 
@@ -40,6 +41,27 @@ export function authenticate(
 
     return payload;
   };
+}
+
+export function admitRole(
+  realm: RequestScoped<AccountsRealm>
+): AuthenticateHook {
+  return async(request, _reply, payload) => {
+    request.role = realm(request).resolveRole(request.headers);
+    admittedRole(request);
+
+    return payload;
+  };
+}
+
+export function admittedRole(
+  request: FastifyRequest
+): string {
+  if (request.role === null) {
+    throw unauthenticated();
+  }
+
+  return request.role;
 }
 
 export function signedInAccount(

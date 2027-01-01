@@ -4,7 +4,9 @@ How the player gets a project's game, online, offline and once exported.
 
 ## Game manifest
 
-The player reads `game.json`, served by `GET /api/game?start=<scene id>`. It
+The player reads `game.json`, served by `GET /api/game?start=<scene id>`. Without
+`start` the project's default scene is used, so `/play/` alone is a link to the
+game. People without an account open it once the project lets guests in. It
 holds the start scene, the project's physics, game loop and voxel map settings,
 a catalog of every asset the account opens, and `artifacts`, the URL of each
 asset's build relative to `game.json`.

@@ -37,6 +37,7 @@ const kForest: ProjectSummary = {
   slug: "forest",
   access: {
     join: "request",
+    guests: false,
     listed: true,
     description: "A shared forest"
   },
@@ -83,6 +84,32 @@ describe("ProjectsPage", () => {
     assert.match(page.text("[data-project=forest]"), /forest A shared forest/);
     assert.equal(page.all("[data-project] .more").length, 0);
     assert.deepEqual(page.all("header jolly-button").map(readText), ["Sign in"]);
+  });
+
+  test("lets a visitor open a project that takes guests, even on invitation only", async(t) => {
+    const access = {
+      ...kForest.access,
+      guests: true
+    } as NonNullable<ProjectSummary["access"]>;
+    using page = await projectsPage(t, {
+      projects: [
+        { ...kForest, access },
+        {
+          ...kForest,
+          slug: "vault",
+          access: { ...access, join: "invite" }
+        }
+      ]
+    });
+
+    assert.deepEqual(
+      page.all("[data-project=forest] jolly-button").map(readText),
+      ["Open as guest", "Request access"]
+    );
+    assert.deepEqual(
+      page.all("[data-project=vault] jolly-button").map(readText),
+      ["Open as guest"]
+    );
   });
 
   test("lets the owner open and archive a project, but not open an unavailable one", async(t) => {

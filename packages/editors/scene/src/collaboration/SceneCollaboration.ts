@@ -15,7 +15,8 @@ import {
 import { decodeString } from "@jolly-pixel/network/client";
 import {
   PeerMarkTracker,
-  PeerRoster
+  PeerRoster,
+  VisibleRoom
 } from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
@@ -37,6 +38,7 @@ export interface SceneCollaborationOptions {
 
 export class SceneCollaboration {
   #roster: PeerRoster;
+  #shown: VisibleRoom;
   #selections: PeerMarkTracker<string>;
   #frustums: PeerFrustums;
   #releaseView: () => void;
@@ -52,8 +54,9 @@ export class SceneCollaboration {
         presence.peers = peers;
       }
     });
+    this.#shown = new VisibleRoom(room);
     this.#selections = new PeerMarkTracker({
-      room,
+      room: this.#shown,
       presenceKey: SCENE_SELECTION_PRESENCE_KEY,
       decode: decodeString,
       local: {
@@ -88,6 +91,7 @@ export class SceneCollaboration {
   dispose(): void {
     this.#releaseView();
     this.#selections.dispose();
+    this.#shown.dispose();
     this.#roster.dispose();
   }
 }

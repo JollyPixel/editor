@@ -15,7 +15,6 @@ import {
   type ShellProjectJSON,
   type SnapshotRequest
 } from "@jolly-pixel/editor.host";
-import { DEFAULT_WEBSOCKET_PATH } from "@jolly-pixel/network";
 import type { PreferenceOverrides, Preferences } from "@jolly-pixel/preferences";
 import type { Notifier } from "@jolly-pixel/ui";
 import type { PreferenceScopes } from "@jolly-pixel/server";
@@ -62,6 +61,10 @@ export interface EditorFramesOptions {
    * @default () => null
    */
   identity?: () => LaunchIdentity | null;
+  /**
+   * Where the frames open their connection.
+   */
+  socket: URL;
   consoles?: Pick<FrameConsoles, "connect" | "focus">;
   /**
    * Sent with each launch, and every later change pushed to every frame
@@ -98,6 +101,7 @@ export class EditorFrames {
   #appearance: PageAppearance;
   #share: Pick<CatalogShare, "serve">;
   #identity: () => LaunchIdentity | null;
+  #socket: URL;
   #consoles: Pick<FrameConsoles, "connect" | "focus"> | undefined;
   #preferences: Preferences;
   #sharedSections: SharedSections;
@@ -118,6 +122,7 @@ export class EditorFrames {
     this.#appearance = options.appearance ?? new PageAppearance();
     this.#share = options.share;
     this.#identity = options.identity ?? (() => null);
+    this.#socket = options.socket;
     this.#consoles = options.consoles;
     this.#preferences = options.preferences;
     this.#sharedSections = options.sharedSections;
@@ -396,7 +401,7 @@ export class EditorFrames {
       target: frame.id,
       appearance: this.#appearance.toJSON(),
       identity: this.#identity(),
-      socket: new URL(`.${DEFAULT_WEBSOCKET_PATH}`, document.baseURI).href,
+      socket: this.#socket.href,
       preferences: Object.fromEntries(
         [...this.#preferences].filter(([scope]) => frame.reads.has(scope))
       ),

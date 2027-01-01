@@ -48,6 +48,10 @@ Returns a `KeyBindingSettings` that follows a `defineKeyBindings` scope:
 - `RUNTIME_PREFERENCES` (`runtime`): `stats`, `viewHelper` and `profiler`
   widget visibility, and `energySaving` (`off`, `battery` or `always`, see
   [EditorRuntime](../runtime/EditorRuntime.md#energy-saving)).
+- `PEOPLE_PREFERENCES` (`people`): `shown`, whose cursors, cameras, selections and
+  avatars the page draws (`everyone`, `members` or `nobody`).
+  `followPeoplePreferences(preferences)` applies it to `PeopleFilter.page`, which the
+  host does for every editor.
 - `LANTERN_PREFERENCES` (`lantern`): `seen`, the finished tours.
 - `CAMERA_PREFERENCES` (`camera`): `lookSensitivity` and `flySpeed`
   multipliers (0.25 to 4), `invertY`, `touchpadSwipe` (`look` or `pan`), and

@@ -79,6 +79,24 @@ describe("peer profile", () => {
     assert.equal(describeActivity(null), undefined);
   });
 
+  test("badges a guest as one, and marks who has no account as a visitor", () => {
+    const guest = toPresencePeer({
+      clientId: "a",
+      profile: {
+        username: "Guest25050",
+        via: "guest",
+        visitor: true
+      }
+    });
+    const member = toPresencePeer({
+      clientId: "b",
+      profile: { username: "Guest25050" }
+    });
+
+    assert.deepEqual([guest.badge, guest.visitor], ["guest", true]);
+    assert.deepEqual([member.badge, member.visitor], [undefined, undefined]);
+  });
+
   test("badges a peer that joined through a link", () => {
     const peer = toPresencePeer({
       clientId: "client-1",

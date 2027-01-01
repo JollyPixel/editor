@@ -100,6 +100,10 @@ export interface StudioSessionRenewal {
 export interface StudioSessionUser {
   readonly identity: LaunchIdentity | null;
   /**
+   * Where the frames connect.
+   */
+  readonly socket: URL;
+  /**
    * What frames read with their launch and change with `update-preferences`.
    */
   readonly preferences: Preferences;
@@ -212,6 +216,7 @@ export class StudioSession {
       launchOrigin: options.launchOrigin,
       share: options.share,
       identity: () => user.identity,
+      socket: user.socket,
       consoles: commands === undefined ?
         undefined :
         new FrameConsoles({ commands }),
@@ -251,6 +256,7 @@ export class StudioSession {
       url: options.editors.previewUrl(),
       share: options.share,
       identity: () => user.identity,
+      socket: user.socket,
       launchOrigin: options.launchOrigin,
       onRefused: () => void user.renewal?.renew(),
       editorsIdle: () => this.tabs.untilIdle()

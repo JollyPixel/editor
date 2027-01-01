@@ -35,7 +35,8 @@ These are the defaults:
       "*": "read"
     }
   },
-  "join": "request"
+  "join": "request",
+  "guests": false
 }
 ```
 
@@ -56,7 +57,8 @@ in every project that person can reach.
 
 - Let only people you trust that much edit scripts and shaders, and import only
   projects you trust.
-- Play an unknown project from an account that is not the owner's.
+- Play an unknown project from an account that is not the owner's, or signed out
+  when it takes [guests](#guests).
 
 ## Password confirmation
 
@@ -88,7 +90,20 @@ it signed in from another one:
 - `invite`: refused. An admin adds members by username or with an invitation.
 
 Set `listed` to show the project to visitors on the projects page. An
-invite-only project never shows.
+invite-only project shows only when it takes guests.
+
+## Guests
+
+Set `guests` to let anyone with the project's URL in without an account. It is off
+by default, and stays off until the server has an owner.
+
+- A guest gets a random name, such as `Guest25050`, which their browser keeps.
+- They see every asset and play the game, and change nothing. They read neither the
+  settings nor the audit, the golem chat and the list of accounts.
+- `/play/` under the project's URL starts its default scene, for a link to share
+  outside the studio. The scripts of the game are readable by whoever plays it.
+- A server takes 500 guest connections per project at once.
+- Turning `guests` off disconnects the guests at once.
 
 ## Invitations
 

@@ -23,6 +23,7 @@ import {
   type ConfirmationBody,
   type ConfirmationReply,
   type CredentialsBody,
+  type GuestReply,
   type JoinBody,
   type RegistrationBody
 } from "@jolly-pixel/accounts";
@@ -55,6 +56,7 @@ import {
   binaryUpload
 } from "../../http/node/binaryUpload.ts";
 import { ApiError } from "../../http/node/errors/ApiError.ts";
+import type { ProjectGuests } from "../../guests/node/ProjectGuests.ts";
 import type { RequestScoped } from "../../http/node/RequestScoped.ts";
 import { sendUnlessFresh } from "../../http/node/sendUnlessFresh.ts";
 
@@ -67,6 +69,7 @@ const kBearer = "Bearer ";
 export interface AccountsRoutesOptions {
   accounts: Accounts;
   realm: RequestScoped<AccountsRealm>;
+  guests: RequestScoped<ProjectGuests>;
 }
 
 export interface ServerAccountsRoutesOptions {
@@ -140,7 +143,7 @@ export async function accountsRoutes(
   app: FastifyInstance,
   options: AccountsRoutesOptions
 ): Promise<void> {
-  const { accounts, realm } = options;
+  const { accounts, realm, guests } = options;
   const signedIn = authenticate(realm);
   const {
     register,
@@ -148,6 +151,7 @@ export async function accountsRoutes(
     join,
     logout,
     me,
+    guest: guestRoute,
     replaceAvatar
   } = ACCOUNTS_ROUTES;
 
@@ -227,6 +231,16 @@ export async function accountsRoutes(
       return {
         account: realm(request).admit(sessionAccount(accounts, request).id)
       };
+    }
+  });
+  app.route({
+    method: guestRoute.method,
+    url: guestRoute.path,
+    handler: (request, reply): GuestReply => {
+      const { guest, cookie } = guests(request).enter(requester(request));
+      reply.header("set-cookie", cookie);
+
+      return { guest };
     }
   });
   confirmRoute(app, accounts);

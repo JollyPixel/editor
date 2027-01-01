@@ -119,7 +119,8 @@ describe("AccountsRealm.authenticate", () => {
         username: "Guest",
         peerId: first?.profile?.peerId,
         avatar: null,
-        via: "link"
+        via: "link",
+        visitor: true
       }
     });
     assert.match(String(first?.profile?.peerId), /^[\da-f-]{36}$/);

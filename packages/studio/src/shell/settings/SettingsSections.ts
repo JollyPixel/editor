@@ -9,6 +9,7 @@ import {
   CAMERA_PREFERENCES,
   COLOR_PICKER_PREFERENCES,
   LANTERN_PREFERENCES,
+  PEOPLE_PREFERENCES,
   RUNTIME_PREFERENCES
 } from "@jolly-pixel/editor.host/preferences";
 import {
@@ -56,7 +57,11 @@ const kYouScopePages: readonly ScopePage[] = [
     label: "Studio",
     icon: "desktop",
     tone: "violet",
-    scopes: [STUDIO_GENERAL_PREFERENCES.name, LANTERN_PREFERENCES.name]
+    scopes: [
+      STUDIO_GENERAL_PREFERENCES.name,
+      PEOPLE_PREFERENCES.name,
+      LANTERN_PREFERENCES.name
+    ]
   }
 ];
 const kAllEditorsScopePages: readonly ScopePage[] = [
@@ -105,6 +110,7 @@ const kPages = {
         (access) => [
           access.defaultRole,
           access.join,
+          access.guests,
           access.listed,
           access.description
         ]
@@ -233,10 +239,10 @@ export interface SettingsTab {
 
 export interface SettingsSectionsOptions {
   /**
-   * The account adds Access keys; its project rights pick the Project
+   * A member gets Access keys; the project rights pick the Project
    * sections.
    */
-  user: Pick<StudioUser, "online" | "rights">;
+  user: Pick<StudioUser, "kind" | "rights">;
   /**
    * The studio and host scopes; editor scopes come with `editors`.
    */
@@ -249,7 +255,7 @@ export interface SettingsSectionsOptions {
 export class SettingsSections implements Iterable<SettingsSection> {
   static readonly EMPTY = new SettingsSections({
     user: {
-      online: false,
+      kind: "offline",
       rights: ProjectRights.NONE
     },
     shellScopes: []
@@ -280,7 +286,7 @@ export class SettingsSections implements Iterable<SettingsSection> {
         you.push(preferencesPage(scope.name, { label: scope.label }, [scope]));
       }
     }
-    if (user.online) {
+    if (user.kind === "member") {
       you.push(kPages["access-keys"]);
     }
 
@@ -307,9 +313,9 @@ export class SettingsSections implements Iterable<SettingsSection> {
           label: "Project",
           icon: "folder"
         },
-        user.online ?
-          projectGroups(user.rights, [...kindPackages], kinds) :
-          [group("project", undefined, [kPages.offlineGame])]
+        user.kind === "offline" ?
+          [group("project", undefined, [kPages.offlineGame])] :
+          projectGroups(user.rights, [...kindPackages], kinds)
       )
     ].filter((entry) => entry !== null);
     this.#sections = this.tabs

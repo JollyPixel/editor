@@ -161,15 +161,15 @@ export class ProjectSettings {
   }
 
   rights(
-    account: Member
+    role: string
   ): ProjectRights {
-    return this.#project.access.projectRights(account.role);
+    return this.#project.access.projectRights(role);
   }
 
   read(
     account: Member
   ): ProjectSettingsReply {
-    const rights = this.rights(account);
+    const rights = this.rights(account.role);
     rights.require("readSettings");
 
     const data: ProjectSettingsReply = {
@@ -208,7 +208,7 @@ export class ProjectSettings {
     confirm: ConfirmChange
   ): Promise<ProjectSettingsReply> {
     await this.#serialize(async() => {
-      const rights = this.rights(account);
+      const rights = this.rights(account.role);
       const names = settingsSectionSchema.options.filter(
         (name) => update.sections[name] !== undefined
       );
@@ -233,7 +233,7 @@ export class ProjectSettings {
   ): Promise<void> {
     const { revision, name } = addition;
     await this.#serialize(async() => {
-      this.rights(account).require("editSettings");
+      this.rights(account.role).require("editSettings");
       this.#requireCurrent(revision);
       const missing = this.#missingPackages()
         .find((shellPackage) => shellPackage.name === name);

@@ -9,6 +9,7 @@ import {
 } from "node:test";
 
 // Import Internal Dependencies
+import { PeopleFilter } from "../../src/network/people/PeopleFilter.ts";
 import { peerProfileColor } from "../../src/network/peerProfile.ts";
 import {
   LOCAL_PROFILE,
@@ -50,6 +51,24 @@ describe("PeerRoster", () => {
         self: true
       }
     ]);
+  });
+
+  test("lists a hidden person without announcing them", () => {
+    const people = new PeopleFilter();
+    people.shown = "members";
+    const harness = createRosterHarness({ people });
+
+    harness.join("client-g", {
+      profile: {
+        username: "Guest25050",
+        visitor: true
+      }
+    });
+    harness.join("client-a", kAlan);
+    harness.leave("client-g");
+
+    assert.deepStrictEqual(clientIds(harness), ["local", "client-a"]);
+    assert.deepStrictEqual(readMessages(harness.log), ["Alan has joined"]);
   });
 
   test("lists the members carried by the join sync without announcing them", () => {

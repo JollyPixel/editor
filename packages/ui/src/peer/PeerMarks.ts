@@ -70,10 +70,10 @@ export class PeerMarks<TKey> implements Iterable<PeerMark<TKey>> {
   }
 
   filter(
-    predicate: (key: TKey) => boolean
+    predicate: (key: TKey, peer: PresencePeer) => boolean
   ): PeerMarks<TKey> {
     return new PeerMarks(
-      [...this].filter(([, key]) => predicate(key))
+      [...this].filter(([peer, key]) => predicate(key, peer))
     );
   }
 

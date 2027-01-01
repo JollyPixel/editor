@@ -29,7 +29,7 @@ describe("parseGameRequest", () => {
       ],
       ["physics/backend.js", { route: "physics" }],
       ["export", { route: "export", query: { assets: "reachable" } }],
-      ["", null],
+      ["", { route: "manifest", query: {} }],
       ["builds//r1/grass.png", null],
       ["builds/grass/r1", null],
       ["builds/grass/r1/grass.png/more", null],

@@ -22,7 +22,7 @@ async function exportDialog(
   const dialog = await mount(Object.assign(new ExportDialog(), {
     browserState,
     targets: ExportTargets.offeredTo({
-      online: false,
+      kind: "offline",
       exportGame: assert.fail
     })
   }));

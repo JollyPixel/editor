@@ -10,7 +10,7 @@ invitations, share links and tokens are explained in `docs/access.md` of
   deny an access request. Denying one frees its username. The `/users` console
   commands do the same, and `/users invite` adds a member by username.
 - Settings › Project › General: default role, join mode, and whether the projects
-  page lists the project.
+  page lists the project or it takes guests.
 - Settings › Project › Invitations: invitation links and access requests. It acts at
   once, outside the save bar.
 - Settings › Project › Access: what each role may do. Setting a kind replaces the
@@ -22,6 +22,25 @@ The studio asks for your password before most of these changes.
 
 Only the owner sees "Delete account" (`/users delete`) and can transfer the server
 (`/users transfer`).
+
+## Guests
+
+With Guests on in Settings › Project › General, whoever opens the project's URL
+without an account enters as a guest, under a random name such as Guest25050. They
+open every asset view-only and play the game. Sign in, in their header, lets them use
+or create an account. Members sign in from there too.
+
+Members see them under Guests in the Users pane, collapsed until opened. A guest has
+no Users pane.
+
+## Choosing who you see
+
+The people button in the header picks whose cursors, cameras, selections and avatars
+you see: Everyone, Members (agents included, without guests and share-link visitors)
+or Only me. It follows your account and changes nothing for the others.
+
+Edits, locks, the Users pane, "Watching you" and the warning before deleting an asset
+someone has open always show.
 
 ## Following someone
 

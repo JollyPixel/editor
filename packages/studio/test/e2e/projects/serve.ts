@@ -35,8 +35,14 @@ await writeProject(SEEDED_PROJECTS.copy, castleId, {
 });
 await writeProject(SEEDED_PROJECTS.forest, randomUUID(), {
   join: "request",
+  guests: false,
   listed: true,
   description: FOREST_DESCRIPTION
+});
+await writeProject(SEEDED_PROJECTS.garden, randomUUID(), {
+  join: "invite",
+  guests: true,
+  listed: true
 });
 
 process.env[PROJECTS_FOLDER_ENV] = folder;

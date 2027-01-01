@@ -6,6 +6,7 @@ import type { PeerMetadata } from "../types.ts";
 
 // CONSTANTS
 export const GUEST_USERNAME = "Guest";
+export const GUEST_VIA = "guest";
 
 const kUnsafePathCharacter = /[\s\\]/u;
 const kSameOriginPathSchema = z.string().check(
@@ -19,7 +20,8 @@ const kPeerProfileSchema = z.readonly(z.object({
   peerId: z.catch(z.optional(z.string()), undefined),
   avatar: z.catch(z.optional(kSameOriginPathSchema), undefined),
   via: z.catch(z.optional(z.string()), undefined),
-  observer: z.catch(z.optional(z.boolean()), undefined)
+  observer: z.catch(z.optional(z.boolean()), undefined),
+  visitor: z.catch(z.optional(z.boolean()), undefined)
 }));
 
 export type PeerProfile = z.infer<typeof kPeerProfileSchema>;
@@ -30,6 +32,7 @@ export type PeerProfileMetadata = {
   avatar?: string | null;
   via?: string;
   observer?: boolean;
+  visitor?: boolean;
 };
 
 export function parsePeerProfile(

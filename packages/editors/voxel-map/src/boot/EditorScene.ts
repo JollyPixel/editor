@@ -13,7 +13,10 @@ import {
   DocumentTheme,
   type PeerIdentity
 } from "@jolly-pixel/ui";
-import { PeerRoster } from "@jolly-pixel/ui/network";
+import {
+  PeerRoster,
+  VisibleRoom
+} from "@jolly-pixel/ui/network";
 import { describeSkippedStep } from "@jolly-pixel/history";
 import type {
   AssetLeases,
@@ -335,8 +338,9 @@ export class EditorScene extends Systems.Scene {
       },
       log: state.log
     });
+    const shownRoom = new VisibleRoom(session.room);
     const releaseBlockPresence = trackBlockPresence({
-      room: session.room,
+      room: shownRoom,
       block: state.block,
       presence: state.presence
     });
@@ -362,13 +366,13 @@ export class EditorScene extends Systems.Scene {
     const peerBrushes = world
       .createActor("peer-brushes")
       .addComponentAndGet(PeerBrushes, {
-        room: session.room,
+        room: shownRoom,
         peers
       });
     const peerPlacements = world
       .createActor("peer-placements")
       .addComponentAndGet(PeerPlacements, {
-        room: session.room,
+        room: shownRoom,
         world: view.document.world,
         blockRegistry: view.document.blocks,
         sources: blockSources,
@@ -539,6 +543,7 @@ export class EditorScene extends Systems.Scene {
       () => preview.dispose(),
       () => world.renderer.off("compiled", invalidateShadows),
       releaseBlockPresence,
+      () => shownRoom.dispose(),
       releaseLayerPresence,
       releaseViewMirror,
       () => roster.dispose(),

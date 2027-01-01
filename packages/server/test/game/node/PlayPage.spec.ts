@@ -18,10 +18,7 @@ import {
   listen,
   type PagesServer
 } from "#src/testing.ts";
-import {
-  GameProject,
-  gameAccount
-} from "../../helpers/gameProject.ts";
+import { GameProject } from "../../helpers/gameProject.ts";
 import { TempFolder } from "../../helpers/tempFolder.ts";
 
 // CONSTANTS
@@ -39,9 +36,7 @@ function servePlayPage(
     },
     game,
     realm: {
-      signedIn: (headers) => (headers.cookie === kSessionCookie ?
-        gameAccount("player") :
-        null)
+      resolveRole: (headers) => (headers.cookie === kSessionCookie ? "player" : null)
     }
   }).middleware);
 }
@@ -60,7 +55,7 @@ describe("PlayPage", () => {
     });
 
     const { imports } = PlayerPage.parse(await response.text());
-    const { artifacts } = project.game.playable(gameAccount("player")).manifest(scene);
+    const { artifacts } = project.game.playable("player").manifest(scene);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("cache-control"), "no-store");
     assert.equal(imports.three, "../assets/three.js");
@@ -87,7 +82,7 @@ describe("PlayPage", () => {
 
     const { imports } = PlayerPage.parse(await page.text());
     const { type, bytes } = await project.game
-      .playable(gameAccount("player"))
+      .playable("player")
       .physicsModule();
     assert.equal(imports[physicsImport(engine)], "../api/game/physics/backend.js");
     assert.equal(type, "text/javascript");

@@ -76,6 +76,15 @@ describe("GameManifestClient", () => {
     }
   });
 
+  test("leaves the start to the project when none is named", async() => {
+    const url = "http://localhost/studio/api/game/";
+    const { client, requested } = manifestClient(url);
+
+    await client.load(null);
+
+    assert.deepEqual(requested, [url]);
+  });
+
   test("loads an exported game.json and resolves its artifacts beside it", async() => {
     const { client, requested } = manifestClient("http://localhost/quest/");
 

@@ -13,6 +13,7 @@ import { ProjectRights } from "@jolly-pixel/server";
 // Import Internal Dependencies
 import { ApiEndpoint } from "../api/ApiEndpoint.ts";
 import { FileDownload } from "../browser/FileDownload.ts";
+import { socketUrl } from "../connection/socketUrl.ts";
 import type { PlayTarget } from "../play/StudioPlay.ts";
 import type { OfflineGameSettings } from "../project/OfflineGameSettings.ts";
 import type { SharedSections } from "../project/StudioProjectSettings.ts";
@@ -29,7 +30,9 @@ const kOfflineRights = new ProjectRights({
 });
 
 export class OfflineUser extends EventTarget {
+  readonly kind = "offline";
   readonly online = false;
+  readonly socket = socketUrl();
   readonly identity = null;
   readonly account = null;
   readonly renewal = null;

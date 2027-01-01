@@ -1,5 +1,6 @@
 // Import Third-party Dependencies
 import {
+  GUEST_VIA,
   parsePeerActivity,
   parsePeerProfile,
   type PeerActivity,
@@ -72,7 +73,7 @@ export class RoomMember {
   }
 
   toPresencePeer(): PresencePeer {
-    const { peerId, avatar, via } = this.#profile;
+    const { peerId, avatar, via, visitor } = this.#profile;
     const { activity } = this;
 
     return {
@@ -81,7 +82,10 @@ export class RoomMember {
       color: this.color,
       peerId,
       avatar,
-      ...(via === undefined ? {} : { badge: `via ${via}` }),
+      ...(via === undefined ? {} : {
+        badge: via === GUEST_VIA ? GUEST_VIA : `via ${via}`
+      }),
+      ...(visitor === true ? { visitor } : {}),
       ...(activity === undefined ? {} : { activity })
     };
   }

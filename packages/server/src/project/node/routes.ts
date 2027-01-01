@@ -5,6 +5,7 @@ import { UnknownAssetError } from "@jolly-pixel/asset-server";
 
 // Import Internal Dependencies
 import {
+  admittedRole,
   confirmChange,
   signedInAccount
 } from "../../http/node/authentication.ts";
@@ -44,6 +45,10 @@ export interface ProjectRoutesOptions {
   settings: RequestScoped<ProjectSettings>;
 }
 
+export interface ProjectGuestRoutesOptions {
+  settings: RequestScoped<ProjectSettings>;
+}
+
 interface AddPackageRoute {
   Body: PackageAddition;
 }
@@ -52,26 +57,37 @@ interface ReplaceSettingsRoute {
   Body: SettingsUpdate;
 }
 
-export async function projectRoutes(
+export async function projectGuestRoutes(
   app: FastifyInstance,
-  options: ProjectRoutesOptions
+  options: ProjectGuestRoutesOptions
 ): Promise<void> {
-  const {
-    rights,
-    archive: archiveRoute,
-    settings: settingsRoute,
-    sections,
-    replaceSettings,
-    addPackage
-  } = PROJECT_ROUTES;
+  const { rights, sections } = PROJECT_ROUTES;
 
   app.route({
     method: rights.method,
     url: rights.path,
     handler: (request): ProjectReply => options.settings(request)
-      .rights(signedInAccount(request))
+      .rights(admittedRole(request))
       .toJSON()
   });
+  app.route({
+    method: sections.method,
+    url: sections.path,
+    handler: (request) => options.settings(request).sections()
+  });
+}
+
+export async function projectRoutes(
+  app: FastifyInstance,
+  options: ProjectRoutesOptions
+): Promise<void> {
+  const {
+    archive: archiveRoute,
+    settings: settingsRoute,
+    replaceSettings,
+    addPackage
+  } = PROJECT_ROUTES;
+
   downloadRoute(app, {
     route: archiveRoute,
     download: (request) => options.archive(request).export(
@@ -84,11 +100,6 @@ export async function projectRoutes(
     handler: (request) => options.settings(request).read(
       signedInAccount(request)
     )
-  });
-  app.route({
-    method: sections.method,
-    url: sections.path,
-    handler: (request) => options.settings(request).sections()
   });
   app.route<ReplaceSettingsRoute>({
     method: replaceSettings.method,

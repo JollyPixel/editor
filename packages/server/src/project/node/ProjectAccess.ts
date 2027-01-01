@@ -7,7 +7,6 @@ import {
   type JoinMode
 } from "@jolly-pixel/accounts";
 import { AccountRoles } from "@jolly-pixel/accounts/node";
-import { CATALOG_ROOM } from "@jolly-pixel/asset-server";
 import {
   JOIN_EVENT,
   PRESENCE_EVENT,
@@ -38,7 +37,6 @@ const kAdminRights = {
   "*": "write"
 } as const;
 const kGuestRights = {
-  [`${CATALOG_ROOM}.*`]: "void",
   [`${ACCOUNTS_ROOM}.*`]: "void",
   "*.$join": "write",
   "*.$presence": "write",
@@ -60,6 +58,7 @@ export const DEFAULT_ACCESS = {
   },
   join: "request",
   listed: false,
+  guests: false,
   description: ""
 } as const satisfies ProjectAccessData;
 
@@ -71,6 +70,7 @@ const kAccessSectionSchema = z.object({
     roles: accessSectionSchema.shape.roles.default(DEFAULT_ACCESS.roles),
     join: accessSectionSchema.shape.join.default(DEFAULT_ACCESS.join),
     listed: accessSectionSchema.shape.listed.default(DEFAULT_ACCESS.listed),
+    guests: accessSectionSchema.shape.guests.default(DEFAULT_ACCESS.guests),
     description: accessSectionSchema.shape.description.default(
       DEFAULT_ACCESS.description
     )
@@ -127,6 +127,7 @@ export class ProjectAccess {
   readonly roles: AccountRoles;
   readonly join: JoinMode;
   readonly listed: boolean;
+  readonly guests: boolean;
   readonly description: string;
 
   #data: ProjectAccessData;
@@ -144,6 +145,7 @@ export class ProjectAccess {
     this.roles = roles;
     this.join = data.join;
     this.listed = data.listed;
+    this.guests = data.guests;
     this.description = data.description;
     this.#data = data;
     this.#table = new RightsTable(this.rights, roles.defaultRole);

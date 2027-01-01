@@ -43,6 +43,7 @@ Opens the `AccountsRealm` of one project. `id` names the project in the database
 
 - `roles`: the `AccountRoles` members may hold.
 - `join`: the project's [`JoinMode`](./Accounts.md#joinmode). Defaults to `"request"`.
+- `guests`: whether people without an account may enter through [`guests`](#guests). Defaults to `false`.
 - `maxRequests`: access requests allowed to wait at once. A request past it is refused with `AccessRequestsFullError`. Defaults to 20.
 
 Throws an `Error` while a realm with the same `id` is open. Disposing the realm frees the `id`.
@@ -211,7 +212,24 @@ A socket that offers a credential (`connectWebSocket({ credential })`) is read a
     username: "Guest",
     peerId: "<random UUID per connection>",
     avatar: null,
-    via: "link"
+    via: "link",
+    visitor: true
+  }
+}
+```
+
+A socket whose URL has a `guest` query parameter (`GUEST_PARAM`) is read as the guest of its cookie, even when a session is also sent. It is refused without one, or while the realm takes no guest:
+
+```ts
+{
+  subject: "guest:<guest id>",
+  role: GUEST_ROLE,
+  profile: {
+    username: "Guest25050",
+    peerId: "<guest id>",
+    avatar: null,
+    via: "guest",
+    visitor: true
   }
 }
 ```
@@ -307,6 +325,14 @@ The current [`JoinMode`](./Accounts.md#joinmode).
 
 Replaces the join mode for later registrations. Waiting requests stay.
 
+### `guests`
+
+The [`Guests`](#guests-1) of the realm.
+
+### `resolveRole(headers)`
+
+The role behind a request the host opens to guests: the member's role, else `GUEST_ROLE`, or `null` when the realm takes no guest.
+
 ### `holders(role)`
 
 The ids of the members and access requests of the realm that store `role`. The owner holds no stored role.
@@ -390,6 +416,30 @@ The live invitations of the realm, oldest first, without those whose creator is 
 ### `revoke(actorId, invitationId)`
 
 Deletes a live invitation and returns it; its link stops working. Throws `InvitationRefusedError` when `actorId` is not an admin, and `InvitationNotFoundError` for an unknown, spent or expired invitation.
+
+## `Guests`
+
+People let in without an account. Nothing about them is stored in the database.
+
+### `admitted`
+
+Whether the realm takes guests now. It is `false` until the server has an owner.
+
+### `replaceOpen(open)`
+
+Opens or closes the realm to guests.
+
+### `enter(requester)`
+
+Lets someone in, for [`POST guest`](#post-guest). Returns `{ guest, cookie }`: a `Guest`, `{ id, username }`, with a random name, and the `Set-Cookie` value that brings the same guest back. Throws `GuestsRefusedError` while the realm takes no guest.
+
+### `identity(headers)`
+
+The identity of the guest whose cookie the headers carry, or `null` without one or while the realm takes no guest.
+
+### `watchClosed(listener)`
+
+Calls `listener` each time the realm closes to guests, for the host to end their connections. Returns a function that stops it.
 
 ## `AccountsDatabase`
 
@@ -489,6 +539,10 @@ One address cannot lock a username out: it runs out of `throttle.attempts` long 
 ### `POST join`
 
 Enters the session's account into the project, following its join mode: 201 with `{ account }` under `"open"`, 202 with no body under `"request"`, 403 `invitation-required` under `"invite"`, and 429 `access-requests-full` past `maxRequests`. A body `{ invitation }` uses an invitation instead and answers 201 with `{ account }`. Without a session it answers 401 `unauthenticated`.
+
+### `POST guest`
+
+Answers 200 with `{ guest }` and sets the guest cookie, as [`enter`](#enterrequester) does, or 403 `guests-refused`. A host that limits its guests answers 503 `guests-full`.
 
 ### `POST logout`
 

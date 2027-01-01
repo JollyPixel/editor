@@ -19,6 +19,11 @@ export interface PresencePeer {
    */
   badge?: string;
   /**
+   * Joined without an account of the project, as a guest or through a share
+   * link.
+   */
+  visitor?: boolean;
+  /**
    * What the peer says it is doing, such as "Placing 12 trees · 40%".
    */
   activity?: string;
@@ -36,6 +41,7 @@ export function samePeer(
     left.peerId === right.peerId &&
     left.avatar === right.avatar &&
     left.badge === right.badge &&
+    left.visitor === right.visitor &&
     left.activity === right.activity
   );
 }

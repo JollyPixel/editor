@@ -9,7 +9,10 @@ import {
   type Room
 } from "@jolly-pixel/network/client";
 import type { PresencePeer } from "@jolly-pixel/ui";
-import { PeerRoster } from "@jolly-pixel/ui/network";
+import {
+  PeerRoster,
+  PeopleFilter
+} from "@jolly-pixel/ui/network";
 import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
@@ -33,11 +36,16 @@ export interface ScriptCollaborationOptions {
   room: Room;
   document: ScriptDocument;
   pendingChanges: Pick<PendingChanges, "pending" | "on" | "off">;
+  /**
+   * @default PeopleFilter.page
+   */
+  people?: PeopleFilter;
 }
 
 export class ScriptCollaboration {
   #events = new Emitter<ScriptCollaborationEvents>();
   #document: ScriptDocument;
+  #people: PeopleFilter;
   #roster: PeerRoster;
   #channel: PresenceChannel<ScriptCaret | null>;
   #carets = new Map<string, ScriptCaret>();
@@ -45,6 +53,7 @@ export class ScriptCollaboration {
   #pendingChanges: ScriptCollaborationOptions["pendingChanges"];
   #wanted: ScriptCaret | null | undefined;
   #release: () => void;
+  #watching = new AbortController();
 
   #share = (): void => {
     if (this.#wanted !== undefined && this.#pendingChanges.pending === 0) {
@@ -55,9 +64,15 @@ export class ScriptCollaboration {
   constructor(
     options: ScriptCollaborationOptions
   ) {
-    const { room, document, pendingChanges } = options;
+    const {
+      room,
+      document,
+      pendingChanges,
+      people = PeopleFilter.page
+    } = options;
 
     this.#document = document;
+    this.#people = people;
     this.#pendingChanges = pendingChanges;
     pendingChanges.on("settled", this.#share);
     this.#channel = new PresenceChannel<ScriptCaret | null>(room, {
@@ -92,6 +107,7 @@ export class ScriptCollaboration {
         this.#emitCarets();
       }
     });
+    people.watch(() => this.#emitCarets(), this.#watching.signal);
     this.#release = document.subscribe("change", ({ edit, origin, author }) => {
       if (this.#carets.size === 0) {
         return;
@@ -116,7 +132,11 @@ export class ScriptCollaboration {
     const carets: PeerCaret[] = [];
     for (const peer of this.#peers) {
       const caret = this.#carets.get(peer.clientId);
-      if (caret !== undefined && peer.self !== true) {
+      if (
+        caret !== undefined &&
+        peer.self !== true &&
+        this.#people.shows(peer)
+      ) {
         carets.push({
           peer,
           caret: caret.clamp(this.#document.text.length)
@@ -143,6 +163,7 @@ export class ScriptCollaboration {
 
   dispose(): void {
     this.#release();
+    this.#watching.abort();
     this.#pendingChanges.off("settled", this.#share);
     this.#roster.dispose();
     this.#channel.destroy();

@@ -41,6 +41,17 @@ export type ProjectSettingsSource = Pick<
 >;
 
 export class StudioProjectSettings extends RemoteState {
+  static async open(
+    client: ProjectSettingsClient
+  ): Promise<StudioProjectSettings> {
+    const [rights, sections] = await Promise.all([
+      client.rights(),
+      client.sections()
+    ]);
+
+    return new StudioProjectSettings(client, rights, sections);
+  }
+
   readonly rights: ProjectRights;
   readonly drafts: ProjectDrafts;
 

@@ -48,7 +48,8 @@ Changes made by hand to `.jollypixel/project.json` apply on restart.
 
 `GET /api/projects/`, which the projects page shows, answers everyone:
 
-- a visitor sees the projects with `access.listed` set, except invite-only ones;
+- a visitor sees the projects with `access.listed` set, except invite-only ones
+  that take no [guest](./access.md#guests);
 - a signed-in account also sees the projects it belongs to or asked to join;
 - the [owner](./access.md#owner) sees every project, and the archived ones.
 

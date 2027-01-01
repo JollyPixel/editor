@@ -7,7 +7,8 @@ import type * as THREE from "three";
 import type { Systems } from "@jolly-pixel/ecs";
 import {
   PeerRoster,
-  RoomFieldLocks
+  RoomFieldLocks,
+  VisibleRoom
 } from "@jolly-pixel/ui/network";
 import type {
   ModelDocument,
@@ -60,6 +61,7 @@ export class ModelCollaboration {
   readonly fields: RoomFieldLocks;
 
   #roster: PeerRoster;
+  #shown: VisibleRoom;
   #selections: BlockMarkPresence;
   #hovers: BlockMarkPresence;
   #materialEdits: MaterialEditPresence;
@@ -82,15 +84,17 @@ export class ModelCollaboration {
         presence.peers = peers;
       }
     });
-    this.#selections = new BlockMarkPresence({ room, selection, presence, mark: "select" });
-    this.#hovers = new BlockMarkPresence({ room, selection, presence, mark: "hover" });
+    const shown = new VisibleRoom(room);
+    this.#shown = shown;
+    this.#selections = new BlockMarkPresence({ room: shown, selection, presence, mark: "select" });
+    this.#hovers = new BlockMarkPresence({ room: shown, selection, presence, mark: "hover" });
     this.#materialEdits = new MaterialEditPresence({
-      room,
+      room: shown,
       focus: options.materialFocus,
       presence
     });
     this.#animate = new AnimatePresence({
-      room,
+      room: shown,
       session: options.animate.session,
       keyEditor: options.animate.keyEditor,
       presence
@@ -123,6 +127,7 @@ export class ModelCollaboration {
     this.#hovers.dispose();
     this.#materialEdits.dispose();
     this.#animate.dispose();
+    this.#shown.dispose();
     this.live.dispose();
     this.lock.dispose();
     this.fields.dispose();

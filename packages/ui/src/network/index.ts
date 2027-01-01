@@ -12,6 +12,9 @@ export {
   toPresencePeer,
   type PeerProfileOptions
 } from "./peerProfile.ts";
+export * from "./people/PeopleFilter.ts";
+export * from "./people/VisiblePeers.ts";
+export * from "./people/VisibleRoom.ts";
 export * from "./follow/PeerFollow.ts";
 export * from "./follow/FollowedPeer.ts";
 export * from "./follow/PeerMirror.ts";

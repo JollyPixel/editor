@@ -29,6 +29,7 @@ export const accessSectionSchema = z.object({
   ),
   join: z.enum(JOIN_MODES),
   listed: z.boolean(),
+  guests: z.boolean(),
   description: z.string().max(PROJECT_DESCRIPTION_MAX_LENGTH)
 });
 

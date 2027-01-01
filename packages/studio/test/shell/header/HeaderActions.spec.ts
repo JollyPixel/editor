@@ -6,12 +6,20 @@ import {
 import assert from "node:assert/strict";
 
 // Import Third-party Dependencies
+import { PEOPLE_PREFERENCES } from "@jolly-pixel/editor.host/preferences";
+import { Preferences } from "@jolly-pixel/preferences";
 import { ProjectRights } from "@jolly-pixel/server";
+import { peerIdentity } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import { AccountBadge } from "../../../src/shell/account/AccountBadge.ts";
+import { GuestBadge } from "../../../src/shell/account/GuestBadge.ts";
 import { HeaderActions } from "../../../src/shell/header/HeaderActions.ts";
-import { mount } from "../../helpers/elements.ts";
+import { PeopleMenu } from "../../../src/shell/header/PeopleMenu.ts";
+import {
+  mount,
+  settle
+} from "../../helpers/elements.ts";
 
 describe("HeaderActions", () => {
   test("asks the shell for the console, the docs and the settings", async() => {
@@ -32,6 +40,7 @@ describe("HeaderActions", () => {
   test("offers the export to whoever may export only", async() => {
     for (const allowed of [true, false]) {
       const user = Object.assign(new EventTarget(), {
+        kind: "member",
         rights: new ProjectRights({
           share: false,
           export: allowed,
@@ -47,6 +56,42 @@ describe("HeaderActions", () => {
 
       assert.equal(actions.find("[label=Export]").hasAttribute("disabled"), !allowed);
     }
+  });
+});
+
+describe("PeopleMenu", () => {
+  test("saves who is shown and says when people are hidden", async() => {
+    const preferences = new Preferences();
+    using menu = await mount(Object.assign(new PeopleMenu(), { preferences }));
+    assert.equal(menu.find("jolly-button").getAttribute("icon"), "users");
+
+    menu.find("jolly-context-menu").dispatchEvent(new CustomEvent("jolly-context-action", {
+      detail: { id: "members" }
+    }));
+    await settle(menu.element);
+
+    assert.equal(preferences.values(PEOPLE_PREFERENCES).shown, "members");
+    assert.equal(menu.find("jolly-button").getAttribute("icon"), "users-off");
+    assert.equal(menu.find("jolly-button").getAttribute("label"), "Show people: Members");
+  });
+});
+
+describe("GuestBadge", () => {
+  test("names the guest and lets them sign in", async() => {
+    let asked = 0;
+    using badge = await mount(Object.assign(new GuestBadge(), {
+      guest: {
+        identity: peerIdentity("Guest25050", "g"),
+        signIn: async() => {
+          asked++;
+        }
+      }
+    }));
+
+    await badge.click("[data-action=sign-in]");
+
+    assert.equal(badge.text(".guest-name"), "Guest25050");
+    assert.equal(asked, 1);
   });
 });
 

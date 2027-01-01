@@ -40,6 +40,14 @@ export interface PeerFrustumSyncOptions {
     clientId: string,
     profile: PeerMetadata
   ) => THREE.ColorRepresentation;
+  /**
+   * Whether to draw a peer. Call `refreshVisibility` when its answer changes.
+   * @default () => true
+   */
+  shows?: (
+    clientId: string,
+    profile: PeerMetadata
+  ) => boolean;
   frustum?: Omit<PeerFrustumOptions, "displayName">;
   requestFrame?: () => void;
 }
@@ -55,11 +63,11 @@ export class PeerFrustumSync {
   #worldScale = 1;
   #label: NonNullable<PeerFrustumSyncOptions["label"]>;
   #color: PeerFrustumSyncOptions["color"];
+  #shows: NonNullable<PeerFrustumSyncOptions["shows"]>;
   #frustumOptions: Omit<PeerFrustumOptions, "displayName">;
   #requestFrame: () => void;
   #peers = new Map<string, PeerFrustum>();
   #watchers = new Map<string, readonly string[]>();
-  #concealedPeer: string | null = null;
   #source: THREE.Object3D | undefined;
   #lastSentAt: number | undefined;
   #pendingPose: PeerFrustumPose | null = null;
@@ -98,6 +106,7 @@ export class PeerFrustumSync {
     this.#fadeWithin = options.fadeWithin ?? kDefaultFadeWithin;
     this.#label = options.label ?? ((_clientId, profile) => parsePeerProfile(profile).username);
     this.#color = options.color;
+    this.#shows = options.shows ?? (() => true);
     this.#frustumOptions = options.frustum ?? {};
     this.#requestFrame = options.requestFrame ?? (() => undefined);
     this.#channel = new PresenceChannel(options.room, {
@@ -131,30 +140,6 @@ export class PeerFrustumSync {
     else if (this.#source !== undefined) {
       this.#publish(sourcePose(this.#source));
     }
-  }
-
-  get concealedPeer(): string | null {
-    return this.#concealedPeer;
-  }
-
-  set concealedPeer(
-    clientId: string | null
-  ) {
-    const revealed = this.#concealedPeer;
-    if (clientId === revealed) {
-      return;
-    }
-
-    this.#concealedPeer = clientId;
-    const concealed = clientId === null ? undefined : this.#peers.get(clientId);
-    if (concealed !== undefined) {
-      concealed.visible = false;
-    }
-    const pose = revealed === null ? undefined : this.#channel.values.get(revealed);
-    if (revealed !== null && pose !== undefined) {
-      this.#showPeer(revealed, pose);
-    }
-    this.#requestFrame();
   }
 
   get worldScale(): number {
@@ -194,8 +179,7 @@ export class PeerFrustumSync {
 
     for (const [clientId, frustum] of this.#peers) {
       frustum.opacity = 1;
-      frustum.visible = clientId !== this.#concealedPeer &&
-        this.#channel.values.has(clientId);
+      frustum.visible = this.#draws(clientId);
     }
   }
 
@@ -246,6 +230,14 @@ export class PeerFrustumSync {
     }
   }
 
+  refreshVisibility(): void {
+    for (const [clientId, frustum] of this.#peers) {
+      frustum.visible = this.#draws(clientId);
+    }
+    this.#fadeAll();
+    this.#requestFrame();
+  }
+
   showWatchers(
     watchers: ReadonlyMap<string, Iterable<string>>
   ): void {
@@ -256,6 +248,13 @@ export class PeerFrustumSync {
       frustum.watcherColors = this.#watcherColors(clientId);
     }
     this.#requestFrame();
+  }
+
+  #draws(
+    clientId: string
+  ): boolean {
+    return this.#channel.values.has(clientId) &&
+      this.#shows(clientId, this.#peerProfile(clientId));
   }
 
   #watcherColors(
@@ -310,7 +309,7 @@ export class PeerFrustumSync {
     const frustum = this.#peers.get(clientId) ?? this.#createPeer(clientId);
     frustum.position.copy(pose.position);
     frustum.quaternion.copy(pose.quaternion);
-    frustum.visible = clientId !== this.#concealedPeer;
+    frustum.visible = this.#draws(clientId);
 
     if (frustum.visible && this.#source !== undefined) {
       const { x, y, z } = this.#source.position;
@@ -334,7 +333,7 @@ export class PeerFrustumSync {
 
     const { x, y, z } = this.#source.position;
     for (const [clientId, frustum] of this.#peers) {
-      if (clientId !== this.#concealedPeer && this.#channel.values.has(clientId)) {
+      if (this.#draws(clientId)) {
         this.#fade(frustum, x, y, z);
       }
     }

@@ -62,7 +62,7 @@ export class ProjectIndex {
       const discoverable = unavailable === null &&
         access !== null &&
         access.listed &&
-        access.join !== "invite";
+        (access.join !== "invite" || access.guests);
       if (membership === null && !discoverable) {
         return [];
       }

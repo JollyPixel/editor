@@ -50,6 +50,11 @@ export class People {
     return this.trail(personId).at(-1)?.watching === this.localId;
   }
 
+  visitors(): PresencePeer[] {
+    return Array.from(this.#whereabouts.values(), ({ peer }) => peer)
+      .filter((peer) => peer.visitor === true);
+  }
+
   watchers(): PresencePeer[] {
     return [...this.#whereabouts.values()]
       .filter(({ personId }) => this.watchesLocal(personId))

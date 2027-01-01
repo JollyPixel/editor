@@ -446,6 +446,7 @@ function accessSummary(
   return {
     join: access.join,
     listed: access.listed,
+    guests: access.guests,
     description: access.description
   };
 }

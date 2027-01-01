@@ -112,6 +112,22 @@ registerIcon("users", `
   />
 `);
 
+registerIcon("users-off", `
+  <path
+    class="tone-wash"
+    d="M9 4.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 0 1 0-7ZM3 20a6 6 0 0 1 12 0Z"
+  />
+  <path
+    class="tone-ink"
+    d="M9 4.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 0 1 0-7ZM3 20a6 6 0 0 1 12 0ZM4 3l17 18"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    fill="none"
+  />
+`);
+
 registerIcon("crown", `
   <path
     class="tone-ink"

@@ -9,18 +9,15 @@ import assert from "node:assert/strict";
 import { UnknownAssetError } from "@jolly-pixel/asset-server";
 
 // Import Internal Dependencies
-import {
-  GameProject,
-  gameAccount
-} from "../../helpers/gameProject.ts";
+import { GameProject } from "../../helpers/gameProject.ts";
 
 describe("ProjectGame", () => {
   test("plays only the assets the account's role opens", async() => {
     await using project = await GameProject.open();
     const scene = await project.create("levels/arena.scene.json");
     const texture = await project.create("textures/grass.png", "png");
-    const player = project.game.playable(gameAccount("player"));
-    const tester = project.game.playable(gameAccount("tester"));
+    const player = project.game.playable("player");
+    const tester = project.game.playable("tester");
 
     assert.deepEqual(
       Object.keys(player.manifest(scene).artifacts).sort(),

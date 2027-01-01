@@ -30,6 +30,7 @@ export class AccountsAccess {
 
   readonly roles: AccountRoles;
   readonly join: JoinMode;
+  readonly guests: boolean;
 
   private constructor(
     access: ProjectAccess,
@@ -42,6 +43,7 @@ export class AccountsAccess {
         defaultRole: policy.defaultRole
       });
     this.join = policy.join ?? access.join;
+    this.guests = access.guests;
   }
 
   openRealm(
@@ -50,7 +52,8 @@ export class AccountsAccess {
   ): AccountsRealm {
     return accounts.realm(realmId, {
       roles: this.roles,
-      join: this.join
+      join: this.join,
+      guests: this.guests
     });
   }
 
@@ -60,5 +63,6 @@ export class AccountsAccess {
   ): void {
     realm.replaceRoles(this.roles, renamed);
     realm.replaceJoin(this.join);
+    realm.guests.replaceOpen(this.guests);
   }
 }

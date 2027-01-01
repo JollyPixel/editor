@@ -434,7 +434,7 @@ export class AssetBrowser extends LitElement {
 
     return asset === null || this.#view === null ?
       [] :
-      this.#view.occupancy.occupants(asset.id);
+      this.#view.visibleOccupancy.occupants(asset.id);
   }
 
   #open(

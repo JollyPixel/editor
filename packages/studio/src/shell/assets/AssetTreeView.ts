@@ -9,6 +9,7 @@ import {
   formatBytes
 } from "@jolly-pixel/utils";
 import { KindFilter } from "@jolly-pixel/server";
+import { PeopleFilter } from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
 import { AssetOccupancy } from "../../catalog/AssetOccupancy.ts";
@@ -75,6 +76,7 @@ export class AssetTreeView {
   #kinds: AssetKindSet;
   #kindFilter: KindFilterSource | null;
   #presence: OccupancySource | null;
+  #visibleOccupancy: AssetOccupancy;
   #browserState: AssetTreeState;
   #prompts: AssetActionPrompts;
   #actions: AssetActions;
@@ -97,6 +99,7 @@ export class AssetTreeView {
   #arrivals = new Map<string, (nodeId: string | null) => void>();
   #catalogChanged = false;
   #stale = true;
+  #watching = new AbortController();
 
   constructor(
     options: AssetTreeViewOptions
@@ -129,11 +132,17 @@ export class AssetTreeView {
       CATALOG_PRESENCE_CHANGE,
       this.#onPresenceChange
     );
+    PeopleFilter.page.watch(this.#onPresenceChange, this.#watching.signal);
+    this.#visibleOccupancy = this.#filterOccupancy();
     this.refresh();
   }
 
   get occupancy(): AssetOccupancy {
     return this.#presence?.occupancy ?? AssetOccupancy.EMPTY;
+  }
+
+  get visibleOccupancy(): AssetOccupancy {
+    return this.#visibleOccupancy;
   }
 
   get actions(): AssetActions {
@@ -488,6 +497,7 @@ export class AssetTreeView {
   }
 
   dispose(): void {
+    this.#watching.abort();
     this.#catalog.off("change", this.#onCatalogChange);
     this.#catalog.off("dependencies", this.#onDependenciesChange);
     this.#catalog.off("rights", this.#onChange);
@@ -499,6 +509,10 @@ export class AssetTreeView {
       CATALOG_PRESENCE_CHANGE,
       this.#onPresenceChange
     );
+  }
+
+  #filterOccupancy(): AssetOccupancy {
+    return this.occupancy.filter((peer) => PeopleFilter.page.shows(peer));
   }
 
   async #addAll(
@@ -591,7 +605,7 @@ export class AssetTreeView {
     return this.#model.present({
       labels: this.#pendingLabels,
       rows: this.#pendingAssets.rows,
-      occupancy: this.occupancy
+      occupancy: this.visibleOccupancy
     });
   }
 
@@ -737,5 +751,8 @@ export class AssetTreeView {
     this.#onChange();
   };
 
-  readonly #onPresenceChange = (): void => this.#present();
+  readonly #onPresenceChange = (): void => {
+    this.#visibleOccupancy = this.#filterOccupancy();
+    this.#present();
+  };
 }

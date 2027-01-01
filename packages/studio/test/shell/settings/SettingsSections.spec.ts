@@ -62,7 +62,7 @@ function sections(
 ): SettingsSections {
   return new SettingsSections({
     user: {
-      online: true,
+      kind: "member",
       rights
     },
     shellScopes: [...SHELL_PREFERENCES.scopes, ...SHELL_PREFERENCES.common],
@@ -95,7 +95,7 @@ function offlineSections(
 ): SettingsSections {
   return new SettingsSections({
     user: {
-      online: false,
+      kind: "offline",
       rights: ProjectRights.NONE
     },
     shellScopes
@@ -172,12 +172,24 @@ describe("SettingsSections under You", () => {
     });
   });
 
+  test("leaves a guest their own preferences only", () => {
+    const guest = sections(ProjectRights.NONE, {
+      user: {
+        kind: "guest",
+        rights: ProjectRights.NONE
+      }
+    });
+
+    assert.deepEqual(guest.tabs.map(({ id }) => id), ["you"]);
+    assert.equal(guest.find("access-keys"), undefined);
+  });
+
   test("gathers the shell scopes into Appearance, Studio, Viewport and Color picker", () => {
     const settings = sections();
 
     for (const [id, forms, keys] of [
       ["appearance", ["studio"], []],
-      ["studio", ["studio-general", "lantern"], []],
+      ["studio", ["studio-general", "people", "lantern"], []],
       ["viewport", ["runtime", "camera"], ["camera"]],
       ["color-picker", ["color-picker"], []]
     ] as const) {

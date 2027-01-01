@@ -27,6 +27,12 @@ export type {
   InvitationCreation,
   Invitations
 } from "./invitation/Invitations.ts";
+export type {
+  GuestEntry,
+  Guests
+} from "./guest/Guests.ts";
+export * from "./guest/errors/GuestsFullError.ts";
+export * from "./guest/errors/GuestsRefusedError.ts";
 export * from "./session/SessionCookie.ts";
 export * from "./session/origin.ts";
 export * from "./registration/errors/MasterPasswordRequiredError.ts";

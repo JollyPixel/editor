@@ -25,6 +25,7 @@ interface PeerFrustumsOptions {
   teleport: (pose: PeerFrustumPose) => void;
   visibility?: EditorVisibility;
   follow?: PeerFollow;
+  people?: PeopleFilter;
 }
 ```
 
@@ -63,6 +64,9 @@ same part of the scene in a canvas of another shape; it is not drawn when it
 falls outside the local canvas.
 
 While the component is awake, `follow.mirrors` is `true`.
+
+`people` defaults to `PeopleFilter.page`. The frustums of the people it hides are not
+drawn. Following and `teleportTo` still reach them.
 
 A frustum closer than 1.5 units to the local camera is hidden, and fades in up
 to 5 units.

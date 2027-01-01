@@ -43,7 +43,7 @@ export function session(
     user,
     ...rest
   } = options;
-  const { preferences, sharedSections, ...defaults } = frameDefaults();
+  const { preferences, sharedSections, socket, ...defaults } = frameDefaults();
   const pages = STUDIO_PAGES.map((page) => {
     return {
       ...page,
@@ -76,6 +76,7 @@ export function session(
     catalog: new FakeTreeCatalog(SESSION_RECORDS),
     user: {
       identity: null,
+      socket,
       preferences,
       renewal: null,
       project: null,

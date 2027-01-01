@@ -4,6 +4,7 @@ import path from "node:path";
 import type { Duplex } from "node:stream";
 
 // Import Third-party Dependencies
+import { isGuestSubject } from "@jolly-pixel/accounts";
 import {
   CatalogViewExtension,
   MAX_CATALOG_MESSAGE_BYTES,
@@ -46,6 +47,7 @@ import {
 import { GameExport } from "../../game/node/GameExport.ts";
 import { PlayPage } from "../../game/node/PlayPage.ts";
 import { ProjectGame } from "../../game/node/ProjectGame.ts";
+import { ProjectGuests } from "../../guests/node/ProjectGuests.ts";
 import { AgentChatExtension } from "../../golem/node/AgentChatExtension.ts";
 import { StudioRequestExtension } from "../../golem/node/StudioRequestExtension.ts";
 import {
@@ -105,6 +107,12 @@ export interface ProjectBackendOptions {
    * @default []
    */
   allowedHosts?: readonly string[] | true;
+  /**
+   * Sockets guests may hold at once in the project. A guest holds one per open
+   * editor, and one for the studio.
+   * @default 500
+   */
+  maxGuestConnections?: number;
   player: GamePlayer;
   playPage: PlayerPageSource;
   preferences: ShellPreferences;
@@ -133,6 +141,7 @@ interface ProjectBackendParts {
   network: Server;
   transport: WebsocketTransport;
   shares: ProjectShares;
+  guests: ProjectGuests;
   settings: ProjectSettings;
   audit: AuditFeed;
   archive: ProjectArchive;
@@ -157,6 +166,11 @@ export class ProjectBackend implements AsyncDisposable {
     const realm = opening.use(
       openProjectRealm(accounts, project, options.accountsPolicy)
     );
+    const guests = new ProjectGuests({
+      guests: realm.guests,
+      maxConnections: options.maxGuestConnections
+    });
+    opening.defer(realm.guests.watchClosed(() => guests.disconnect()));
     const audit = opening.use(await AuditLog.open(
       options.inMemory ?
         null :
@@ -193,7 +207,9 @@ export class ProjectBackend implements AsyncDisposable {
           ...AUDIT_STATE_IGNORES
         ]
       },
-      admits: (identity, room) => shares.admits(identity, room),
+      admits: (identity, room) => (isGuestSubject(identity.subject) ?
+        guests.admits(room) :
+        shares.admits(identity, room)),
       content: {
         compression: options.compression === true
       },
@@ -271,6 +287,7 @@ export class ProjectBackend implements AsyncDisposable {
       network,
       transport,
       shares,
+      guests,
       game,
       settings,
       audit: new AuditFeed({
@@ -311,6 +328,7 @@ export class ProjectBackend implements AsyncDisposable {
   readonly realm: AccountsRealm;
   readonly network: Server;
   readonly shares: ProjectShares;
+  readonly guests: ProjectGuests;
   readonly settings: ProjectSettings;
   readonly audit: AuditFeed;
   readonly archive: ProjectArchive;
@@ -329,6 +347,7 @@ export class ProjectBackend implements AsyncDisposable {
     this.realm = parts.realm;
     this.network = parts.network;
     this.shares = parts.shares;
+    this.guests = parts.guests;
     this.settings = parts.settings;
     this.audit = parts.audit;
     this.archive = parts.archive;
@@ -345,7 +364,9 @@ export class ProjectBackend implements AsyncDisposable {
     socket: Duplex,
     head: Buffer
   ): void {
-    this.#transport.handleUpgrade(request, socket, head);
+    if (this.guests.claimPlace(request.url ?? "", socket)) {
+      this.#transport.handleUpgrade(request, socket, head);
+    }
   }
 
   async [Symbol.asyncDispose](): Promise<void> {

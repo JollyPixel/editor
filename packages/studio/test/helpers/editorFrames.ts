@@ -7,6 +7,7 @@ import { PreferenceScopes } from "@jolly-pixel/server";
 
 // Import Internal Dependencies
 import { SHELL_PREFERENCES } from "../../shared/preferences.ts";
+import { socketUrl } from "../../src/connection/socketUrl.ts";
 import {
   EditorFrames,
   type EditorFramesOptions
@@ -22,6 +23,7 @@ let current: EditorFrames | undefined;
 export function frameDefaults() {
   return {
     launchOrigin: FRAME_ORIGIN,
+    socket: socketUrl(),
     share: {
       serve: (connector: MessagePort) => () => connector.close()
     },

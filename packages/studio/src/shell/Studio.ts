@@ -83,6 +83,7 @@ import type { GolemConsoleHost } from "./golem/golemConsole.ts";
 import type { ProjectReadmeOptions } from "./home/ProjectReadme.ts";
 import "./home/StudioHome.ts";
 import "./account/AccountBadge.ts";
+import "./account/GuestBadge.ts";
 import "./play/PlayButton.ts";
 import "./header/HeaderActions.ts";
 import "./header/ProjectSwitcher.ts";
@@ -269,13 +270,14 @@ export class Studio extends LitElement implements GolemConsoleHost {
     this.#inEye = null;
     this._watching = null;
     this.#presence?.dispose();
+    this.#presence = null;
+    this._agentChat = user.kind === "member" ?
+      StudioAgentChat.join(user.client, this.#notifications, user.agentTokens) :
+      null;
+    this.#requests = user.kind === "member" ?
+      StudioRequests.join(user.client, session, session.play) :
+      null;
     if (user.online) {
-      this._agentChat = StudioAgentChat.join(
-        user.client,
-        this.#notifications,
-        user.agentTokens
-      );
-      this.#requests = StudioRequests.join(user.client, session, session.play);
       this.#presence = new CatalogPresence(user.client.room(CATALOG_ROOM));
       const inEye = new InEye(
         this.#presence,
@@ -287,11 +289,6 @@ export class Studio extends LitElement implements GolemConsoleHost {
         this._watching = inEye.view;
       });
       this.#inEye = inEye;
-    }
-    else {
-      this._agentChat = null;
-      this.#requests = null;
-      this.#presence = null;
     }
     this._assets = {
       catalog,
@@ -460,6 +457,9 @@ export class Studio extends LitElement implements GolemConsoleHost {
               @settings-open=${this.#openSettings}
             ></studio-account>
           `}
+          <studio-guest
+            .guest=${user?.kind === "guest" ? user : null}
+          ></studio-guest>
         </jolly-toolbar>
       </header>
       <studio-in-eye
@@ -586,7 +586,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
 
   readonly #signOut = (): void => {
     const user = this.#user.current;
-    if (user?.online) {
+    if (user?.kind === "member") {
       void user.signOut();
     }
   };
@@ -595,7 +595,7 @@ export class Studio extends LitElement implements GolemConsoleHost {
     event: HTMLElementEventMap["avatar-change"]
   ): Promise<void> => {
     const user = this.#user.current;
-    if (!user?.online) {
+    if (user?.kind !== "member") {
       return;
     }
 

@@ -1,5 +1,8 @@
 // Import Third-party Dependencies
-import { PeerMarkTracker } from "@jolly-pixel/ui/network";
+import {
+  PeerMarkTracker,
+  PeopleFilter
+} from "@jolly-pixel/ui/network";
 import type { VoxelMapRoom } from "@jolly-pixel/asset.voxel-map/client";
 
 // Import Internal Dependencies
@@ -14,13 +17,27 @@ const kPresenceKey = "layer";
 export interface LayerPresenceOptions {
   room: VoxelMapRoom;
   selection: SelectionStore;
-  presence: Pick<PresenceStore, "layerSelections">;
+  presence: Pick<PresenceStore, "layerSelections" | "shownLayerSelections">;
+  /**
+   * @default PeopleFilter.page
+   */
+  people?: PeopleFilter;
 }
 
 export function trackLayerPresence(
   options: LayerPresenceOptions
 ): () => void {
-  const { room, selection, presence } = options;
+  const {
+    room,
+    selection,
+    presence,
+    people = PeopleFilter.page
+  } = options;
+  function show(): void {
+    presence.shownLayerSelections = presence.layerSelections.filter(
+      (_layer, peer) => people.shows(peer)
+    );
+  }
 
   const marks = new PeerMarkTracker({
     room,
@@ -34,8 +51,15 @@ export function trackLayerPresence(
     },
     publish: (selections) => {
       presence.layerSelections = selections;
+      show();
     }
   });
 
-  return () => marks.dispose();
+  const watching = new AbortController();
+  people.watch(show, watching.signal);
+
+  return () => {
+    watching.abort();
+    marks.dispose();
+  };
 }

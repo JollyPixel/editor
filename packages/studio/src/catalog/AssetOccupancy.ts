@@ -22,12 +22,14 @@ export interface AssetOccupant {
 export class AssetOccupancy {
   static readonly EMPTY = new AssetOccupancy([]);
 
+  #visits: readonly AssetVisit[];
   #byAsset = new Map<string, AssetOccupant[]>();
 
   constructor(
     visits: Iterable<AssetVisit>
   ) {
-    for (const [peer, { open, focused }] of visits) {
+    this.#visits = [...visits];
+    for (const [peer, { open, focused }] of this.#visits) {
       const assetIds = new Set(focused === null ? open : [focused, ...open]);
       for (const assetId of assetIds) {
         const occupant: AssetOccupant = {
@@ -63,6 +65,14 @@ export class AssetOccupancy {
 
   get isEmpty(): boolean {
     return this.#byAsset.size === 0;
+  }
+
+  filter(
+    predicate: (peer: PresencePeer) => boolean
+  ): AssetOccupancy {
+    return new AssetOccupancy(
+      this.#visits.filter(([peer]) => predicate(peer))
+    );
   }
 
   occupants(

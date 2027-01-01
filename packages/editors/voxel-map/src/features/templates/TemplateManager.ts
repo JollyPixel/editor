@@ -92,7 +92,7 @@ export class TemplateManager extends EditingElement {
       editorMap.subscribe("templatesChanged", refresh),
       editorMap.subscribe("layerUpdated", refresh),
       editorMap.subscribe("reset", refresh),
-      editing.state.presence.subscribe("layerSelectionsChange", refresh),
+      editing.state.presence.subscribe("shownLayerSelectionsChange", refresh),
       editing.state.editContext.subscribe(
         "change",
         () => this.requestUpdate()
@@ -232,7 +232,7 @@ export class TemplateManager extends EditingElement {
     editing: VoxelMapEditing
   ): void {
     const { world } = editing.editorMap;
-    const marks = editing.state.presence.layerSelections;
+    const marks = editing.state.presence.shownLayerSelections;
     const drafts = new Map<string, TreeBadge[]>();
     for (const layer of world.layers()) {
       const draft = TemplateDraftId.parse(layer.id);

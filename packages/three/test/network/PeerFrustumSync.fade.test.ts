@@ -106,13 +106,15 @@ describe("proximity fade", () => {
     }, RangeError);
   });
 
-  test("keeps the concealed peer hidden at any distance", () => {
-    const { room, parent, sync } = setup(kFadeDistances);
+  test("keeps a peer it does not show hidden at any distance", () => {
+    const { room, parent, sync } = setup({
+      ...kFadeDistances,
+      shows: (clientId) => clientId !== "alice"
+    });
     joinPeer(room, "alice", { frustum: pose(10) });
     joinPeer(room, "bob", { frustum: pose(10) });
     sync.attach(new THREE.Object3D());
 
-    sync.concealedPeer = "alice";
     room.emitPresence("alice", { frustum: pose(20) });
     sync.update();
 
@@ -121,33 +123,30 @@ describe("proximity fade", () => {
     assert.deepEqual(sync.peerPose("alice"), pose(20));
   });
 
-  test("conceals a peer whose first pose lands later", () => {
-    const { room, parent, sync } = setup(kFadeDistances);
-    sync.concealedPeer = "alice";
-
-    joinPeer(room, "alice", { frustum: pose(10) });
-
-    assert.equal(findFrustums(parent)[0].visible, false);
-  });
-
-  test("shows a peer again once it is no longer concealed", () => {
-    const { room, parent, sync } = setup(kFadeDistances);
+  test("fades a peer it shows again", () => {
+    let shown = false;
+    const { room, parent, sync } = setup({
+      ...kFadeDistances,
+      shows: () => shown
+    });
     joinPeer(room, "alice", { frustum: pose(2) });
     sync.attach(new THREE.Object3D());
-    sync.concealedPeer = "alice";
 
-    sync.concealedPeer = null;
+    shown = true;
+    sync.refreshVisibility();
 
     const [frustum] = findFrustums(parent);
     assert.equal(frustum.visible, true);
     assert.equal(frustum.opacity, 0.5);
   });
 
-  test("keeps the concealed peer hidden through detach()", () => {
-    const { room, parent, sync } = setup(kFadeDistances);
+  test("keeps a peer it does not show hidden through detach()", () => {
+    const { room, parent, sync } = setup({
+      ...kFadeDistances,
+      shows: () => false
+    });
     joinPeer(room, "alice", { frustum: pose(10) });
     sync.attach(new THREE.Object3D());
-    sync.concealedPeer = "alice";
 
     sync.detach();
 

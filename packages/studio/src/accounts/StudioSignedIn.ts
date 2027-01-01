@@ -20,7 +20,6 @@ import { toPeerProfileMetadata } from "@jolly-pixel/ui/network";
 import type { GameExportAssets } from "@jolly-pixel/game";
 import type {
   PackageAddition,
-  ProjectSectionsReply,
   ProjectRights
 } from "@jolly-pixel/server";
 
@@ -28,6 +27,7 @@ import type {
 import type { StudioClients } from "../api/StudioClients.ts";
 import { AuditPages } from "../audit/AuditPages.ts";
 import type { FileDownload } from "../browser/FileDownload.ts";
+import { socketUrl } from "../connection/socketUrl.ts";
 import { StudioAgentTokens } from "../golem/StudioAgentTokens.ts";
 import { StudioInvitations } from "../invitations/StudioInvitations.ts";
 import type { PlayTarget } from "../play/StudioPlay.ts";
@@ -56,13 +56,14 @@ export interface StudioSignInOptions {
   accounts: StudioAccountsClient;
   /**
    * Asks the user to sign in, when the session cookie holds no account.
+   * The notice tells them why.
    */
-  signIn: () => Promise<Member>;
+  signIn: (notice: string | null) => Promise<Member>;
   api: StudioClients;
   /**
    * Opens the shell's connection, joined with the account's peer profile.
    */
-  connect: (profile: PeerMetadata) => Client;
+  connect: (profile: PeerMetadata, socket: URL) => Client;
   reload: () => void;
   /**
    * Keeps a copy of the account's preferences outside the server, such as
@@ -73,22 +74,42 @@ export interface StudioSignInOptions {
 
 export interface StudioSignedInOptions extends StudioSignInOptions {
   preferences: AccountPreferences;
-  rights: ProjectRights;
-  sections: ProjectSectionsReply;
+  project: StudioProjectSettings;
 }
 
 export class StudioSignedIn extends EventTarget {
-  static async open(
-    options: StudioSignInOptions
-  ): Promise<StudioSignedIn> {
-    const early = readAccountState(options.api);
-    early.catch(() => undefined);
+  static async resume(
+    options: StudioSignInOptions,
+    project: Promise<StudioProjectSettings>
+  ): Promise<StudioSignedIn | null> {
+    const overrides = options.api.preferences.list();
+    overrides.catch(() => undefined);
     const member = await signedInMember(options.accounts);
-    const account = member ?? await options.signIn();
-    const [overrides, rights, sections] = member === null ?
-      await readAccountState(options.api) :
-      await early;
 
+    return member === null ?
+      null :
+      StudioSignedIn.#from(member, await overrides, await project, options);
+  }
+
+  static async signIn(
+    options: StudioSignInOptions,
+    notice: string | null = null
+  ): Promise<StudioSignedIn> {
+    const account = await options.signIn(notice);
+    const [overrides, project] = await Promise.all([
+      options.api.preferences.list(),
+      StudioProjectSettings.open(options.api.project)
+    ]);
+
+    return StudioSignedIn.#from(account, overrides, project, options);
+  }
+
+  static #from(
+    account: Member,
+    overrides: Map<string, PreferenceOverrides>,
+    project: StudioProjectSettings,
+    options: StudioSignInOptions
+  ): StudioSignedIn {
     return new StudioSignedIn(account, {
       ...options,
       preferences: new AccountPreferences(overrides, {
@@ -96,12 +117,13 @@ export class StudioSignedIn extends EventTarget {
         client: options.api.preferences,
         mirror: options.preferencesMirror
       }),
-      rights,
-      sections
+      project
     });
   }
 
+  readonly kind = "member";
   readonly online = true;
+  readonly socket = socketUrl();
   readonly client: Client;
   readonly roster: AccountsRoster;
   readonly shares: StudioShareLinks;
@@ -126,26 +148,25 @@ export class StudioSignedIn extends EventTarget {
     this.#api = options.api;
     this.#preferences = options.preferences;
     this.#reload = options.reload;
-    this.client = options.connect(toPeerProfileMetadata(this.identity));
+    this.project = options.project;
+    this.client = options.connect(
+      toPeerProfileMetadata(this.identity),
+      this.socket
+    );
     this.roster = AccountsRoster.join(this.client, {
       confirm: options.api.confirm
     });
     this.shares = new StudioShareLinks(
       options.api.shares,
       this.roster,
-      options.rights.allows("share")
+      this.rights.allows("share")
     );
     this.agentTokens = new StudioAgentTokens(options.api.agentTokens);
     this.invitations = new StudioInvitations(options.api.invitations);
-    this.project = new StudioProjectSettings(
-      options.api.project,
-      options.rights,
-      options.sections
-    );
     this.renewal = new SessionRenewal({
       accountId: account.id,
       currentAccount: () => this.#accounts.me(),
-      signIn: options.signIn,
+      signIn: () => options.signIn(null),
       reload: options.reload
     });
     this.renewal.onRenewed(() => this.client.reconnect());
@@ -249,18 +270,4 @@ async function signedInMember(
 
     throw error;
   }
-}
-
-function readAccountState(
-  api: StudioClients
-): Promise<[
-  Map<string, PreferenceOverrides>,
-  ProjectRights,
-  ProjectSectionsReply
-]> {
-  return Promise.all([
-    api.preferences.list(),
-    api.project.rights(),
-    api.project.sections()
-  ]);
 }

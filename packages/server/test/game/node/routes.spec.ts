@@ -69,6 +69,25 @@ describe("game routes", () => {
     }
   });
 
+  test("play the game to anyone once guests are let in, but export it to none of them", async() => {
+    await using backend = await serveBackend({ guests: true });
+    const build = new URL(kBuildPath, backend.url);
+    await assertFailure(await fetch(build), 401, "unauthenticated");
+    await backend.signedIn();
+
+    assert.equal((await fetch(build)).status, 200);
+    await assertFailure(
+      await fetch(new URL(GAME_URL_PATH, backend.url)),
+      404,
+      "not-found"
+    );
+    await assertFailure(
+      await fetch(new URL(`${GAME_URL_PATH}export`, backend.url)),
+      401,
+      "unauthenticated"
+    );
+  });
+
   test("never throttle artifact requests", async() => {
     await using backend = await serveBackend({ requestsPerMinute: 4 });
     const alice = await backend.signedIn();

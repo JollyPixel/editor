@@ -19,12 +19,16 @@ import type {
   CredentialsBody,
   RegistrationBody
 } from "./http/routes.schema.ts";
+import { Guests } from "./guest/Guests.ts";
 import { MemberDirectory } from "./realm/MemberDirectory.ts";
 import { AccountsDatabase } from "./store/AccountsDatabase.ts";
 import type { PreferenceOverrides } from "./account/PreferenceRepository.ts";
 import { PasswordDigest } from "./session/PasswordDigest.ts";
 import { SessionCookie } from "./session/SessionCookie.ts";
 import { CookieSessions } from "./session/CookieSessions.ts";
+
+// CONSTANTS
+const kGuestCookieSuffix = "_guest";
 
 export interface AccountsOptions {
   database: AccountsDatabase;
@@ -102,6 +106,7 @@ export class Accounts implements Disposable {
   #directory: AccountDirectory;
   #sessions: CookieSessions;
   #confirmations: PasswordConfirmations;
+  #guestCookie: SessionCookie;
   #realms = new Map<string, AccountsRealm>();
 
   constructor(
@@ -121,6 +126,10 @@ export class Accounts implements Disposable {
       options.cookie ?? new SessionCookie()
     );
     this.cookie = this.#sessions.cookie;
+    this.#guestCookie = new SessionCookie({
+      name: this.cookie.name + kGuestCookieSuffix,
+      ttlMs: this.cookie.ttlMs
+    });
     this.#confirmations = new PasswordConfirmations(this.#directory);
   }
 
@@ -135,14 +144,20 @@ export class Accounts implements Disposable {
     if (this.#realms.has(id)) {
       throw new Error(`the realm "${id}" is already open`);
     }
+    const { guests, ...memberOptions } = options;
     const realm = new AccountsRealm({
       members: new MemberDirectory({
-        ...options,
+        ...memberOptions,
         realmId: id,
         accounts: this.#directory
       }),
       sessions: this.#sessions,
       confirmations: this.#confirmations,
+      guests: new Guests({
+        accounts: this.#directory,
+        cookie: this.#guestCookie,
+        open: guests
+      }),
       database: this.#database,
       closed: () => this.#realms.delete(id)
     });

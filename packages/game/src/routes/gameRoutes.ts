@@ -43,7 +43,7 @@ export type GameExportAssets = typeof GAME_EXPORT_ASSETS[number];
 export type GameExportQuery = z.infer<typeof gameExportQuerySchema>;
 
 export const gameQuerySchema = z.object({
-  start: z.string().min(1)
+  start: z.string().min(1).optional()
 });
 
 export type GameQuery = z.infer<typeof gameQuerySchema>;

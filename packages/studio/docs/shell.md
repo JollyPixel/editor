@@ -7,7 +7,8 @@ The shell is the studio page around the editors. Terms are defined in the
 
 `/projects/` exists on a server hosting several projects. It lists the account's
 projects, and to everyone those with Listed turned on in Settings › Project ›
-General. Joining a listed project is how a newcomer creates an account. Until the
+General. Joining a listed project is how a newcomer creates an account; one that takes
+guests also opens without one. Until the
 server has an owner, the page only offers to create that account.
 
 The owner creates, imports, renames, archives and deletes projects there. The

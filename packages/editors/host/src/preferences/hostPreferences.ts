@@ -53,6 +53,34 @@ export const RUNTIME_PREFERENCES = definePreferences({
   }
 });
 
+export const PEOPLE_PREFERENCES = definePreferences({
+  name: "people",
+  label: "People",
+  fields: {
+    shown: {
+      type: "enum",
+      label: "Show people",
+      group: "People",
+      description: "Whose cursors, cameras and selections you see; locks and edits always show",
+      options: [
+        {
+          value: "everyone",
+          label: "Everyone"
+        },
+        {
+          value: "members",
+          label: "Members"
+        },
+        {
+          value: "nobody",
+          label: "Only me"
+        }
+      ],
+      default: "everyone"
+    }
+  }
+});
+
 export const LANTERN_PREFERENCES = definePreferences({
   name: "lantern",
   label: "Tours",
@@ -224,6 +252,7 @@ export const COLOR_PICKER_PREFERENCES = definePreferences({
 
 export const HOST_PREFERENCES = [
   RUNTIME_PREFERENCES,
+  PEOPLE_PREFERENCES,
   LANTERN_PREFERENCES,
   CAMERA_PREFERENCES,
   COLOR_PICKER_PREFERENCES

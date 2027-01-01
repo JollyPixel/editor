@@ -32,6 +32,10 @@ Signs in and resolves to the `Member`. Rejects with `account-pending` while an a
 
 Enters the signed-in account into the project and resolves to a `RegistrationResult`, as [`register`](#registerusername-password-options) does. Rejects with `invitation-required` when the project takes members on invitation only, and with `unauthenticated` without a session.
 
+### `enterAsGuest()`
+
+Enters the project without an account and resolves to the `Guest`, `{ id, username }`. The same browser gets the same guest back. Rejects with `guests-refused` when the project takes no guest, and with `guests-full` when no place is left. Open the connection with the `guest` query parameter (`GUEST_PARAM`) in its URL.
+
 ### `logout()`
 
 Closes the session.

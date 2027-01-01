@@ -23,7 +23,7 @@ import { MOON_SETTINGS } from "../../helpers/gameSettings.ts";
 const kKindPackage = "@jolly-pixel/asset.voxel-map";
 const kSettings = new SettingsSections({
   user: {
-    online: true,
+    kind: "member",
     rights: new ProjectRights({
       share: true,
       export: true,
@@ -65,6 +65,7 @@ function projectDrafts(): ProjectDrafts {
         member: {}
       },
       join: "open",
+      guests: false,
       listed: false,
       description: ""
     },
@@ -83,6 +84,7 @@ describe("SettingsSections unsaved marks", () => {
       [() => undefined, []],
       [(drafts) => drafts.edit("access", access.withJoin("request")), ["project-general"]],
       [(drafts) => drafts.edit("access", access.withListing(true)), ["project-general"]],
+      [(drafts) => drafts.edit("access", access.withGuests(true)), ["project-general"]],
       [(drafts) => drafts.edit("access", access.withDescription("A castle")), ["project-general"]],
       [(drafts) => drafts.edit("access", access.addRole("editor")), ["project-access"]],
       [

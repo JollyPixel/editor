@@ -37,6 +37,8 @@ import type {
   CredentialsBody,
   RegistrationBody
 } from "./http/routes.schema.ts";
+import { asksAsGuest } from "./guest/Guest.ts";
+import type { Guests } from "./guest/Guests.ts";
 import type { Invitation } from "./invitation/Invitation.ts";
 import { Invitations } from "./invitation/Invitations.ts";
 import type { JoinMode } from "./realm/JoinMode.ts";
@@ -57,6 +59,11 @@ export interface AccountsRealmOptions {
    * @default "request"
    */
   join?: JoinMode;
+  /**
+   * Lets people without an account enter with the built-in guest role.
+   * @default false
+   */
+  guests?: boolean;
   /**
    * Access requests allowed to wait at once.
    * @default 20
@@ -85,6 +92,7 @@ export interface AccountsRealmParts {
   members: MemberDirectory;
   sessions: CookieSessions;
   confirmations: PasswordConfirmations;
+  guests: Guests;
   database: AccountsDatabase;
   closed: () => void;
 }
@@ -95,6 +103,7 @@ export class AccountsRealm implements AuthenticationProvider, Disposable {
   readonly shareLinks: ShareLinks;
   readonly agentTokens: AgentTokens;
   readonly invitations: Invitations;
+  readonly guests: Guests;
 
   #members: MemberDirectory;
   #sessions: CookieSessions;
@@ -119,6 +128,7 @@ export class AccountsRealm implements AuthenticationProvider, Disposable {
       parts.members
     );
     this.invitations = new Invitations(store.invitations, parts.members);
+    this.guests = parts.guests;
   }
 
   get roles(): AccountRoles {
@@ -248,6 +258,13 @@ export class AccountsRealm implements AuthenticationProvider, Disposable {
     return accountId === null ? null : this.#members.member(accountId);
   }
 
+  resolveRole(
+    headers: IncomingHttpHeaders
+  ): string | null {
+    return this.signedIn(headers)?.role ??
+      (this.guests.admitted ? GUEST_ROLE : null);
+  }
+
   authenticate(
     request: AuthenticationRequest
   ): PeerIdentity | null {
@@ -262,12 +279,16 @@ export class AccountsRealm implements AuthenticationProvider, Disposable {
             username: GUEST_USERNAME,
             peerId: randomUUID(),
             avatar: null,
-            via: SHARE_LINK_VIA
+            via: SHARE_LINK_VIA,
+            visitor: true
           } satisfies PeerProfileMetadata
         };
       }
 
       return this.#agentIdentity(credential);
+    }
+    if (asksAsGuest(request.url)) {
+      return this.guests.identity(request.headers);
     }
 
     const member = this.signedIn(request.headers);

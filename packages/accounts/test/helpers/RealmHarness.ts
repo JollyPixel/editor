@@ -16,6 +16,7 @@ import {
 } from "#src/AccountDirectory.ts";
 import { PasswordConfirmations } from "#src/auth/PasswordConfirmations.ts";
 import { SecretToken } from "#src/auth/SecretToken.ts";
+import { Guests } from "#src/guest/Guests.ts";
 import type { RegistrationBody } from "#src/index.ts";
 import {
   MemberDirectory,
@@ -48,6 +49,7 @@ export interface RealmHarnessOptions extends
   Partial<AccountDirectoryOptions>,
   Partial<Omit<MemberDirectoryOptions, "accounts">> {
   requests?: string[];
+  guests?: boolean;
 }
 
 export function name(
@@ -111,6 +113,7 @@ export class RealmHarness implements Disposable {
       realmId = REALM,
       roles = ROLES,
       join,
+      guests,
       maxRequests,
       ...directoryOptions
     } = options;
@@ -147,6 +150,11 @@ export class RealmHarness implements Disposable {
       members: this.members,
       sessions: new CookieSessions(database.sessions, this.accounts, new SessionCookie()),
       confirmations: new PasswordConfirmations(this.accounts),
+      guests: new Guests({
+        accounts: this.accounts,
+        cookie: new SessionCookie({ name: "jolly_guest" }),
+        open: guests
+      }),
       database,
       closed: () => undefined
     });

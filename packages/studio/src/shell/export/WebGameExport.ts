@@ -2,7 +2,7 @@
 import type { AssetRecordData } from "@jolly-pixel/asset";
 
 // Import Internal Dependencies
-import type { StudioUser } from "../../accounts/StudioUser.ts";
+import type { StudioSignedIn } from "../../accounts/StudioSignedIn.ts";
 import type { FileDownload } from "../../browser/FileDownload.ts";
 import { GAME_SECTION } from "../settings/SettingsSections.ts";
 import type {
@@ -24,10 +24,10 @@ export class WebGameExport implements ExportTarget {
     "not from file://.";
   readonly prunesAssets = true;
 
-  #user: Pick<StudioUser, "exportGame">;
+  #user: Pick<StudioSignedIn, "exportGame">;
 
   constructor(
-    user: Pick<StudioUser, "exportGame">
+    user: Pick<StudioSignedIn, "exportGame">
   ) {
     this.#user = user;
   }

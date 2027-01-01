@@ -27,10 +27,11 @@ function disabled(
 
 describe("ExportTargets", () => {
   const targets = ExportTargets.offeredTo({
-    online: true,
+    kind: "member",
     exportGame: pending,
     exportProject: pending
   });
+  assert.ok(targets);
 
   test("opens on the target picked last time while it can export", () => {
     for (const [remembered, scene, expected] of [
@@ -55,11 +56,16 @@ describe("ExportTargets", () => {
     assert.equal(web.blocker(kScene), null);
   });
 
+  test("offers a guest nothing", () => {
+    assert.equal(ExportTargets.offeredTo({ kind: "guest" }), null);
+  });
+
   test("offers desktop and android as disabled tiles, and only the web game offline", () => {
     const offline = ExportTargets.offeredTo({
-      online: false,
+      kind: "offline",
       exportGame: pending
     });
+    assert.ok(offline);
 
     assert.deepEqual(disabled(targets), ["desktop", "android"]);
     assert.deepEqual(disabled(offline), ["desktop", "android", "project"]);

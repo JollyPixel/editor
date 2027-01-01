@@ -1,5 +1,4 @@
 // Import Third-party Dependencies
-import type { Member } from "@jolly-pixel/accounts";
 import type { AccountsRealm } from "@jolly-pixel/accounts/node";
 import {
   PLAY_PAGE_PATHNAMES,
@@ -21,7 +20,7 @@ const kFailedPage = "<!doctype html><html lang=\"en\"><head>" +
 export interface PlayPageOptions {
   page: PlayerPageSource;
   game: Pick<ProjectGame, "playable">;
-  realm: Pick<AccountsRealm, "signedIn">;
+  realm: Pick<AccountsRealm, "resolveRole">;
 }
 
 export class PlayPage {
@@ -43,7 +42,7 @@ export class PlayPage {
         return;
       }
 
-      this.render(options.realm.signedIn(request.headers)).then(
+      this.render(options.realm.resolveRole(request.headers)).then(
         (html) => sendHtml(response, 200, html),
         () => sendHtml(response, 500, kFailedPage)
       );
@@ -51,12 +50,12 @@ export class PlayPage {
   }
 
   async render(
-    account: Member | null
+    role: string | null
   ): Promise<string> {
     const html = await this.#page.html();
 
-    return account === null ?
+    return role === null ?
       PlayerPage.parse(html).toString() :
-      this.#game.playable(account).playPage(html);
+      this.#game.playable(role).playPage(html);
   }
 }

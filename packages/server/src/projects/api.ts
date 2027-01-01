@@ -67,6 +67,7 @@ export const projectMembershipSchema = z.discriminatedUnion("status", [
 export const projectAccessSummarySchema = z.object({
   join: z.enum(JOIN_MODES),
   listed: z.boolean(),
+  guests: z.boolean(),
   description: z.string()
 });
 

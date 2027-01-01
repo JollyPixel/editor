@@ -21,6 +21,7 @@ const kAccess = {
     }
   },
   join: "open",
+  guests: false,
   listed: false,
   description: ""
 } as const;
@@ -37,6 +38,13 @@ describe("AccessDraft", () => {
     for (const name of ["admin", "guest", "member", ""]) {
       assert.throws(() => draft.addRole(name), RangeError, name);
     }
+  });
+
+  test("takes guests without changing who may join", () => {
+    const draft = saved.withGuests(true);
+
+    assert.deepEqual(draft.toJSON(), { ...kAccess, guests: true });
+    assert.equal(saved.guests, false);
   });
 
   test("refuses to delete the default role", () => {

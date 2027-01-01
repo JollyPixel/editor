@@ -32,14 +32,14 @@ const kAccount = {
 describe("HostedProjects", () => {
   test("lists a project without an id as available, leaving its file untouched", async() => {
     await using harness = await ProjectsHarness.open({ castle: undefined });
-    const { join, listed, description } = DEFAULT_ACCESS;
+    const { join, listed, guests, description } = DEFAULT_ACCESS;
 
     assert.deepEqual(await harness.projects.statuses(), [
       {
         slug: "castle",
         root: harness.folder.join("castle"),
         id: null,
-        access: { join, listed, description },
+        access: { join, listed, guests, description },
         unavailable: null
       }
     ]);
