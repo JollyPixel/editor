@@ -124,6 +124,11 @@ const kLayerMetadataSchemas: Record<VoxelLayerCommandAction, z.ZodMiniType> = {
     objectId: z.string(),
     toLayerName: z.string()
   }),
+  "object-reordered": z.object({
+    objectId: z.string(),
+    targetId: z.string(),
+    where: z.enum(["before", "after"])
+  }),
   "object-updated": z.object({
     objectId: z.string(),
     patch: z.partial(kVoxelObjectSchema)

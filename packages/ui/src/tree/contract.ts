@@ -48,6 +48,7 @@ export interface TreeNode<
    */
   collapsible?: boolean;
   icon?: IconName;
+  iconColor?: string;
   /**
    * Drawn in place of `icon`, for a row that stands for a person.
    */

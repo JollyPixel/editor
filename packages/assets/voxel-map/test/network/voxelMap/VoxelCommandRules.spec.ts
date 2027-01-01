@@ -70,6 +70,18 @@ test("voxelCommandKeys names what a command writes", () => {
       ["object:obj1"]
     ],
     [objectMoved("obj1", "Props"), ["object:obj1"]],
+    [
+      {
+        action: "object-reordered",
+        ...spawns,
+        metadata: {
+          objectId: "obj1",
+          targetId: "obj2",
+          where: "before"
+        }
+      },
+      ["object-order:obj1"]
+    ],
     ...templateCommands().map(
       (command): [VoxelWorldCommand, string[]] => [command, ["template:pair"]]
     ),

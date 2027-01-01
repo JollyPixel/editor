@@ -4,6 +4,7 @@ import {
   nothing,
   type TemplateResult
 } from "lit";
+import { styleMap } from "lit/directives/style-map.js";
 
 // Import Internal Dependencies
 import type { TreeBadge } from "./contract.ts";
@@ -82,7 +83,16 @@ export function renderIcon(
   }
 
   return html`
-    <jolly-icon class="node-icon" name=${view.icon} aria-hidden="true"></jolly-icon>
+    <jolly-icon
+      class="node-icon"
+      name=${view.icon}
+      aria-hidden="true"
+      style=${view.iconColor === undefined ? nothing : styleMap({
+        color: view.iconColor,
+        "--jolly-icon-tone-strength": "0%",
+        "--jolly-icon-ink-strength": "0%"
+      })}
+    ></jolly-icon>
   `;
 }
 

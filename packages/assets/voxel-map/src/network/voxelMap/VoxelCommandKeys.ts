@@ -51,6 +51,8 @@ export function voxelCommandKey(
   switch (command.action) {
     case "layer-moved":
       return `layer-order:${command.layerId}`;
+    case "object-reordered":
+      return `object-order:${command.metadata.objectId}`;
     case "object-added":
       return `object:${command.metadata.object.id}`;
     case "object-removed":

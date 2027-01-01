@@ -43,6 +43,7 @@ const kActionCategories: {
   "object-added": "layer",
   "object-removed": "layer",
   "object-moved": "layer",
+  "object-reordered": "layer",
   "object-updated": "layer",
   "template-defined": "template",
   "template-updated": "template",

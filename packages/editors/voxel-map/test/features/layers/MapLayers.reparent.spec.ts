@@ -9,13 +9,13 @@ import {
 import type { JollyReparentDetail } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
-import { MapLayers } from "../../../src/features/layers/MapLayers.ts";
 import {
   ObjectRef,
   type LayerRef
 } from "../../../src/state/index.ts";
 import {
   DOOR,
+  granted,
   layerNames,
   objectsIn,
   setupLayers,
@@ -27,6 +27,7 @@ import {
 // CONSTANTS
 const kA = voxelRef("A");
 const kC = voxelRef("C");
+const kGate = new ObjectRef("Triggers", "gate");
 const kSpawnPoint = new ObjectRef("Spawns", "spawn");
 const kAnywhere = ["above", "inside", "below"] as const;
 
@@ -43,7 +44,8 @@ function drop(
 }
 
 describe("MapLayers.acceptsDrop", () => {
-  test("accepts only a voxel layer beside another and an object inside another layer", () => {
+  test("accepts sibling moves and transfers into another object layer", () => {
+    const { layers } = setupLayers();
     const accepted: [LayerRef, LayerRef, readonly string[]][] = [
       [kC, kA, ["above", "below"]],
       [kC, TRIGGERS, []],
@@ -51,6 +53,8 @@ describe("MapLayers.acceptsDrop", () => {
       [DOOR, SPAWNS, ["inside"]],
       [DOOR, TRIGGERS, []],
       [DOOR, kSpawnPoint, []],
+      [DOOR, kGate, ["above", "below"]],
+      [DOOR, DOOR, []],
       [TRIGGERS, kA, []],
       [TRIGGERS, SPAWNS, []],
       [TRIGGERS, kSpawnPoint, []]
@@ -58,7 +62,7 @@ describe("MapLayers.acceptsDrop", () => {
 
     for (const [moved, target, places] of accepted) {
       assert.deepEqual(
-        kAnywhere.filter((where) => MapLayers.acceptsDrop(drop(moved, target, where))),
+        kAnywhere.filter((where) => layers.acceptsDrop(drop(moved, target, where))),
         places,
         `${moved.key} on ${target.key}`
       );
@@ -66,8 +70,10 @@ describe("MapLayers.acceptsDrop", () => {
   });
 
   test("refuses the whole drop when one moved row is not allowed", () => {
+    const { layers } = setupLayers();
+
     assert.equal(
-      MapLayers.acceptsDrop({
+      layers.acceptsDrop({
         ...drop(kC, kA, "above"),
         movedIds: [kC.key, TRIGGERS.key]
       }),
@@ -110,6 +116,32 @@ describe("MapLayers.reparent", () => {
     layers.reparent(drop(kC, kA, "below"));
 
     assert.deepEqual(actions, ["layer-moved"]);
+  });
+
+  test("reorders siblings with object access and keeps the selected object", () => {
+    const { world, layers, selection } = setupLayers(undefined, granted("objects"));
+    const door = DOOR.objectIn(world);
+    assert.ok(door);
+    world.objectLayers.addObject("Triggers", {
+      ...door,
+      id: kGate.objectId,
+      name: "Gate"
+    });
+    selection.selectObject(kGate);
+
+    assert.equal(layers.acceptsDrop(drop(kC, kA, "below")), false);
+    layers.reparent(drop(kGate, DOOR, "above"));
+    assert.equal(objectsIn(world, "Triggers")[0].id, kGate.objectId);
+    assert.deepEqual(selection.object, kGate);
+
+    const restricted = setupLayers(world, granted("layers"));
+    const below = drop(kGate, DOOR, "below");
+    assert.equal(restricted.layers.acceptsDrop(below), false);
+    restricted.layers.reparent(below);
+    assert.equal(objectsIn(world, "Triggers")[0].id, kGate.objectId);
+
+    layers.reparent(below);
+    assert.equal(objectsIn(world, "Triggers")[1].id, kGate.objectId);
   });
 
   test("hands an existing object to the object layer it is dropped inside", () => {

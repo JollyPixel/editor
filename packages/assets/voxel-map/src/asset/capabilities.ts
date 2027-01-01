@@ -43,6 +43,7 @@ export const VOXEL_MAP_CAPABILITIES = defineCapabilities<
       "object-added",
       "object-removed",
       "object-moved",
+      "object-reordered",
       "object-updated"
     ]
   },

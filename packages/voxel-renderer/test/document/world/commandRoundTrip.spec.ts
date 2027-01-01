@@ -103,6 +103,11 @@ const kCases: [
     (world) => world.objectLayers.updateObject("From", "obj1", { x: 10, visible: false })
   ],
   [
+    "object-reordered",
+    (world) => world.objectLayers.reorderObject("From", "obj2", "obj1", "before"),
+    (remote) => assert.equal(remote.objectLayers.get("From")?.objects[0].id, "obj2")
+  ],
+  [
     "object-moved",
     (world) => world.objectLayers.moveObject("From", "obj1", "To"),
     (remote) => assert.equal(remote.objectLayers.get("To")?.objects[0].id, "obj1")
@@ -171,6 +176,19 @@ describe("command round-trip", () => {
       check?.(remote);
     });
   }
+
+  it("preserves sibling order when a saved map is loaded", () => {
+    const { local } = makePeers();
+    local.objectLayers.reorderObject("From", "obj2", "obj1", "before");
+
+    const restored = new VoxelWorld(4);
+    deserializeVoxelWorld(structuredClone(serializeVoxelWorld(local)), restored);
+
+    assert.deepEqual(
+      restored.objectLayers.get("From")?.objects.map((object) => object.id),
+      ["obj2", "obj1"]
+    );
+  });
 
   it("covers every layer and template command action", () => {
     const covered = kCases.flatMap(([actions]) => actions.split(" "));

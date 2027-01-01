@@ -134,6 +134,15 @@ export type VoxelObjectLayerCommand =
     };
   }
   | {
+    action: "object-reordered";
+    layerName: string;
+    metadata: {
+      objectId: string;
+      targetId: string;
+      where: "before" | "after";
+    };
+  }
+  | {
     action: "object-updated";
     layerName: string;
     metadata: {

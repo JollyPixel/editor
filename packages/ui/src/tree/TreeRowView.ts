@@ -46,6 +46,7 @@ export class TreeRowView {
   readonly id: string;
   readonly label: string;
   readonly icon: IconName | undefined;
+  readonly iconColor: string | undefined;
   readonly avatar: Readonly<PeerAvatar> | undefined;
   readonly detail: string | undefined;
   readonly warning: string | undefined;
@@ -98,6 +99,7 @@ export class TreeRowView {
     this.id = node.id;
     this.label = node.label;
     this.icon = node.icon;
+    this.iconColor = node.iconColor;
     this.avatar = node.avatar === undefined ?
       undefined :
       Object.freeze({ ...node.avatar });
@@ -145,6 +147,7 @@ export class TreeRowView {
     return this.id === node.id &&
       this.label === node.label &&
       this.icon === node.icon &&
+      this.iconColor === node.iconColor &&
       sameAvatar(this.avatar, node.avatar) &&
       this.detail === node.detail &&
       this.warning === node.warning &&

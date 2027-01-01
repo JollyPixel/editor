@@ -13,6 +13,7 @@ import {
   layerTreeNodes,
   withLayerBadges
 } from "../../../src/features/layers/layerTree.ts";
+import { MapObject } from "../../../src/features/layers/objects/MapObject.ts";
 import { LayerVisibilityStore } from "../../../src/features/layers/LayerVisibilityStore.ts";
 import {
   createLayeredWorld,
@@ -33,7 +34,10 @@ function project(
   world.addLayer("House draft", { id: "template-draft:house" });
   fillLayer(world, "A", { "0,0,0": 1, "1,0,0": 1 });
   world.objectLayers.update("Triggers", { visible: false });
-  DOOR.update(world, { locked: true });
+  DOOR.update(world, {
+    locked: true,
+    color: "#f4008d"
+  });
   world.objectLayers.addObject("Spawns", {
     id: "spawn",
     name: "Spawn",
@@ -68,6 +72,7 @@ describe("layerTreeNodes", () => {
           id: "obj:Triggers/door",
           label: "Door",
           icon: "object-area",
+          iconColor: "#f4008d",
           visible: true,
           locked: true,
           renamable: true,
@@ -75,6 +80,18 @@ describe("layerTreeNodes", () => {
         }
       ]
     });
+  });
+
+  test("uses the derived color when an object has no assigned color", () => {
+    const world = createLayeredWorld();
+    const door = DOOR.objectIn(world);
+    assert.ok(door);
+
+    const nodes = layerTreeNodes(world, new LayerVisibilityStore(), {
+      canEdit: () => true
+    });
+
+    assert.equal(nodes[3].children?.[0].iconColor, new MapObject(door).derivedColor);
   });
 
   test("shows local visibility overrides over the saved values", () => {
