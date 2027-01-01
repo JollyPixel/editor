@@ -37,6 +37,8 @@ function createRamp(): THREE.Mesh {
   geometry.setAttribute(
     "position",
     new THREE.Float32BufferAttribute([
+      0, 0, 1, 0, 0, 0, 1, 0, 0,
+      0, 0, 1, 1, 0, 0, 1, 0, 1,
       0, 0, 0, 0, 1, 1, 1, 1, 1,
       0, 0, 0, 1, 1, 1, 1, 0, 0
     ], 3)
@@ -109,6 +111,31 @@ describe("BrushAimResolver.aimAtHeight", () => {
       assert.deepEqual(setup(scene).resolver.aimAtHeight(kPointer, height), expected);
     });
   }
+});
+
+describe("BrushAimResolver.resolvePlacement", () => {
+  test("places a complementary ramp below the flat underside", () => {
+    const { resolver } = setup({
+      eye: [0.5, -2, 1.5],
+      target: [0.5, 0, 0.5],
+      ramp: true
+    });
+
+    const aim = resolver.resolvePlacement(kPointer, () => true);
+    assert.deepEqual(aim?.remove, kOrigin);
+    assert.deepEqual(aim?.place, cell(0, -1, 0));
+  });
+
+  test("merges only complementary paint on the same cached slope hit", () => {
+    const { resolver } = setup({
+      eye: [0.5, 4, 0.2],
+      target: [0.5, 0.55, 0.55],
+      ramp: true
+    });
+
+    assert.deepEqual(resolver.resolvePlacement(kPointer, () => true)?.place, kOrigin);
+    assert.deepEqual(resolver.resolvePlacement(kPointer, () => false)?.place, cell(0, 1, 0));
+  });
 });
 
 describe("BrushAimResolver.resolve", () => {
