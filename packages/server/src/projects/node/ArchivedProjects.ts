@@ -44,6 +44,16 @@ export interface ArchivedProject extends ArchiveRecord {
   id: string;
 }
 
+export interface UnreadableArchive {
+  id: string;
+  error: unknown;
+}
+
+export interface ArchiveRecords {
+  readable: ArchivedProject[];
+  unreadable: UnreadableArchive[];
+}
+
 export class ArchivedProjects {
   #projects: string;
   #directory: string;
@@ -60,26 +70,30 @@ export class ArchivedProjects {
   }
 
   async list(): Promise<ArchivedProject[]> {
-    const records = await this.records();
+    const { readable } = await this.records();
     const held = await Promise.all(
-      records.map((archive) => holdsProject(this.root(archive)))
+      readable.map((archive) => holdsProject(this.root(archive)))
     );
 
-    return records
+    return readable
       .filter((_archive, index) => held[index])
       .sort((left, right) => right.archivedAt.localeCompare(left.archivedAt));
   }
 
-  async records(): Promise<ArchivedProject[]> {
-    const read = await Promise.all(
+  async records(): Promise<ArchiveRecords> {
+    const unreadable: UnreadableArchive[] = [];
+    const archives = await Promise.all(
       (await this.#ids()).map((id) => this.#read(id).catch((error: unknown) => {
-        console.error(error);
+        unreadable.push({ id, error });
 
         return null;
       }))
     );
 
-    return read.filter((archive) => archive !== null);
+    return {
+      readable: archives.filter((archive) => archive !== null),
+      unreadable
+    };
   }
 
   async find(

@@ -1,12 +1,13 @@
 // Import Third-party Dependencies
 import { ProjectFile } from "@jolly-pixel/asset-server/node";
+import type { Logger } from "@jolly-pixel/network";
 import { TaskChain } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
 import { Project } from "../../project/node/Project.ts";
 import type {
-  ProjectRecord,
-  ProjectStorage
+  ProjectStorage,
+  StoredRecords
 } from "../../storage/node/ProjectStorage.ts";
 import { heldProjects } from "./projectEntries.ts";
 import type {
@@ -19,12 +20,14 @@ export interface ProjectRecordsOptions {
   storage: ProjectStorage;
   registry: ProjectRegistry;
   ids: ProjectIds;
+  logger: Logger;
 }
 
 export class ProjectRecords implements AsyncDisposable {
   #storage: ProjectStorage;
   #registry: ProjectRegistry;
   #ids: ProjectIds;
+  #logger: Logger;
   #chains = new Map<string, TaskChain>();
 
   constructor(
@@ -33,6 +36,7 @@ export class ProjectRecords implements AsyncDisposable {
     this.#storage = options.storage;
     this.#registry = options.registry;
     this.#ids = options.ids;
+    this.#logger = options.logger;
   }
 
   async refresh(
@@ -56,7 +60,10 @@ export class ProjectRecords implements AsyncDisposable {
         });
       }
       catch (error) {
-        console.error("The record of the project \"%s\" was not saved", last.slug, error);
+        this.#logger
+          .withMetadata({ project: last.slug })
+          .withError(error)
+          .error("project record not saved");
       }
     });
   }
@@ -69,34 +76,48 @@ export class ProjectRecords implements AsyncDisposable {
 
   async recover(): Promise<void> {
     const held = await this.#held();
-    let records: ProjectRecord[];
+    let stored: StoredRecords;
     try {
-      records = await this.#storage.records();
+      stored = await this.#storage.records();
     }
     catch (error) {
       if (held.size === 0) {
         throw error;
       }
-      console.error("The storage was not searched for lost projects", error);
+      this.#logger
+        .withError(error)
+        .error("storage not searched for lost projects");
 
       return;
     }
 
-    for (const { id, slug, archived, file } of records) {
+    for (const { key, error } of stored.unreadable) {
+      this.#logger
+        .withMetadata({ key })
+        .withError(error)
+        .error("project record not read");
+    }
+    for (const { id, slug, archived, file } of stored.readable) {
       if (archived || held.has(id) || held.has(slug)) {
         continue;
       }
+      const metadata = { project: slug };
       try {
         const root = await this.#registry.recover(
           { id, slug },
           (folder) => ProjectFile.readOrCreate(folder, file)
         );
         if (root !== null) {
-          console.info("Recovered the project \"%s\" from its storage", slug);
+          this.#logger
+            .withMetadata(metadata)
+            .info("project recovered from its storage");
         }
       }
       catch (error) {
-        console.error("The project \"%s\" was not recovered", slug, error);
+        this.#logger
+          .withMetadata(metadata)
+          .withError(error)
+          .error("project not recovered");
       }
     }
   }
@@ -114,11 +135,11 @@ export class ProjectRecords implements AsyncDisposable {
 
       return id ?? slug;
     }));
-    const archives = await this.#registry.archives?.records() ?? [];
+    const archives = await this.#registry.archives?.records();
 
     return new Set([
       ...hosted,
-      ...archives.map(({ projectId, slug }) => projectId ?? slug)
+      ...archives?.readable.map(({ projectId, slug }) => projectId ?? slug) ?? []
     ]);
   }
 

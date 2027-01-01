@@ -6,7 +6,6 @@ import {
 } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { format } from "node:util";
 
 // Import Third-party Dependencies
 import { PROJECT_FILE_PATH } from "@jolly-pixel/asset-server";
@@ -19,6 +18,7 @@ import { ProjectUnavailableError } from "#src/projects/node/errors/ProjectUnavai
 import { HostedProjects } from "#src/projects/node/HostedProjects.ts";
 import { ProjectList } from "#src/projects/node/ProjectList.ts";
 import { ProjectsHarness } from "../../helpers/ProjectsHarness.ts";
+import { recordingLogger } from "../../helpers/recordingLogger.ts";
 import { TempFolder } from "../../helpers/tempFolder.ts";
 
 // CONSTANTS
@@ -78,8 +78,7 @@ describe("HostedProjects", () => {
     }
   });
 
-  test("forgets a project whose import failed, and reports why it failed", async(t) => {
-    const logged = t.mock.method(console, "error", () => undefined);
+  test("forgets a project whose import failed, and reports why it failed", async() => {
     const outage = new Error("offline");
     let offline = false;
     await using harness = await ProjectsHarness.open({}, {
@@ -89,7 +88,7 @@ describe("HostedProjects", () => {
         }
       }
     });
-    const { projects, folder, forgotten } = harness;
+    const { projects, folder, forgotten, log } = harness;
     function restore() {
       return projects.import("castle", kAccount, { assets: [], missing: [] });
     }
@@ -99,9 +98,15 @@ describe("HostedProjects", () => {
 
     offline = true;
     await assert.rejects(restore(), ProjectUnavailableError);
-    const [message, slug, id, cause] = logged.mock.calls[0].arguments;
-    assert.match(format(message, slug, id), /"castle" left data of the project [\da-f-]{36}$/);
-    assert.equal(cause, outage);
+    assert.deepEqual(log.errors(), [
+      "project not opened",
+      "project not opened",
+      "failed import left data behind"
+    ]);
+    const { fields } = log.logs[2];
+    assert.equal(fields.project, "castle");
+    assert.match(String(fields.projectId), /^[\da-f-]{36}$/);
+    assert.equal(fields.err, outage);
     assert.deepEqual(await fs.readdir(folder.path), []);
   });
 
@@ -134,7 +139,8 @@ describe("HostedProjects", () => {
       }),
       openProject: (root) => Project.open(root),
       start: () => Promise.reject(new Error("unlisting starts no project")),
-      forget: () => Promise.resolve()
+      forget: () => Promise.resolve(),
+      logger: recordingLogger().logger
     });
     await projects.create("castle");
 

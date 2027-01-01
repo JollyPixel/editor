@@ -23,6 +23,8 @@ export * from "./editors/node/EditorPackage.ts";
 export * from "./editors/node/EditorPackages.ts";
 export * from "./editors/node/EditorPageFolders.ts";
 export * from "./game/node/PlayPage.ts";
+export type { LogTransport } from "./logging/node/LogForwarding.ts";
+export * from "./logging/node/ServerLog.ts";
 export * from "./http/node/Middleware.ts";
 export * from "./http/node/requestPathname.ts";
 export * from "./http/node/serveBuild.ts";

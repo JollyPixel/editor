@@ -16,6 +16,7 @@ import type {
 } from "#src/audit/node/AuditEntry.ts";
 import { AuditLog } from "#src/audit/node/AuditLog.ts";
 import { AuditRecorder } from "#src/audit/node/AuditRecorder.ts";
+import { recordingLogger } from "./recordingLogger.ts";
 
 // CONSTANTS
 export const MINUTE = 60_000;
@@ -78,7 +79,8 @@ export class RecorderHarness implements AsyncDisposable {
       retention: {
         keepRowsDays: null,
         keepVersionsDays: null
-      }
+      },
+      logger: recordingLogger().logger
     });
   }
 

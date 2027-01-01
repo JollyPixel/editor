@@ -42,6 +42,8 @@
 
 ## Gotchas
 
+- The close timeout of `LogForwarding` also keeps the process alive: pino unrefs
+  the transport's thread, so without it the last lines are lost.
 - Specs open a voxel-map and voxel-model project in memory through
   `test/helpers/testProject.ts`, which resolves the first-party packages from
   `packages/assets` and `packages/editors` and seeds from

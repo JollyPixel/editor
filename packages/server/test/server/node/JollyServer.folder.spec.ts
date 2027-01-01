@@ -11,11 +11,13 @@ import { DEFAULT_WEBSOCKET_PATH } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
 import { INVITATIONS_URL_PATH } from "#src/invitations/api.ts";
+import { PROJECT_URL_PATH } from "#src/project/api.ts";
 import { PROJECT_MANIFEST_FILE } from "#src/project/ProjectManifest.ts";
 import {
   HostedServer,
   SHELL_HTML
 } from "../../helpers/HostedServer.ts";
+import { recordingLogger } from "../../helpers/recordingLogger.ts";
 import {
   assertFailure,
   requestUpgrade,
@@ -134,17 +136,35 @@ describe("JollyServer over a projects folder", () => {
     assert.notEqual((await server.listed(alice)).archives[0].expiresAt, null);
   });
 
-  test("answers 500, logged, while the projects folder cannot be read", async(t) => {
-    const logged = t.mock.method(console, "error", () => undefined);
-    await using server = await HostedServer.open();
+  test("answers 500, logged, while the projects folder cannot be read", async() => {
+    const log = recordingLogger();
+    await using server = await HostedServer.open({ logger: log.logger });
     await fs.rename(server.folder.join("projects"), server.folder.join("moved"));
 
     const page = await fetch(server.projectUrl("/"));
+    const api = await fetch(server.projectUrl(`${PROJECT_URL_PATH}?token=secret`));
     const upgrade = await requestUpgrade(server.projectUrl(DEFAULT_WEBSOCKET_PATH));
 
     assert.equal(page.status, 500);
+    assert.equal(api.status, 500);
     assert.doesNotMatch(await page.text(), /ENOENT/);
-    assert.equal(logged.mock.callCount(), 1);
+    const [served, answered, ...others] = log.logs;
+    assert.partialDeepStrictEqual(served, {
+      level: "error",
+      message: "project not served",
+      fields: { project: "castle" }
+    });
+    assert.doesNotMatch(await api.text(), /ENOENT/);
+    assert.partialDeepStrictEqual(answered, {
+      level: "error",
+      message: "request failed",
+      fields: {
+        method: "GET",
+        path: `/p/castle${PROJECT_URL_PATH}`
+      }
+    });
+    assert.match(String(answered.fields.err), /ENOENT/);
+    assert.deepEqual(others, []);
     assert.equal(upgrade.statusCode, 404);
   });
 

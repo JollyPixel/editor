@@ -186,6 +186,18 @@ $ journalctl -u jollypixel -f
 > projects folder and check whether `SCHEMA_VERSION` changed in
 > `packages/accounts/src/store/schema.ts`.
 
+## Logs
+
+`journalctl -u jollypixel -o cat` prints the JSON lines of the server. To send them
+to Grafana Loki, either:
+
+- run Grafana Alloy on the VPS, with a `loki.source.journal` component that matches
+  `_SYSTEMD_UNIT=jollypixel.service`. It needs no setting of the server, and also
+  collects what a crash prints.
+- or set a [log transport](./logging.md). Install its package outside
+  `/opt/jollypixel/releases`, which each deployment replaces, and give its absolute
+  path.
+
 ## Caddy
 
 Point the domain's DNS record at the VPS, open port 443, and port 80 for the

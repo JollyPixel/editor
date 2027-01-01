@@ -15,6 +15,7 @@ import {
   readAssetArchive,
   type AssetArchive
 } from "@jolly-pixel/asset-server";
+import type { Logger } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
 import { NO_SHELL_PREFERENCES } from "#src/preferences/PreferenceScopes.ts";
@@ -35,6 +36,7 @@ import {
   confirmedFetch,
   type Browser
 } from "#src/testing.ts";
+import { recordingLogger } from "./recordingLogger.ts";
 import { TempFolder } from "./tempFolder.ts";
 import {
   FIRST_PARTY_PACKAGES,
@@ -67,6 +69,7 @@ export interface HostedServerOptions {
    */
   inMemory?: boolean;
   projectStorage?: ProjectStorage;
+  logger?: Logger;
 }
 
 export interface HostedAccount extends Browser {
@@ -89,7 +92,8 @@ export class HostedServer implements AsyncDisposable {
       trustedSignInSecret,
       hosting = "folder",
       inMemory = true,
-      projectStorage
+      projectStorage,
+      logger = recordingLogger().logger
     } = options;
     const folder = await TempFolder.create();
     await fs.mkdir(folder.join("projects"));
@@ -127,7 +131,8 @@ export class HostedServer implements AsyncDisposable {
         projectStorage,
         trustedSignInSecret,
         seed: await testSeed(),
-        preferences: NO_SHELL_PREFERENCES
+        preferences: NO_SHELL_PREFERENCES,
+        logger
       }
     });
 

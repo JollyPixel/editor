@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import type { Logger } from "@jolly-pixel/network";
 import { Mutex } from "@openally/mutex";
 
 // Import Internal Dependencies
@@ -30,6 +31,7 @@ export interface HostedArchivesOptions {
    * rejects, the next purge tells it again.
    */
   forget: (projectId: string) => Promise<void>;
+  logger: Logger;
 }
 
 export class HostedArchives implements AsyncDisposable {
@@ -38,6 +40,7 @@ export class HostedArchives implements AsyncDisposable {
   #export: HostedArchivesOptions["export"];
   #restored: HostedArchivesOptions["restored"];
   #forget: HostedArchivesOptions["forget"];
+  #logger: Logger;
   #changes = new Mutex({ concurrency: 1 });
   #purgeTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -49,6 +52,7 @@ export class HostedArchives implements AsyncDisposable {
     this.#export = options.export;
     this.#restored = options.restored;
     this.#forget = options.forget;
+    this.#logger = options.logger;
   }
 
   startPurge(): void {
@@ -103,7 +107,14 @@ export class HostedArchives implements AsyncDisposable {
   async purge(): Promise<void> {
     using _free = await this.#changes.acquire();
     const now = Date.now();
-    for (const archive of await this.#projects.records()) {
+    const { readable, unreadable } = await this.#projects.records();
+    for (const { id, error } of unreadable) {
+      this.#logger
+        .withMetadata({ archive: id })
+        .withError(error)
+        .error("archive not read");
+    }
+    for (const archive of readable) {
       if (
         archive.expiresAt === null ||
         Date.parse(archive.expiresAt) > now
@@ -114,7 +125,13 @@ export class HostedArchives implements AsyncDisposable {
         await this.#remove(archive);
       }
       catch (error) {
-        console.error(error);
+        this.#logger
+          .withMetadata({
+            project: archive.slug,
+            archive: archive.id
+          })
+          .withError(error)
+          .error("expired project not removed");
       }
     }
   }
@@ -144,7 +161,7 @@ export class HostedArchives implements AsyncDisposable {
       await this.purge();
     }
     catch (error) {
-      console.error(error);
+      this.#logger.withError(error).error("archives not purged");
     }
   }
 }

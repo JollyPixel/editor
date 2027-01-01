@@ -36,7 +36,6 @@ describe("HostedArchives", () => {
       apis: ["Date"],
       now: kStart
     });
-    mock.method(console, "error", () => undefined);
   });
 
   afterEach(() => {
@@ -159,8 +158,7 @@ describe("HostedArchives", () => {
     assert.deepEqual(forgotten, [kCastleId]);
   });
 
-  test("purges in the background, logging what keeps it from reading the archives", async(t) => {
-    const logged = t.mock.method(console, "error", () => undefined);
+  test("purges in the background, logging what keeps it from reading the archives", async() => {
     await using harness = await ProjectsHarness.open({ castle: kCastleId });
     await harness.projects.remove("castle");
     pass(ARCHIVE_RETENTION_DAYS);
@@ -174,7 +172,24 @@ describe("HostedArchives", () => {
     await fs.writeFile(archives, "");
     harness.projects.startPurge();
     await harness.projects.archives[Symbol.asyncDispose]();
-    assert.equal(logged.mock.callCount(), 1);
+    assert.deepEqual(harness.log.errors(), ["archives not purged"]);
+  });
+
+  test("purges past an archive it cannot read, logging which", async() => {
+    await using harness = await ProjectsHarness.open({ castle: kCastleId });
+    const { projects, folder, log } = harness;
+    await folder.write(`${STATE_DIRECTORY}/archives/stray/archive.json`, "{");
+    await projects.remove("castle");
+    pass(ARCHIVE_RETENTION_DAYS);
+
+    await projects.archives.purge();
+
+    assert.deepEqual(await projects.archives.list(), []);
+    assert.partialDeepStrictEqual(log.logs[0], {
+      level: "error",
+      message: "archive not read",
+      fields: { archive: "stray" }
+    });
   });
 
   test("exports an archived project without starting it, saying why one has no download", async() => {

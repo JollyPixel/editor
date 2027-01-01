@@ -54,6 +54,7 @@
     "@jolly-pixel/editor.voxel-map": "workspace:*",
     "@jolly-pixel/editor.voxel-model": "workspace:*",
     "@jolly-pixel/golem": "workspace:*",
+    "@jolly-pixel/network": "workspace:*",
     "@jolly-pixel/pixel-draw.renderer": "workspace:*",
     "@jolly-pixel/preferences": "workspace:*",
     "@jolly-pixel/server": "workspace:*",

@@ -53,6 +53,8 @@ await server.listen(settings.port, settings.host);
 - `backend.projectStorage` keeps the assets outside the project folders, and
   copies the rest of each project. See [storage](./storage.md#embedding).
 - `backend.preferences` holds the shell's preference scopes.
+- `backend.logger` receives what the server logs, stdout by default. See
+  [logging](./logging.md#embedding).
 
 ## ServerBackend
 

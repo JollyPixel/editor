@@ -29,8 +29,9 @@ export class S3Storage implements AsyncDisposable {
   }
 
   async recorded(): Promise<[slug: string, archived: boolean][]> {
-    return (await this.projects.records())
-      .map(({ slug, archived }) => [slug, archived]);
+    const { readable } = await this.projects.records();
+
+    return readable.map(({ slug, archived }) => [slug, archived]);
   }
 
   async [Symbol.asyncDispose](): Promise<void> {

@@ -100,7 +100,8 @@ the same when it is renamed or archived.
 - `saveRecord(record)` keeps the slug and the project file. It is called when the
   project opens, changes its settings, or is renamed, archived, restored or
   deleted.
-- `records()` lists the saved records.
+- `records()` lists the saved records as `readable`, and as `unreadable` the key and
+  error of each one it could not read, which the server logs.
 - `remove(projectId)` deletes everything kept for a project. It is called when a
   deleted project is removed for good, and tried again at the next daily check if
   it rejects. It is also called once after a failed import, where a rejection is

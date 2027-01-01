@@ -30,6 +30,7 @@ import {
   MAP_EDITOR,
   SHELL_HTML
 } from "../../helpers/HostedServer.ts";
+import { recordingLogger } from "../../helpers/recordingLogger.ts";
 import {
   assertFailure,
   requestStatus,
@@ -149,10 +150,11 @@ describe("JollyServer", () => {
     }
   });
 
-  test("answers 503 to a project that cannot open, and logs why", async(t) => {
-    const logged = t.mock.method(console, "error", () => undefined);
+  test("answers 503 to a project that cannot open, and logs why", async() => {
+    const log = recordingLogger();
     await using server = await HostedServer.open({
       hosting: "single",
+      logger: log.logger,
       files: {
         [`shell/${PROJECT_MANIFEST_FILE}`]: {
           editors: [],
@@ -174,10 +176,12 @@ describe("JollyServer", () => {
       code: "project-unavailable",
       message: notice
     });
-    assert.equal(logged.mock.callCount(), 2);
-    for (const { arguments: [reason] } of logged.mock.calls) {
+    assert.equal(log.logs.length, 2);
+    for (const { message, fields } of log.logs) {
+      assert.equal(message, "project not opened");
+      assert.equal(fields.project, "castle");
       assert.match(
-        reason,
+        String(fields.err),
         /lacks the editors voxel-map and the kinds @jolly-pixel\/asset\.voxel-map$/
       );
     }

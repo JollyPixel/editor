@@ -14,6 +14,7 @@ import {
   HostedServer,
   type HostedServerOptions
 } from "../../helpers/HostedServer.ts";
+import { recordingLogger } from "../../helpers/recordingLogger.ts";
 import { sendJson } from "../../helpers/requests.ts";
 import { S3Storage } from "../../helpers/S3Storage.ts";
 
@@ -35,8 +36,7 @@ function hosted(
 describe("JollyServer — recovery from the project storage", () => {
   for (const hosting of ["folder", "single"] as const) {
     const recovery = hosting === "single" ? "the single project" : "every project";
-    test(`brings back ${recovery} of a lost disk`, async(t) => {
-      t.mock.method(console, "info", () => undefined);
+    test(`brings back ${recovery} of a lost disk`, async() => {
       await using storage = await S3Storage.open();
       let assets;
       {
@@ -82,8 +82,7 @@ describe("JollyServer — recovery from the project storage", () => {
     assert.deepEqual((await server.archive(alice, "keep")).assets, assets);
   });
 
-  test("recovers renamed projects under their name, and leaves archived ones", async(t) => {
-    t.mock.method(console, "info", () => undefined);
+  test("recovers renamed projects under their name, and leaves archived ones", async() => {
     await using storage = await S3Storage.open();
     {
       await using server = await hosted(storage, {
@@ -104,8 +103,7 @@ describe("JollyServer — recovery from the project storage", () => {
     assert.deepEqual(recovered.map(({ slug }) => slug), ["keep"]);
   });
 
-  test("recovers the projects it lost next to one it still has", async(t) => {
-    t.mock.method(console, "info", () => undefined);
+  test("recovers the projects it lost next to one it still has", async() => {
     await using storage = await S3Storage.open();
     {
       await using server = await hosted(storage, {
@@ -122,18 +120,19 @@ describe("JollyServer — recovery from the project storage", () => {
     assert.deepEqual(kept.map(({ slug }) => slug), ["castle", "forest"]);
   });
 
-  test("starts without its storage only when it holds a project", async(t) => {
-    const errors = t.mock.method(console, "error", () => undefined);
+  test("starts without its storage only when it holds a project", async() => {
+    const log = recordingLogger();
     await using storage = await S3Storage.open();
     storage.service.refuses = /^/;
 
-    await assert.rejects(hosted(storage, { projects: {} }));
-    assert.equal(errors.mock.callCount(), 0);
+    await assert.rejects(hosted(storage, { projects: {}, logger: log.logger }));
+    assert.deepEqual(log.errors(), []);
 
     await using _server = await hosted(storage, {
-      projects: { castle: { id: kCastleId } }
+      projects: { castle: { id: kCastleId } },
+      logger: log.logger
     });
-    assert.match(errors.mock.calls[0].arguments[0], /not searched for lost projects/);
+    assert.equal(log.errors()[0], "storage not searched for lost projects");
   });
 
   test("records a project as archived only while no folder holds its id", async() => {

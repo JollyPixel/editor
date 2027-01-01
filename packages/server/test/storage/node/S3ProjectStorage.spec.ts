@@ -2,8 +2,7 @@
 import { randomUUID } from "node:crypto";
 import {
   describe,
-  test,
-  type TestContext
+  test
 } from "node:test";
 import assert from "node:assert/strict";
 
@@ -56,8 +55,7 @@ describe("S3ProjectStorage", () => {
     }
   });
 
-  test("lists the records it can read, whatever else the bucket holds", async(t: TestContext) => {
-    const errors = t.mock.method(console, "error", () => undefined);
+  test("lists the records it can read, whatever else the bucket holds", async() => {
     await using service = await S3Service.listen();
     const storage = new S3ProjectStorage(service.client, { bucket: BUCKET });
     const records = [record("castle"), record("forest"), record("moon")];
@@ -70,13 +68,13 @@ describe("S3ProjectStorage", () => {
       metadata: {}
     });
 
-    const listed = await storage.records();
+    const { readable, unreadable } = await storage.records();
 
     assert.deepEqual(
-      listed.sort((left, right) => left.slug.localeCompare(right.slug)),
+      readable.sort((left, right) => left.slug.localeCompare(right.slug)),
       records
     );
-    assert.equal(errors.mock.callCount(), 1);
+    assert.deepEqual(unreadable.map(({ key }) => key), ["records/broken.json"]);
   });
 
   test("removes everything kept for one project", async() => {

@@ -6,6 +6,12 @@ import * as z from "zod";
 
 // Import Internal Dependencies
 import { TRUSTED_SIGN_IN_SECRET_MIN_LENGTH } from "../../accounts/api.ts";
+import {
+  DEFAULT_LOG_LEVEL,
+  LOG_LEVELS,
+  ServerLog,
+  type ServerLogSettings
+} from "../../logging/node/ServerLog.ts";
 import { ProjectHosting } from "../../projects/node/ProjectHosting.ts";
 import {
   S3ProjectStorage,
@@ -30,6 +36,21 @@ const kCommaList = z.string().transform(
 const kBoolean = z.enum(["true", "false"]).transform(
   (value) => value === "true"
 );
+const kJsonObject = z.string()
+  .transform((value, context) => {
+    try {
+      return JSON.parse(value) as unknown;
+    }
+    catch {
+      context.addIssue({
+        code: "custom",
+        message: "the value is not valid JSON"
+      });
+
+      return z.NEVER;
+    }
+  })
+  .pipe(z.record(z.string(), z.unknown()));
 const kEnvironmentSchema = z.object({
   PORT: z.coerce
     .number()
@@ -56,19 +77,29 @@ const kEnvironmentSchema = z.object({
   JOLLY_S3_BUCKET: z.string().trim().optional(),
   JOLLY_S3_PREFIX: z.string().trim().optional(),
   JOLLY_S3_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
-  JOLLY_S3_PATH_STYLE: kBoolean.optional()
-}).refine(
-  (env) => env[PROJECT_ROOT_ENV] === undefined ||
-    env[PROJECTS_FOLDER_ENV] === undefined,
-  `set ${PROJECT_ROOT_ENV} or ${PROJECTS_FOLDER_ENV}, not both`
-).refine(
-  (env) => env.JOLLY_S3_BUCKET !== undefined || (
-    env.JOLLY_S3_PREFIX === undefined &&
-    env.JOLLY_S3_ENDPOINT === undefined &&
-    env.JOLLY_S3_PATH_STYLE === undefined
-  ),
-  "the other JOLLY_S3_ variables need JOLLY_S3_BUCKET"
-);
+  JOLLY_S3_PATH_STYLE: kBoolean.optional(),
+  JOLLY_LOG_LEVEL: z.enum(LOG_LEVELS).default(DEFAULT_LOG_LEVEL),
+  JOLLY_LOG_TRANSPORT: z.string().trim().optional(),
+  JOLLY_LOG_TRANSPORT_OPTIONS: kJsonObject.optional()
+})
+  .refine(
+    (env) => env[PROJECT_ROOT_ENV] === undefined ||
+      env[PROJECTS_FOLDER_ENV] === undefined,
+    `set ${PROJECT_ROOT_ENV} or ${PROJECTS_FOLDER_ENV}, not both`
+  )
+  .refine(
+    (env) => env.JOLLY_S3_BUCKET !== undefined || (
+      env.JOLLY_S3_PREFIX === undefined &&
+      env.JOLLY_S3_ENDPOINT === undefined &&
+      env.JOLLY_S3_PATH_STYLE === undefined
+    ),
+    "the other JOLLY_S3_ variables need JOLLY_S3_BUCKET"
+  )
+  .refine(
+    (env) => env.JOLLY_LOG_TRANSPORT !== undefined ||
+      env.JOLLY_LOG_TRANSPORT_OPTIONS === undefined,
+    "JOLLY_LOG_TRANSPORT_OPTIONS needs JOLLY_LOG_TRANSPORT"
+  );
 
 export interface ServerSettingsData {
   port: number;
@@ -81,6 +112,7 @@ export interface ServerSettingsData {
   masterPassword?: string;
   trustedSignInSecret?: string;
   s3?: S3ProjectStorageOptions;
+  log?: ServerLogSettings;
 }
 
 export class ServerSettings {
@@ -92,6 +124,7 @@ export class ServerSettings {
   readonly masterPassword: string | undefined;
   readonly trustedSignInSecret: string | undefined;
   readonly s3: Readonly<S3ProjectStorageOptions> | undefined;
+  readonly log: Readonly<ServerLogSettings>;
 
   #project: string;
   #projects: string | null;
@@ -128,7 +161,16 @@ export class ServerSettings {
           prefix: data.JOLLY_S3_PREFIX,
           endpoint: data.JOLLY_S3_ENDPOINT,
           pathStyle: data.JOLLY_S3_PATH_STYLE
-        }
+        },
+      log: {
+        level: data.JOLLY_LOG_LEVEL,
+        transport: data.JOLLY_LOG_TRANSPORT === undefined ?
+          undefined :
+          {
+            target: data.JOLLY_LOG_TRANSPORT,
+            options: data.JOLLY_LOG_TRANSPORT_OPTIONS
+          }
+      }
     });
   }
 
@@ -145,6 +187,7 @@ export class ServerSettings {
     this.masterPassword = data.masterPassword;
     this.trustedSignInSecret = data.trustedSignInSecret;
     this.s3 = data.s3 === undefined ? undefined : { ...data.s3 };
+    this.log = { ...data.log };
     this.#project = data.project;
     this.#projects = data.projects ?? null;
   }
@@ -157,6 +200,15 @@ export class ServerSettings {
     base: string
   ): string {
     return path.resolve(base, this.#project);
+  }
+
+  openLog(
+    base: string
+  ): ServerLog {
+    return new ServerLog({
+      ...this.log,
+      base
+    });
   }
 
   hosting(

@@ -8,6 +8,7 @@ import { setImmediate as settled } from "node:timers/promises";
 
 // Import Internal Dependencies
 import { OpenProjects } from "#src/projects/node/OpenProjects.ts";
+import { recordingLogger } from "../../helpers/recordingLogger.ts";
 
 // CONSTANTS
 const kIdleMs = 1_000;
@@ -39,7 +40,8 @@ function countingProjects(
       opened.push(project);
 
       return project;
-    }
+    },
+    logger: recordingLogger().logger
   });
 
   return {

@@ -17,6 +17,7 @@ import {
   type Accounts
 } from "@jolly-pixel/accounts/node";
 import { GAME_URL_PATH } from "@jolly-pixel/game";
+import type { Logger } from "@jolly-pixel/network";
 
 // Import Internal Dependencies
 import { accountsFailures } from "../../accounts/node/accountsFailures.ts";
@@ -107,6 +108,7 @@ export interface ServerApiOptions {
    * not exist.
    */
   trustedSignInSecret?: string;
+  logger: Logger;
 }
 
 export class ServerApi implements AsyncDisposable {
@@ -115,10 +117,7 @@ export class ServerApi implements AsyncDisposable {
   ): Promise<ServerApi> {
     const app = Fastify({
       bodyLimit: kMaxBodyBytes,
-      trustProxy: options.trustProxy ?? false,
-      logger: {
-        level: "error"
-      }
+      trustProxy: options.trustProxy ?? false
     });
 
     app.addHook("onRequest", async(request, reply) => {
@@ -142,10 +141,21 @@ export class ServerApi implements AsyncDisposable {
 
     app.decorateRequest("account", null);
     app.decorateRequest("project", null);
-    app.setErrorHandler((error: FastifyError, _request, reply) => {
-      const failure = apiFailure(error, kDomainFailures);
+    app.setErrorHandler((error: FastifyError, request, reply) => {
+      let failure = apiFailure(error, kDomainFailures);
       if (failure === null) {
-        throw error;
+        options.logger
+          .withMetadata({
+            method: request.method,
+            path: requestPathname(request.raw)
+          })
+          .withError(error)
+          .error("request failed");
+        failure = new ApiError(
+          500,
+          "unknown",
+          "the server failed: its log says why"
+        );
       }
 
       return reply
@@ -215,7 +225,6 @@ export class ServerApi implements AsyncDisposable {
         }
         catch (error) {
           if (error instanceof ProjectUnavailableError) {
-            console.error(error.message);
             throw new ApiError(503, "project-unavailable", error.notice);
           }
 

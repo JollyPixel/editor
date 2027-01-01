@@ -1,3 +1,6 @@
+// Import Third-party Dependencies
+import type { Logger } from "@jolly-pixel/network";
+
 // CONSTANTS
 export const DEFAULT_PROJECT_IDLE_MS = 10 * 60_000;
 
@@ -9,6 +12,7 @@ export interface OpenProjectsOptions<TProject> {
    * @default DEFAULT_PROJECT_IDLE_MS
    */
   idleMs?: number | null;
+  logger: Logger;
 }
 
 export interface ProjectLease<TProject> extends Disposable {
@@ -31,6 +35,7 @@ export class OpenProjects<TProject extends AsyncDisposable>
 implements AsyncDisposable {
   #open: (slug: string) => Promise<TProject>;
   #idleMs: number | null;
+  #logger: Logger;
   #entries = new Map<string, OpenEntry<TProject>>();
   #closing = new Map<string, Promise<void>>();
 
@@ -38,6 +43,7 @@ implements AsyncDisposable {
     options: OpenProjectsOptions<TProject>
   ) {
     this.#open = options.open;
+    this.#logger = options.logger;
     this.#idleMs = options.idleMs === undefined ?
       DEFAULT_PROJECT_IDLE_MS :
       options.idleMs;
@@ -148,7 +154,10 @@ implements AsyncDisposable {
     }
     entry.idle = setTimeout(() => {
       this.close(slug).catch((error: unknown) => {
-        console.error(error);
+        this.#logger
+          .withMetadata({ project: slug })
+          .withError(error)
+          .error("idle project not closed");
       });
     }, this.#idleMs);
     entry.idle.unref();
