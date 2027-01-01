@@ -98,6 +98,12 @@ export class ObjectRef {
     target: LayerRef,
     where: LayerDropPosition
   ): boolean {
+    if (target.kind === "object") {
+      return where !== "inside" &&
+        target.layerName === this.layerName &&
+        target.objectId !== this.objectId;
+    }
+
     return target.kind === "object-layer" &&
       where === "inside" &&
       target.name !== this.layerName;
@@ -108,10 +114,19 @@ export class ObjectRef {
     target: LayerRef,
     where: LayerDropPosition
   ): void {
-    if (
-      this.canMoveOnto(target, where) &&
-      target.kind === "object-layer"
-    ) {
+    if (!this.canMoveOnto(target, where)) {
+      return;
+    }
+
+    if (target.kind === "object") {
+      world.objectLayers.reorderObject(
+        this.layerName,
+        this.objectId,
+        target.objectId,
+        where === "above" ? "before" : "after"
+      );
+    }
+    else if (target.kind === "object-layer") {
       world.objectLayers.moveObject(
         this.layerName,
         this.objectId,

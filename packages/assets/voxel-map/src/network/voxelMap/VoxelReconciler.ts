@@ -2,13 +2,16 @@
 import type { CommandReconciler } from "@jolly-pixel/network/client";
 import {
   VOXEL_ABSENT,
+  isVoxelObjectLayerCommand,
+  type VoxelCommand,
   VoxelPatchBuilder,
   type PackedVoxel,
   type VoxelCoord,
   type VoxelDocument,
   type VoxelEditRecorder,
   type VoxelLayer,
-  type VoxelLayerUpdate
+  type VoxelLayerUpdate,
+  type VoxelObjectLayerCommand
 } from "@jolly-pixel/voxel.renderer";
 
 // Import Internal Dependencies
@@ -38,7 +41,10 @@ interface LayerImage {
   readonly position: VoxelCoord;
 }
 
+type ObjectReorder = Extract<VoxelObjectLayerCommand, { action: "object-reordered"; }>;
+
 type VoxelInverse =
+  | { readonly kind: "object-order"; readonly command: ObjectReorder; }
   | { readonly kind: "cells"; readonly cells: readonly CellImage[]; }
   | { readonly kind: "rank"; readonly layerId: string; readonly rank: string; }
   | {
@@ -57,6 +63,7 @@ type VoxelInverse =
 
 interface WorldImage {
   readonly chunkSize: number;
+  objectIds(layerName: string): readonly string[] | undefined;
   layer(layerId: string): LayerImage | undefined;
 }
 
@@ -116,9 +123,15 @@ export class VoxelReconciler implements CommandReconciler<VoxelMapNetworkCommand
     this.#remember(command, inverse);
   }
 
-  observe(): void {
+  observe(
+    command?: VoxelCommand
+  ): void {
+    const objectIds = command === undefined || isVoxelObjectLayerCommand(command) ?
+      captureObjectIds(this.#document) :
+      this.#image.objectIds;
+
     this.#recorded = [];
-    this.#image = captureWorldImage(this.#document);
+    this.#image = captureWorldImage(this.#document, objectIds);
   }
 
   revert(
@@ -153,6 +166,9 @@ export class VoxelReconciler implements CommandReconciler<VoxelMapNetworkCommand
       { kind: "cells" as const, cells: this.#cellImages(command) } :
       structuralInverse(command, {
         chunkSize: this.#document.chunkSize,
+        objectIds: (name) => this.#document.world.objectLayers.get(name)?.objects.map(
+          (object) => object.id
+        ),
         layer: (layerId) => {
           const layer = this.#document.world.findLayerById(layerId);
 
@@ -206,6 +222,9 @@ export class VoxelReconciler implements CommandReconciler<VoxelMapNetworkCommand
     switch (inverse.kind) {
       case "cells":
         this.#restoreCells(inverse.cells);
+        break;
+      case "object-order":
+        this.#document.applyCommand(inverse.command, origin);
         break;
       case "rank":
         this.#document.applyCommand({
@@ -292,6 +311,27 @@ function structuralInverse(
         kind: "remove",
         layerId: command.metadata.cloneId
       };
+    case "object-reordered": {
+      const { layerName, metadata: { objectId } } = command;
+      const ids = before.objectIds(layerName) ?? [];
+      const index = ids.indexOf(objectId);
+      if (index === -1 || ids.length < 2) {
+        return null;
+      }
+
+      return {
+        kind: "object-order",
+        command: {
+          action: "object-reordered",
+          layerName,
+          metadata: {
+            objectId,
+            targetId: index === 0 ? ids[1] : ids[index - 1],
+            where: index === 0 ? "before" : "after"
+          }
+        }
+      };
+    }
     case "layer-moved":
     case "updated":
     case "position-updated": {
@@ -367,7 +407,8 @@ function captureLayerImage(
 }
 
 function captureWorldImage(
-  document: VoxelDocument
+  document: VoxelDocument,
+  objectIds = captureObjectIds(document)
 ): WorldImage {
   const layers = new Map(
     document.world.layers().map(
@@ -377,6 +418,20 @@ function captureWorldImage(
 
   return {
     chunkSize: document.chunkSize,
+    objectIds,
     layer: (layerId) => layers.get(layerId)
   };
+}
+
+function captureObjectIds(
+  document: VoxelDocument
+): WorldImage["objectIds"] {
+  const objectIds = new Map(
+    Array.from(document.world.objectLayers, (layer) => [
+      layer.name,
+      layer.objects.map((object) => object.id)
+    ] as const)
+  );
+
+  return (name) => objectIds.get(name);
 }

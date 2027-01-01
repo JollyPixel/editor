@@ -122,6 +122,23 @@ export class VoxelObjectLayers implements Iterable<VoxelObjectLayerJSON> {
     });
   }
 
+  reorderObject(
+    layerName: string,
+    objectId: string,
+    targetId: string,
+    where: "before" | "after"
+  ): boolean {
+    return this.#dispatch({
+      action: "object-reordered",
+      layerName,
+      metadata: {
+        objectId,
+        targetId,
+        where
+      }
+    });
+  }
+
   updateObject(
     layerName: string,
     objectId: string,
@@ -205,6 +222,30 @@ export class VoxelObjectLayers implements Iterable<VoxelObjectLayerJSON> {
         }
 
         return object !== null;
+      }
+      case "object-reordered": {
+        const { objectId, targetId, where } = command.metadata;
+        const objects = this.#layers.get(layerName)?.objects;
+        if (!objects || objectId === targetId) {
+          return false;
+        }
+
+        const from = objects.findIndex((object) => object.id === objectId);
+        const target = objects.findIndex((object) => object.id === targetId);
+        if (from === -1 || target === -1) {
+          return false;
+        }
+
+        const insertAt = where === "before" ? target : target + 1;
+        const to = from < insertAt ? insertAt - 1 : insertAt;
+        if (from === to) {
+          return false;
+        }
+
+        const [object] = objects.splice(from, 1);
+        objects.splice(to, 0, object);
+
+        return true;
       }
       case "object-updated": {
         const object = this.#layers.get(layerName)?.objects.find(

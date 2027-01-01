@@ -37,7 +37,6 @@ import { EditingElement } from "../../editing/EditingElement.ts";
 import { layerManagerStyles } from "./LayerManager.styles.ts";
 import { LayerCommands } from "./LayerCommands.ts";
 import { LayerMenu } from "./LayerMenu.ts";
-import { MapLayers } from "./MapLayers.ts";
 import {
   layerTreeNodes,
   withLayerBadges
@@ -140,6 +139,7 @@ export class LayerManager extends EditingElement {
     const selection = this._selection;
     const voxelLayerSelected = selection?.kind === "voxel-layer" &&
       layers.canEdit(selection.kind);
+    const reorderable = layers.canEdit("voxel-layer") || layers.canEdit("object");
     const removable = selection !== null && layers.canEdit(selection.kind);
 
     return html`
@@ -186,12 +186,12 @@ export class LayerManager extends EditingElement {
           <jolly-tree
             require-selection
             .renamable=${layers.canEdit("object")}
-            .reorderable=${layers.canEdit("voxel-layer")}
-            .rowDrag=${layers.canEdit("voxel-layer")}
+            .reorderable=${reorderable}
+            .rowDrag=${reorderable}
             .nodes=${this._nodes}
             .selected=${this._selection === null ? [] : [this._selection.key]}
             .expanded=${this._expanded}
-            .acceptDrop=${MapLayers.acceptsDrop}
+            .acceptDrop=${layers.acceptsDrop}
             .dragOut=${this.dragOut}
             @jolly-context-request=${this.#menu.onContextRequest}
             @jolly-select=${this.#onSelect}

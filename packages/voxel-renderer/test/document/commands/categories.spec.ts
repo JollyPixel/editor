@@ -50,6 +50,7 @@ describe("command guards", () => {
       "object-added",
       "object-removed",
       "object-moved",
+      "object-reordered",
       "object-updated"
     ]);
   });

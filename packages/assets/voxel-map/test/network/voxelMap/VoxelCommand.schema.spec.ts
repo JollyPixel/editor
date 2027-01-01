@@ -127,10 +127,21 @@ describe("voxelCommandProtocol", () => {
     const { pivot: _pivot, ...template } = defined.template;
     assertVerdicts(kParser, [
       object("object-added", { object: { id: "o1", name: "spawn", ...ORIGIN, visible: true } }),
+      object("object-reordered", {
+        objectId: "o1",
+        targetId: "o2",
+        where: "before"
+      }),
       defined,
       ...others
     ], [
       object("object-added", { object: { id: "o1" } }),
+      object("object-reordered", {
+        objectId: "o1",
+        targetId: "o2",
+        where: "inside"
+      }),
+      object("object-reordered", { objectId: "o1", where: "after" }),
       { ...defined, template }
     ], HEADER);
   });

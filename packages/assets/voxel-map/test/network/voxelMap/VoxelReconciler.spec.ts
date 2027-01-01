@@ -40,7 +40,7 @@ function setup() {
       pending.push(stamped);
       reconciler.capture(stamped);
     }
-    reconciler.observe();
+    reconciler.observe(command);
   });
 
   return {
@@ -101,6 +101,35 @@ describe("VoxelReconciler", () => {
       }
     });
   }
+
+  test("replays object moves against the new sibling order", () => {
+    const { world, reconciler, pending } = setup();
+    const layer = world.objectLayers.add("Markers");
+    for (const id of ["start", "end", "exit"]) {
+      world.objectLayers.addObject(layer.name, {
+        id,
+        name: id,
+        visible: true,
+        ...ORIGIN
+      });
+    }
+    pending.length = 0;
+
+    function ids(): string[] {
+      return layer.objects.map((object) => object.id);
+    }
+
+    world.objectLayers.reorderObject(layer.name, "start", "end", "after");
+    assert.deepEqual(ids(), ["end", "start", "exit"]);
+    assert.equal(reconciler.revert(pending), true);
+    assert.deepEqual(ids(), ["start", "end", "exit"]);
+
+    world.objectLayers.reorderObject(layer.name, "exit", "end", "before");
+    assert.equal(reconciler.replay(pending[0]), true);
+    assert.deepEqual(ids(), ["exit", "end", "start"]);
+    assert.equal(reconciler.revert([pending[0]]), true);
+    assert.deepEqual(ids(), ["start", "exit", "end"]);
+  });
 
   test("reverts a pending undo from the cells it changed", () => {
     const { world, history, reconciler, pending, blockId } = setup();

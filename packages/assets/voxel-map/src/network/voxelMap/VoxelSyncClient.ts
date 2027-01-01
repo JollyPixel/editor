@@ -55,7 +55,7 @@ export class VoxelSyncClient extends CommandSync<
         }
         reconciler.capture(this.sendChange(command, change));
       }
-      reconciler.observe();
+      reconciler.observe(command);
     };
     this.#onLoaded = () => reconciler.observe();
     document.on("command", this.#onCommand);

@@ -46,16 +46,6 @@ export interface MapLayersOptions {
 }
 
 export class MapLayers {
-  static acceptsDrop(
-    detail: JollyReparentDetail
-  ): boolean {
-    const target = parseLayerRef(detail.targetId);
-
-    return detail.movedIds.every(
-      (movedId) => parseLayerRef(movedId).canMoveOnto(target, detail.where)
-    );
-  }
-
   readonly #world: VoxelWorld;
   readonly #selection: SelectionStore;
   readonly #access: MapAccessSource;
@@ -221,19 +211,25 @@ export class MapLayers {
     }
   }
 
+  readonly acceptsDrop = (detail: JollyReparentDetail): boolean => {
+    const target = parseLayerRef(detail.targetId);
+
+    return detail.movedIds.every((id) => {
+      const ref = parseLayerRef(id);
+
+      return this.canEdit(ref.kind) && ref.canMoveOnto(target, detail.where);
+    });
+  };
+
   reparent(
     detail: JollyReparentDetail
   ): void {
-    const moved = detail.movedIds.map(parseLayerRef);
-    if (
-      !MapLayers.acceptsDrop(detail) ||
-      !moved.every((ref) => this.canEdit(ref.kind))
-    ) {
+    if (!this.acceptsDrop(detail)) {
       return;
     }
 
     const target = parseLayerRef(detail.targetId);
-    for (const ref of moved) {
+    for (const ref of detail.movedIds.map(parseLayerRef)) {
       ref.moveOnto(this.#world, target, detail.where);
     }
   }

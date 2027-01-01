@@ -174,6 +174,10 @@ const spawn = world.objectLayers.findObject("Spawns", "player");
   `color`, `locked` and `anchor`.
 - `updateObject()`, `moveObject()` and `removeObject()` edit one. They return
   `false` when it does not exist.
+- `reorderObject(layerName, objectId, targetId, where)` moves an object
+  immediately `"before"` or `"after"` another object in the same layer. It returns
+  `false` if either object is missing or the order would stay the same.
+  Saving the map preserves the new order.
 
 ## Chunk size
 
