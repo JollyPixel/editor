@@ -100,7 +100,7 @@ export function scriptForm(
       control: "properties",
       path: ["properties"],
       label: "Properties",
-      declared
+      declared: behavior === null ? undefined : declared
     },
     ...assets,
     ...references

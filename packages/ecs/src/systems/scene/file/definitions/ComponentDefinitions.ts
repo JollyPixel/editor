@@ -179,6 +179,20 @@ export class ComponentDefinitions {
     return this.#built.get(component)?.id ?? component.persistentId;
   }
 
+  method(
+    component: ActorComponent<any>,
+    name: string
+  ): (() => void) | null {
+    const built = this.#built.get(component);
+    const methods = built === undefined ?
+      undefined :
+      this.#definitions.get(built.type)?.methods;
+
+    return methods !== undefined && Object.hasOwn(methods, name) ?
+      () => methods[name](component) :
+      null;
+  }
+
   anchors(
     component: ActorComponent<any>
   ): ComponentAnchors | null {

@@ -233,11 +233,26 @@ export class SceneComponents {
     resolver: Systems.ComponentAssetResolver
   ): ComponentSignals | null {
     const kind = this.find(component.type);
-    if (kind?.signals === undefined) {
+    if (kind === undefined) {
       return kNoSignals;
     }
 
-    return kind.signals(...SceneComponents.#read(kind, component, resolver));
+    const declared = kind.signals === undefined ?
+      kNoSignals :
+      kind.signals(...SceneComponents.#read(kind, component, resolver));
+
+    return declared === null ? null : {
+      signals: declared.signals,
+      methods: [
+        ...Object.keys(kind.definition.methods ?? {}).map((key) => {
+          return {
+            key,
+            params: []
+          };
+        }),
+        ...declared.methods
+      ]
+    };
   }
 
   classNames(

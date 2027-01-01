@@ -9,6 +9,7 @@ import {
 import type { ScriptModule } from "@jolly-pixel/ecs";
 import type { AssetLease } from "@jolly-pixel/asset-server/client";
 import type {
+  DeclaredMember,
   SceneAssetContext,
   SceneAssetResolver,
   SceneAssetUpdates
@@ -136,6 +137,12 @@ export class SceneScripts implements SceneAssetResolver<SceneScript> {
     reference: AssetReferenceData
   ): Promise<void> {
     return this.resolve(reference).ready;
+  }
+
+  gameSignals(
+    reference: AssetReferenceData
+  ): readonly DeclaredMember[] | null {
+    return this.resolve(reference).outline?.signals ?? null;
   }
 
   dispose(): void {

@@ -28,7 +28,6 @@ interface SceneInstanceComponent {
   actorId: string;
   component: ActorComponent;
   preview: boolean; // built by a previewable definition for a preview
-  connections: readonly SceneConnectionFile[];
 }
 ```
 
@@ -43,6 +42,8 @@ interface SceneInstanceComponent {
   one goes by its path id.
 - `actorId(actor)` returns the file id of a built actor, or `null`.
 - `actorIds()`, `components()` and `previewedComponents()` iterate what is built.
+- `lookup` finds an actor or a component by id like `actor` and `component`,
+  then among the persistent ones kept from a previous scene.
 - `anchors(actorId)` iterates the anchors of the actor's components.
   `findAnchor(actorId, anchor)` returns the one a `SceneAnchorFile` names, or
   `null`.

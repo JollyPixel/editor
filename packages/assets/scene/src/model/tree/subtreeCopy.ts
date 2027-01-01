@@ -26,6 +26,10 @@ const kCopySuffix = /^(?<base>.*) \((?<count>\d+)\)$/;
 export class SceneIdRemap {
   #nodes = new Map<string, string>();
   #components = new Map<string, string>();
+  readonly #scope: Systems.BindingScope = {
+    actor: (id) => this.#nodeId(id),
+    component: (id) => this.#componentId(id)
+  };
 
   renew(
     id: string,
@@ -80,18 +84,7 @@ export class SceneIdRemap {
         }
       },
       ...copy.overrides?.components === undefined ? {} : {
-        overrides: {
-          ...copy.overrides,
-          components: Object.fromEntries(
-            Object.entries(copy.overrides.components).map(([path, entry]) => [
-              path,
-              {
-                ...entry,
-                ...this.#bindings(entry.bindings)
-              }
-            ])
-          )
-        }
+        overrides: Systems.PrefabOverrides.from(copy.overrides).within(this.#scope).toFile()
       }
     };
   }
@@ -100,36 +93,22 @@ export class SceneIdRemap {
     component: SceneComponentView
   ): SceneComponentJSON {
     const copy = ownedCopy<SceneComponentJSON>(component);
-    const { connections } = copy;
+    const { connections, bindings } = copy;
 
     return {
       ...copy,
       id: this.#componentId(copy.id),
       ...connections === undefined ? {} : {
-        connections: connections.map((connection) => {
-          return {
-            ...connection,
-            target: this.#componentId(connection.target)
-          };
-        })
+        connections: connections.map(
+          (connection) => Systems.SceneConnection.from(connection).within(this.#scope).toFile()
+        )
       },
-      ...this.#bindings(copy.bindings)
-    };
-  }
-
-  #bindings(
-    bindings: SceneComponentJSON["bindings"]
-  ): Pick<SceneComponentJSON, "bindings"> {
-    return bindings === undefined ? {} : {
-      bindings: Object.fromEntries(
-        Object.entries(bindings).map(([name, binding]) => [
-          name,
-          binding === null ? null : Systems.BindingTarget.from(binding).within({
-            actor: (id) => this.#nodeId(id),
-            component: (id) => this.#componentId(id)
-          }).toFile()
-        ])
-      )
+      ...bindings === undefined ? {} : {
+        bindings: Systems.mapFilled(
+          bindings,
+          (binding) => Systems.BindingTarget.from(binding).within(this.#scope).toFile()
+        )
+      }
     };
   }
 

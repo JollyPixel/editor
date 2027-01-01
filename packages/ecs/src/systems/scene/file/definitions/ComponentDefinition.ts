@@ -111,6 +111,11 @@ export interface ComponentDefinition<
   readonly className?: string;
   readonly assets?: ComponentAssetTypes<TAssets>;
   readonly previewable?: boolean;
+  /**
+   * What a scene connection can call on the component by name, without the
+   * arguments of the signal.
+   */
+  readonly methods?: Readonly<Record<string, (component: TComponent) => void>>;
 
   parse(
     data: Readonly<JSONObject>

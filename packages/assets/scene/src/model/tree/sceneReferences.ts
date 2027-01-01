@@ -1,7 +1,11 @@
+// Import Third-party Dependencies
+import { Systems } from "@jolly-pixel/ecs";
+
 // Import Internal Dependencies
 import type {
   AssetReferenceJSON,
   SceneActorView,
+  SceneConnectionBodyView,
   SceneOverridesView
 } from "../types.ts";
 import type { SceneTreeReader } from "./SceneTree.ts";
@@ -16,11 +20,14 @@ export function sceneAssetReferences(
   const sources = [
     ...tree.environment === null ? [] : [tree.environment],
     ...Array.from(tree.actors()).flatMap((actor) => {
+      const overridden = Object.values(actor.overrides?.components ?? {});
       const slots: AssetSlotsView[] = [
         ...actor.components.map(({ assets }) => assets),
-        ...Object.values(actor.overrides?.components ?? {}).flatMap(
-          ({ assets }) => (assets === undefined ? [] : [assets])
-        )
+        ...overridden.flatMap(({ assets }) => (assets === undefined ? [] : [assets]))
+      ];
+      const connections = [
+        ...actor.components.flatMap((component) => component.connections ?? []),
+        ...overridden.flatMap((entry) => Object.values(entry.connections ?? {}))
       ];
 
       return [
@@ -28,7 +35,10 @@ export function sceneAssetReferences(
         ...actor.template?.scene === undefined ? [] : [actor.template.scene],
         ...slots.flatMap(
           (assets) => Object.values(assets).filter((reference) => reference !== null)
-        )
+        ),
+        ...connections.flatMap((connection) => (
+          connection === null ? [] : Systems.SceneConnection.from(connection).gameSignal?.script ?? []
+        ))
       ];
     })
   ];
@@ -49,7 +59,12 @@ export function rebindActor(
   const components = actor.components.map((component) => {
     return {
       ...component,
-      assets: remapSlots(component.assets, idMap)
+      assets: remapSlots(component.assets, idMap),
+      ...component.connections === undefined ? {} : {
+        connections: component.connections.map(
+          (connection) => remapScript(connection, idMap)
+        )
+      }
     };
   });
   if (isSceneTemplate(actor)) {
@@ -86,24 +101,35 @@ function rebindOverrides(
     components: Object.fromEntries(
       Object.entries(overrides.components).map(([path, entry]) => [
         path,
-        entry.assets === undefined ? entry : {
+        {
           ...entry,
-          assets: remapSlots(entry.assets, idMap)
+          ...entry.assets === undefined ? {} : { assets: remapSlots(entry.assets, idMap) },
+          ...entry.connections === undefined ? {} : {
+            connections: Systems.mapFilled(
+              entry.connections,
+              (connection) => remapScript(connection, idMap)
+            )
+          }
         }
       ])
     )
   };
 }
 
+function remapScript<TConnection extends SceneConnectionBodyView>(
+  connection: TConnection,
+  idMap: ReadonlyMap<string, string>
+): TConnection {
+  return Systems.SceneConnection.from(connection)
+    .mapScript((script) => remapReference(script, idMap))
+    .toFile();
+}
+
 function remapSlots(
   assets: AssetSlotsView,
   idMap: ReadonlyMap<string, string>
 ): AssetSlotsView {
-  return Object.fromEntries(
-    Object.entries(assets).map(
-      ([slot, reference]) => [slot, reference === null ? null : remapReference(reference, idMap)]
-    )
-  );
+  return Systems.mapFilled(assets, (reference) => remapReference(reference, idMap));
 }
 
 function remapReference<TReference extends AssetReferenceJSON>(

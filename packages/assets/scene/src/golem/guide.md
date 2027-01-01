@@ -47,6 +47,27 @@ A scene is a tree of actors and folders, read as `nodes`. Each actor has an `id`
 - A component has an `id`, a `type`, `data` and `assets`, which maps a slot to `{ "id": <asset id>, "kind": <kind> }`.
 - A new scene starts empty. Play shows it only through a `Camera` component, and the `default` environment has no light, so add a camera and at least one `Light`. Its sky, fog and overall light come from its environment, an `environment` asset: `asset_open` on one gives its guide.
 
+## Signals
+
+A component can emit signals, such as `contactStarted` on a `RigidBody` or a `readonly pulled = new SignalEvent()` field of a script's behavior. The `connectSignals` intent wires them without code. Each connection names the `component` that holds it, then either its `signal` or a game signal it listens to (`on`), then what happens:
+
+```json
+{
+  "connections": [
+    { "component": { "actor": "Lever", "component": "Lever" }, "signal": "pulled", "target": { "actor": "Gate", "component": "Door" }, "method": "open" },
+    { "component": { "actor": "Lever", "component": "Lever" }, "signal": "pulled", "actor": "Hint", "action": "hide" },
+    { "component": { "actor": "Lever", "component": "Lever" }, "signal": "pulled", "emit": { "script": "scripts/signals.ts", "name": "alarmRaised" } },
+    { "component": { "actor": "Guard", "component": "Guard" }, "on": { "script": "scripts/signals.ts", "name": "alarmRaised" }, "target": { "actor": "Guard", "component": "Guard" }, "method": "wakeUp" }
+  ]
+}
+```
+
+- `method` is a public method of the target's behavior, other than `awake`, `start`, `update`, `fixedUpdate` and `onDestroy`. An `AudioSource` has `play`, `stop`, `pause` and `resume`.
+- `action` is `show`, `hide`, `toggle` or `destroy`, applied to `actor`.
+- With `on`, `target` is usually the `component` itself, or `actor` its own actor. The connection ends when the `component` is destroyed.
+- A game signal is a `SignalEvent` constant that a script exports: `export const alarmRaised = new SignalEvent();`. Every scene and prefab of the game shares it.
+- `"once": true` disconnects after the first emit. Replace a connection with `{ "action": "connection-changed", "componentId": "…", "connection": { "id": "…", … } }`, where `target`, `actor` and `script` take ids, and remove it with `{ "action": "connection-removed", "componentId": "…", "id": "…" }`.
+
 ## Templates
 
 Many actors that differ only by their transform, such as trees, crates or lamps, share one template. A template is a root node `{ "kind": "template", … }` with components and children; the game never shows it. An instance is an actor with `"template": { "id": … }`: it takes the template's components and children, and follows every later change to it.

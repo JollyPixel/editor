@@ -60,6 +60,8 @@ const kEdits: [SceneCapability, string, (editing: Editing) => unknown][] = [
   }],
   ["signals", "connecting a signal", ({ actions }) => actions.connect("lever", kSignal)],
   ["signals", "disconnecting a signal", ({ actions }) => actions.disconnect("lever", "wire")],
+  ["signals", "editing a connection", ({ actions }) => actions.reconnect("lever", "wire", kSignal)],
+  ["instances", "connecting a signal of an instance", ({ actions }) => actions.connect("home/knob", kSignal)],
   ["environment", "linking an environment", ({ actions }) => actions.changeEnvironment({
     id: "night",
     kind: "environment"

@@ -11,6 +11,7 @@ import {
   addActorsInputSchema,
   addComponentsInputSchema,
   addTemplatesInputSchema,
+  connectSignalsInputSchema,
   moveActorsInputSchema,
   placeInstancesInputSchema,
   removeActorsInputSchema,
@@ -69,6 +70,13 @@ export const SCENE_GOLEM_KIND = golemKind(sceneEditableKind(), SceneAsset, {
         "components as { id, type }.",
       input: addComponentsInputSchema,
       run: (scene: SceneAsset, input) => scene.addComponents(input)
+    }),
+    connectSignals: golemIntent({
+      description: "Connect the signals of components to a method, an actor " +
+        "action or a game signal, or make a component react to a game " +
+        "signal. The result lists the new connections as { id, componentId }.",
+      input: connectSignalsInputSchema,
+      run: (scene: SceneAsset, input) => scene.connectSignals(input)
     }),
     useEnvironment: golemIntent({
       description: "Pick the environment asset the scene renders in. " +

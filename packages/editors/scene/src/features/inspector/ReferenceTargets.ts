@@ -1,9 +1,7 @@
 // Import Third-party Dependencies
-import {
-  isSceneActor,
-  type SceneActorView,
-  type SceneBindingJSON,
-  type SceneComponentView
+import type {
+  SceneBindingJSON,
+  SceneComponentView
 } from "@jolly-pixel/asset.scene/client";
 import type { ReferenceRow } from "@jolly-pixel/asset.scene/contract";
 import { Systems } from "@jolly-pixel/ecs";
@@ -11,10 +9,7 @@ import type { JollyOption } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import type { SceneEditing } from "../../editing/SceneEditing.ts";
-import {
-  expandedNodes,
-  withInstanceComponents
-} from "../../scene/expandedNodes.ts";
+import { ReachableActors } from "../../scene/ReachableActors.ts";
 
 export type ReferenceTargetsSource = Pick<
   SceneEditing,
@@ -26,20 +21,16 @@ export type ReferenceTargetsSource = Pick<
   | "assets"
 >;
 
-interface ReachableActor {
-  actor: SceneActorView;
-  instance: SceneActorView | null;
-}
-
 export class ReferenceTargets {
   #source: ReferenceTargetsSource;
-  #reachable: readonly ReachableActor[] | null = null;
+  #reachable: ReachableActors;
   #classNames = new Map<string, readonly string[]>();
 
   constructor(
     source: ReferenceTargetsSource
   ) {
     this.#source = source;
+    this.#reachable = new ReachableActors(source);
   }
 
   options(
@@ -51,7 +42,7 @@ export class ReferenceTargets {
         value: "",
         label: "None"
       },
-      ...component === undefined ? this.#actors() : this.#components(component)
+      ...component === undefined ? this.#reachable.options() : this.#components(component)
     ];
     if (current === null) {
       return options;
@@ -68,47 +59,21 @@ export class ReferenceTargets {
     return options;
   }
 
-  * #actors(): IterableIterator<JollyOption<string>> {
-    for (const { actor, instance } of this.#reach()) {
-      yield {
-        value: actor.id,
-        label: actor.name,
-        ...instance === null ? {} : { group: instance.name }
-      };
-    }
-  }
-
   * #components(
     className: string
   ): IterableIterator<JollyOption<string>> {
     const { components, assetSlots } = this.#source;
-    for (const { actor, instance } of this.#reach()) {
-      for (const entry of actor.components) {
+    for (const reached of this.#reachable.list()) {
+      for (const entry of reached.actor.components) {
         if (this.#findClassNames(entry).includes(className)) {
           yield {
             value: entry.id,
             label: components.summary(entry, assetSlots).label,
-            group: instance === null ? actor.name : `${instance.name} / ${actor.name}`
+            group: reached.label
           };
         }
       }
     }
-  }
-
-  #reach(): readonly ReachableActor[] {
-    if (this.#reachable === null) {
-      const { document, isolation, live } = this.#source;
-      this.#reachable = Array.from(
-        expandedNodes(document.tree, live, isolation.templateId)
-      ).flatMap(({ node, instance }) => (isSceneActor(node) ? [
-        {
-          actor: withInstanceComponents(node, live),
-          instance
-        }
-      ] : []));
-    }
-
-    return this.#reachable;
   }
 
   #findClassNames(

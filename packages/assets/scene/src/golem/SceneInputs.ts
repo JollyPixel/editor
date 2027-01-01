@@ -1,4 +1,5 @@
 // Import Third-party Dependencies
+import { Systems } from "@jolly-pixel/ecs";
 import * as z from "zod/mini";
 
 // Import Internal Dependencies
@@ -67,6 +68,43 @@ export const useEnvironmentInputSchema = z.object({
     "An environment asset id or catalog path; null for the default environment."
   ))
 });
+
+const kComponentRef = z.object({
+  actor: kActorRef,
+  component: z.string().check(z.describe("A behavior name, a component type " +
+    "or a component id of that actor."))
+});
+const kGameSignalRef = z.object({
+  script: z.string().check(z.describe("The script asset, by id or catalog path.")),
+  name: z.string().check(z.describe("The exported SignalEvent constant."))
+});
+const kMember = z.string().check(z.minLength(1));
+const kConnectionShape = {
+  component: kComponentRef.check(z.describe("The component that holds the connection.")),
+  once: z.optional(z.boolean())
+};
+const kMethodShape = {
+  ...kConnectionShape,
+  target: kComponentRef.check(z.describe("The component whose method is called.")),
+  method: kMember
+};
+const kActionShape = {
+  ...kConnectionShape,
+  actor: kActorRef,
+  action: z.enum(Systems.SCENE_ACTOR_ACTIONS)
+};
+
+export const connectSignalsInputSchema = z.object({
+  connections: z.array(z.union([
+    z.strictObject({ signal: kMember, ...kMethodShape }),
+    z.strictObject({ signal: kMember, ...kActionShape }),
+    z.strictObject({ signal: kMember, emit: kGameSignalRef, ...kConnectionShape }),
+    z.strictObject({ on: kGameSignalRef, ...kMethodShape }),
+    z.strictObject({ on: kGameSignalRef, ...kActionShape })
+  ]))
+});
+
+export type ConnectSignalsInput = z.output<typeof connectSignalsInputSchema>;
 
 export type AddActorsInput = z.output<typeof addActorsInputSchema>;
 

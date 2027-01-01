@@ -6,50 +6,40 @@ import {
   nothing,
   type TemplateResult
 } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import type {
-  SceneComponentView,
+  SceneConnectionBodyJSON,
   SceneConnectionView
 } from "@jolly-pixel/asset.scene/client";
-import type { DeclaredMember } from "@jolly-pixel/asset.scene/contract";
-import {
-  SubscriptionController,
-  type JollyChangeDetail,
-  type JollyOption
-} from "@jolly-pixel/ui";
+import { Systems } from "@jolly-pixel/ecs";
+import { SubscriptionController } from "@jolly-pixel/ui";
 import "@jolly-pixel/ui/elements/button";
-import "@jolly-pixel/ui/elements/checkbox";
 import "@jolly-pixel/ui/elements/folder";
 import "@jolly-pixel/ui/elements/message";
-import "@jolly-pixel/ui/elements/select";
 
 // Import Internal Dependencies
 import "../../app/sceneIcons.ts";
 import type { SceneEditing } from "../../editing/SceneEditing.ts";
+import { ConnectionDraft } from "./ConnectionDraft.ts";
+import type { ConnectionSubmitDetail } from "./ConnectionForm.ts";
+import "./ConnectionForm.ts";
 import {
   SignalTargets,
   signature,
+  type IncomingConnection,
   type SignalComponent
 } from "./SignalTargets.ts";
 
-type ChangeEvent<TValue> = CustomEvent<JollyChangeDetail<TValue>>;
-
-interface SignalDraft {
-  componentId: string;
-  signal: string;
-  target: string;
-  method: string;
-  once: boolean;
+interface SignalSource {
+  title: string;
+  connections: readonly SceneConnectionView[];
+  draft: ConnectionDraft;
 }
 
-// CONSTANTS
-const kNoTarget: JollyOption<string> = {
-  value: "",
-  label: "Pick a component"
-};
-const kNoMethod: JollyOption<string> = {
-  value: "",
-  label: "Pick a method"
-};
+interface ConnectionsBySource {
+  heard: readonly SceneConnectionView[];
+  emitted: ReadonlyMap<string, readonly SceneConnectionView[]>;
+}
 
 export class SignalsPanel extends LitElement {
   #editing = new SubscriptionController<SceneEditing>(this, (editing) => {
@@ -61,10 +51,11 @@ export class SignalsPanel extends LitElement {
       editing.access.subscribe(repaint),
       editing.selection.subscribe("change", repaint),
       editing.live.subscribe("actorsChange", repaint),
+      editing.live.subscribe("assetsChange", repaint),
       editing.assetSlots.subscribe(repaint)
     ];
   });
-  #draft: SignalDraft | null = null;
+  #draft: ConnectionDraft | null = null;
 
   static override styles = css`
     :host {
@@ -75,19 +66,14 @@ export class SignalsPanel extends LitElement {
     }
 
     .signal,
-    .connection,
-    .draft {
-      padding-inline:
-        var(--jolly-field-inset-start, var(--jolly-space-1, 4px))
-        var(--jolly-field-inset-end, 0);
-    }
-
-    .signal,
     .connection {
       display: flex;
       align-items: center;
       gap: var(--jolly-space-1, 4px);
       min-height: 28px;
+      padding-inline:
+        var(--jolly-field-inset-start, var(--jolly-space-1, 4px))
+        var(--jolly-field-inset-end, 0);
     }
 
     .signal .name {
@@ -96,6 +82,11 @@ export class SignalsPanel extends LitElement {
       font-family: var(--jolly-font-mono, monospace);
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    .signal.game .name {
+      color: var(--jolly-text-muted);
+      font-family: inherit;
     }
 
     .connection {
@@ -123,21 +114,6 @@ export class SignalsPanel extends LitElement {
       background: var(--jolly-control-bg-muted);
       font-size: 11px;
     }
-
-    .draft {
-      display: flex;
-      flex-direction: column;
-      gap: var(--jolly-row-gap, 4px);
-      padding-inline-start: calc(
-        var(--jolly-field-inset-start, var(--jolly-space-1, 4px)) + var(--jolly-space-2, 8px)
-      );
-    }
-
-    .actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: var(--jolly-space-1, 4px);
-    }
   `;
 
   attach(
@@ -149,247 +125,249 @@ export class SignalsPanel extends LitElement {
   override render(): TemplateResult {
     const editing = this.#editing.current;
     const id = editing?.selection.primary ?? null;
-    if (editing === null || id === null || editing.document.tree.folder(id) !== undefined) {
+    if (editing === null || id === null || editing.live.actorEntry(id) === null) {
       return html`<jolly-message>Select an actor to connect its signals.</jolly-message>`;
     }
 
-    const actor = editing.document.tree.actor(id);
-    if (actor === undefined) {
-      return html`<jolly-message>Open the prefab scene to connect the signals of its actors.</jolly-message>`;
-    }
-
+    const targets = new SignalTargets(editing);
+    const components = targets.emitters(id);
     const focusedId = editing.selection.focused?.componentId;
-    const focused = actor.components.filter(({ id }) => id === focusedId);
-    const targets = new SignalTargets(
-      (componentId) => this.#signalComponent(editing, componentId)
-    );
-    const rows = (focused.length === 0 ? actor.components : focused)
-      .map((component) => this.#renderComponent(editing, component, targets))
-      .filter((row) => row !== nothing);
-
-    return rows.length === 0 ?
-      html`<jolly-message>No component of this actor emits a signal.</jolly-message>` :
-      html`${rows}`;
-  }
-
-  #signalComponent(
-    editing: SceneEditing,
-    id: string
-  ): SignalComponent | null {
-    const { tree } = editing.document;
-    const component = tree.component(id);
-    const actorId = tree.componentOwner(id);
-    const actor = actorId === undefined ? undefined : tree.actor(actorId);
-    if (component === undefined || actor === undefined) {
-      return null;
+    const focused = components.filter(({ entry }) => entry.id === focusedId);
+    const incoming = [...targets.incoming(id)];
+    if (components.length === 0 && incoming.length === 0) {
+      return html`
+        <jolly-message>
+          Nothing to connect: no component of this actor has a signal or a method.
+          A script declares a signal with a public field, such as
+          <code>readonly opened = new SignalEvent();</code>
+        </jolly-message>
+      `;
     }
 
-    return {
-      id,
-      actorName: actor.name,
-      label: editing.components.summary(component, editing.assetSlots).label,
-      signals: editing.components.signals(component, editing.assets)
-    };
-  }
-
-  * #componentIds(
-    editing: SceneEditing
-  ): IterableIterator<string> {
-    for (const actor of editing.document.tree.scopedActors(editing.isolation.templateId)) {
-      for (const { id } of actor.components) {
-        yield id;
-      }
-    }
+    return html`
+      ${repeat(
+        focused.length === 0 ? components : focused,
+        ({ entry }) => entry.id,
+        (component) => this.#renderComponent(editing, component, targets, component.actorId !== id)
+      )}
+      ${incoming.length === 0 ? nothing : this.#renderIncoming(editing, incoming, targets)}
+    `;
   }
 
   #renderComponent(
     editing: SceneEditing,
-    component: SceneComponentView,
-    targets: SignalTargets
-  ): TemplateResult | typeof nothing {
-    const resolved = targets.component(component.id);
-    if (resolved === null) {
-      return nothing;
-    }
-    const declared = resolved.signals;
-    const connections = component.connections ?? [];
+    component: SignalComponent,
+    targets: SignalTargets,
+    inner: boolean
+  ): TemplateResult {
+    const { entry, label, actorId, actorName, signals: declared } = component;
     const signals = declared?.signals ?? [];
-    const undeclared = connections.filter(
-      (connection) => declared !== null &&
-        !signals.some(({ key }) => key === connection.signal)
+    const { heard, emitted } = connectionsBySource(entry.connections ?? []);
+    const undeclared = declared === null ? [] : [...emitted].filter(
+      ([name]) => !signals.some(({ key }) => key === name)
     );
-    if (declared !== null && signals.length === 0 && connections.length === 0) {
-      return nothing;
-    }
 
     return html`
       <jolly-folder
-        key=${component.id}
-        label=${resolved.label}
-        storage-key=${`scene-signals:${component.type}`}
+        label=${inner ? `${actorName} › ${label}` : label}
+        storage-key=${`scene-signals:${entry.type}`}
         flush
       >
         ${declared === null ? html`<jolly-message>Loading signals…</jolly-message>` : nothing}
-        ${signals.map((signal) => this.#renderSignal(editing, component, signal, targets))}
-        ${undeclared.map((connection) => html`
+        ${signals.map((signal) => this.#renderSource(editing, component, targets, {
+          title: signature(signal),
+          connections: emitted.get(signal.key) ?? [],
+          draft: ConnectionDraft.emitting(entry.id, signal.key)
+        }))}
+        ${undeclared.map(([name, connections]) => html`
           <div class="signal missing" title="The component no longer declares this signal.">
-            <span class="name">${connection.signal}</span>
+            <span class="name">${name}</span>
           </div>
-          ${this.#renderConnection(editing, component.id, connection, targets, undefined)}
+          ${connections.map((connection) => this.#renderConnection(editing, component, connection, targets))}
         `)}
+        ${this.#renderSource(editing, component, targets, {
+          title: "On a game signal",
+          connections: heard,
+          draft: ConnectionDraft.listening(entry.id, actorId)
+        })}
       </jolly-folder>
     `;
   }
 
-  #renderSignal(
+  #renderSource(
     editing: SceneEditing,
-    component: SceneComponentView,
-    signal: DeclaredMember,
-    targets: SignalTargets
+    component: SignalComponent,
+    targets: SignalTargets,
+    { title, connections, draft }: SignalSource
   ): TemplateResult {
-    const draft = this.#draft;
-    const editable = editing.access.can("signals");
-    const drafting = editable &&
-      draft !== null &&
-      draft.componentId === component.id &&
-      draft.signal === signal.key;
+    const { componentId } = draft;
+    const current = this.#draft;
+    const drafting = current !== null &&
+      current.connectionId === null &&
+      current.componentId === componentId &&
+      current.fields.signal === draft.fields.signal;
 
     return html`
-      <div class="signal">
-        <span class="name">${signature(signal)}</span>
+      <div class=${draft.listens ? "signal game" : "signal"}>
+        <span class="name" title=${title}>${title}</span>
         <jolly-button
           icon="plus"
           icon-only
           label="Connect"
-          title="Connect to a method"
-          ?disabled=${!editable}
-          @click=${() => this.#editDraft({
-            componentId: component.id,
-            signal: signal.key,
-            target: "",
-            method: "",
-            once: false
-          })}
+          title=${draft.listens ? "React to a signal shared by the game" : "Connect this signal"}
+          ?disabled=${!editing.access.can("signals", componentId)}
+          @click=${() => this.#editDraft(draft)}
         ></jolly-button>
       </div>
-      ${(component.connections ?? [])
-        .filter((connection) => connection.signal === signal.key)
-        .map((connection) => this.#renderConnection(
-          editing,
-          component.id,
-          connection,
-          targets,
-          signal
-        ))}
-      ${drafting ? this.#renderDraft(editing, draft, targets) : nothing}
+      ${connections.map((connection) => this.#renderConnection(
+        editing,
+        component,
+        connection,
+        targets
+      ))}
+      ${drafting ? this.#renderDraft(editing, current, targets) : nothing}
     `;
   }
 
   #renderConnection(
     editing: SceneEditing,
-    componentId: string,
+    { entry: { id: componentId }, actorId }: SignalComponent,
     connection: SceneConnectionView,
-    targets: SignalTargets,
-    signal: DeclaredMember | undefined
+    targets: SignalTargets
   ): TemplateResult {
-    const problem = targets.problem(connection, signal);
+    const draft = this.#draft;
+    if (draft?.componentId === componentId && draft.connectionId === connection.id) {
+      return this.#renderDraft(editing, draft, targets);
+    }
+
+    const problem = targets.problem(componentId, connection);
+    const readOnly = !editing.access.can("signals", componentId);
+    const { source, once } = Systems.SceneConnection.from(connection);
+    const effect = targets.describe(componentId, connection);
+    const text = source.kind === "game" ?
+      `${targets.describeGameSignal(source.signal)} → ${effect}` :
+      `→ ${effect}`;
 
     return html`
       <div
         class=${problem === null ? "connection" : "connection broken"}
-        title=${problem ?? nothing}
+        title=${problem ?? text}
       >
-        <span class="target">→ ${targets.describe(connection)}</span>
-        ${connection.once === true ? html`<span class="badge">once</span>` : nothing}
+        <span class="target">${text}</span>
+        ${once ? html`<span class="badge">once</span>` : nothing}
+        <jolly-button
+          icon="action-rename"
+          icon-only
+          label="Edit"
+          title="Edit"
+          ?disabled=${readOnly}
+          @click=${() => this.#editDraft(ConnectionDraft.editing(componentId, actorId, connection))}
+        ></jolly-button>
         <jolly-button
           icon="trash"
           icon-only
           label="Disconnect"
           title="Disconnect"
-          ?disabled=${!editing.access.can("signals")}
+          ?disabled=${readOnly}
           @click=${() => editing.actions.disconnect(componentId, connection.id)}
         ></jolly-button>
       </div>
     `;
   }
 
-  #renderDraft(
+  #renderIncoming(
     editing: SceneEditing,
-    draft: SignalDraft,
+    incoming: readonly IncomingConnection[],
     targets: SignalTargets
   ): TemplateResult {
-    const targetOptions = targets.options(this.#componentIds(editing));
-    if (targetOptions.length === 0) {
-      return html`
-        <div class="draft">
-          <jolly-message>No component of the scene has a method to call.</jolly-message>
-          <div class="actions">
-            <jolly-button @click=${() => this.#editDraft(null)}>Cancel</jolly-button>
-          </div>
-        </div>
-      `;
-    }
-
     return html`
-      <div class="draft">
-        <jolly-select
-          label="Target"
-          .options=${[kNoTarget, ...targetOptions]}
-          .value=${draft.target}
-          @jolly-change=${(event: ChangeEvent<string>) => {
-            const target = event.detail.value;
-            this.#editDraft({
-              ...draft,
-              target,
-              method: targets.methodOptions(target)[0]?.value ?? ""
-            });
-          }}
-        ></jolly-select>
-        <jolly-select
-          label="Method"
-          .options=${[kNoMethod, ...targets.methodOptions(draft.target)]}
-          .value=${draft.method}
-          @jolly-change=${(event: ChangeEvent<string>) => this.#editDraft({
-            ...draft,
-            method: event.detail.value
-          })}
-        ></jolly-select>
-        <jolly-checkbox
-          label="Once"
-          .value=${draft.once}
-          @jolly-change=${(event: ChangeEvent<boolean>) => this.#editDraft({
-            ...draft,
-            once: event.detail.value
-          })}
-        ></jolly-checkbox>
-        <div class="actions">
-          <jolly-button @click=${() => this.#editDraft(null)}>Cancel</jolly-button>
-          <jolly-button
-            variant="accent"
-            .disabled=${draft.target === "" || draft.method === ""}
-            @click=${() => this.#connect(editing, draft)}
-          >Connect</jolly-button>
-        </div>
-      </div>
+      <jolly-folder label="Called by" storage-key="scene-signals:incoming" flush>
+        ${incoming.map(({ source: emitter, connection }) => {
+          const { source, effect } = Systems.SceneConnection.from(connection);
+          const signal = source.kind === "signal" ? source.name : "";
+          const origin = `${emitter.actorName} › ${emitter.label}.${signal}`;
+          const described = targets.describe(emitter.entry.id, connection);
+          const received = effect.kind === "method" ? `${effect.method}()` : described;
+
+          return html`
+            <div class="connection incoming" title=${`${origin} → ${described}`}>
+              <span class="target">${origin} → ${received}</span>
+              <jolly-button
+                icon="scene-hierarchy"
+                icon-only
+                label="Select"
+                title=${`Select ${emitter.actorName}`}
+                @click=${() => editing.selection.select([emitter.actorId])}
+              ></jolly-button>
+            </div>
+          `;
+        })}
+      </jolly-folder>
     `;
   }
 
-  #connect(
+  #renderDraft(
     editing: SceneEditing,
-    draft: SignalDraft
+    draft: ConnectionDraft,
+    targets: SignalTargets
+  ): TemplateResult {
+    return html`
+      <jolly-scene-connection-form
+        .source=${{
+          targets,
+          assetSlots: editing.assetSlots
+        }}
+        .draft=${draft}
+        @connection-cancel=${() => this.#editDraft(null)}
+        @connection-submit=${({ detail }: CustomEvent<ConnectionSubmitDetail>) => this.#commit(
+          editing,
+          draft,
+          detail.connection
+        )}
+      ></jolly-scene-connection-form>
+    `;
+  }
+
+  #commit(
+    editing: SceneEditing,
+    { componentId, connectionId }: ConnectionDraft,
+    connection: SceneConnectionBodyJSON
   ): void {
-    const { componentId, ...connection } = draft;
-    if (editing.actions.connect(componentId, connection) !== null) {
+    const committed = connectionId === null ?
+      editing.actions.connect(componentId, connection) !== null :
+      editing.actions.reconnect(componentId, connectionId, connection);
+    if (committed) {
       this.#editDraft(null);
     }
   }
 
   #editDraft(
-    draft: SignalDraft | null
+    draft: ConnectionDraft | null
   ): void {
     this.#draft = draft;
     this.requestUpdate();
   }
+}
+
+function connectionsBySource(
+  connections: readonly SceneConnectionView[]
+): ConnectionsBySource {
+  const heard: SceneConnectionView[] = [];
+  const emitted = new Map<string, SceneConnectionView[]>();
+  for (const connection of connections) {
+    const { source } = Systems.SceneConnection.from(connection);
+    if (source.kind === "game") {
+      heard.push(connection);
+    }
+    else {
+      emitted.set(source.name, [...emitted.get(source.name) ?? [], connection]);
+    }
+  }
+
+  return {
+    heard,
+    emitted
+  };
 }
 
 customElements.define("jolly-scene-signals", SignalsPanel);

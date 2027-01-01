@@ -12,11 +12,13 @@ import type {
   sceneCommandSchema,
   sceneComponentOverrideSchema,
   sceneComponentSchema,
+  sceneConnectionBodySchema,
   sceneConnectionSchema,
   sceneEnvironmentSchema,
   sceneFolderSchema,
   sceneNodeSchema,
   sceneOverridesSchema,
+  sceneGameSignalSchema,
   sceneRenderHintsSchema,
   sceneSnapshotSchema,
   sceneTemplateReferenceSchema,
@@ -54,6 +56,8 @@ export type SceneAnchorJSON = Infer<typeof sceneAnchorSchema>;
 export type SceneTemplateReferenceJSON = Infer<typeof sceneTemplateReferenceSchema>;
 export type SceneComponentJSON = Infer<typeof sceneComponentSchema>;
 export type SceneConnectionJSON = Infer<typeof sceneConnectionSchema>;
+export type SceneConnectionBodyJSON = Infer<typeof sceneConnectionBodySchema>;
+export type SceneGameSignalJSON = Infer<typeof sceneGameSignalSchema>;
 export type SceneBindingJSON = Infer<typeof sceneBindingSchema>;
 export type SceneTemplateJSON = Infer<typeof sceneTemplateSchema>;
 export type ScenePlainActorJSON = Infer<typeof sceneActorSchema>;
@@ -83,6 +87,7 @@ export type SceneFolderView = DeepReadonly<SceneFolderJSON>;
 export type SceneNodeView = DeepReadonly<SceneNodeJSON>;
 export type SceneComponentView = DeepReadonly<SceneComponentJSON>;
 export type SceneConnectionView = DeepReadonly<SceneConnectionJSON>;
+export type SceneConnectionBodyView = DeepReadonly<SceneConnectionBodyJSON>;
 export type SceneEnvironmentView = DeepReadonly<SceneEnvironmentJSON>;
 export type SceneOverridesView = DeepReadonly<SceneOverridesJSON>;
 

@@ -293,8 +293,9 @@ on grid lines instead of cell centers. It defaults to `"center"`.
 connection can call, for the scene editor's Signals pane. Each `key` names a
 field or method of the component the definition creates in play mode. It
 returns `null` while the assets it reads are loading, and the pane then shows
-no problem on connections that target the component. Without `signals`, the
-kind has neither. The script kind reads them from the outline of the picked
+no problem on connections that target the component. The `methods` of the
+definition are offered too. Without `signals`, the kind has only
+those. The script kind reads them from the outline of the picked
 behavior; `Rigid body` declares `contactStarted` and `contactEnded`. A kind
 that writes its keys by hand checks them with `SignalKey`, so renaming the
 field breaks the build:
@@ -412,7 +413,10 @@ interface ListItemAction<TItem> {
 - A `properties` row edits a JSON object of named values. Its optional
   `declared` list (`key`, `type`, `label`, `description`, `default`) shows
   those properties first with a fixed key and type; a declared property
-  without a stored value shows its default. `gizmo: "point"` on a `Vector3`
+  without a stored value shows its default. The other stored values follow,
+  marked as undeclared, and can be edited, renamed or removed but not added.
+  Leave `declared` out while the properties are unknown, such as before a
+  script loads: nothing is marked then. `gizmo: "point"` on a `Vector3`
   one also shows it in the viewport, as a point to drag. The point is an
   offset from the actor, in its parent's axes.
 
@@ -454,6 +458,7 @@ interface SceneAssetUpdates {
 interface SceneAssetResolver<TValue = unknown> {
   resolve(reference: AssetReferenceData): TValue | null;
   ready?(reference: AssetReferenceData): Promise<void>;
+  gameSignals?(reference: AssetReferenceData): readonly DeclaredMember[] | null;
   dispose(): void;
 }
 ```
@@ -470,6 +475,8 @@ The editor calls `open()` the first time a component resolves an asset of
 that kind, and `dispose()` when it closes. The resolver owns the leases it
 opens.
 
+- `gameSignals()` lists the `SignalEvent` constants an asset exports, or returns
+  `null` while they load. Only the script kind has some.
 - `resolve()` returns `null` while an asset loads, such as a font read once
   from its room snapshot. The definition then builds its component without
   the asset.

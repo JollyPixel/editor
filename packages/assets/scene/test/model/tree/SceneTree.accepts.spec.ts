@@ -175,6 +175,7 @@ const kRefused: Record<string, SceneCommand> = {
   },
   "a connection id with a path separator": { ...kConnected, connection: { ...CONNECTION, id: "a/b" } },
   "a connection before a missing one": { ...kConnected, beforeId: "inner" },
+  "a change of a missing connection": { ...kConnected, action: "connection-changed" },
   "a removal of a missing connection": { action: "connection-removed", componentId: "light", id: "inner" },
   "an override on an actor that is no instance": {
     action: "actor-overridden",

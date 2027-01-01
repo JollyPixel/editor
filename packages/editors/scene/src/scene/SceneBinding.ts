@@ -64,6 +64,7 @@ export interface BoundComponent {
 }
 
 export type SceneBindingEvents = {
+  assetsChange: () => void;
   actorsChange: () => void;
   frameChange: () => void;
   componentBuilt: (bound: BoundComponent) => void;
@@ -381,6 +382,7 @@ export class SceneBinding
       this.#actorsChanged();
       this.#world.invalidate();
     }
+    this.emit("assetsChange");
   }
 
   dispose(): void {
@@ -480,6 +482,7 @@ export class SceneBinding
         break;
       case "component-moved":
       case "connection-added":
+      case "connection-changed":
       case "connection-removed":
         break;
       case "actor-overridden":

@@ -94,22 +94,6 @@ export function parseList(
   }
 }
 
-export function addProperty(
-  properties: Readonly<JSONObject>,
-  key: string,
-  value: JSONValue
-): JSONObject {
-  const trimmed = key.trim();
-  if (trimmed === "" || Object.hasOwn(properties, trimmed)) {
-    return { ...properties };
-  }
-
-  return {
-    ...properties,
-    [trimmed]: value
-  };
-}
-
 export function renameProperty(
   properties: Readonly<JSONObject>,
   from: string,

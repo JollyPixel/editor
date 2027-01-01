@@ -36,6 +36,7 @@ import {
   type InspectedList,
   type InspectedReference
 } from "../../components/ComponentInspection.ts";
+import { scriptProperties } from "../../components/scriptProperties.ts";
 import type { SceneEditing } from "../../editing/SceneEditing.ts";
 import { ReferenceTargets } from "./ReferenceTargets.ts";
 import "./ScriptPropertiesEditor.ts";
@@ -275,7 +276,7 @@ function renderRow(
       return renderProperties(
         row.label,
         Systems.isJSONObject(value) ? value : {},
-        row.declared ?? [],
+        row.declared,
         edit
       );
   }
@@ -409,9 +410,13 @@ function renderReference(
 function renderProperties(
   label: string,
   properties: Readonly<JSONObject>,
-  declared: readonly DeclaredProperty[],
+  declared: readonly DeclaredProperty[] | undefined,
   edit: FieldEdit
 ): TemplateResult {
+  if (scriptProperties(properties, declared).length === 0) {
+    return html``;
+  }
+
   function change(event: CustomEvent<ScriptPropertiesChangeDetail>): void {
     edit.commit(event.detail.properties);
   }

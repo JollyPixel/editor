@@ -6,10 +6,7 @@ import {
 import assert from "node:assert/strict";
 
 // Import Internal Dependencies
-import {
-  isSceneActor,
-  SceneTransform
-} from "#src/index.ts";
+import { SceneTransform } from "#src/index.ts";
 import type { SceneCommand } from "#src/model/types.ts";
 import {
   actor,
@@ -226,60 +223,5 @@ describe("SceneTree", () => {
       { static: true, batch: false },
       { static: false, batch: false }
     ]);
-  });
-});
-
-describe("SceneTree.copySubtree", () => {
-  test("renews every id, and points links inside the copy at the copies", () => {
-    const tree = loadedTree();
-
-    const copies = tree.copySubtree("A");
-    const [a, b, h, e, p] = copies;
-    assert.ok(isSceneActor(a) && isSceneActor(e) && isSceneActor(p));
-    const [light, mesh] = a.components;
-    const [toggle] = e.components;
-
-    assert.ok([...copies, ...a.components, toggle].every(
-      ({ id }) => !tree.has(id) && tree.componentOwner(id) === undefined
-    ));
-    assert.deepEqual(copies.map(({ name }) => name), ["A (1)", "B", "H", "E", "P"]);
-    assert.deepEqual(copies.map(({ parentId }) => parentId), [null, a.id, a.id, h.id, a.id]);
-    assert.equal(b.kind, undefined);
-    assert.deepEqual(light, { ...tree.component("light"), id: light.id });
-    assert.deepEqual(toggle.connections?.map(({ id, target }) => [id, target]), [
-      ["inner", light.id],
-      ["outer", "bark"]
-    ]);
-    assert.deepEqual(toggle.bindings, {
-      banks: bind(mesh.id),
-      foam: bind("bark"),
-      shore: bind(`${p.id}/room/yard`),
-      none: null,
-      near: { actor: b.id },
-      inner: { actor: `${p.id}/room` },
-      far: { actor: "T" },
-      whole: { component: mesh.id }
-    });
-    assert.deepEqual(p.anchor, { ...ANCHOR, component: mesh.id });
-    assert.deepEqual(p.overrides, {
-      actors: { door: { name: "Old door" } },
-      components: { pool: { data: { depth: 2 }, bindings: { banks: bind(mesh.id) } } }
-    });
-
-    const [root, trunk] = tree.copySubtree("T");
-    assert.deepEqual([root.kind, trunk.parentId], ["template", root.id]);
-    assert.notEqual(root.id, "T");
-  });
-
-  test("numbers a copy after its source, skipping names its siblings use", () => {
-    const tree = loadedTree([
-      actor("A", { name: "Box" }),
-      actor("B", { name: "Box (1)" }),
-      actor("C", { name: "Box (2)", parentId: "A" }),
-      actor("D", { name: "Lid (4)" })
-    ]);
-
-    assert.deepEqual(["A", "D"].map((id) => tree.copySubtree(id)[0].name), ["Box (2)", "Lid (5)"]);
-    assert.deepEqual(tree.copySubtree("missing"), []);
   });
 });

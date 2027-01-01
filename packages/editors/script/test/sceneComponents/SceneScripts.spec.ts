@@ -42,15 +42,17 @@ describe("SceneScripts", () => {
 
     assert.strictEqual(assets.resolve(kReference), script);
     assert.strictEqual(script.outline, null);
+    assert.strictEqual(assets.gameSignals(kReference), null);
     await Promise.resolve();
     assert.equal(room.sent.length, 1);
 
-    const outline = { behaviors: [] };
+    const outline = { behaviors: [], signals: [{ key: "alarm", params: [] }] };
     const ready = assets.ready(kReference);
     room.receive({ type: "outline", outline });
     await nextLoad();
     await ready;
     assert.deepEqual(script.outline, outline);
+    assert.deepEqual(assets.gameSignals(kReference), outline.signals);
 
     assets.dispose();
     assert.deepEqual(leases, { opened: 1, released: 1 });

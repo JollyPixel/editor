@@ -32,9 +32,11 @@ change is pushed to the actor's node, never read back from it.
 
 ### Signal
 
-A typed event a component emits and other components connect to, as in Godot.
+A typed event a component emits and other components connect to, as in Godot. A
+**game signal** is one a script exports, shared by the whole game.
 
-*In code:* `SignalEvent`, a scene file component's `connections`.
+*In code:* `SignalEvent`, a scene file component's `connections`,
+`SceneGameSignalFile`.
 
 ## Backend
 

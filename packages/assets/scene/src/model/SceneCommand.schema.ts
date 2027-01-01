@@ -3,7 +3,10 @@ import {
   commandVariant,
   minProperties
 } from "@jolly-pixel/network";
-import { LayerMask } from "@jolly-pixel/ecs";
+import {
+  LayerMask,
+  Systems
+} from "@jolly-pixel/ecs";
 import * as z from "zod/mini";
 
 // Import Internal Dependencies
@@ -72,13 +75,39 @@ export const componentAssetsSchema = z.record(
   z.nullable(assetReferenceSchema)
 );
 
-export const sceneConnectionSchema = z.object({
-  id: kIdSchema,
-  signal: z.string().check(z.minLength(1)),
-  target: kIdSchema,
-  method: z.string().check(z.minLength(1)),
-  once: z.optional(z.boolean())
+const kMemberSchema = z.string().check(z.minLength(1));
+
+export const sceneGameSignalSchema = z.object({
+  script: assetReferenceSchema,
+  name: kMemberSchema
 });
+
+const kOptionsShape = {
+  once: z.optional(z.boolean())
+};
+const kMethodShape = {
+  target: kIdSchema,
+  method: kMemberSchema,
+  ...kOptionsShape
+};
+const kActionShape = {
+  actor: kIdSchema,
+  action: z.enum(Systems.SCENE_ACTOR_ACTIONS),
+  ...kOptionsShape
+};
+
+export const sceneConnectionBodySchema = z.union([
+  z.object({ signal: kMemberSchema, ...kMethodShape }),
+  z.object({ signal: kMemberSchema, ...kActionShape }),
+  z.object({ signal: kMemberSchema, emit: sceneGameSignalSchema, ...kOptionsShape }),
+  z.object({ on: sceneGameSignalSchema, ...kMethodShape }),
+  z.object({ on: sceneGameSignalSchema, ...kActionShape })
+]);
+
+export const sceneConnectionSchema = z.intersection(
+  sceneConnectionBodySchema,
+  z.object({ id: kIdSchema })
+);
 
 export const sceneBindingSchema = z.union([
   z.object({
@@ -124,7 +153,8 @@ export const sceneActorOverrideSchema = z.strictObject({
 export const sceneComponentOverrideSchema = z.strictObject({
   data: z.optional(componentDataSchema),
   assets: z.optional(componentAssetsSchema),
-  bindings: z.optional(componentBindingsSchema)
+  bindings: z.optional(componentBindingsSchema),
+  connections: z.optional(z.record(kIdSchema, z.nullable(sceneConnectionBodySchema)))
 });
 
 export const sceneOverridesSchema = z.strictObject({
@@ -263,6 +293,10 @@ export const sceneCommandSchema = z.discriminatedUnion("action", [
     connection: sceneConnectionSchema,
     beforeId: kBeforeIdSchema
   }),
+  commandVariant("connection-changed", {
+    componentId: kIdSchema,
+    connection: sceneConnectionSchema
+  }),
   commandVariant("connection-removed", {
     componentId: kIdSchema,
     id: kIdSchema
@@ -280,7 +314,8 @@ export const sceneCommandSchema = z.discriminatedUnion("action", [
     unset: z.optional(z.strictObject({
       data: z.optional(z.array(z.string())),
       assets: z.optional(z.array(z.string())),
-      bindings: z.optional(z.array(z.string()))
+      bindings: z.optional(z.array(z.string())),
+      connections: z.optional(z.array(kIdSchema))
     }))
   }),
   commandVariant("template-exported", {

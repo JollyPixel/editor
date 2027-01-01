@@ -3,7 +3,8 @@ import {
   Node,
   type ClassDeclaration,
   type DecoratableNode,
-  type SourceFile
+  type SourceFile,
+  type VariableDeclaration
 } from "ts-morph";
 
 // Import Internal Dependencies
@@ -73,8 +74,27 @@ export class ScriptNames {
       return [];
     }
 
+    return this.#exportedNames(
+      name,
+      declaration.hasExportKeyword() && !declaration.hasDefaultKeyword()
+    );
+  }
+
+  exportedConstant(
+    declaration: VariableDeclaration
+  ): string[] {
+    return this.#exportedNames(
+      declaration.getName(),
+      declaration.getVariableStatement()?.hasExportKeyword() ?? false
+    );
+  }
+
+  #exportedNames(
+    name: string,
+    inline: boolean
+  ): string[] {
     const names = new Set(this.#aliases.get(name));
-    if (declaration.hasExportKeyword() && !declaration.hasDefaultKeyword()) {
+    if (inline) {
       names.add(name);
     }
     names.delete(kDefaultExport);

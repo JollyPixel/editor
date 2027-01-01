@@ -185,6 +185,9 @@ const kEdits: [labels: string, edit: Edit, commands: SceneCommand[]][] = [
   ["Connect signal", (document) => document.connect("light", { ...CONNECTION, id: "c1", once: true }), [
     { action: "connection-added", componentId: "light", connection: { ...CONNECTION, id: "c1", once: true } }
   ]],
+  ["Edit connection", (document) => document.reconnect("switch", "inner", CONNECTION), [
+    { action: "connection-changed", componentId: "switch", connection: { ...CONNECTION, id: "inner" } }
+  ]],
   ["Disconnect signal", (document) => document.disconnect("switch", "inner"), [
     { action: "connection-removed", componentId: "switch", id: "inner" }
   ]],

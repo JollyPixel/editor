@@ -15,7 +15,12 @@ import {
 import { SceneCommandTarget } from "./SceneCommandTarget.ts";
 import { SceneValueRef } from "./SceneValueRef.ts";
 
-export const CONNECTION_COMMANDS: SceneCommandSpecs<"connection-added" | "connection-removed"> = {
+type ConnectionAction =
+  | "connection-added"
+  | "connection-changed"
+  | "connection-removed";
+
+export const CONNECTION_COMMANDS: SceneCommandSpecs<ConnectionAction> = {
   "connection-added": {
     slot: (tree, { componentId, connection, beforeId }) => beforeId === undefined || (
       beforeId !== connection.id &&
@@ -46,6 +51,31 @@ export const CONNECTION_COMMANDS: SceneCommandSpecs<"connection-added" | "connec
       id: connection.id
     }],
     label: () => "Connect signal"
+  },
+  "connection-changed": {
+    accepts: (tree, { componentId, connection }) => (
+      tree.connection(componentId, connection.id) !== undefined
+    ),
+    apply: (store, { componentId, connection }) => store.updateComponent(
+      componentId,
+      (component) => {
+        return {
+          ...component,
+          connections: component.connections?.map(
+            (current) => (current.id === connection.id ? structuredClone(connection) : current)
+          )
+        };
+      }
+    ),
+    before: (tree, { componentId }) => SceneBefore.component(tree, componentId),
+    writes: ({ componentId, connection }) => [SceneValueRef.connection(componentId, connection.id)],
+    target: (tree, { componentId }) => SceneCommandTarget.ownedComponent(tree, componentId),
+    invert: (tree, { componentId, connection: { id } }) => [{
+      action: "connection-changed",
+      componentId,
+      connection: ownedCopy(existing(tree.connection(componentId, id), "connection", id))
+    }],
+    label: () => "Edit connection"
   },
   "connection-removed": {
     accepts: (tree, { componentId, id }) => tree.connection(componentId, id) !== undefined,

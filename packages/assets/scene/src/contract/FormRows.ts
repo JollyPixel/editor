@@ -85,7 +85,8 @@ export interface PropertiesRow<TData = unknown> extends RowBase<TData> {
   control: "properties";
   /**
    * Properties the component declares. They show first, with a fixed key
-   * and type, and fall back to their default.
+   * and type, and fall back to their default. Leave it out while they are
+   * unknown, so no stored property is marked as undeclared.
    */
   declared?: readonly DeclaredProperty[];
 }

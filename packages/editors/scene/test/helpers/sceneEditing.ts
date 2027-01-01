@@ -17,6 +17,7 @@ import {
 } from "#src/editing/SceneActions.ts";
 import type {
   SceneAssetSlots,
+  SceneEditAssets,
   SceneEditing
 } from "#src/editing/SceneEditing.ts";
 import { TemplateActions } from "#src/editing/TemplateActions.ts";
@@ -39,7 +40,7 @@ import { createSceneComponents } from "./sceneComponents.ts";
 export interface TestEditingOptions extends TestBindingOptions {
   components?: SceneEditing["components"];
   picked?: AssetReferenceData | null;
-  assets?: SceneActionsOptions["assets"];
+  assets?: SceneActionsOptions["assets"] & Partial<Pick<SceneEditAssets, "gameSignals">>;
   shell?: boolean;
 }
 
@@ -98,7 +99,10 @@ export function createSceneEditing(
     isolation,
     libraries,
     assetSlots,
-    assets
+    assets: {
+      gameSignals: () => null,
+      ...assets
+    }
   };
   const editing = {
     ...shared,

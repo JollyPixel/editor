@@ -1,10 +1,8 @@
 // Import Third-party Dependencies
 import {
-  Node,
   Scope,
   type ClassDeclaration,
-  type MethodDeclaration,
-  type PropertyDeclaration
+  type MethodDeclaration
 } from "ts-morph";
 
 // Import Internal Dependencies
@@ -14,10 +12,10 @@ import type {
 } from "../ScriptOutline.schema.ts";
 import { PropertyReader } from "./PropertyReader.ts";
 import type { ScriptNames } from "./ScriptNames.ts";
+import { SignalReader } from "./SignalReader.ts";
 
 // CONSTANTS
 const kRequiresDecorator = "Requires";
-const kSignalClass = "SignalEvent";
 const kLifecycleMethods = new Set([
   "awake",
   "start",
@@ -29,12 +27,14 @@ const kLifecycleMethods = new Set([
 export class BehaviorReader {
   #names: ScriptNames;
   #properties: PropertyReader;
+  #signals: SignalReader;
 
   constructor(
     names: ScriptNames
   ) {
     this.#names = names;
     this.#properties = new PropertyReader(names);
+    this.#signals = new SignalReader(names);
   }
 
   read(
@@ -52,7 +52,9 @@ export class BehaviorReader {
     const requirements = parentsFirst
       .flatMap((parent) => this.#names.decoratorArguments(parent, kRequiresDecorator))
       .flatMap((argument) => this.#names.find(argument)?.name ?? []);
-    const signals = fields.flatMap((field) => this.#signal(field) ?? []);
+    const signals = fields
+      .filter((field) => !field.isStatic() && !field.getName().startsWith("#"))
+      .flatMap((field) => this.#signals.read(field) ?? []);
     const methods = parentsFirst
       .flatMap((parent) => parent.getMethods())
       .flatMap((method) => this.#method(method) ?? []);
@@ -71,43 +73,6 @@ export class BehaviorReader {
     members: ScriptMember[]
   ): ScriptMember[] {
     return [...new Map(members.map((member) => [member.key, member])).values()];
-  }
-
-  #signal(
-    field: PropertyDeclaration
-  ): ScriptMember | null {
-    const key = field.getName();
-    if (field.isStatic() || key.startsWith("#")) {
-      return null;
-    }
-
-    const annotation = field.getTypeNode();
-    const initializer = field.getInitializer();
-    const annotated = Node.isTypeReference(annotation) &&
-      this.#names.find(annotation.getTypeName())?.name === kSignalClass;
-    const constructed = Node.isNewExpression(initializer) &&
-      this.#names.find(initializer.getExpression())?.name === kSignalClass;
-    if (!annotated && !constructed) {
-      return null;
-    }
-
-    const [tuple] = [
-      ...annotated ? annotation.getTypeArguments() : [],
-      ...constructed ? initializer.getTypeArguments() : []
-    ];
-    const elements = Node.isTupleTypeNode(tuple) ? tuple.getElements() : [];
-
-    return {
-      key,
-      params: elements.map((element, index) => {
-        const named = Node.isNamedTupleMember(element);
-
-        return {
-          name: named ? element.getName() : `arg${index}`,
-          type: (named ? element.getTypeNode() : element).getText()
-        };
-      })
-    };
   }
 
   #method(

@@ -10,14 +10,19 @@ import type { WorldDefaultContext } from "../../World.ts";
 import type { ComponentDefinitions } from "./definitions/ComponentDefinitions.ts";
 import { SceneInstance } from "./live/SceneInstance.ts";
 import { captureSceneActors } from "./live/sceneCapture.ts";
-import { connectSceneSignals } from "./live/sceneConnections.ts";
-import type { SceneFile } from "./SceneFile.ts";
+import { SignalWiring } from "./live/SignalWiring.ts";
+import { SceneConnection } from "./SceneConnection.ts";
+import type {
+  SceneActorFile,
+  SceneFile
+} from "./SceneFile.ts";
 import type { SceneEnvironment } from "../SceneGraph.ts";
 import {
   ENVIRONMENT_ASSET,
   type EnvironmentFile
 } from "../../environment/EnvironmentFile.ts";
 import { ENVIRONMENT_PRESETS } from "../../environment/EnvironmentPresets.ts";
+import { SCRIPT_MODULE_ASSET } from "./scriptModule.ts";
 import { expandedSceneFile } from "./SceneExpansion.ts";
 import {
   sceneTemplates,
@@ -46,6 +51,7 @@ export class FileScene<
   #prefabs: ScenePrefabs | undefined;
   #sceneId: string | undefined;
   #environment: SceneEnvironment | null = null;
+  #expanded: SceneActorFile[] | null = null;
 
   constructor(
     name: string,
@@ -81,10 +87,15 @@ export class FileScene<
   override assetsToLoad(
     loadable: LoadableAssets
   ): Iterable<AssetReference<unknown>> {
-    const actors = expandedSceneFile(this.file, this.#prefabs, this.#sceneId);
+    const actors = this.#expandActors();
 
     const references: AssetReference<unknown>[] = [
-      ...this.#components.assets({ actors })
+      ...this.#components.assets({ actors }),
+      ...actors.flatMap(({ components }) => components)
+        .flatMap(({ connections = [] }) => connections)
+        .flatMap((connection) => SceneConnection.from(connection).gameSignal?.script ?? [])
+        .filter(({ kind }) => kind === SCRIPT_MODULE_ASSET.kind.value)
+        .map((script) => AssetReference.parse(script, SCRIPT_MODULE_ASSET))
     ];
     const environment = this.#environmentReference();
     if (environment !== null) {
@@ -112,10 +123,12 @@ export class FileScene<
       sceneId: this.#sceneId
     });
     instance.add(this.file.actors);
-    connectSceneSignals(
-      instance,
-      this.world.logger.child({ namespace: "ecs.file-scene" })
-    );
+    new SignalWiring({
+      scene: instance.lookup,
+      components: this.#components,
+      scripts: assetCoordinator,
+      logger: this.world.logger.child({ namespace: "ecs.file-scene" })
+    }).connect(this.#expanded ?? this.#expandActors());
 
     this.#environment = this.world.sceneManager.graph.createEnvironment(
       this.world
@@ -136,6 +149,12 @@ export class FileScene<
         this.#components
       )
     };
+  }
+
+  #expandActors(): SceneActorFile[] {
+    this.#expanded = [...expandedSceneFile(this.file, this.#prefabs, this.#sceneId)];
+
+    return this.#expanded;
   }
 
   #environmentReference(): AssetReference<EnvironmentFile> | null {
@@ -161,5 +180,6 @@ export class FileScene<
   override destroy(): void {
     this.#environment?.dispose();
     this.#environment = null;
+    this.#expanded = null;
   }
 }

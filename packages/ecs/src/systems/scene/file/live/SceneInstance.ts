@@ -30,7 +30,6 @@ import type {
   SceneActorFile,
   SceneAnchorFile,
   SceneComponentFile,
-  SceneConnectionFile,
   SceneOverridesFile
 } from "../SceneFile.ts";
 import {
@@ -60,10 +59,6 @@ export interface SceneInstanceComponent {
   actorId: string;
   component: ActorComponent<any>;
   preview: boolean;
-  /**
-   * Connections of the file the component was built from.
-   */
-  connections: readonly SceneConnectionFile[];
 }
 
 interface HeldComponent {
@@ -125,6 +120,10 @@ export class SceneInstance<
 
   get expansion(): SceneExpansionReader {
     return this.#expansion;
+  }
+
+  get lookup(): SceneLookup {
+    return this.#lookup;
   }
 
   actor(
@@ -567,8 +566,7 @@ export class SceneInstance<
       id: entry.id,
       actorId,
       component,
-      preview: preview && this.#previewable(entry),
-      connections: entry.connections ?? []
+      preview: preview && this.#previewable(entry)
     };
     if (held.built.preview) {
       this.#previewed.add(entry.id);

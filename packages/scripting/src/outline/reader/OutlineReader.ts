@@ -1,10 +1,14 @@
 // Import Third-party Dependencies
-import { Project } from "ts-morph";
+import {
+  Project,
+  VariableDeclarationKind
+} from "ts-morph";
 
 // Import Internal Dependencies
 import type { ScriptOutline } from "../ScriptOutline.schema.ts";
 import { BehaviorReader } from "./BehaviorReader.ts";
 import { ScriptNames } from "./ScriptNames.ts";
+import { SignalReader } from "./SignalReader.ts";
 
 // CONSTANTS
 const kSourceFileName = "script.ts";
@@ -23,6 +27,7 @@ export class OutlineReader {
     });
     const names = new ScriptNames(sourceFile);
     const reader = new BehaviorReader(names);
+    const signals = new SignalReader(names);
 
     return {
       behaviors: sourceFile.getClasses().flatMap((declaration) => {
@@ -34,7 +39,20 @@ export class OutlineReader {
             ...behavior
           };
         });
-      })
+      }),
+      signals: sourceFile.getVariableStatements()
+        .filter((statement) => statement.getDeclarationKind() === VariableDeclarationKind.Const)
+        .flatMap((statement) => statement.getDeclarations())
+        .flatMap((declaration) => {
+          const signal = signals.read(declaration);
+
+          return signal === null ? [] : names.exportedConstant(declaration).map((key) => {
+            return {
+              ...signal,
+              key
+            };
+          });
+        })
     };
   }
 }
