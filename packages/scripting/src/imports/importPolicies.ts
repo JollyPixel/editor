@@ -8,8 +8,10 @@ export const SCRIPT_IMPORTS = new ScriptImportPolicy({
   modules: [
     "@jolly-pixel/ecs",
     "@jolly-pixel/backend.three",
+    "@jolly-pixel/asset",
     "@jolly-pixel/controls",
     "@jolly-pixel/loop",
+    "@jolly-pixel/math",
     "@jolly-pixel/physics",
     "@jolly-pixel/physics/ecs",
     ...kThreeModules

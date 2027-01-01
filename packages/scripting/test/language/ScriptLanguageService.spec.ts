@@ -16,6 +16,8 @@ import { ScriptLanguageService } from "#src/language/ScriptLanguageService.ts";
 const kScript = `import { Behavior, Easing, SceneProperty } from "@jolly-pixel/ecs";
 import { InputCombination, type InputCondition } from "@jolly-pixel/controls";
 import { Interpolated, lerpNumber } from "@jolly-pixel/loop";
+import { AssetReference } from "@jolly-pixel/asset";
+import { vec3 } from "@jolly-pixel/math";
 import type { ColliderShape } from "@jolly-pixel/physics";
 import { RigidBody } from "@jolly-pixel/physics/ecs";
 import { Vector3 } from "three";
@@ -30,6 +32,8 @@ export class Player extends Behavior {
   target = new Vector3();
   tint = color(1, 0, 0);
   enemy?: Enemy;
+  level?: AssetReference<string>;
+  offset = vec3.create(0, 1, 0);
   shape?: ColliderShape;
   jump: InputCondition = InputCombination.key("Space.pressed");
   #height = new Interpolated(0, lerpNumber);

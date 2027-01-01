@@ -1792,6 +1792,9 @@ importers:
       '@jolly-pixel/loop':
         specifier: workspace:*
         version: link:../loop
+      '@jolly-pixel/math':
+        specifier: workspace:*
+        version: link:../math
       '@jolly-pixel/physics':
         specifier: workspace:*
         version: link:../physics
@@ -2181,6 +2184,9 @@ importers:
       '@jolly-pixel/loop':
         specifier: workspace:*
         version: link:../loop
+      '@jolly-pixel/math':
+        specifier: workspace:*
+        version: link:../math
       '@jolly-pixel/network':
         specifier: workspace:*
         version: link:../network
