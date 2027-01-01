@@ -79,6 +79,20 @@ describe("SoundCollaboration playheads", () => {
     ]);
   });
 
+  test("draws no playhead for hidden people", async(t) => {
+    const { advance, listeners: [alice, bob] } = await gather(t, "alice", "bob");
+    alice.player.play();
+    advance(500);
+    let changes = 0;
+    bob.collaboration.subscribe("change", () => changes++);
+
+    bob.people.shown = "nobody";
+
+    assert.equal(changes, 1);
+    assert.deepEqual(bars(bob), []);
+    assert.deepEqual(bars(alice), [["alice", ["alice"]]]);
+  });
+
   test("moves a peer's playhead back to their audio once it leaves a suspended start", async(t) => {
     const { advance, listeners: [alice, bob] } = await gather(t, "alice", "bob");
     alice.context.state = "suspended";

@@ -7,7 +7,10 @@ import type {
   PixelArtCanvas,
   UVRegion
 } from "@jolly-pixel/pixel-draw.renderer";
-import { peerProfileColor } from "@jolly-pixel/ui/network";
+import {
+  peerProfileColor,
+  VisibleRoom
+} from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
 import {
@@ -24,6 +27,7 @@ export interface TextureRoomOptions {
 }
 
 export class TextureRoom {
+  readonly #shown: VisibleRoom;
   readonly #collaboration: PixelCollaboration;
   readonly #access: RoomAccess;
 
@@ -38,8 +42,10 @@ export class TextureRoom {
       onRemoteUvDragging
     } = options;
 
+    const shown = new VisibleRoom(room);
+    this.#shown = shown;
     this.#collaboration = new PixelCollaboration({
-      room,
+      room: shown,
       canvas,
       color: peerProfileColor,
       onRemoteUvDragging
@@ -49,6 +55,7 @@ export class TextureRoom {
 
   dispose(): void {
     this.#collaboration.destroy();
+    this.#shown.dispose();
     this.#access.dispose();
   }
 }

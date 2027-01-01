@@ -4,7 +4,10 @@ import type { TestContext } from "node:test";
 // Import Third-party Dependencies
 import { oggContentFromAudio } from "@jolly-pixel/asset.sound";
 import { SoundDocument } from "@jolly-pixel/asset.sound/client";
-import { PeerFollow } from "@jolly-pixel/ui/network";
+import {
+  PeerFollow,
+  PeopleFilter
+} from "@jolly-pixel/ui/network";
 import {
   FakeGrants,
   FakeNetwork
@@ -54,15 +57,18 @@ export async function connect(
   const room = network.connect(clientId);
   const following = await followingPlayer();
   const follow = new PeerFollow();
+  const people = new PeopleFilter();
 
   return {
     ...following,
     room,
     follow,
+    people,
     collaboration: new SoundCollaboration({
       room,
       player: following.player,
-      follow
+      follow,
+      people
     })
   };
 }

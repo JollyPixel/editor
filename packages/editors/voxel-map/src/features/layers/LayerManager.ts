@@ -100,7 +100,7 @@ export class LayerManager extends EditingElement {
     return [
       editing.editorMap.subscribe("layerUpdated", refresh),
       editing.editorMap.subscribe("reset", refresh),
-      presence.subscribe("layerSelectionsChange", refresh),
+      presence.subscribe("shownLayerSelectionsChange", refresh),
       editing.layerVisibility.subscribe("change", refresh),
       editing.access.subscribe("change", refresh),
       editing.usage.subscribe("change", () => this.requestUpdate()),
@@ -279,7 +279,7 @@ export class LayerManager extends EditingElement {
         editing.layerVisibility,
         editing.layers
       ),
-      editing.state.presence.layerSelections
+      editing.state.presence.shownLayerSelections
     );
   }
 

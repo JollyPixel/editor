@@ -15,12 +15,16 @@ export type PresenceStoreEvents = {
   layerSelectionsChange: (
     selections: PeerMarks<string>
   ) => void;
+  shownLayerSelectionsChange: (
+    selections: PeerMarks<string>
+  ) => void;
 };
 
 export class PresenceStore extends Emitter<PresenceStoreEvents> {
   #peers: readonly PresencePeer[] = [];
   #blockSelections = new PeerMarks<number>();
   #layerSelections = new PeerMarks<string>();
+  #shownLayerSelections = new PeerMarks<string>();
 
   get peers(): readonly PresencePeer[] {
     return this.#peers;
@@ -60,6 +64,20 @@ export class PresenceStore extends Emitter<PresenceStoreEvents> {
     this.#layerSelections = selections;
     this.emit(
       "layerSelectionsChange",
+      selections
+    );
+  }
+
+  get shownLayerSelections(): PeerMarks<string> {
+    return this.#shownLayerSelections;
+  }
+
+  set shownLayerSelections(
+    selections: PeerMarks<string>
+  ) {
+    this.#shownLayerSelections = selections;
+    this.emit(
+      "shownLayerSelectionsChange",
       selections
     );
   }

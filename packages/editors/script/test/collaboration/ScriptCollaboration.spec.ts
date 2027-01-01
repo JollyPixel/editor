@@ -8,6 +8,7 @@ import {
   TextEdit
 } from "@jolly-pixel/asset.script/client";
 import { FakeNetwork } from "@jolly-pixel/network/testing";
+import { PeopleFilter } from "@jolly-pixel/ui/network";
 
 // Import Internal Dependencies
 import { ScriptCaret } from "#src/text/ScriptCaret.ts";
@@ -19,13 +20,15 @@ function setup() {
   const document = new ScriptDocument();
   document.load("let a = 1;\nlet b;\n");
   const pendingChanges = new FakePendingChanges();
+  const people = new PeopleFilter();
   function join(
     clientId: string
   ): ScriptCollaboration {
     return new ScriptCollaboration({
       room: network.connect(clientId),
       document,
-      pendingChanges
+      pendingChanges,
+      people
     });
   }
 
@@ -34,6 +37,7 @@ function setup() {
     join,
     local: join("A"),
     bob: join("B"),
+    people,
     pendingChanges
   };
 }
@@ -97,6 +101,22 @@ describe("ScriptCollaboration", () => {
 
     pendingChanges.confirm();
     assert.equal(local.carets[0]?.caret.head, 6);
+  });
+
+  test("leaves out the carets of hidden people, and follows the edits for them", () => {
+    const { document, local, bob, people } = setup();
+    bob.publish(ScriptCaret.collapsed(4));
+    let announced: unknown;
+    local.subscribe("caretsChange", () => {
+      announced = shown(local);
+    });
+
+    people.shown = "nobody";
+    assert.deepEqual([shown(local), announced], [[], []]);
+
+    document.applyRemote(TextEdit.insertion(0, "// C\n"), "C");
+    people.shown = "everyone";
+    assert.equal(local.carets[0]?.caret.head, 9);
   });
 
   test("announces nothing once disposed", () => {

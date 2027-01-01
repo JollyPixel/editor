@@ -29,6 +29,7 @@ import {
   type TerrainView
 } from "@jolly-pixel/terrain.renderer";
 import { TerrainRenderer } from "@jolly-pixel/terrain.renderer/engine";
+import { VisibleRoom } from "@jolly-pixel/ui/network";
 import * as THREE from "three";
 
 // Import Internal Dependencies
@@ -185,10 +186,12 @@ export class TerrainEditorScene extends Systems.Scene {
     function toolResting(): boolean {
       return poiSelection.editing || !canUseTool(access.current, sculpt.options.tool);
     }
+    const shownRoom = new VisibleRoom(room);
+    this.#disposables.push(() => shownRoom.dispose());
     const peerRings = this.world
       .createActor("peer-brush-rings")
       .addComponentAndGet(PeerBrushRings, {
-        room,
+        room: shownRoom,
         terrain: preview.terrain,
         sender: live
       });

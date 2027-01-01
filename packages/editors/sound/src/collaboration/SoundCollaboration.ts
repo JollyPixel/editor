@@ -8,7 +8,8 @@ import type { PresencePeer } from "@jolly-pixel/ui";
 import {
   DriveSession,
   FollowedPeer,
-  PeerFollow
+  PeerFollow,
+  PeopleFilter
 } from "@jolly-pixel/ui/network";
 import { Emitter } from "@openally/emitt";
 
@@ -38,12 +39,17 @@ export interface SoundCollaborationOptions {
    * @default PeerFollow.page
    */
   follow?: PeerFollow;
+  /**
+   * @default PeopleFilter.page
+   */
+  people?: PeopleFilter;
 }
 
 export class SoundCollaboration {
   readonly session: DriveSession;
 
   #player: SoundPlayer;
+  #people: PeopleFilter;
   #events = new Emitter<SoundCollaborationEvents>();
   #playback: PresenceChannel<PlaybackMark | null>;
   #beacon: PlaybackBeacon;
@@ -82,8 +88,14 @@ export class SoundCollaboration {
   constructor(
     options: SoundCollaborationOptions
   ) {
-    const { room, player, follow = PeerFollow.page } = options;
+    const {
+      room,
+      player,
+      follow = PeerFollow.page,
+      people = PeopleFilter.page
+    } = options;
     this.#player = player;
+    this.#people = people;
     this.#playback = new PresenceChannel<PlaybackMark | null>(room, {
       key: kPlaybackKey,
       decode: (value) => PlaybackMark.parse(value)
@@ -128,6 +140,10 @@ export class SoundCollaboration {
       publishing: kPlaybackKey
     });
     this.#followed.watch(this.#onFollowed, this.#following.signal);
+    people.watch(
+      () => this.#events.emit("change"),
+      this.#following.signal
+    );
   }
 
   get peers(): readonly PresencePeer[] {
@@ -230,9 +246,9 @@ export class SoundCollaboration {
       return [];
     }
 
-    return this.session.peers.flatMap(
-      (peer) => this.#place(peer, duration) ?? []
-    );
+    return this.session.peers
+      .filter((peer) => this.#people.shows(peer))
+      .flatMap((peer) => this.#place(peer, duration) ?? []);
   }
 
   #place(
