@@ -4,7 +4,7 @@ import { AssetRoom } from "@jolly-pixel/asset";
 import {
   PlayableGame,
   type GameBackend,
-  type GameSettings
+  type ProjectGameSettings
 } from "@jolly-pixel/game";
 
 // Import Internal Dependencies
@@ -15,7 +15,7 @@ export interface ProjectGameOptions {
   backend: GameBackend;
 }
 
-type PlayedProject = Pick<Project, "access" | "physicsPackages"> & GameSettings;
+type PlayedProject = Pick<Project, "access" | "physicsPackages"> & ProjectGameSettings;
 
 export class ProjectGame {
   #project: PlayedProject;

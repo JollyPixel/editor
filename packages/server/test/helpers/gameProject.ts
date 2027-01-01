@@ -10,7 +10,7 @@ import {
 } from "@jolly-pixel/asset-server";
 import { MemoryAssetSource } from "@jolly-pixel/asset-source";
 import * as EventStore from "@jolly-pixel/event-store";
-import type { GameSettings } from "@jolly-pixel/game";
+import type { ProjectGameSettings } from "@jolly-pixel/game";
 import { PhysicsPackages } from "@jolly-pixel/game/node";
 
 // Import Internal Dependencies
@@ -21,7 +21,10 @@ import {
 } from "#src/project/node/ProjectAccess.ts";
 
 // CONSTANTS
-export const GAME_SETTINGS: GameSettings = {
+export const GAME_SETTINGS: ProjectGameSettings = {
+  game: {
+    start: null
+  },
   physics: {
     engine: "rapier",
     gravity: {
@@ -81,7 +84,7 @@ export const GAME_ACCESS = ProjectAccess.from({
 
 export function playedProject(
   installed?: InstalledPhysics
-): GameSettings & { physicsPackages: PhysicsPackages; } {
+): ProjectGameSettings & { physicsPackages: PhysicsPackages; } {
   const { physics } = GAME_SETTINGS;
 
   return {

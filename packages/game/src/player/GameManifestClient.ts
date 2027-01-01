@@ -57,10 +57,12 @@ export class GameManifestClient {
   }
 
   load(
-    start: string
+    start: string | null
   ): Promise<Game> {
     const url = new URL(GAME_ROUTES.manifest.path, this.#url);
-    url.searchParams.set("start", start);
+    if (start !== null) {
+      url.searchParams.set("start", start);
+    }
 
     return this.#load(url);
   }

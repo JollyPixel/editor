@@ -9,6 +9,7 @@ import { SCRIPT_KIND } from "@jolly-pixel/scripting";
 
 // Import Internal Dependencies
 import { GameBuildError } from "../errors/GameBuildError.ts";
+import { NoStartSceneError } from "../errors/NoStartSceneError.ts";
 import { GAME_URL_PATH } from "../routes/gameRoutes.ts";
 import {
   SCENE_KIND,
@@ -17,7 +18,7 @@ import {
   type GameManifestData
 } from "../manifest/GameManifest.ts";
 import { GameModule } from "../manifest/GameModule.ts";
-import type { GameSettings } from "../settings/GameSettings.ts";
+import type { ProjectGameSettings } from "../settings/GameSettings.ts";
 import type { PhysicsModules } from "./PhysicsModules.ts";
 import { PlayerPage } from "./PlayerPage.ts";
 
@@ -39,7 +40,7 @@ export interface GameArtifact {
 
 export interface PlayableGameOptions {
   backend: GameBackend;
-  settings: GameSettings;
+  settings: ProjectGameSettings;
   physicsModules: PhysicsModules;
   /**
    * Whether the player may load the asset.
@@ -49,7 +50,7 @@ export interface PlayableGameOptions {
 
 export class PlayableGame {
   #backend: GameBackend;
-  #settings: GameSettings;
+  #settings: ProjectGameSettings;
   #physicsModules: PhysicsModules;
   #opens: (record: AssetRecord) => boolean;
 
@@ -63,8 +64,11 @@ export class PlayableGame {
   }
 
   manifest(
-    start: string
+    start: string | null = this.#settings.game.start
   ): GameManifestData {
+    if (start === null) {
+      throw new NoStartSceneError();
+    }
     const scene = this.#readable(start);
     if (!scene.hasKind(SCENE_KIND)) {
       throw new UnknownAssetError(start);

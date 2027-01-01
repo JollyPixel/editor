@@ -56,9 +56,6 @@ async function loadGame(): Promise<Game> {
   }
 
   await awaitPlayWorker(location);
-  if (kLaunch.start === null) {
-    throw new Error("No scene to play: press Play in the studio.");
-  }
 
   return new GameManifestClient({
     url: kGameUrl

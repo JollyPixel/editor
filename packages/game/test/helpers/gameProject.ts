@@ -99,11 +99,15 @@ export class GameProject implements AsyncDisposable {
   }
 
   playable(
-    opens: (record: AssetRecord) => boolean = () => true
+    opens: (record: AssetRecord) => boolean = () => true,
+    start: string | null = null
   ): PlayableGame {
     return new PlayableGame({
       backend: this.backend,
-      settings: MOON_SETTINGS,
+      settings: {
+        ...MOON_SETTINGS,
+        game: { start }
+      },
       physicsModules: BUILT_IN_PHYSICS_ONLY,
       opens
     });

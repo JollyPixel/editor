@@ -11,7 +11,7 @@ const kDebugParam = "debug";
 
 export interface PlayLaunchOptions {
   /**
-   * Asset ID of the scene to play.
+   * Asset ID of the scene to play, `null` for the project's default scene.
    */
   start: string | null;
   /**

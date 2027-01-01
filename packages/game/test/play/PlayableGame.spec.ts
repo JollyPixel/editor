@@ -11,6 +11,7 @@ import { UnknownAssetError } from "@jolly-pixel/asset-server";
 
 // Import Internal Dependencies
 import { GameBuildError } from "#src/errors/GameBuildError.ts";
+import { NoStartSceneError } from "#src/errors/NoStartSceneError.ts";
 import { GameProject } from "../helpers/gameProject.ts";
 
 // CONSTANTS
@@ -50,6 +51,14 @@ describe("PlayableGame", () => {
     for (const start of [texture, "missing"]) {
       assert.throws(() => playable.manifest(start), UnknownAssetError, start);
     }
+  });
+
+  test("starts from the project's default scene when none is named", async() => {
+    await using project = await GameProject.open();
+    const scene = await project.create("levels/arena.scene.json");
+
+    assert.equal(project.playable(undefined, scene).manifest().start, scene);
+    assert.throws(() => project.playable().manifest(), NoStartSceneError);
   });
 
   test("serves an artifact, for good only at the current revision", async() => {
