@@ -20,11 +20,11 @@ import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
 import {
-  ViewMirror,
+  PixelArtViewMirror,
   type MirroredCanvas,
   type MirroredPanel,
   type PixelArtViewState
-} from "../../../page/src/collaboration/ViewMirror.ts";
+} from "../../src/collaboration/PixelArtViewMirror.ts";
 
 class FakeCanvas implements MirroredCanvas {
   readonly viewEvents = new Emitter<ViewportEvent>();
@@ -56,8 +56,8 @@ class FakePanel extends EventTarget implements MirroredPanel {
   #active = "grass";
 
   get textures() {
-    return [...this.canvases.keys()].map((id) => {
-      return { id, disabled: this.disabled.has(id) };
+    return [...this.canvases].map(([id, canvas]) => {
+      return { id, canvas, disabled: this.disabled.has(id) };
     });
   }
 
@@ -73,7 +73,7 @@ class FakePanel extends EventTarget implements MirroredPanel {
     id: string
   ) {
     this.#active = id;
-    this.dispatchEvent(new Event("texture-change"));
+    this.dispatchEvent(new Event("canvas-change"));
   }
 }
 
@@ -82,14 +82,14 @@ interface MirrorHarness {
   panel: FakePanel;
   grass: FakeCanvas;
   stone: FakeCanvas;
-  mirror: ViewMirror;
+  mirror: PixelArtViewMirror;
 }
 
 function mirrored(): MirrorHarness {
   const room = new FakeRoom();
   const panel = new FakePanel();
   const [grass, stone] = [...panel.canvases.values()];
-  const mirror = new ViewMirror({ room, panel });
+  const mirror = new PixelArtViewMirror({ room, panel });
 
   return { room, panel, grass, stone, mirror };
 }
@@ -116,7 +116,7 @@ function ada(
   }
 }
 
-describe("ViewMirror", () => {
+describe("PixelArtViewMirror", () => {
   beforeEach(() => {
     mock.timers.enable({ apis: ["setTimeout"] });
   });
@@ -183,7 +183,7 @@ describe("ViewMirror", () => {
     ]);
     assert.deepEqual(
       [panel.activeTextureId, grass.framing, grass.mode],
-      ["grass", { center: { x: 2, y: 3 }, zoom: 6 }, "paint"]
+      ["grass", { center: { x: 8, y: 8 }, zoom: 4 }, "paint"]
     );
   });
 
@@ -202,6 +202,51 @@ describe("ViewMirror", () => {
 
     assert.deepEqual(unknownTexture, ["grass", 4]);
     assert.deepEqual([grass.framing.zoom, grass.mode], [16, "paint"]);
+  });
+
+  test("reapplies framing after layout changes and a late canvas without echoing it", () => {
+    const { room, panel, mirror } = mirrored();
+    ada(room, { texture: "lava" });
+    PeerFollow.page.personId = "ada";
+    const lava = new FakeCanvas();
+    panel.canvases.set("lava", lava);
+    panel.dispatchEvent(new Event("canvas-change"));
+    assert.equal(panel.activeTextureId, "lava");
+    lava.framing = { center: { x: 0, y: 0 }, zoom: 1 };
+    mock.timers.tick(50);
+    assert.equal(lava.framing.zoom, 16);
+    assert.equal(room.presencePatches.length, 1);
+    PeerFollow.page.personId = null;
+    assert.equal(panel.activeTextureId, "grass");
+    assert.equal(lava.framing.zoom, 4);
+    mirror.dispose();
+  });
+
+  test("embedded framing waits for the host to select the blockset and leaves tools alone", () => {
+    const room = new FakeRoom();
+    const panel = new FakePanel();
+    const mirror = new PixelArtViewMirror({ room, panel, embedded: true });
+    const view = room.presencePatches[0]["texture-view"];
+    assert.ok(view);
+    room.addPeer("client-7", {
+      profile: { username: "Ada", peerId: "ada" },
+      presence: {
+        "texture-view": {
+          texture: "stone",
+          center: { x: 1, y: 3 },
+          zoom: 12,
+          mode: "select"
+        }
+      }
+    });
+    PeerFollow.page.personId = "ada";
+    assert.equal(panel.activeTextureId, "grass");
+    panel.activeTextureId = "stone";
+    assert.equal(panel.canvasManager?.framing.zoom, 12);
+    assert.equal(panel.canvasManager?.mode, "paint");
+    PeerFollow.page.personId = null;
+    assert.equal(panel.canvasManager?.framing.zoom, 4);
+    mirror.dispose();
   });
 
   test("showPeer goes to a person's view once and keeps the local tool", () => {

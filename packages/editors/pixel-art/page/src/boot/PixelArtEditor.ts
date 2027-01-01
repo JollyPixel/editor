@@ -18,6 +18,7 @@ import { LocalStorageAdapter } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
 import {
+  PixelArtViewMirror,
   TextureName,
   UvNetLibrary,
   pixelArtConsole,
@@ -26,7 +27,6 @@ import {
 import { PIXEL_ART_KEYBINDINGS } from "#src/preferences.ts";
 import { PanelScope } from "./PanelScope.ts";
 import { RoomPeers } from "../collaboration/RoomPeers.ts";
-import { ViewMirror } from "../collaboration/ViewMirror.ts";
 import type { PixelArtFeatures } from "./PixelArtFeatures.ts";
 import { EditorPreferences } from "../state/EditorPreferences.ts";
 import {
@@ -119,7 +119,7 @@ export class PixelArtEditor {
     const { record } = target;
     const preferences = new EditorPreferences(kStorage, context.preferences, panel);
     const following: Array<() => void> = [];
-    let mirror: ViewMirror | null = null;
+    let mirror: PixelArtViewMirror | null = null;
     const canvas = await panel.initialize({
       id: record.id,
       name: TextureName.fromPath(record.path).value,
@@ -153,7 +153,7 @@ export class PixelArtEditor {
     if (features.starterRegion) {
       selectStarterRegion(canvas);
     }
-    const shared = new ViewMirror({
+    const shared = new PixelArtViewMirror({
       room: target.room,
       panel
     });

@@ -9,7 +9,7 @@ import * as z from "zod/mini";
 
 // CONSTANTS
 const kShareDelayMs = 50;
-const kTextureChangeEvent = "texture-change";
+const kCanvasChangeEvent = "canvas-change";
 const kViewSchema = z.nullable(z.object({
   texture: z.string(),
   center: z.object({
@@ -29,6 +29,7 @@ export type MirroredCanvas = Pick<
 
 export interface MirroredTexture {
   readonly id: string;
+  readonly canvas: MirroredCanvas;
   readonly disabled?: boolean;
 }
 
@@ -41,12 +42,17 @@ export interface MirroredPanel extends Pick<
   activeTextureId: string | null;
 }
 
-export interface ViewMirrorOptions {
+export interface PixelArtViewMirrorOptions {
   room: Room;
   panel: MirroredPanel;
+  embedded?: boolean;
 }
 
-export class ViewMirror {
+export class PixelArtViewMirror {
+  readonly #embedded: boolean;
+  #following: PixelArtViewState = null;
+  #applying = false;
+  readonly #frames = new Map<MirroredCanvas, MirroredCanvas["framing"]>();
   #panel: MirroredPanel;
   #mirror: PeerMirror<PixelArtViewState>;
   #canvas: MirroredCanvas | null = null;
@@ -55,14 +61,16 @@ export class ViewMirror {
   #releaseMirror: () => void;
 
   constructor(
-    options: ViewMirrorOptions
+    options: PixelArtViewMirrorOptions
   ) {
     const { room, panel } = options;
     this.#panel = panel;
-    panel.addEventListener(kTextureChangeEvent, this.#watchCanvas);
+    this.#embedded = options.embedded ?? false;
+    panel.addEventListener(kCanvasChangeEvent, this.#watchCanvas);
     this.#watchCanvas();
     this.#mirror = new PeerMirror<PixelArtViewState>({
       room,
+      key: this.#embedded ? "texture-view" : "mirror",
       decode: kViewSchema,
       local: {
         read: () => this.#read(),
@@ -75,16 +83,20 @@ export class ViewMirror {
         }
       },
       adopt: (state) => {
-        const canvas = this.#frame(state);
-        if (canvas !== null && state !== null) {
-          this.#useMode(canvas, state.mode);
-        }
+        this.#following = state;
+        this.#apply(state);
       },
       release: (own) => {
-        const canvas = this.#panel.canvasManager;
-        if (canvas !== null && own !== null) {
-          this.#useMode(canvas, own.mode);
+        this.#following = null;
+        for (const { canvas } of this.#panel.textures) {
+          const framing = this.#frames.get(canvas);
+          if (framing !== undefined) {
+            canvas.framing = framing;
+          }
         }
+        this.#frames.clear();
+        this.#apply(own);
+        this.share();
       }
     });
     this.#releaseMirror = PeerFollow.page.mirror();
@@ -95,7 +107,9 @@ export class ViewMirror {
       clearTimeout(this.#timer);
       this.#timer = null;
     }
-    this.#notify?.();
+    if (!this.#applying && this.#following === null) {
+      this.#notify?.();
+    }
   }
 
   showPeer(
@@ -110,7 +124,7 @@ export class ViewMirror {
       clearTimeout(this.#timer);
       this.#timer = null;
     }
-    this.#panel.removeEventListener(kTextureChangeEvent, this.#watchCanvas);
+    this.#panel.removeEventListener(kCanvasChangeEvent, this.#watchCanvas);
     this.#canvas?.viewEvents.off("changed", this.#onViewChanged);
     this.#canvas = null;
     this.#mirror.dispose();
@@ -133,6 +147,25 @@ export class ViewMirror {
     };
   }
 
+  #apply(
+    state: PixelArtViewState
+  ): void {
+    if (this.#applying || state === null) {
+      return;
+    }
+
+    this.#applying = true;
+    try {
+      const canvas = this.#frame(state);
+      if (canvas !== null && !this.#embedded) {
+        this.#useMode(canvas, state.mode);
+      }
+    }
+    finally {
+      this.#applying = false;
+    }
+  }
+
   #frame(
     state: PixelArtViewState
   ): MirroredCanvas | null {
@@ -143,7 +176,7 @@ export class ViewMirror {
       const held = this.#panel.textures.some(
         (texture) => texture.id === state.texture && texture.disabled !== true
       );
-      if (!held) {
+      if (this.#embedded || !held) {
         return null;
       }
 
@@ -152,6 +185,9 @@ export class ViewMirror {
 
     const canvas = this.#panel.canvasManager;
     if (canvas !== null) {
+      if (this.#following !== null && !this.#frames.has(canvas)) {
+        this.#frames.set(canvas, canvas.framing);
+      }
       canvas.framing = {
         center: state.center,
         zoom: state.zoom
@@ -173,16 +209,24 @@ export class ViewMirror {
   readonly #watchCanvas = (): void => {
     const canvas = this.#panel.canvasManager;
     if (canvas === this.#canvas) {
+      this.#apply(this.#following);
+
       return;
     }
 
     this.#canvas?.viewEvents.off("changed", this.#onViewChanged);
     this.#canvas = canvas;
     canvas?.viewEvents.on("changed", this.#onViewChanged);
+    this.#apply(this.#following);
     this.share();
   };
 
   readonly #onViewChanged = (): void => {
+    if (this.#following !== null) {
+      this.#apply(this.#following);
+
+      return;
+    }
     this.#timer ??= setTimeout(() => this.share(), kShareDelayMs);
   };
 }

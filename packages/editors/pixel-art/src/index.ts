@@ -1,3 +1,4 @@
+export { PixelArtViewMirror } from "./collaboration/PixelArtViewMirror.ts";
 export * from "./panel/PixelDrawPanel.ts";
 export * from "./panel/ViewSettings.ts";
 export * from "./panel/ViewPreferences.ts";
