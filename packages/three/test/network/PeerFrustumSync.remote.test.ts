@@ -44,6 +44,24 @@ describe("remote peers", () => {
     assert.equal(findFrustums(parent).length, 1);
   });
 
+  test("draws only the peers it shows, and reads the answer again on demand", () => {
+    let hidden = "bob";
+    const { room, parent, sync } = setup({
+      shows: (clientId) => clientId !== hidden
+    });
+    joinPeer(room, "alice", { frustum: pose(10) });
+    joinPeer(room, "bob", { frustum: pose(20) });
+    sync.attach(new THREE.Object3D());
+    sync.update();
+    assert.deepEqual(findFrustums(parent).map(({ visible }) => visible), [true, false]);
+
+    hidden = "alice";
+    sync.refreshVisibility();
+
+    assert.deepEqual(findFrustums(parent).map(({ visible }) => visible), [false, true]);
+    assert.deepEqual(sync.peerPose("alice"), pose(10));
+  });
+
   test("applies pose patches from \"peer-presence\"", () => {
     const { room, parent, sync } = setup();
     joinPeer(room, "alice", { frustum: pose(0) });

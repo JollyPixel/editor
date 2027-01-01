@@ -63,6 +63,7 @@ export class PeerFrustums extends ActorComponent {
       presenceKey: kPoseKey,
       parent: this.actor.world.sceneManager.graph.scene,
       color: peerProfileColor,
+      shows: (clientId) => clientId !== this.#view?.clientId,
       hideWithin: kHideWithin,
       fadeWithin: kFadeWithin,
       frustum: {
@@ -157,7 +158,7 @@ export class PeerFrustums extends ActorComponent {
       return;
     }
 
-    this.#sync.concealedPeer = view.clientId;
+    this.#sync.refreshVisibility();
     this.#sync.showWatchers(view.watchers());
     this.#share();
     this.#invalidate();

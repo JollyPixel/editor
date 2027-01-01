@@ -35,6 +35,7 @@ interface PeerFrustumSyncOptions {
   fadeWithin?: number; // 0, fade frustums closer than this
   label?: (clientId: string, profile: PeerMetadata) => string | undefined; // the username
   color?: (clientId: string, profile: PeerMetadata) => THREE.ColorRepresentation; // frustum.color
+  shows?: (clientId: string, profile: PeerMetadata) => boolean; // () => true, whether to draw a peer
   frustum?: Omit<PeerFrustumOptions, "displayName">;
   requestFrame?: () => void; // called when a frustum changed, for on-demand rendering
 }
@@ -44,11 +45,10 @@ interface PeerFrustumSyncOptions {
 
 ```ts
 sharing: boolean; // true, whether peers see the local camera
-concealedPeer: string | null; // null, a peer whose frustum stays hidden
 worldScale: number; // 1, scales the frustums and the hide and fade distances
 ```
 
-Set `sharing` to `false` while the view is hidden, and `concealedPeer` while the local camera follows that peer.
+Set `sharing` to `false` while the view is hidden.
 
 ### Methods
 
@@ -71,6 +71,10 @@ Returns the last pose of a peer, for example to move the local camera there.
 #### refreshColors(): void
 
 Calls the `color` callback again for every peer.
+
+#### refreshVisibility(): void
+
+Calls the `shows` callback again for every peer, for example once the local camera follows one of them. A peer it hides keeps its pose.
 
 #### showWatchers(watchers): void
 
