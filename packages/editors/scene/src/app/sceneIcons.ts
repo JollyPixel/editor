@@ -411,6 +411,29 @@ registerIcon("view-axes", svg`
   />
 `, { tone: "coral" });
 
+registerIcon("view-highlights", svg`
+  <rect
+    class="tone-fill"
+    x="8"
+    y="8"
+    width="8"
+    height="8"
+    rx="1"
+  />
+  <rect
+    class="tone-ink"
+    x="3.5"
+    y="3.5"
+    width="17"
+    height="17"
+    rx="3"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-dasharray="4 3"
+  />
+`, { tone: "sky" });
+
 registerIcon("view-frame", svg`
   <circle
     class="tone-fill"

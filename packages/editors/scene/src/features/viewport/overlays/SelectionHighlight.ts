@@ -9,8 +9,7 @@ import {
   GIZMO_SELECTED_COLOR,
   MeshHighlight,
   PeerHighlights,
-  createListedColorAllocator,
-  type HighlightTechnique
+  createListedColorAllocator
 } from "@jolly-pixel/three";
 
 // Import Internal Dependencies
@@ -37,20 +36,25 @@ export interface SelectionHighlightOptions {
 export class SelectionHighlight extends ActorComponent {
   #options: SelectionHighlightOptions;
   #highlight: MeshHighlight;
-  #technique: HighlightTechnique;
 
   #sync = (): void => {
-    const { selection, presence } = this.#options;
+    const { selection, presence, preferences } = this.#options;
+    const { bounds, highlights, xray } = preferences.values(SCENE_PREFERENCES);
     const highlight = this.#highlight;
     const targets = this.#wantedTargets();
-    highlight.replaceTargets(targets, { technique: this.#technique });
+    if (highlight.appearance.xray !== xray) {
+      highlight.appearance = highlight.appearance.with({ xray });
+    }
+    highlight.replaceTargets(targets, {
+      technique: bounds ? "boundingBox" : "silhouette"
+    });
 
     const { focused } = selection;
     const covered = focused !== null && this.#options.helpers.showsComponent(focused.componentId) ?
       focused.ownerId :
       null;
     const [primary = null, ...others] = selection.ids.filter(
-      (id) => id !== covered && targets.has(id)
+      (id) => highlights && id !== covered && targets.has(id)
     );
     highlight.select(primary);
     highlight.emphasize(others);
@@ -72,7 +76,6 @@ export class SelectionHighlight extends ActorComponent {
     this.#options = options;
 
     const { binding, selection, presence, preferences } = options;
-    this.#technique = selectionTechnique(preferences.values(SCENE_PREFERENCES).bounds);
     this.#highlight = new MeshHighlight({
       renderer: options.renderer,
       scene: actor.world.sceneManager.graph.scene,
@@ -81,10 +84,13 @@ export class SelectionHighlight extends ActorComponent {
       renderScene: false,
       chips: true,
       appearance: {
-        xray: true,
+        xray: preferences.values(SCENE_PREFERENCES).xray,
         xrayDepthWrite: true,
         selected: { color: GIZMO_SELECTED_COLOR },
-        hovered: { color: GIZMO_SELECTED_COLOR },
+        hovered: {
+          color: GIZMO_SELECTED_COLOR,
+          opacity: 0.55
+        },
         outline: { linewidth: kOutlineThickness },
         occludedOpacityScale: kOccludedOpacityScale
       },
@@ -96,11 +102,7 @@ export class SelectionHighlight extends ActorComponent {
       selection.subscribe("change", this.#sync),
       presence.subscribe("selectionsChange", this.#sync),
       binding.subscribe("actorsChange", this.#sync),
-      preferences.watch(SCENE_PREFERENCES, (values) => {
-        const technique = selectionTechnique(values.bounds);
-        this.#technique = technique;
-        this.#sync();
-      })
+      preferences.watch(SCENE_PREFERENCES, this.#sync)
     ];
     this.addTeardown(() => {
       for (const unsubscribe of subscriptions) {
@@ -128,10 +130,4 @@ export class SelectionHighlight extends ActorComponent {
 
     return targets;
   }
-}
-
-function selectionTechnique(
-  bounds: boolean
-): HighlightTechnique {
-  return bounds ? "boundingBox" : "silhouette";
 }

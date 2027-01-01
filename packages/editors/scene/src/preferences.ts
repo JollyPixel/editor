@@ -44,6 +44,20 @@ export const SCENE_PREFERENCES = definePreferences({
       description: "Run the behaviors marked @EditorPreview in the viewport",
       default: true
     },
+    highlights: {
+      type: "boolean",
+      label: "Selection highlights",
+      group: "View",
+      description: "Highlight your selected actors",
+      default: true
+    },
+    xray: {
+      type: "boolean",
+      label: "X-ray selection",
+      group: "View",
+      description: "Show selection highlights through other objects",
+      default: false
+    },
     bounds: {
       type: "boolean",
       label: "Selection bounds",

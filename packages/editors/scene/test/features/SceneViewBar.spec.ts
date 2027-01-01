@@ -65,7 +65,7 @@ describe("SceneViewBar", () => {
   test("shows each view preference as a toggle that flips it", async() => {
     const { preferences, button, click } = await mountViewBar();
 
-    for (const tool of ["axes", "colliders", "grid"] as const) {
+    for (const tool of ["axes", "colliders", "highlights", "grid"] as const) {
       const before = preferences.values(SCENE_PREFERENCES)[tool];
       assert.equal(button(tool).pressed, before, tool);
       assert.equal(button(tool).title, button(tool).label, tool);
@@ -76,6 +76,17 @@ describe("SceneViewBar", () => {
       assert.equal(button(tool).pressed, !before, tool);
     }
     assert.equal(button("axes").disabled, true, "axes without a grid");
+  });
+
+  test("hiding and restoring highlights keeps the chosen style", async() => {
+    const { preferences, click } = await mountViewBar();
+    preferences.update(SCENE_PREFERENCES, { bounds: true });
+
+    await click("highlights");
+    await click("highlights");
+
+    const { bounds, highlights } = preferences.values(SCENE_PREFERENCES);
+    assert.ok(bounds && highlights);
   });
 
   test("offers every snapping setting of the scene", async() => {
