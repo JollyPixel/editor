@@ -4,6 +4,7 @@ import type {
   SceneActorPlacement,
   SceneActorView,
   SceneTransformJSON,
+  SceneTransformView,
   SceneTreeReader,
   Vector3JSON
 } from "@jolly-pixel/asset.scene/client";
@@ -47,17 +48,25 @@ export function rebaseTransform(
   id: string,
   placement: SceneActorPlacement
 ): SceneTransformJSON {
-  const pose = {
-    position: new THREE.Vector3(),
-    quaternion: new THREE.Quaternion(),
-    scale: new THREE.Vector3()
-  };
-  parentMatrix(lineage(tree, placement.parentId), anchors, placement)
-    .invert()
-    .multiply(worldMatrix(lineage(tree, id), anchors))
-    .decompose(pose.position, pose.quaternion, pose.scale);
+  return relativeTransform(
+    parentMatrix(lineage(tree, placement.parentId), anchors, placement),
+    worldMatrix(lineage(tree, id), anchors)
+  );
+}
 
-  return decomposePose(pose);
+export function localTransform(
+  tree: TransformTree,
+  anchors: AnchorPoses,
+  world: SceneTransformView,
+  placement: SceneActorPlacement
+): SceneTransformJSON {
+  const matrix = new THREE.Matrix4();
+  Systems.composeSceneTransform(world, matrix.elements);
+
+  return relativeTransform(
+    parentMatrix(lineage(tree, placement.parentId), anchors, placement),
+    matrix
+  );
 }
 
 export function decomposePose(
@@ -79,6 +88,23 @@ export function pointFrame(
 ): THREE.Matrix4 {
   return parentMatrix(actors.lineage(actor.parentId), actors, actor)
     .multiply(new THREE.Matrix4().makeTranslation(x, y, z));
+}
+
+function relativeTransform(
+  parent: THREE.Matrix4,
+  world: THREE.Matrix4
+): SceneTransformJSON {
+  const pose = {
+    position: new THREE.Vector3(),
+    quaternion: new THREE.Quaternion(),
+    scale: new THREE.Vector3()
+  };
+  parent
+    .invert()
+    .multiply(world)
+    .decompose(pose.position, pose.quaternion, pose.scale);
+
+  return decomposePose(pose);
 }
 
 function parentMatrix(

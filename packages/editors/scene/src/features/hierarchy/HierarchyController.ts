@@ -31,11 +31,13 @@ import {
   ACTOR_ADD_ENTRIES,
   ADD_ENTRIES,
   TREE_ENTRIES,
+  backgroundEntries,
   componentEntries,
   placeEntries,
   rowEntries,
   type AddAction,
   type AnchorAction,
+  type ClipboardAction,
   type PlaceAction,
   type RowAction
 } from "./HierarchyMenus.ts";
@@ -354,8 +356,11 @@ export class HierarchyController {
     id: string | null
   ): MenuSession {
     const editing = this.#connection.current;
-    if (id === null || editing === null) {
-      return this.addMenu();
+    if (editing === null) {
+      return MenuSession.EMPTY;
+    }
+    if (id === null) {
+      return this.#backgroundMenu(editing);
     }
     const row = this.#rows.row(id);
     if (row?.kind === "anchor") {
@@ -375,6 +380,19 @@ export class HierarchyController {
     );
   }
 
+  #backgroundMenu(
+    editing: SceneEditing
+  ): MenuSession {
+    return MenuSession.from(backgroundEntries(editing), async(action) => {
+      if (action === "paste") {
+        await editing.clipboard.pasteFromSystem(editing.clipboard.atRoot);
+      }
+      else {
+        await this.#add(action, null);
+      }
+    });
+  }
+
   #componentMenu(
     editing: SceneEditing,
     focus: ComponentFocus
@@ -385,10 +403,14 @@ export class HierarchyController {
     return MenuSession.forRow(
       componentEntries(editing, componentId),
       () => editing.live.componentEntry(componentId) !== null,
-      (action) => {
+      async(action) => {
         switch (action) {
           case "duplicate":
             this.duplicateSelected();
+            break;
+          case "copy":
+          case "paste":
+            await this.#runClipboard(action);
             break;
           case "delete":
             this.deleteSelected();
@@ -424,6 +446,10 @@ export class HierarchyController {
       case "delete":
         this.deleteSelected();
         break;
+      case "copy":
+      case "paste":
+        await this.#runClipboard(action);
+        break;
       case "lock":
       case "unlock":
         this.#connection.current?.actions.lock(id, action === "lock");
@@ -448,6 +474,18 @@ export class HierarchyController {
         break;
       default:
         await this.#add(action, id);
+    }
+  }
+
+  async #runClipboard(
+    action: ClipboardAction
+  ): Promise<void> {
+    const clipboard = this.#connection.current?.clipboard;
+    if (action === "copy") {
+      await clipboard?.copyToSystem();
+    }
+    else {
+      await clipboard?.pasteFromSystem();
     }
   }
 

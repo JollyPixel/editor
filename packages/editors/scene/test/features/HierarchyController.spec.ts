@@ -154,7 +154,7 @@ describe("HierarchyController menus", () => {
       return document.tree.actor("island")?.components ?? [];
     }
 
-    assert.deepEqual(menuIds(MAP_ROW), ["duplicate", "-", "delete"]);
+    assert.deepEqual(menuIds(MAP_ROW), ["duplicate", "copy", "paste", "-", "delete"]);
     assert.strictEqual(selection.focused?.componentId, "map");
     await run(MAP_ROW, "delete");
     assert.deepEqual(components(), []);

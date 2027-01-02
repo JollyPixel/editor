@@ -83,16 +83,20 @@ export class SessionAssetSlots implements SceneAssetSlots {
   }
 
   pickScene(): Promise<AssetReferenceData | null> {
-    const { catalog } = this.#session;
-
     return this.#session.pickAsset({
       kinds: [SCENE_ASSET],
       title: "Pick a scene to include",
-      accepts: ({ id }) => id !== this.#sceneId &&
-        catalog.dependencies.transitiveDependencies(id).every(
-          (dependency) => dependency.id !== this.#sceneId
-        )
+      accepts: (scene) => this.canInclude(scene)
     });
+  }
+
+  canInclude(
+    { id }: Pick<AssetReferenceData, "id">
+  ): boolean {
+    return id !== this.#sceneId &&
+      this.#session.catalog.dependencies.transitiveDependencies(id).every(
+        (dependency) => dependency.id !== this.#sceneId
+      );
   }
 
   subscribe(

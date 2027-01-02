@@ -434,6 +434,49 @@ registerIcon("view-highlights", svg`
   />
 `, { tone: "sky" });
 
+registerIcon("copy", svg`
+  <rect
+    class="tone-ink"
+    x="8"
+    y="8"
+    width="12"
+    height="12"
+    rx="2"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+  />
+  <path
+    d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+`, { tone: "sky" });
+
+registerIcon("paste", svg`
+  <path
+    class="tone-ink"
+    d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <rect
+    class="tone-ink"
+    x="8.5"
+    y="2.5"
+    width="7"
+    height="5"
+    rx="1.2"
+    fill="currentColor"
+  />
+`, { tone: "sky" });
+
 registerIcon("view-frame", svg`
   <circle
     class="tone-fill"

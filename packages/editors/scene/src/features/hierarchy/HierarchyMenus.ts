@@ -7,6 +7,7 @@ import type {
 // Import Internal Dependencies
 import { EMPTY_ACTOR_ICON } from "../../components/SceneComponents.ts";
 import type { ActorRole } from "../../editing/InstanceOverrides.ts";
+import type { SceneClipboard } from "../../editing/SceneClipboard.ts";
 import type { SceneEditing } from "../../editing/SceneEditing.ts";
 import {
   addComponentEntries,
@@ -34,22 +35,32 @@ export type OverrideAction = "revert-overrides" | "apply-to-source";
 export type PlaceAction = AddAction | PlaceTemplateAction;
 export type TemplateAction = TemplateMenuAction | "create-template" | "unpack";
 export type LockAction = "lock" | "unlock";
+export type ClipboardAction = "copy" | "paste";
 export type RowAction =
   | "rename"
   | "duplicate"
   | "delete"
+  | ClipboardAction
   | LockAction
   | OverrideAction
   | TemplateAction
   | PlaceAction
   | AddComponentAction;
-export type ComponentAction = "duplicate" | "delete" | "revert-overrides";
+export type ComponentAction = "duplicate" | "delete" | "revert-overrides" | ClipboardAction;
+export type BackgroundAction = PlaceAction | "paste";
 export type AnchorAction = ActorAddAction | PlaceTemplateAction | "show-in-asset";
 export type TreeAction = "expand-all" | "collapse-all";
 
 type MenuEditing = Pick<
   SceneEditing,
-  "access" | "overrides" | "document" | "components" | "libraries" | "assetSlots" | "templates"
+  | "access"
+  | "overrides"
+  | "document"
+  | "components"
+  | "libraries"
+  | "assetSlots"
+  | "templates"
+  | "clipboard"
 >;
 type PlaceEditing = Pick<SceneEditing, "access" | "libraries" | "assetSlots">;
 
@@ -119,6 +130,16 @@ export function placeEntries<TAction extends AddAction>(
   ];
 }
 
+export function backgroundEntries(
+  editing: PlaceEditing & Pick<SceneEditing, "clipboard">
+): MenuEntry<BackgroundAction>[] {
+  return [
+    ...placeEntries(editing, ADD_ENTRIES),
+    "separator",
+    pasteItem(editing.clipboard)
+  ];
+}
+
 export function rowEntries(
   editing: MenuEditing,
   id: string,
@@ -165,6 +186,8 @@ export function rowEntries(
       icon: "duplicate",
       disabled: !hierarchy
     },
+    copyItem(editing.clipboard),
+    pasteItem(editing.clipboard),
     lockEntry(editing, id),
     ...template.length === 0 ? [] : ["separator" as const, ...template],
     ...overrides.length === 0 ? [] : ["separator" as const, ...overrides],
@@ -180,10 +203,10 @@ export function rowEntries(
 }
 
 export function componentEntries(
-  editing: Pick<SceneEditing, "access" | "overrides">,
+  editing: Pick<SceneEditing, "access" | "overrides" | "clipboard">,
   componentId: string
 ): MenuEntry<ComponentAction>[] {
-  const { access, overrides } = editing;
+  const { access, overrides, clipboard } = editing;
   if (overrides.role(componentId) === "inner") {
     return [{
       ...kOverrideItems["revert-overrides"],
@@ -200,6 +223,8 @@ export function componentEntries(
       icon: "duplicate",
       disabled
     },
+    copyItem(clipboard),
+    pasteItem(clipboard),
     "separator",
     {
       id: "delete",
@@ -209,6 +234,28 @@ export function componentEntries(
       disabled
     }
   ];
+}
+
+function copyItem(
+  clipboard: Pick<SceneClipboard, "canCopy">
+): MenuItem<"copy"> {
+  return {
+    id: "copy",
+    label: "Copy",
+    icon: "copy",
+    disabled: !clipboard.canCopy
+  };
+}
+
+function pasteItem(
+  clipboard: Pick<SceneClipboard, "canPaste">
+): MenuItem<"paste"> {
+  return {
+    id: "paste",
+    label: "Paste",
+    icon: "paste",
+    disabled: !clipboard.canPaste
+  };
 }
 
 function lockEntry(
