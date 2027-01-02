@@ -73,7 +73,7 @@ describe("GolemMcpServer", STUDIO_SUITE, () => {
     assert.match(await agent.error("asset_close", { assetId }), /closed/i);
   });
 
-  test("lists, renames, tags and restores assets", async() => {
+  test("lists, renames, tags, restores and duplicates assets", async() => {
     await using studio = await ServedStudio.open();
     const agent = await studio.mcp("Bob");
     const notes = await agent.create("docs/notes.md");
@@ -98,6 +98,13 @@ describe("GolemMcpServer", STUDIO_SUITE, () => {
     await agent.intent(notes, "write", { text: "after" });
     await agent.call("catalog_restore", { assetId: notes, tag: "draft" });
     assert.equal(await agent.call("asset_read", { assetId: notes }), "before");
+
+    const copy = await agent.call<{ assetId: string; }>(
+      "catalog_duplicate",
+      { assetId: notes, path: "docs/copy.md" }
+    );
+    await agent.call("asset_open", copy);
+    assert.equal(await agent.call("asset_read", copy), "before");
 
     const long = "a".repeat(RESULT_MAX_LENGTH);
     await agent.intent(notes, "write", { text: long });
