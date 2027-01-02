@@ -1,5 +1,15 @@
 # @jolly-pixel/image
 
+## 3.0.0
+
+### Major Changes
+
+- [#1529](https://github.com/JollyPixel/editor/pull/1529) [`74119c4`](https://github.com/JollyPixel/editor/commit/74119c47272d9dcd41076dcc4a0b6de2a04aa03c) Thanks [@fraxken](https://github.com/fraxken)! - Remove the `event-store/node`, `image/browser` and `voxel.renderer/regions` entries: call `persistence.sqlite()` from `event-store`, and import `image` and `voxel.renderer` from their roots. A package can now contribute its root entry to a project with `"."` in its `jollypixel` manifest fields.
+
+### Minor Changes
+
+- [#1438](https://github.com/JollyPixel/editor/pull/1438) [`f10ca1a`](https://github.com/JollyPixel/editor/commit/f10ca1ab43e787763c031ab16017385dc67e62dc) Thanks [@fraxken](https://github.com/fraxken)! - Add `decodeGrayPng` and `encodeGrayPng` to `@jolly-pixel/image` for single-channel 8- and 16-bit images such as heightmaps, and a `maxSide` option on `decodePng` and `decodeGrayPng` that rejects oversized images before decompressing them. Add `vec3.dot` and a scalar `lerp` to `@jolly-pixel/math`.
+
 ## 2.1.0
 
 ### Minor Changes

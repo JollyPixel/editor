@@ -1,5 +1,17 @@
 # @jolly-pixel/asset-source
 
+## 5.1.0
+
+### Minor Changes
+
+- [#1541](https://github.com/JollyPixel/editor/pull/1541) [`1e32c6e`](https://github.com/JollyPixel/editor/commit/1e32c6e4eb9c9ea03a3653559bdf5782abc40d2a) Thanks [@fraxken](https://github.com/fraxken)! - Add `ObjectAssetSource`, for assets in an S3-like service, and `mapConcurrently`, which limits parallel work. `AssetServer` retries failed writes, seeds only a project with an empty event log, and with `reconcile.onStart: "once"` skips comparing files on later starts.
+
+### Patch Changes
+
+- [#1491](https://github.com/JollyPixel/editor/pull/1491) [`2be6fe7`](https://github.com/JollyPixel/editor/commit/2be6fe7936c0095d73ca95c8f2d4fd5e1f9425fb) Thanks [@fraxken](https://github.com/fraxken)! - `FilesystemAssetSource` lists files and folders and deletes folders faster.
+- Updated dependencies [[`55d8198`](https://github.com/JollyPixel/editor/commit/55d8198030b9e5587e77057932ff590af1cb5a08)]:
+  - @jolly-pixel/asset@5.1.0
+
 ## 5.0.0
 
 ### Major Changes

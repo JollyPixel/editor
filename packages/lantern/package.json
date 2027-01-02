@@ -1,7 +1,7 @@
 {
   "name": "@jolly-pixel/lantern",
   "description": "Guided tours for the editors",
-  "version": "1.2.1",
+  "version": "2.0.0",
   "type": "module",
   "imports": {
     "#src/*": "./src/*"

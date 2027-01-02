@@ -1,5 +1,52 @@
 # @jolly-pixel/asset-server
 
+## 8.1.0
+
+### Minor Changes
+
+- [#1573](https://github.com/JollyPixel/editor/pull/1573) [`e90e941`](https://github.com/JollyPixel/editor/commit/e90e94166ddda2ea83dddf56173714f88326a801) Thanks [@fraxken](https://github.com/fraxken)! - Duplicate an asset from the asset browser's menu, choosing for each companion, such as a voxel map's blockset, whether to copy it or share it with the original. `CatalogClient.duplicate()` does the same from code.
+
+- [#1423](https://github.com/JollyPixel/editor/pull/1423) [`5a0d0c5`](https://github.com/JollyPixel/editor/commit/5a0d0c5b1acaa2c77c9aea10e9740ecd18fda01e) Thanks [@fraxken](https://github.com/fraxken)! - Export an asset as its own file, such as a README or a JSON file, from the asset browser's Export menu, next to the ZIP archive. `LoadedAssetKind` gains `parts`, the extensions of the part files a kind stores beside its content, empty when it keeps each asset in one file.
+
+- [#1489](https://github.com/JollyPixel/editor/pull/1489) [`3808436`](https://github.com/JollyPixel/editor/commit/38084366d6367b29d7ab09e7d0e46d58c637a6f1) Thanks [@fraxken](https://github.com/fraxken)! - `AssetWriter` now saves `assets.json` at most once a second instead of after every write; call `flush()` on the writer or the backend to save it at once. `AssetWriter.update()` accepts a precomputed `hash`.
+
+- [#1523](https://github.com/JollyPixel/editor/pull/1523) [`7d72f9d`](https://github.com/JollyPixel/editor/commit/7d72f9ddf1316aef9bbab72858184337439a8adf) Thanks [@fraxken](https://github.com/fraxken)! - Add `LiveAssetSession`, `FoldedAsset` and `openAssetProject` to `/testing`, to test an asset kind with live clients, stored events or an in-memory backend. `LiveAssetRoom` gains `send()`, and `roomBinding()` a `contentRef` option.
+
+- [#1494](https://github.com/JollyPixel/editor/pull/1494) [`f10e5f9`](https://github.com/JollyPixel/editor/commit/f10e5f9437db303c7ec4b547b88162638e560d44) Thanks [@fraxken](https://github.com/fraxken)! - Set a new blockset's default size in tiles with `blockset.defaultGrid`, which replaces `blockset.defaultSize` (pixels). A kind option the package no longer knows is ignored when a project opens, instead of failing it.
+
+- [#1529](https://github.com/JollyPixel/editor/pull/1529) [`74119c4`](https://github.com/JollyPixel/editor/commit/74119c47272d9dcd41076dcc4a0b6de2a04aa03c) Thanks [@fraxken](https://github.com/fraxken)! - Remove the `event-store/node`, `image/browser` and `voxel.renderer/regions` entries: call `persistence.sqlite()` from `event-store`, and import `image` and `voxel.renderer` from their roots. A package can now contribute its root entry to a project with `"."` in its `jollypixel` manifest fields.
+
+- [#1534](https://github.com/JollyPixel/editor/pull/1534) [`a9376b6`](https://github.com/JollyPixel/editor/commit/a9376b60ed4a49bb7d9baa6740b6cb768157a8e8) Thanks [@fraxken](https://github.com/fraxken)! - Add `insertInHead()`, which writes markup such as `launchElement()` at the start of a page's `<head>`.
+
+- [#1487](https://github.com/JollyPixel/editor/pull/1487) [`1de3fd8`](https://github.com/JollyPixel/editor/commit/1de3fd874e77322b068e31f883a93237b992504e) Thanks [@fraxken](https://github.com/fraxken)! - `@jolly-pixel/network/testing` gains a standalone, typed `FakeRoom` that plays the server, and `FakeGrants`. A fake room's `clientId` can be `null`, and `mockAssetRoom()` returns a `FakeRoom`: call `receive()` instead of `deliver()`.
+
+- [#1537](https://github.com/JollyPixel/editor/pull/1537) [`30e183c`](https://github.com/JollyPixel/editor/commit/30e183cf007b19c0486fdb2f0b954a54ac6b637e) Thanks [@fraxken](https://github.com/fraxken)! - `@jolly-pixel/ui/network` adds `PeerFollow`, `FollowedPeer`, `PeerMirror`, `PeerWatchers` and `mirrorPanes()` to follow a person's view in a room. `@jolly-pixel/asset-server/client` adds the `AssetLease`, `AssetRoomLease`, `AssetDocumentKind` and `AssetOpener` types.
+
+- [#1494](https://github.com/JollyPixel/editor/pull/1494) [`f10e5f9`](https://github.com/JollyPixel/editor/commit/f10e5f9437db303c7ec4b547b88162638e560d44) Thanks [@fraxken](https://github.com/fraxken)! - Set Rendering regions and the Single draw face limit per project in Settings › Project › Assets › Voxel map. `VoxelRenderer` reads them from `world.context.runtimeOptions.voxelmap`, which replaces `world.context.voxelRegions`. Add `kindOptionMeta` to describe a kind package option.
+
+- [#1541](https://github.com/JollyPixel/editor/pull/1541) [`1e32c6e`](https://github.com/JollyPixel/editor/commit/1e32c6e4eb9c9ea03a3653559bdf5782abc40d2a) Thanks [@fraxken](https://github.com/fraxken)! - Add `ObjectAssetSource`, for assets in an S3-like service, and `mapConcurrently`, which limits parallel work. `AssetServer` retries failed writes, seeds only a project with an empty event log, and with `reconcile.onStart: "once"` skips comparing files on later starts.
+
+- [#1543](https://github.com/JollyPixel/editor/pull/1543) [`6a7dba6`](https://github.com/JollyPixel/editor/commit/6a7dba619ae1af97a4bedff6a8b2023cc3d97fa3) Thanks [@fraxken](https://github.com/fraxken)! - Add `ReplicatedDatabase`, which copies a SQLite database to S3 and restores it when its file is missing. `persistence.sqlite()` also takes an open `SqliteDatabase`. `ProjectFile` emits `changed` after each write. Files projected from an event log that was since rolled back are written again.
+
+- [#1542](https://github.com/JollyPixel/editor/pull/1542) [`a985b14`](https://github.com/JollyPixel/editor/commit/a985b1402633a99216bd75f741bc6c9d9c833c08) Thanks [@fraxken](https://github.com/fraxken)! - Import `SqliteDatabase` from the new `@jolly-pixel/sqlite`, not `accounts/node`, and pass `get` and `all` a zod row schema first. `persistence.sqlite()` files are now owner-only on POSIX, and `createAssetBackend` needs `databaseFiles("events.db")` in `stateIgnores` to git-ignore a SQLite log.
+
+- [#1452](https://github.com/JollyPixel/editor/pull/1452) [`11555b5`](https://github.com/JollyPixel/editor/commit/11555b57c481e408a8662a1ecb27ad6267425899) Thanks [@fraxken](https://github.com/fraxken)! - Add a terrain to a scene with the Terrain component, in the scene editor and in games, with optional shadows and ground collision. A kind's `build` now receives an asset's stored parts when the asset is closed.
+
+- [#1480](https://github.com/JollyPixel/editor/pull/1480) [`e48a8ea`](https://github.com/JollyPixel/editor/commit/e48a8ea598dd44d8780ef86ed8c71ae6babf6e54) Thanks [@fraxken](https://github.com/fraxken)! - Show a concept image behind a voxel model, from the button next to Camera angle. It needs the new "Reference image" right and stays out of exported games. A kind's `build` can declare its own `dependencies`, and `asset-server/client` exports `TEXTURE_ASSET` and `TEXTURE_KIND`.
+
+- [#1490](https://github.com/JollyPixel/editor/pull/1490) [`bc9983b`](https://github.com/JollyPixel/editor/commit/bc9983bc37f70073ec64966882f4fe7d8a92e6b9) Thanks [@fraxken](https://github.com/fraxken)! - Voxel writes now emit a single compact `"voxels-patched"` command; `"voxel-set"`, `"voxel-removed"` and their bulk forms are gone. Pass a `VoxelPatch` built with `VoxelPatchBuilder` to `patchVoxels()`. An asset kind's `commands.upcast` also receives the state being replayed.
+
+### Patch Changes
+
+- [#1519](https://github.com/JollyPixel/editor/pull/1519) [`63c262b`](https://github.com/JollyPixel/editor/commit/63c262b96027794b54cddeaddac4be3dc268fcc4) Thanks [@fraxken](https://github.com/fraxken)! - Previews and builds of an open asset now follow its unsaved edits. Before, one drawn before an edit was served again until that edit was saved.
+- Updated dependencies [[`2be6fe7`](https://github.com/JollyPixel/editor/commit/2be6fe7936c0095d73ca95c8f2d4fd5e1f9425fb), [`9515840`](https://github.com/JollyPixel/editor/commit/95158405de776f04204d67ef4b060b983d6e9a7c), [`74119c4`](https://github.com/JollyPixel/editor/commit/74119c47272d9dcd41076dcc4a0b6de2a04aa03c), [`1de3fd8`](https://github.com/JollyPixel/editor/commit/1de3fd874e77322b068e31f883a93237b992504e), [`2c63e6a`](https://github.com/JollyPixel/editor/commit/2c63e6a1f3812b58f3330442ee2e0890b69c672d), [`4995d9c`](https://github.com/JollyPixel/editor/commit/4995d9cff85c181b198f9e2e3368229fef36e79e), [`7a6e878`](https://github.com/JollyPixel/editor/commit/7a6e8786a2c1613dc761fe3d3e3797bccf584d41), [`1e32c6e`](https://github.com/JollyPixel/editor/commit/1e32c6e4eb9c9ea03a3653559bdf5782abc40d2a), [`55d8198`](https://github.com/JollyPixel/editor/commit/55d8198030b9e5587e77057932ff590af1cb5a08), [`c816927`](https://github.com/JollyPixel/editor/commit/c8169279724302e76b099d1b5378d1f55e9a7e3e), [`dec18bb`](https://github.com/JollyPixel/editor/commit/dec18bbbb710f9e6689585aaa7ff2f1ba3866294), [`6a7dba6`](https://github.com/JollyPixel/editor/commit/6a7dba619ae1af97a4bedff6a8b2023cc3d97fa3), [`a985b14`](https://github.com/JollyPixel/editor/commit/a985b1402633a99216bd75f741bc6c9d9c833c08), [`3f43d85`](https://github.com/JollyPixel/editor/commit/3f43d85d030cad0f712d9873873402e8b743ec1e), [`4ea2034`](https://github.com/JollyPixel/editor/commit/4ea20344d0220116e48288a573aa0c543ff8819d)]:
+  - @jolly-pixel/asset-source@5.1.0
+  - @jolly-pixel/utils@1.2.0
+  - @jolly-pixel/event-store@7.0.0
+  - @jolly-pixel/network@8.1.0
+  - @jolly-pixel/asset@5.1.0
+  - @jolly-pixel/sqlite@1.1.0
+
 ## 8.0.0
 
 ### Major Changes

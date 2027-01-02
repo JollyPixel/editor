@@ -1,5 +1,22 @@
 # @jolly-pixel/event-store
 
+## 7.0.0
+
+### Major Changes
+
+- [#1529](https://github.com/JollyPixel/editor/pull/1529) [`74119c4`](https://github.com/JollyPixel/editor/commit/74119c47272d9dcd41076dcc4a0b6de2a04aa03c) Thanks [@fraxken](https://github.com/fraxken)! - Remove the `event-store/node`, `image/browser` and `voxel.renderer/regions` entries: call `persistence.sqlite()` from `event-store`, and import `image` and `voxel.renderer` from their roots. A package can now contribute its root entry to a project with `"."` in its `jollypixel` manifest fields.
+
+### Minor Changes
+
+- [#1543](https://github.com/JollyPixel/editor/pull/1543) [`6a7dba6`](https://github.com/JollyPixel/editor/commit/6a7dba619ae1af97a4bedff6a8b2023cc3d97fa3) Thanks [@fraxken](https://github.com/fraxken)! - Add `ReplicatedDatabase`, which copies a SQLite database to S3 and restores it when its file is missing. `persistence.sqlite()` also takes an open `SqliteDatabase`. `ProjectFile` emits `changed` after each write. Files projected from an event log that was since rolled back are written again.
+
+- [#1542](https://github.com/JollyPixel/editor/pull/1542) [`a985b14`](https://github.com/JollyPixel/editor/commit/a985b1402633a99216bd75f741bc6c9d9c833c08) Thanks [@fraxken](https://github.com/fraxken)! - Import `SqliteDatabase` from the new `@jolly-pixel/sqlite`, not `accounts/node`, and pass `get` and `all` a zod row schema first. `persistence.sqlite()` files are now owner-only on POSIX, and `createAssetBackend` needs `databaseFiles("events.db")` in `stateIgnores` to git-ignore a SQLite log.
+
+### Patch Changes
+
+- Updated dependencies [[`6a7dba6`](https://github.com/JollyPixel/editor/commit/6a7dba619ae1af97a4bedff6a8b2023cc3d97fa3)]:
+  - @jolly-pixel/sqlite@1.1.0
+
 ## 6.0.0
 
 ### Major Changes
