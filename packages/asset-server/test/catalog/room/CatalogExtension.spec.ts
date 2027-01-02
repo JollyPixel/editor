@@ -13,6 +13,7 @@ import {
   CATALOG_CREATE_FOLDER,
   CATALOG_DELETE,
   CATALOG_DELETE_FOLDER,
+  CATALOG_DUPLICATE,
   CATALOG_EXPORT,
   CATALOG_FOLDERS,
   CATALOG_IMPORT,
@@ -88,6 +89,7 @@ describe("CatalogExtension", () => {
 
     assert.deepEqual(inbound?.events, [
       CATALOG_CREATE,
+      CATALOG_DUPLICATE,
       CATALOG_RENAME,
       CATALOG_DELETE,
       CATALOG_CREATE_FOLDER,

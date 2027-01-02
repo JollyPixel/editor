@@ -29,6 +29,7 @@ const kEvery: readonly AssetAction[] = [
   "open-window",
   "new-folder",
   "rename",
+  "duplicate",
   "delete",
   "replace",
   "download",
@@ -67,7 +68,7 @@ describe("AssetActions", () => {
     });
 
     assert.deepEqual(
-      ["share", "export", "duplicate"].map((action) => actions.offers(action)),
+      ["share", "export", "unknown"].map((action) => actions.offers(action)),
       [false, true, false]
     );
     assert.deepEqual(allowed([kHero], actions), kEvery.slice(0, -1));

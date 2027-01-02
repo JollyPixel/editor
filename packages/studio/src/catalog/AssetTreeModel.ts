@@ -199,12 +199,27 @@ export class AssetTreeModel {
     parent: AssetPath,
     name: string
   ): AssetPath {
-    let path = parent.child(name);
-    for (let index = 2; this.#isTaken(path); index++) {
-      path = parent.child(`${name} ${index}`);
-    }
+    return this.#vacant(
+      parent.child(name),
+      (index) => parent.child(`${name} ${index}`)
+    );
+  }
 
-    return path;
+  vacantCopy(
+    path: AssetPath
+  ): AssetPath {
+    return this.#vacant(
+      path,
+      (index) => path.withName(`${path.stem}-${index}${path.extension}`)
+    );
+  }
+
+  listCompanions(
+    ownerId: string
+  ): AssetLeafData[] {
+    return this.#companions
+      .listCompanions(ownerId)
+      .flatMap((assetId) => this.#assets.get(assetId) ?? []);
   }
 
   planDeletion(
@@ -224,7 +239,7 @@ export class AssetTreeModel {
       if (target.type !== "asset") {
         continue;
       }
-      for (const companion of this.#companionLeaves(target.id)) {
+      for (const companion of this.listCompanions(target.id)) {
         if (!assets.has(companion.id)) {
           companions.set(companion.id, companion);
         }
@@ -373,7 +388,7 @@ export class AssetTreeModel {
       };
     });
     if (data.type === "asset") {
-      for (const companion of this.#companionLeaves(data.id)) {
+      for (const companion of this.listCompanions(data.id)) {
         renames.push({
           assetId: companion.id,
           to: to.withName(`${to.stem}${companion.path.extension}`).toString()
@@ -424,6 +439,18 @@ export class AssetTreeModel {
     }
   }
 
+  #vacant(
+    wanted: AssetPath,
+    numbered: (index: number) => AssetPath
+  ): AssetPath {
+    let path = wanted;
+    for (let index = 2; this.#isTaken(path); index++) {
+      path = numbered(index);
+    }
+
+    return path;
+  }
+
   #isTaken(
     path: AssetPath
   ): boolean {
@@ -443,14 +470,6 @@ export class AssetTreeModel {
     return [...this.#assets.values()].filter(
       (asset) => asset.path.isUnder(data.path)
     );
-  }
-
-  #companionLeaves(
-    ownerId: string
-  ): AssetLeafData[] {
-    return this.#companions
-      .listCompanions(ownerId)
-      .flatMap((assetId) => this.#assets.get(assetId) ?? []);
   }
 
   #collectDependents(

@@ -97,7 +97,8 @@ world.terrain.parts/
 - A generation stores the changed parts inline and points to older
   checkpoints for the rest.
 - A build of a closed asset reads its manifest and part files from the source.
-- Code: `storage/AssetPartFiles.ts`, `live/room/PartSubscriptions.ts`.
+- Code: `storage/AssetPartFiles.ts`, `catalog/StoredAssets.ts`,
+  `live/room/PartSubscriptions.ts`.
 
 ## Layers
 

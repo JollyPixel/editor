@@ -23,6 +23,10 @@ The owner creates, imports, renames, archives and deletes projects there. The
   them too.
 - When the project already has assets of a companion kind, a new owner can link
   one of them instead of creating its own.
+- Duplicate copies an asset once the copy is named, and asks for each companion
+  whether to copy it too or share it with the original. Every other reference is
+  shared, such as the models of a scene. Tags, history and share links stay with the
+  original.
 
 The kind filter offers a kind once the project has an asset of it. Settings ›
 Project › General › Editors & kinds hides kinds from it for everyone

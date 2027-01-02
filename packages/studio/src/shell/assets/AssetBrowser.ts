@@ -182,6 +182,7 @@ export class AssetBrowser extends LitElement {
 
       asset-companions-dialog,
       asset-delete-dialog,
+      asset-duplicate-dialog,
       asset-share-dialog {
         position: absolute;
       }
@@ -203,6 +204,7 @@ export class AssetBrowser extends LitElement {
   #dialogs = new LazyTemplate(this, () => Promise.all([
     import("./dialogs/AssetCompanionsDialog.ts"),
     import("./dialogs/AssetDeleteDialog.ts"),
+    import("./dialogs/AssetDuplicateDialog.ts"),
     import("./dialogs/AssetShareDialog.ts")
   ]));
   #view: AssetTreeView | null = null;
@@ -350,6 +352,7 @@ export class AssetBrowser extends LitElement {
       ${this.#dialogs.render(() => html`
         <asset-companions-dialog></asset-companions-dialog>
         <asset-delete-dialog></asset-delete-dialog>
+        <asset-duplicate-dialog></asset-duplicate-dialog>
         <asset-share-dialog></asset-share-dialog>
       `)}
     `;
@@ -400,6 +403,14 @@ export class AssetBrowser extends LitElement {
         chooseCompanions: (choice) => this.#ask(
           "asset-companions-dialog",
           (dialog) => dialog.open(choice)
+        ),
+        chooseCopies: (asset, companions) => this.#ask(
+          "asset-duplicate-dialog",
+          (dialog) => dialog.open({
+            asset,
+            companions,
+            kinds: options.kinds
+          })
         ),
         confirmLargeFiles: askLargeFiles,
         pickFile: (accept) => this.#pickFile(accept)

@@ -38,6 +38,7 @@ Tools answer with compact JSON. A result over 32,000 characters becomes `{ trunc
 - `studio_status`: the studio URL, the golem's role, the connected peers, the open assets with their unanswered commands and peers, and `unreadChat`, the number of chat messages `chat_next` would return.
 - `catalog_list({ folder?, kind? })`: assets as `{ assetId, kind, path }`, sorted by path.
 - `catalog_create({ path, kind? })`: creates an empty asset and returns its `assetId`.
+- `catalog_duplicate({ assetId, path, companions? })`: copies an asset and returns the copy's `assetId`. `companions` lists the referenced assets to copy too, under the copy's name; the copy shares the others. Two assets with the same extension, such as two models of a scene, cannot be copied in one call.
 - `catalog_rename({ assetId, to })`
 - `catalog_preview({ assetId })`: the preview as image content, or a text result when the kind has none.
 - `catalog_tag({ assetId, name, message? })` and `catalog_restore({ assetId, tag })`.

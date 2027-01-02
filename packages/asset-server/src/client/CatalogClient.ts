@@ -15,6 +15,7 @@ import {
   CATALOG_CREATE_FOLDER,
   CATALOG_DELETE,
   CATALOG_DELETE_FOLDER,
+  CATALOG_DUPLICATE,
   CATALOG_EXPORT,
   CATALOG_FOLDERS,
   CATALOG_IMPORT,
@@ -135,6 +136,16 @@ export interface CatalogCreateOptions {
    * when `from` is set, then `writing`, which also fires without content.
    */
   onProgress?: CatalogProgress;
+}
+
+export interface CatalogDuplicateOptions {
+  /**
+   * Ids of the dependencies to copy beside the asset, under the copy's name:
+   * each needs an extension of its own. The copy references every other
+   * dependency as the original does.
+   * @default []
+   */
+  companions?: Iterable<string>;
 }
 
 export interface CatalogReplaceOptions {
@@ -301,6 +312,21 @@ export class CatalogClient extends Emitter<CatalogClientEvents> {
       from: options.from,
       companions: options.companions
     }, options.onProgress);
+
+    return reply.assetId;
+  }
+
+  async duplicate(
+    assetId: string,
+    path: string,
+    options: CatalogDuplicateOptions = {}
+  ): Promise<string> {
+    const reply = await this.#request({
+      type: CATALOG_DUPLICATE,
+      assetId,
+      path,
+      companions: [...options.companions ?? []]
+    });
 
     return reply.assetId;
   }

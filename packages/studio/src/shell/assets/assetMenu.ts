@@ -55,7 +55,7 @@ export function assetMenu(
     return [
       ...actions.menuItems(["open", "open-window"]),
       "separator",
-      ...actions.menuItems(["rename", "replace"]),
+      ...actions.menuItems(["rename", "duplicate", "replace"]),
       ...exportEntries(selection.asset, kinds, actions),
       ...actions.menuItems(["share"]),
       "separator",

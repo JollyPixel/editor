@@ -65,6 +65,22 @@ describe("AssetCommands", () => {
     assert.deepEqual(errors, ["Could not create \"world\": disk full"]);
   });
 
+  test("duplicates an asset with the chosen companions, or reports the refusal", async() => {
+    const { commands, calls, errors } = commandsFailingAt(1);
+    const path = AssetPath.parse("maps/cave-2.voxelmap.json");
+    const cave = {
+      type: "asset",
+      id: "map-cave",
+      kind: "voxelmap",
+      path: AssetPath.parse("maps/cave.voxelmap.json")
+    } as const;
+
+    assert.equal(await commands.duplicate(cave, path, ["blockset-cave"]), "copied");
+    assert.deepEqual(calls, ["duplicate map-cave maps/cave-2.voxelmap.json blockset-cave"]);
+    assert.equal(await commands.duplicate(cave, path, []), null);
+    assert.deepEqual(errors, ["Could not duplicate \"cave.voxelmap.json\": disk full"]);
+  });
+
   test("creates a folder, or reports the refusal", async() => {
     const { commands, calls, errors } = commandsFailingAt(1);
     const path = AssetPath.parse("maps/draft");

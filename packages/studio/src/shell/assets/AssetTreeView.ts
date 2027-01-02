@@ -15,10 +15,9 @@ import { PeopleFilter } from "@jolly-pixel/ui/network";
 import { AssetOccupancy } from "../../catalog/AssetOccupancy.ts";
 import { CATALOG_PRESENCE_CHANGE } from "../../catalog/CatalogPresence.ts";
 import { AssetDrop } from "../../catalog/AssetDrop.ts";
-import {
-  newAssetName,
-  type AssetKindEntry,
-  type AssetKindSet
+import type {
+  AssetKindEntry,
+  AssetKindSet
 } from "../../catalog/AssetKindSet.ts";
 import { AssetPath } from "../../catalog/AssetPath.ts";
 import { AssetSelection } from "../../catalog/AssetSelection.ts";
@@ -31,8 +30,10 @@ import {
   type AssetRelocation,
   type AssetTreeNode
 } from "../../catalog/AssetTreeModel.ts";
-import { CompanionChoice } from "../../catalog/CompanionChoice.ts";
-import { PendingAssets } from "../../catalog/PendingAssets.ts";
+import {
+  PendingAssets,
+  type AssetDraftInit
+} from "../../catalog/PendingAssets.ts";
 import { DroppedFile } from "../../browser/DroppedFile.ts";
 import { KIND_FILTER_CHANGE } from "../../project/StudioProjectSettings.ts";
 import {
@@ -44,6 +45,7 @@ import {
   AssetCommands,
   type RelocationVerb
 } from "./AssetCommands.ts";
+import { AssetDrafts } from "./AssetDrafts.ts";
 import { AssetTreeExpansion } from "./AssetTreeExpansion.ts";
 import type {
   AssetActionPrompts,
@@ -81,6 +83,7 @@ export class AssetTreeView {
   #prompts: AssetActionPrompts;
   #actions: AssetActions;
   #commands: AssetCommands;
+  #drafts: AssetDrafts;
   #notifications: Notifier;
   #onChange: () => void;
   #onCreated: (nodeId: string) => void;
@@ -119,6 +122,10 @@ export class AssetTreeView {
     this.#onRevealed = options.onRevealed;
     this.#notifications = options.notifications;
     this.#commands = new AssetCommands(options);
+    this.#drafts = new AssetDrafts({
+      ...options,
+      commands: this.#commands
+    });
     this.#kind = options.browserState.assetKind;
     this.#expansion = new AssetTreeExpansion(options);
     this.#catalog.on("change", this.#onCatalogChange);
@@ -264,12 +271,14 @@ export class AssetTreeView {
       return;
     }
 
-    const rowId = this.#pendingAssets.draft(
-      folder.child(`${newAssetName(entry)}${entry.extension}`),
-      entry,
-      this.#kinds.kindIcon(kind)
-    );
-    this.#expansion.reveal(folder);
+    this.#draft(this.#drafts.create(entry, folder));
+  }
+
+  #draft(
+    init: AssetDraftInit
+  ): void {
+    const rowId = this.#pendingAssets.draft(init);
+    this.#expansion.reveal(init.path.parent);
     this.#present();
     this.#onCreated(rowId);
   }
@@ -285,11 +294,9 @@ export class AssetTreeView {
 
     const path = name === null ?
       null :
-      this.#plan(() => this.#kinds.nameAsset(draft.entry.kind, draft.path, name));
-    const companions = path === null ?
-      null :
-      await new CompanionChoice(draft.entry, this.#kinds, this.#catalog).ask(this.#prompts);
-    if (path === null || companions === null) {
+      this.#plan(() => this.#kinds.nameAsset(draft.kind, draft.path, name));
+    const write = path === null ? null : await draft.prepare(this.#model);
+    if (path === null || write === null) {
       this.#present();
 
       return;
@@ -297,8 +304,8 @@ export class AssetTreeView {
 
     await this.#write(
       path,
-      "Creating",
-      () => this.#commands.create(path, draft.entry, companions),
+      draft.status,
+      () => write(path),
       (shownId) => {
         this.#selected = [shownId];
         this.#onRevealed(shownId);
@@ -347,6 +354,12 @@ export class AssetTreeView {
       case "open":
       case "open-window":
         this.#prompts.open(asset.id, action === "open" ? "tab" : "window");
+        break;
+      case "duplicate":
+        this.#draft(this.#drafts.duplicate(
+          asset,
+          this.#model.vacantCopy(asset.path)
+        ));
         break;
       case "replace":
         void this.#replace(asset);

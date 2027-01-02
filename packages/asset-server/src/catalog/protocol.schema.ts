@@ -15,6 +15,7 @@ import {
   CATALOG_CREATE_FOLDER,
   CATALOG_DELETE,
   CATALOG_DELETE_FOLDER,
+  CATALOG_DUPLICATE,
   CATALOG_EXPORT,
   CATALOG_FOLDERS,
   CATALOG_IMPORT,
@@ -67,6 +68,7 @@ const kRenameSchema = z.object({
 });
 const kCommandTypes = [
   CATALOG_CREATE,
+  CATALOG_DUPLICATE,
   CATALOG_RENAME,
   CATALOG_DELETE,
   CATALOG_CREATE_FOLDER,
@@ -145,6 +147,11 @@ export const catalogCommandProtocol = new MessageProtocol(
       }),
       { from: ["content"] }
     ),
+    requestVariant(CATALOG_DUPLICATE, {
+      assetId: kString,
+      path: kString,
+      companions: z.optional(kStrings)
+    }),
     requestVariant(CATALOG_RENAME, {
       renames: z.array(kRenameSchema).check(z.minLength(1))
     }),
@@ -230,7 +237,7 @@ export const catalogMessageProtocol = new MessageProtocol(
       tags: kTags
     }),
     z.union([
-      appliedVariant(z.literal(CATALOG_CREATE), {
+      appliedVariant(z.enum([CATALOG_CREATE, CATALOG_DUPLICATE]), {
         assetId: kString
       }),
       appliedVariant(z.enum([CATALOG_RENAME, CATALOG_DELETE]), {

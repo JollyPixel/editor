@@ -69,21 +69,31 @@ export interface AssetCommands<
   ): AssetLiveProtocol<TCommand, TRelay>;
 }
 
-export interface ConvertedCompanion {
+export interface ContentWithParts {
+  readonly content: Uint8Array;
+  /**
+   * The parts `content` lists, for a kind that declares parts.
+   */
+  readonly parts?: ReadonlyMap<string, Uint8Array>;
+}
+
+export interface ConvertedCompanion extends ContentWithParts {
   /**
    * Id the converted content uses for this companion. The created companion's
    * id replaces it through the owner kind's `rebind`.
    */
   readonly id: string;
   readonly kind: string;
-  readonly content: Uint8Array;
+  /**
+   * @default the first extension of the companion's kind
+   */
+  readonly extension?: string;
 }
 
-export interface ConvertedAsset {
-  readonly content: Uint8Array;
+export interface ConvertedAsset extends ContentWithParts {
   /**
-   * Assets created next to the converted one, at its path with each companion
-   * kind's extension.
+   * Assets created next to the converted one, at its path with each
+   * companion's extension.
    * @default []
    */
   readonly companions?: readonly ConvertedCompanion[];

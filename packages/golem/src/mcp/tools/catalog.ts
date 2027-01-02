@@ -72,6 +72,30 @@ export function registerCatalogTools(
   );
 
   server.registerTool(
+    "catalog_duplicate",
+    {
+      description: "Copy an asset to a new path. The copy shares the assets " +
+        "the original references, such as a voxel map's blockset, except " +
+        "those listed in companions. A taken path gets a numbered suffix.",
+      inputSchema: z.object({
+        assetId: ASSET_ID_FIELD,
+        path: z.string().describe("The path of the copy."),
+        companions: z.array(z.string()).optional()
+          .describe(
+            "Ids of the referenced assets to copy beside it, under its name. " +
+            "Each needs an extension no other copied asset has."
+          )
+      })
+    },
+    async({ assetId, path, companions }) => {
+      const { catalog } = await session.golem();
+      const copyId = await catalog.duplicate(assetId, path, { companions });
+
+      return jsonResult({ assetId: copyId });
+    }
+  );
+
+  server.registerTool(
     "catalog_rename",
     {
       description: "Move or rename an asset to a new path.",
