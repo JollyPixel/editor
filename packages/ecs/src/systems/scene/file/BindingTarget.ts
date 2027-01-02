@@ -12,6 +12,10 @@ export interface BindingSpace<TActor, TComponent> {
 
 export type BindingScope = BindingSpace<string, string>;
 
+export type BindingResolver = (
+  target: BindingTarget
+) => BindingTarget | null;
+
 export class BindingTarget {
   static from(
     binding: Readonly<SceneBindingFile>

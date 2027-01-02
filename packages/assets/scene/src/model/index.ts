@@ -10,6 +10,8 @@ export * from "./TemplateReference.ts";
 export * from "./tree/SceneTree.ts";
 export * from "./tree/sceneNodes.ts";
 export { SceneIdRemap } from "./tree/subtreeCopy.ts";
+export { CopiedComponent } from "./transfer/CopiedComponent.ts";
+export { CopiedNodes } from "./transfer/CopiedNodes.ts";
 export { COMPONENT_DATA_MAX_LENGTH } from "./sceneLimits.ts";
 export { sceneCommandTarget } from "./command/sceneCommands.ts";
 export { SceneCommandTarget } from "./command/SceneCommandTarget.ts";

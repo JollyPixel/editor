@@ -41,6 +41,7 @@ import { SceneCollaboration } from "../collaboration/SceneCollaboration.ts";
 import { ActorWrites } from "../editing/ActorWrites.ts";
 import { InstanceOverrides } from "../editing/InstanceOverrides.ts";
 import { SceneActions } from "../editing/SceneActions.ts";
+import { SceneClipboard } from "../editing/SceneClipboard.ts";
 import { TemplateActions } from "../editing/TemplateActions.ts";
 import type {
   SceneAssetSlots,
@@ -67,6 +68,7 @@ import { SceneHelpers } from "../features/viewport/overlays/SceneHelpers.ts";
 import { SelectionHighlight } from "../features/viewport/overlays/SelectionHighlight.ts";
 import { ViewportClick } from "../features/viewport/ViewportClick.ts";
 import type { SceneAction } from "../keybindings/sceneActions.ts";
+import { bindClipboardEvents } from "../keybindings/bindClipboardEvents.ts";
 import { sceneShortcuts } from "../keybindings/sceneShortcuts.ts";
 import type { AnchorPicksEvents } from "../state/AnchorPicks.ts";
 import type { LayerNamesStore } from "../state/LayerNamesStore.ts";
@@ -255,6 +257,19 @@ export class SceneEditorScene extends Systems.Scene {
       assetSlots,
       access
     });
+    const clipboard = new SceneClipboard({
+      sceneId: this.#options.sceneId,
+      document,
+      history: this.#history,
+      selection,
+      isolation,
+      live: binding,
+      assetSlots,
+      access,
+      log: this.#options.log,
+      system: navigator.clipboard
+    });
+    teardown.defer(bindClipboardEvents(window, clipboard));
     const gizmo = new GizmoSettings();
     const helpers = world
       .createActor("scene-helpers")
@@ -410,6 +425,7 @@ export class SceneEditorScene extends Systems.Scene {
       components,
       history: this.#history,
       actions,
+      clipboard,
       templates,
       isolation,
       libraries,

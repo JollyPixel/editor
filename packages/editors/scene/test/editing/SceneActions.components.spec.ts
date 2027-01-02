@@ -199,6 +199,19 @@ describe("SceneActions on components", () => {
     assert.deepEqual(selection.focused, { ownerId: "rig", componentId: copyId });
   });
 
+  test("keeps the connections of a duplicated component, pointing its own at the copy", () => {
+    const { document, actions } = rigEditing();
+    document.connect("light", { id: "self", signal: "lit", target: "light", method: "show" });
+    document.connect("light", { id: "other", signal: "lit", target: "mesh", method: "show" });
+
+    const [copyId] = actions.duplicateSelection();
+
+    assert.deepEqual(document.tree.component(copyId)?.connections, [
+      { id: "self", signal: "lit", target: copyId, method: "show" },
+      { id: "other", signal: "lit", target: "mesh", method: "show" }
+    ]);
+  });
+
   test("removes the focused component and leaves its actor selected", () => {
     const { document, selection, actions, components } = rigEditing();
 

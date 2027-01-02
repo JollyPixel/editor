@@ -7,3 +7,4 @@ export * from "./decodeTexture.ts";
 export * from "./sceneContributions.ts";
 export * from "./shaderUniformRows.ts";
 export type * from "./SceneComponentPackage.ts";
+export * from "../model/transfer/sceneTransfer.ts";

@@ -24,6 +24,7 @@ import type {
 } from "../components/SceneComponents.ts";
 import type { InstanceOverrides } from "./InstanceOverrides.ts";
 import type { SceneActions } from "./SceneActions.ts";
+import type { SceneClipboard } from "./SceneClipboard.ts";
 import type { TemplateActions } from "./TemplateActions.ts";
 import type { LinkedEnvironment } from "../features/environment/LinkedEnvironment.ts";
 import type { SceneHistory } from "../features/history/sceneHistory.ts";
@@ -45,6 +46,9 @@ export interface SceneAssetSlots extends AssetNaming, Systems.LoadableAssets {
     current: AssetReferenceData | null
   ): Promise<AssetReferenceData | null>;
   pickScene(): Promise<AssetReferenceData | null>;
+  canInclude(
+    scene: Pick<AssetReferenceData, "id">
+  ): boolean;
   open: (
     (reference: AssetReferenceData, reveal?: string) => void
   ) | null;
@@ -99,6 +103,7 @@ export interface SceneEditing {
   components: SceneComponents;
   history: SceneHistory;
   actions: SceneActions;
+  clipboard: SceneClipboard;
   templates: TemplateActions;
   isolation: TemplateIsolation;
   libraries: TemplateLibraries;

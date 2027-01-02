@@ -15,6 +15,10 @@ import {
   SceneActions,
   type SceneActionsOptions
 } from "#src/editing/SceneActions.ts";
+import {
+  SceneClipboard,
+  type SceneClipboardOptions
+} from "#src/editing/SceneClipboard.ts";
 import type {
   SceneAssetSlots,
   SceneEditAssets,
@@ -42,6 +46,7 @@ export interface TestEditingOptions extends TestBindingOptions {
   picked?: AssetReferenceData | null;
   assets?: SceneActionsOptions["assets"] & Partial<Pick<SceneEditAssets, "gameSignals">>;
   shell?: boolean;
+  system?: SceneClipboardOptions["system"];
 }
 
 export function createSceneEditing(
@@ -81,6 +86,7 @@ export function createSceneEditing(
     canLoad: () => true,
     pick: (type) => pick(type.kind.value),
     pickScene: () => pick("scene"),
+    canInclude: ({ id }) => id !== "loop",
     open: shell ? (reference, reveal) => opened.push([reference, reveal]) : null,
     subscribe: (listener) => {
       catalog.add(listener);
@@ -104,8 +110,15 @@ export function createSceneEditing(
       ...assets
     }
   };
+  const logged: unknown[] = [];
   const editing = {
     ...shared,
+    clipboard: new SceneClipboard({
+      ...shared,
+      sceneId: "level",
+      log: { push: (content) => String(logged.push(content)) },
+      system: options.system
+    }),
     overrides: new InstanceOverrides(shared),
     actions: new SceneActions(shared),
     templates: new TemplateActions(shared),
@@ -129,6 +142,7 @@ export function createSceneEditing(
     commands,
     picks,
     opened,
+    logged,
     scene: world.sceneManager.graph.scene,
     addBox(
       actorId: string,

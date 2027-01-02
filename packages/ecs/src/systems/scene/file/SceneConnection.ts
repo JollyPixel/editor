@@ -4,6 +4,7 @@ import type { AssetReferenceData } from "@jolly-pixel/asset";
 // Import Internal Dependencies
 import {
   BindingTarget,
+  type BindingResolver,
   type BindingScope
 } from "./BindingTarget.ts";
 import type { InstanceScope } from "./InstanceScope.ts";
@@ -109,16 +110,22 @@ export class SceneConnection<
     return receiver === null ? this : this.#withReceiver(receiver.within(scope));
   }
 
-  toSource(
-    scope: InstanceScope
+  retarget(
+    resolve: BindingResolver
   ): SceneConnection<TFile> | null {
     const { receiver } = this;
     if (receiver === null) {
       return this;
     }
-    const source = scope.toSource(receiver);
+    const target = resolve(receiver);
 
-    return source === null ? null : this.#withReceiver(source);
+    return target === null ? null : this.#withReceiver(target);
+  }
+
+  toSource(
+    scope: InstanceScope
+  ): SceneConnection<TFile> | null {
+    return this.retarget((receiver) => scope.toSource(receiver));
   }
 
   mapScript(
