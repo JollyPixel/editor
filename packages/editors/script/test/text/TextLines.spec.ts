@@ -36,6 +36,18 @@ describe("TextLines", () => {
     assert.equal(lines.visualColumn({ line: 1, column: 3 }), 4);
   });
 
+  test("guides span the indent, and cross blank lines between two indented ones", () => {
+    const lines = new TextLines("if {\n    a\n\n  \n  b\n\n}");
+
+    assert.deepEqual(lines.range.map((line) => lines.guideWidth(line)), [0, 4, 2, 2, 2, 0, 0]);
+  });
+
+  test("marks every space, and a tab over its whole stop", () => {
+    const lines = new TextLines("\ta b\t", new TextFormat({ tabWidth: 4 }));
+
+    assert.equal(lines.whitespaceMarks(0), "→    · →");
+  });
+
   test("clampedOffset finds a line and column, clamped inside the text", () => {
     const lines = new TextLines(kText);
     const cases = [

@@ -5,7 +5,6 @@ import {
 } from "@jolly-pixel/asset.script/client";
 
 // Import Internal Dependencies
-import { LineRange } from "./LineRange.ts";
 import { ScriptCaret } from "./ScriptCaret.ts";
 import type { TextLines } from "./TextLines.ts";
 
@@ -127,7 +126,7 @@ function matchingCloser(
   return kQuotes.has(opener) ? opener : kBrackets.get(opener);
 }
 
-function replaceRange(
+export function replaceRange(
   lines: TextLines,
   from: number,
   to: number,
@@ -143,18 +142,14 @@ function replaceRange(
   };
 }
 
-function shiftLines(
+export function shiftLines(
   lines: TextLines,
   caret: ScriptCaret,
   change: (line: string, at: number) => TextChange[]
 ): KeyEdit {
   const changes: TextChange[] = [];
   let shift = 0;
-  const range = new LineRange(
-    lines.position(caret.start).line,
-    lines.position(Math.max(caret.start, caret.end - 1)).line
-  );
-  for (const line of range) {
+  for (const line of lines.selectedBy(caret)) {
     for (const lineChange of change(lines.line(line), lines.lineStart(line) + shift)) {
       changes.push(lineChange);
       shift += "insert" in lineChange ?
@@ -166,9 +161,11 @@ function shiftLines(
 
   return {
     edit,
-    caret: caret.resized(
-      edit.mapPosition(caret.start, "before"),
-      edit.mapPosition(caret.end)
-    )
+    caret: caret.collapsed ?
+      caret.follow(edit, "after") :
+      caret.resized(
+        edit.mapPosition(caret.start, "before"),
+        edit.mapPosition(caret.end)
+      )
   };
 }

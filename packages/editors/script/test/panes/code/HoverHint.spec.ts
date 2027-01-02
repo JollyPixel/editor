@@ -8,6 +8,7 @@ import { nothing } from "lit";
 // Import Internal Dependencies
 import { CodeDiagnostics } from "#src/language/CodeDiagnostics.ts";
 import { HoverHint } from "#src/panes/code/HoverHint.ts";
+import type { CodePreferences } from "#src/preferences.ts";
 import { TextLines } from "#src/text/TextLines.ts";
 
 const kLines = new TextLines("let value = 1;");
@@ -30,12 +31,14 @@ describe("HoverHint", () => {
       message: "'value' is never read.",
       code: "no-unused-vars"
     }]);
+    let hover: CodePreferences["hover"] = "normal";
     const hint = new HoverHint({ requestUpdate: () => undefined } as never, {
       questions: () => {
         return { quickInfo: () => Promise.resolve(null) };
       },
-      diagnostics: () => diagnostics,
+      problems: () => diagnostics.showing("all"),
       lines: () => kLines,
+      hover: () => hover,
       pointAt: (x) => {
         return { line: 0, visualColumn: x };
       }
@@ -58,6 +61,17 @@ describe("HoverHint", () => {
 
     hint.leave();
     t.mock.timers.tick(400);
+    assert.equal(visible(), false);
+
+    hover = "quick";
+    hint.track(pointerAt(6), kBounds);
+    t.mock.timers.tick(150);
+    assert.ok(visible());
+
+    hint.hide();
+    hover = "off";
+    hint.track(pointerAt(6), kBounds);
+    t.mock.timers.tick(5_000);
     assert.equal(visible(), false);
   });
 });

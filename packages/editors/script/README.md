@@ -5,6 +5,8 @@ Code editor for scripts, shaders and text files
 Private editor for `@jolly-pixel/asset.script` scripts, shaders and text files, booted through `@jolly-pixel/editor.host`.
 
 - **Code**: highlighting, completions, bracket pairing and `.editorconfig` indentation.
+- **Search**: find, replace and go to line.
+- **Preferences**: color theme, font, display, typing and hints, with rebindable shortcuts, in the studio's Settings.
 - **Diagnostics**: oxlint on the server and TypeScript in a Web Worker, shown as underlines and on hover. Without a server, only type errors show.
 - **Collaboration**: peers' carets and selections, and an undo history that covers local edits only.
 - **Markdown**: a Visual | Source switch, to edit the rendered page or the code beside a preview.

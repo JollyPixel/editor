@@ -33,7 +33,6 @@ export interface CodeLayout {
 }
 
 // CONSTANTS
-const kLineHeight = 20;
 const kLineHeightProperty = "--script-line-height";
 const kPaddingTop = 8;
 const kPaddingTopProperty = "--script-padding-top";
@@ -48,22 +47,29 @@ export class CodeViewport implements ReactiveController {
   #elements: CodeViewportElements;
   #visible = new LineRange(0, 0);
   #charWidth = 0;
+  #lineHeight: number;
+  #probe: HTMLElement | null = null;
   #frame: number | null = null;
-  #resize = new ResizeObserver(() => this.schedule());
+  #resize = new ResizeObserver(() => this.#measure());
 
   constructor(
     host: ReactiveControllerHost & HTMLElement,
-    elements: CodeViewportElements
+    elements: CodeViewportElements,
+    lineHeight: number
   ) {
+    this.#lineHeight = lineHeight;
     this.#host = host;
     this.#elements = elements;
     host.addController(this);
   }
 
   hostConnected(): void {
-    this.#host.style.setProperty(kLineHeightProperty, `${kLineHeight}px`);
+    this.#host.style.setProperty(kLineHeightProperty, `${this.#lineHeight}px`);
     this.#host.style.setProperty(kPaddingTopProperty, `${kPaddingTop}px`);
     this.#resize.observe(this.#host);
+    if (this.#probe !== null) {
+      this.#resize.observe(this.#probe);
+    }
   }
 
   hostDisconnected(): void {
@@ -75,11 +81,29 @@ export class CodeViewport implements ReactiveController {
   }
 
   hostUpdated(): void {
-    if (this.#charWidth === 0) {
-      const width = this.#elements.probe()?.getBoundingClientRect().width ?? 0;
-      this.#charWidth = width / kProbeLength;
-      this.schedule();
+    const probe = this.#elements.probe();
+    if (probe !== null && probe !== this.#probe) {
+      this.#probe = probe;
+      this.#resize.observe(probe);
+      this.#measure();
     }
+  }
+
+  set lineHeight(
+    value: number
+  ) {
+    if (value === this.#lineHeight) {
+      return;
+    }
+
+    const { scroll } = this;
+    this.#lineHeight = value;
+    this.#host.style.setProperty(kLineHeightProperty, `${value}px`);
+    this.#host.requestUpdate();
+    void this.#host.updateComplete.then(() => {
+      this.#measure();
+      this.scroll = scroll;
+    });
   }
 
   get scroll(): CodeScroll {
@@ -92,7 +116,7 @@ export class CodeViewport implements ReactiveController {
     }
 
     return {
-      line: Math.round(scroller.scrollTop / kLineHeight),
+      line: Math.round(scroller.scrollTop / this.#lineHeight),
       column: this.#charWidth === 0 ?
         0 :
         Math.round(scroller.scrollLeft / this.#charWidth)
@@ -104,7 +128,7 @@ export class CodeViewport implements ReactiveController {
   ) {
     const scroller = this.#elements.scroller();
     if (scroller !== null) {
-      scroller.scrollTop = lineTop(value.line);
+      scroller.scrollTop = value.line * this.#lineHeight;
       scroller.scrollLeft = value.column * this.#charWidth;
     }
   }
@@ -118,13 +142,13 @@ export class CodeViewport implements ReactiveController {
   top(
     line: number
   ): string {
-    return `${lineTop(line)}px`;
+    return `${line * this.#lineHeight}px`;
   }
 
   height(
     lines: TextLines
   ): string {
-    return `${lineTop(lines.count + kTrailingLines)}px`;
+    return this.top(lines.count + kTrailingLines);
   }
 
   width(
@@ -142,7 +166,7 @@ export class CodeViewport implements ReactiveController {
     }
 
     return {
-      line: Math.floor(y / kLineHeight),
+      line: Math.floor(y / this.#lineHeight),
       visualColumn: Math.floor(x / this.#charWidth)
     };
   }
@@ -167,8 +191,8 @@ export class CodeViewport implements ReactiveController {
       return;
     }
 
-    const top = lineTop(position.line);
-    const bottom = kPaddingTop + top + kLineHeight;
+    const top = position.line * this.#lineHeight;
+    const bottom = kPaddingTop + top + this.#lineHeight;
     if (top < scroller.scrollTop) {
       scroller.scrollTop = top;
     }
@@ -188,6 +212,14 @@ export class CodeViewport implements ReactiveController {
     }
   }
 
+  #measure(): void {
+    const width = this.#probe?.getBoundingClientRect().width ?? 0;
+    if (width > 0) {
+      this.#charWidth = width / kProbeLength;
+    }
+    this.schedule();
+  }
+
   #update(): void {
     const scroller = this.#elements.scroller();
     if (scroller === null) {
@@ -196,18 +228,12 @@ export class CodeViewport implements ReactiveController {
 
     const scrollTop = scroller.scrollTop - kPaddingTop;
     const visible = new LineRange(
-      Math.max(Math.floor(scrollTop / kLineHeight) - kOverscan, 0),
-      Math.ceil((scrollTop + scroller.clientHeight) / kLineHeight) + kOverscan
+      Math.max(Math.floor(scrollTop / this.#lineHeight) - kOverscan, 0),
+      Math.ceil((scrollTop + scroller.clientHeight) / this.#lineHeight) + kOverscan
     );
     if (!visible.equals(this.#visible)) {
       this.#visible = visible;
       this.#host.requestUpdate();
     }
   }
-}
-
-function lineTop(
-  line: number
-): number {
-  return line * kLineHeight;
 }

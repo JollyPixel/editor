@@ -10,6 +10,10 @@ export class LineRange {
     this.last = last;
   }
 
+  get empty(): boolean {
+    return this.first > this.last;
+  }
+
   intersect(
     other: LineRange
   ): LineRange {

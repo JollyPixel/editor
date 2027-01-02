@@ -11,9 +11,10 @@ import type { ScriptDiagnostic } from "@jolly-pixel/scripting";
 import type { ScriptQuickInfo } from "@jolly-pixel/scripting/language";
 
 // Import Internal Dependencies
-import type { CodeDiagnostics } from "../../language/CodeDiagnostics.ts";
+import type { CodeProblems } from "../../language/CodeProblems.ts";
 import { LatestQuestion } from "../../language/LatestQuestion.ts";
 import type { LanguageQuestions } from "../../language/languageProtocol.ts";
+import type { CodePreferences } from "../../preferences.ts";
 import type { TextLines } from "../../text/TextLines.ts";
 import type {
   CodeLayout,
@@ -22,8 +23,9 @@ import type {
 
 export interface HoverHintSources {
   questions(): Pick<LanguageQuestions, "quickInfo">;
-  diagnostics(): CodeDiagnostics;
+  problems(): CodeProblems;
   lines(): TextLines;
+  hover(): CodePreferences["hover"];
   pointAt(x: number, y: number): CodePoint | null;
 }
 
@@ -34,7 +36,12 @@ interface CodeHover {
 }
 
 // CONSTANTS
-const kHoverDelayMs = 400;
+const kHideDelayMs = 400;
+const kHoverDelaysMs = {
+  quick: 150,
+  normal: 400,
+  slow: 1000
+};
 
 export const HOVER_STYLES = css`
   .hover {
@@ -71,7 +78,7 @@ export const HOVER_STYLES = css`
   }
 
   .hover-signature {
-    font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+    font-family: var(--code-font-family);
   }
 `;
 
@@ -95,6 +102,11 @@ export class HoverHint {
     event: PointerEvent,
     bounds: DOMRect
   ): void {
+    const speed = this.#sources.hover();
+    if (speed === "off") {
+      return;
+    }
+
     const point = this.#sources.pointAt(event.clientX - bounds.left, event.clientY - bounds.top);
     const offset = point === null ?
       null :
@@ -111,7 +123,7 @@ export class HoverHint {
 
     this.#timer = setTimeout(
       () => (offset === null ? this.hide() : this.#show(offset)),
-      kHoverDelayMs
+      kHoverDelaysMs[speed]
     );
   }
 
@@ -121,7 +133,7 @@ export class HoverHint {
 
   leave(): void {
     clearTimeout(this.#timer);
-    this.#timer = setTimeout(() => this.hide(), kHoverDelayMs);
+    this.#timer = setTimeout(() => this.hide(), kHideDelayMs);
   }
 
   hide(): void {
@@ -175,7 +187,7 @@ export class HoverHint {
   ): void {
     const hover: CodeHover = {
       offset,
-      diagnostics: this.#sources.diagnostics().at(offset),
+      diagnostics: this.#sources.problems().at(offset),
       info: null
     };
     this.#hover = hover;

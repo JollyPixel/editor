@@ -14,6 +14,7 @@ import {
 import "@jolly-pixel/ui/elements/button-group";
 
 // Import Internal Dependencies
+import { CODE_APPEARANCE } from "../../appearance/codeStyles.ts";
 import {
   CODE_TOKEN_COLORS,
   tokenSpan
@@ -45,13 +46,13 @@ export class ShaderOutput extends LitElement {
     stage: { state: true }
   };
 
-  static override styles = [CODE_TOKEN_COLORS, css`
+  static override styles = [CODE_APPEARANCE, CODE_TOKEN_COLORS, css`
     :host {
       display: flex;
       flex-direction: column;
       min-height: 0;
       color: var(--code-foreground);
-      background: var(--jolly-surface-sunken);
+      background: var(--code-background);
     }
 
     header {
@@ -73,9 +74,9 @@ export class ShaderOutput extends LitElement {
       overflow: auto;
       margin: 0;
       padding: var(--jolly-space-2) var(--jolly-space-3);
-      font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
-      font-size: 12px;
-      line-height: 18px;
+      font-family: var(--code-font-family);
+      font-size: calc(var(--code-font-size) - 1px);
+      line-height: 1.5;
       tab-size: 2;
     }
 

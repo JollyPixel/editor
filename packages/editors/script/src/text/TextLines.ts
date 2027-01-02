@@ -3,11 +3,18 @@ import { TextFormat } from "@jolly-pixel/asset.script/client";
 
 // Import Internal Dependencies
 import { LineRange } from "./LineRange.ts";
+import type { ScriptCaret } from "./ScriptCaret.ts";
 
 export interface LinePosition {
   readonly line: number;
   readonly column: number;
 }
+
+// CONSTANTS
+const kWhitespaceMarks = new Map([
+  [" ", "·"],
+  ["\t", "→"]
+]);
 
 export class TextLines {
   readonly text: string;
@@ -93,6 +100,48 @@ export class TextLines {
     return this.#starts[line];
   }
 
+  lineEnd(
+    line: number
+  ): number {
+    return this.#starts[line] + this.lines[line].length;
+  }
+
+  selectedBy(
+    caret: ScriptCaret
+  ): LineRange {
+    return new LineRange(
+      this.position(caret.start).line,
+      this.position(Math.max(caret.start, caret.end - 1)).line
+    );
+  }
+
+  guideWidth(
+    line: number
+  ): number {
+    let above = line;
+    while (above > 0 && this.#blank(above)) {
+      above--;
+    }
+    let below = line;
+    while (below < this.lines.length - 1 && this.#blank(below)) {
+      below++;
+    }
+
+    return Math.min(this.#indentWidth(above), this.#indentWidth(below));
+  }
+
+  whitespaceMarks(
+    line: number
+  ): string {
+    let marks = "";
+    for (const character of this.line(line).split("")) {
+      const mark = kWhitespaceMarks.get(character) ?? " ";
+      marks += mark.padEnd(this.#advance(marks.length, character) - marks.length);
+    }
+
+    return marks;
+  }
+
   lineBefore(
     offset: number
   ): string {
@@ -137,6 +186,23 @@ export class TextLines {
     return this.visualColumn({
       line,
       column: this.line(line).length
+    });
+  }
+
+  #blank(
+    line: number
+  ): boolean {
+    return this.lines[line].trim() === "";
+  }
+
+  #indentWidth(
+    line: number
+  ): number {
+    const text = this.lines[line];
+
+    return this.visualColumn({
+      line,
+      column: text.length - text.trimStart().length
     });
   }
 

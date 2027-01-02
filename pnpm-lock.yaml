@@ -1395,6 +1395,9 @@ importers:
       '@jolly-pixel/backend.three':
         specifier: workspace:*
         version: link:../../backend.three
+      '@jolly-pixel/controls':
+        specifier: workspace:*
+        version: link:../../controls
       '@jolly-pixel/ecs':
         specifier: workspace:*
         version: link:../../ecs

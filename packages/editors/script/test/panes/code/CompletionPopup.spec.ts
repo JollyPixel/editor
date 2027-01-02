@@ -7,11 +7,16 @@ import { nothing } from "lit";
 
 // Import Internal Dependencies
 import { CompletionPopup } from "#src/panes/code/CompletionPopup.ts";
+import {
+  CODE_PREFERENCES,
+  type CodePreferences
+} from "#src/preferences.ts";
 import type { KeyEdit } from "#src/text/EditingKeys.ts";
 import { TextLines } from "#src/text/TextLines.ts";
 
 function popupOn(
-  text: string
+  text: string,
+  preferences: Pick<CodePreferences, "completions" | "acceptOnEnter"> = CODE_PREFERENCES.defaults
 ) {
   const lines = new TextLines(text);
   const applied: string[] = [];
@@ -32,7 +37,8 @@ function popupOn(
         }))
       };
     },
-    field
+    field,
+    preferences: () => preferences
   });
 
   return {
@@ -103,5 +109,24 @@ describe("CompletionPopup", () => {
     field.lines = new TextLines("abc");
     press("Tab");
     assert.deepEqual(applied, ["abbey"]);
+  });
+
+  test("waits for Ctrl+Space and leaves Enter to the text when asked to", async() => {
+    const { applied, popup, open } = popupOn("ab", {
+      completions: "manual",
+      acceptOnEnter: false
+    });
+    const typed = new InputEvent("input", { inputType: "insertText", data: "b" });
+
+    popup.input(typed);
+    assert.equal(await open(), false);
+
+    popup.suggest();
+    await open();
+    popup.input(typed);
+    assert.equal(await open(), true);
+
+    assert.equal(popup.key(new KeyboardEvent("keydown", { key: "Enter" })), false);
+    assert.deepEqual([applied, await open()], [[], false]);
   });
 });

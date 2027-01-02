@@ -8,6 +8,7 @@ import {
 } from "@jolly-pixel/asset.script/client";
 import {
   bindPeerStack,
+  followKeyBindings,
   type EditorContext,
   type EditorSession
 } from "@jolly-pixel/editor.host";
@@ -16,11 +17,13 @@ import { Teardown } from "@jolly-pixel/utils";
 
 // Import Internal Dependencies
 import { SCRIPT_CAPABILITY_TABLE } from "./access/ScriptAccess.ts";
+import { followCodePreferences } from "./appearance/followCodePreferences.ts";
 import { mirrorView } from "./collaboration/mirrorView.ts";
 import { PeerReveal } from "./collaboration/PeerReveal.ts";
 import { ScriptCollaboration } from "./collaboration/ScriptCollaboration.ts";
 import { CodeAssist } from "./language/CodeAssist.ts";
 import { LanguageClient } from "./language/LanguageClient.ts";
+import { CODE_KEYBINDINGS } from "./preferences.ts";
 import { fileLanguage } from "./syntax/highlight.ts";
 import { revealedPosition } from "./text/revealKey.ts";
 
@@ -82,6 +85,16 @@ export class ScriptEditor {
       if (code === null) {
         throw new Error("ScriptEditor: the page is missing a script pane.");
       }
+      teardown.defer(followCodePreferences({
+        preferences: context.preferences,
+        page: document.documentElement,
+        code
+      }));
+      teardown.defer(code.bindShortcuts(followKeyBindings(
+        context.preferences,
+        CODE_KEYBINDINGS,
+        (message) => context.logger.warn(message)
+      )));
 
       const languageClient = kind === SCRIPT_KIND || kind === SHADER_KIND ?
         new LanguageClient({

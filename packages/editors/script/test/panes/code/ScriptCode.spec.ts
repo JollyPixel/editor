@@ -1,82 +1,16 @@
 // Import Node.js Dependencies
-import {
-  describe,
-  test,
-  type TestContext
-} from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-// Import Third-party Dependencies
-import { ScriptDocument } from "@jolly-pixel/asset.script/client";
-import {
-  RoomGrants,
-  type Right
-} from "@jolly-pixel/network/client";
-import {
-  FakeNetwork,
-  FakeRoom
-} from "@jolly-pixel/network/testing";
-
 // Import Internal Dependencies
-import { SCRIPT_CAPABILITY_TABLE } from "#src/access/ScriptAccess.ts";
-import { ScriptCollaboration } from "#src/collaboration/ScriptCollaboration.ts";
 import type { CodeAssist } from "#src/language/CodeAssist.ts";
 import { CodeDiagnostics } from "#src/language/CodeDiagnostics.ts";
 import { CODE_SCROLL_EVENT } from "#src/panes/code/ScriptCode.ts";
 import { ScriptCaret } from "#src/text/ScriptCaret.ts";
-import { FakePendingChanges } from "../../helpers/pendingChanges.ts";
+import { mountCode } from "../../helpers/mountCode.ts";
 
 // CONSTANTS
 const kLine = "let a = 1;\n";
-
-async function mountCode(
-  context: TestContext,
-  source: string,
-  right: Right = "write"
-) {
-  const script = new ScriptDocument();
-  script.load(source);
-  const room = new FakeRoom({ right });
-  const network = new FakeNetwork();
-  const [collaboration, bob] = ["A", "B"].map((clientId) => new ScriptCollaboration({
-    room: network.connect(clientId),
-    document: script,
-    pendingChanges: new FakePendingChanges()
-  }));
-  const code = document.createElement("jolly-script-code");
-  document.body.append(code);
-  context.after(() => code.remove());
-  await code.updateComplete;
-  code.attach({
-    document: script,
-    collaboration,
-    language: "plaintext",
-    access: new RoomGrants(room, SCRIPT_CAPABILITY_TABLE)
-  });
-  await code.updateComplete;
-
-  const textarea = code.renderRoot.querySelector("textarea");
-  const scroller = code.renderRoot.querySelector<HTMLElement>(".scroller");
-  assert.ok(textarea && scroller);
-
-  return {
-    bob,
-    code,
-    room,
-    script,
-    scroller,
-    textarea,
-    drawn: async(selector: string) => {
-      await new Promise(requestAnimationFrame);
-      await code.updateComplete;
-
-      return Array.from(
-        code.renderRoot.querySelectorAll<HTMLElement>(selector),
-        ({ style, textContent }) => [style.top, style.left, style.width || textContent]
-      );
-    }
-  };
-}
 
 function typeAtStart(
   textarea: HTMLTextAreaElement,
@@ -92,7 +26,7 @@ function typeAtStart(
 
 describe("ScriptCode", () => {
   test("a reader's typing leaves the script alone until the role may edit", async(context) => {
-    const { room, script, code, textarea } = await mountCode(context, kLine, "read");
+    const { room, script, code, textarea } = await mountCode(context, kLine, { right: "read" });
 
     typeAtStart(textarea, "x");
     assert.deepEqual([script.text, textarea.value, textarea.readOnly], [kLine, kLine, true]);
