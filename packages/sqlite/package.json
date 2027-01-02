@@ -1,7 +1,7 @@
 {
   "name": "@jolly-pixel/sqlite",
   "description": "SQLite databases for Node.js, opened with one configuration",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "sideEffects": false,
   "imports": {

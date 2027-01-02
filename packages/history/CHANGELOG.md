@@ -1,5 +1,11 @@
 # @jolly-pixel/history
 
+## 3.0.1
+
+### Patch Changes
+
+- [#1521](https://github.com/JollyPixel/editor/pull/1521) [`9896734`](https://github.com/JollyPixel/editor/commit/989673483a8ef9d7706e4c25cb653394497e4557) Thanks [@fraxken](https://github.com/fraxken)! - Calling `undo`, `redo` or `removeScope` from a `CommandHistory` listener while an undo runs no longer refuses or replays a step that already left the history.
+
 ## 3.0.0
 
 ### Major Changes

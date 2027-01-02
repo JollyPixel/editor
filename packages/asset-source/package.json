@@ -1,7 +1,7 @@
 {
   "name": "@jolly-pixel/asset-source",
   "description": "Asset storage on the filesystem, in memory, in IndexedDB or in an object store",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "type": "module",
   "sideEffects": false,
   "imports": {

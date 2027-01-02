@@ -1,5 +1,28 @@
 # @jolly-pixel/network
 
+## 8.1.0
+
+### Minor Changes
+
+- [#1487](https://github.com/JollyPixel/editor/pull/1487) [`1de3fd8`](https://github.com/JollyPixel/editor/commit/1de3fd874e77322b068e31f883a93237b992504e) Thanks [@fraxken](https://github.com/fraxken)! - `@jolly-pixel/network/testing` gains a standalone, typed `FakeRoom` that plays the server, and `FakeGrants`. A fake room's `clientId` can be `null`, and `mockAssetRoom()` returns a `FakeRoom`: call `receive()` instead of `deliver()`.
+
+- [#1565](https://github.com/JollyPixel/editor/pull/1565) [`4995d9c`](https://github.com/JollyPixel/editor/commit/4995d9cff85c181b198f9e2e3368229fef36e79e) Thanks [@fraxken](https://github.com/fraxken)! - Turn on Guests in Settings › Project › General to let people without an account watch a project and play its game. The people button in the studio header picks whose cursors and selections you see: everyone, members or only you.
+
+- [#1556](https://github.com/JollyPixel/editor/pull/1556) [`c816927`](https://github.com/JollyPixel/editor/commit/c8169279724302e76b099d1b5378d1f55e9a7e3e) Thanks [@fraxken](https://github.com/fraxken)! - A refused WebSocket client can no longer crash the server, sign-in limits count an IPv6 /64 as one address, and share links follow their creator's role. Add `restricted` to `WebsocketTransport` and `AccountsRealm.revokeHolders(role)`.
+
+- [#1487](https://github.com/JollyPixel/editor/pull/1487) [`dec18bb`](https://github.com/JollyPixel/editor/commit/dec18bbbb710f9e6689585aaa7ff2f1ba3866294) Thanks [@fraxken](https://github.com/fraxken)! - `WebsocketTransport` now applies its compression `threshold`, 1024 bytes by default, so busy rooms no longer stall. A `CommandReconciler`'s `keys` must depend only on the command body, and `ServerConnection.receive` may return nothing: `await` it instead of chaining `.then`.
+
+- [#1434](https://github.com/JollyPixel/editor/pull/1434) [`3f43d85`](https://github.com/JollyPixel/editor/commit/3f43d85d030cad0f712d9873873402e8b743ec1e) Thanks [@fraxken](https://github.com/fraxken)! - Peers no longer see a frozen copy of someone who reconnected or left. `PresenceChannel` gains `withdraw()`, and `PeerFrustumSync` gains `sharing`, turned off while an editor is hidden so its camera disappears for others.
+
+- [#1528](https://github.com/JollyPixel/editor/pull/1528) [`4ea2034`](https://github.com/JollyPixel/editor/commit/4ea20344d0220116e48288a573aa0c543ff8819d) Thanks [@fraxken](https://github.com/fraxken)! - Tests that sign accounts in can call `setPasswordHashing("weak")` from `@jolly-pixel/accounts/node` or `@jolly-pixel/network/node` to skip the cost of real password hashing.
+
+### Patch Changes
+
+- [#1553](https://github.com/JollyPixel/editor/pull/1553) [`2c63e6a`](https://github.com/JollyPixel/editor/commit/2c63e6a1f3812b58f3330442ee2e0890b69c672d) Thanks [@fraxken](https://github.com/fraxken)! - Update `ws` to 8.23.4, which fixes four denial-of-service vulnerabilities in the WebSocket server.
+- Updated dependencies [[`9515840`](https://github.com/JollyPixel/editor/commit/95158405de776f04204d67ef4b060b983d6e9a7c), [`9896734`](https://github.com/JollyPixel/editor/commit/989673483a8ef9d7706e4c25cb653394497e4557), [`7a6e878`](https://github.com/JollyPixel/editor/commit/7a6e8786a2c1613dc761fe3d3e3797bccf584d41), [`1e32c6e`](https://github.com/JollyPixel/editor/commit/1e32c6e4eb9c9ea03a3653559bdf5782abc40d2a)]:
+  - @jolly-pixel/utils@1.2.0
+  - @jolly-pixel/history@3.0.1
+
 ## 8.0.0
 
 ### Major Changes

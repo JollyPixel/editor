@@ -1,5 +1,11 @@
 # @jolly-pixel/loop
 
+## 2.1.1
+
+### Patch Changes
+
+- [#1547](https://github.com/JollyPixel/editor/pull/1547) [`e07f317`](https://github.com/JollyPixel/editor/commit/e07f3170b0cc3734a13029ec8bf676b2e18efa48) Thanks [@fraxken](https://github.com/fraxken)! - Scripts can import `@jolly-pixel/loop` and pause, slow down or retime the game through `world.loop`, and `suspendWhenHidden` keeps a paused loop paused. The world of a custom `RuntimeBackend` must declare a writable `loop: GameLoop`.
+
 ## 2.1.0
 
 ### Minor Changes

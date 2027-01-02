@@ -1,5 +1,11 @@
 # @jolly-pixel/asset
 
+## 5.1.0
+
+### Minor Changes
+
+- [#1551](https://github.com/JollyPixel/editor/pull/1551) [`55d8198`](https://github.com/JollyPixel/editor/commit/55d8198030b9e5587e77057932ff590af1cb5a08) Thanks [@fraxken](https://github.com/fraxken)! - `scene.capture()` saves the script and sounds of behaviors added by code, and an error in a previewed behavior no longer breaks the scene editor. `AssetCoordinator.findReference(value, type)` finds the asset a loaded value came from.
+
 ## 5.0.0
 
 ### Major Changes

@@ -1,5 +1,13 @@
 # @jolly-pixel/color
 
+## 3.0.1
+
+### Patch Changes
+
+- [#1528](https://github.com/JollyPixel/editor/pull/1528) [`4a706db`](https://github.com/JollyPixel/editor/commit/4a706dbee8d55766d6d8741d3a6e7ac11702d202) Thanks [@fraxken](https://github.com/fraxken)! - OKHSV and OKHSL conversions keep saturated colors: deep blues no longer shift by up to 4 levels, so typing one RGB channel in the color picker leaves the others unchanged.
+
+- [#1411](https://github.com/JollyPixel/editor/pull/1411) [`852364b`](https://github.com/JollyPixel/editor/commit/852364bb5049d7c42dd889bfe25f4705e7010379) Thanks [@fraxken](https://github.com/fraxken)! - Number fields, sliders and points keep values inside `min`/`max` and can reach a bound off the step grid. Tree keyboard moves skip the moved branch's rows. OKHSL and OKHSV no longer give NaN at the ends of lightness.
+
 ## 3.0.0
 
 ### Major Changes

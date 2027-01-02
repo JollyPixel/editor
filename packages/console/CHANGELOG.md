@@ -1,5 +1,18 @@
 # @jolly-pixel/console
 
+## 2.0.0
+
+### Major Changes
+
+- [#1509](https://github.com/JollyPixel/editor/pull/1509) [`9515840`](https://github.com/JollyPixel/editor/commit/95158405de776f04204d67ef4b060b983d6e9a7c) Thanks [@fraxken](https://github.com/fraxken)! - Add `bindProperty` and `WritableKey`, optional command `args`, and `submit()` resolving to what it printed; tours close the studio console and `brush.size` rounds. List every value an enum variable can return in `enumValues`.
+
+### Patch Changes
+
+- [#1554](https://github.com/JollyPixel/editor/pull/1554) [`2503113`](https://github.com/JollyPixel/editor/commit/25031130e56ec0fb8c37c8107d2214a5f685e4dd) Thanks [@fraxken](https://github.com/fraxken)! - Opening or closing the command console with Ctrl+K no longer tilts the camera of the 3D editors.
+- Updated dependencies [[`9515840`](https://github.com/JollyPixel/editor/commit/95158405de776f04204d67ef4b060b983d6e9a7c), [`15646fb`](https://github.com/JollyPixel/editor/commit/15646fbad577d4229fe2554067e41ac4bba68858), [`f431796`](https://github.com/JollyPixel/editor/commit/f431796938c3f29bc43808549e5d05817c85bee4), [`caae86d`](https://github.com/JollyPixel/editor/commit/caae86d99005023cf9ae42e917d2dc3535b39159), [`a1e2834`](https://github.com/JollyPixel/editor/commit/a1e2834489f4678452bdcd70c81be53fafee078a), [`c67e349`](https://github.com/JollyPixel/editor/commit/c67e3493e503ee23ad3ec8bc176dd349a7a1cb2e), [`d23407e`](https://github.com/JollyPixel/editor/commit/d23407e57a2827ec72763d1b0cdf996f18225663), [`1f6f75c`](https://github.com/JollyPixel/editor/commit/1f6f75c179458138e4b1d846906580ed45c209fd), [`58455ec`](https://github.com/JollyPixel/editor/commit/58455ec8b5788f9b88f9527f0ed8e7a46e285ddd), [`6dd85dd`](https://github.com/JollyPixel/editor/commit/6dd85dd9b8ce304671853eade42f7edb51f7094f), [`d8970f2`](https://github.com/JollyPixel/editor/commit/d8970f2643f57404ce4e0ff7fb77454a28767a62), [`08bbe91`](https://github.com/JollyPixel/editor/commit/08bbe919772ab5f6e3cc39218d42e62e8dabbd54), [`3388932`](https://github.com/JollyPixel/editor/commit/33889324e012c8432a2a723ef9a990a9b28477fb), [`30e183c`](https://github.com/JollyPixel/editor/commit/30e183cf007b19c0486fdb2f0b954a54ac6b637e), [`6eca454`](https://github.com/JollyPixel/editor/commit/6eca45450c66577c121e4a031e4625179a3b22d2), [`4995d9c`](https://github.com/JollyPixel/editor/commit/4995d9cff85c181b198f9e2e3368229fef36e79e), [`852364b`](https://github.com/JollyPixel/editor/commit/852364bb5049d7c42dd889bfe25f4705e7010379), [`7a6e878`](https://github.com/JollyPixel/editor/commit/7a6e8786a2c1613dc761fe3d3e3797bccf584d41), [`1e32c6e`](https://github.com/JollyPixel/editor/commit/1e32c6e4eb9c9ea03a3653559bdf5782abc40d2a), [`2918517`](https://github.com/JollyPixel/editor/commit/29185176def299daad3bfbbc259b360d52950971), [`2e388b7`](https://github.com/JollyPixel/editor/commit/2e388b76c45349f06cae39613764c45ddceae32b), [`a820c8c`](https://github.com/JollyPixel/editor/commit/a820c8c2ede344e1906ddea40c1892fcd617585a), [`d245bca`](https://github.com/JollyPixel/editor/commit/d245bcad2bcab4280de4108dac0cf6fa37c02330), [`5732498`](https://github.com/JollyPixel/editor/commit/57324983f05482c9e37ce28b44d54a66d6cb3d6a), [`756de2e`](https://github.com/JollyPixel/editor/commit/756de2e57aebae9da01c74e09941dde4cc1aa980), [`a572e49`](https://github.com/JollyPixel/editor/commit/a572e49ae7ec2e4a962a1ff9fb5b4101d43f55d1)]:
+  - @jolly-pixel/utils@1.2.0
+  - @jolly-pixel/ui@6.0.0
+
 ## 1.3.2
 
 ### Patch Changes
