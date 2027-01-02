@@ -490,7 +490,7 @@ export class AssetWriter {
 function copyConvertedInput(
   input: CreateConvertedAsset
 ): CreateConvertedAsset {
-  const { content, companions = [] } = input.converted;
+  const { content, parts, companions = [] } = input.converted;
 
   return {
     ...input,
@@ -499,10 +499,12 @@ function copyConvertedInput(
     },
     converted: {
       content: Uint8Array.from(content),
+      parts: copyParts(parts),
       companions: companions.map((companion) => {
         return {
           ...companion,
-          content: Uint8Array.from(companion.content)
+          content: Uint8Array.from(companion.content),
+          parts: copyParts(companion.parts)
         };
       })
     }
@@ -522,21 +524,22 @@ function copyContentInput<
     data: input.data === undefined
       ? undefined
       : Uint8Array.from(input.data),
-    parts: input.parts === undefined
-      ? undefined
-      : new Map(
-        Array.from(
-          input.parts,
-          ([partId, data]) => [
-            partId,
-            data === null ? null : Uint8Array.from(data)
-          ]
-        )
-      ),
+    parts: copyParts(input.parts),
     dependencies: input.dependencies?.map(
       (reference) => {
         return { ...reference };
       }
     )
   };
+}
+
+function copyParts<TContent extends Uint8Array | null>(
+  parts: ReadonlyMap<string, TContent> | undefined
+): ReadonlyMap<string, TContent | Uint8Array> | undefined {
+  return parts === undefined ?
+    undefined :
+    new Map(Array.from(
+      parts,
+      ([partId, data]) => [partId, data === null ? data : Uint8Array.from(data)]
+    ));
 }

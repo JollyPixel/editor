@@ -64,6 +64,7 @@ import type { CatalogFolders } from "../CatalogFolders.ts";
 import type { AssetPreviews } from "../derived/AssetPreviews.ts";
 import { CatalogOutbox } from "./CatalogOutbox.ts";
 import { CatalogContent } from "./CatalogContent.ts";
+import { StoredAssets } from "../StoredAssets.ts";
 import { AssetHasDependentsError } from "./errors/AssetHasDependentsError.ts";
 import { toActor } from "../../model/events/AssetEvents.ts";
 import type { ArchiveBackend } from "../archive/ArchiveBackend.ts";
@@ -447,14 +448,12 @@ export class CatalogExtension extends Extension<CatalogCommand> {
   ): Promise<Result<CatalogApplied, Error>> {
     const { assetId } = command;
     await this.#backend.flush(assetId);
-    const record = this.#backend.catalog.record(assetId);
-    if (record === undefined) {
-      const error = new UnknownAssetError(assetId);
-
-      return Err(error);
+    const stored = await new StoredAssets(this.#backend).read(assetId);
+    if (!stored.ok) {
+      return stored;
     }
 
-    const data = await this.#backend.source.read(record.path.toString());
+    const { record, content: data } = stored.val;
 
     return this.#content.withinKindLimit(record.kind.value, data).map((content) => {
       return {

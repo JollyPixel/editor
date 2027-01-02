@@ -275,4 +275,24 @@ describe("importAssetArchive", () => {
       "w-2.tiles.parts/b.tile": "sand"
     });
   });
+
+  test("carries a manifest without the part file it is missing", async() => {
+    await using origin = await assetProject({ handlers: [tileHandler()] });
+    await using target = await assetProject({ handlers: [tileHandler()] });
+    (await origin.backend.writer.create({
+      path: "w.tiles",
+      data: bytes("a,b"),
+      parts: new Map([["a", bytes("grass")], ["b", bytes("sand")]]),
+      actor: ACTOR
+    })).unwrap();
+    await origin.backend.flush();
+    await origin.source.delete("w.tiles.parts/b.tile");
+
+    (await importArchive(target, await exportedArchive(origin), "replace")).unwrap();
+
+    assert.deepEqual(await target.files(), {
+      "w.tiles": "a,b",
+      "w.tiles.parts/a.tile": "grass"
+    });
+  });
 });

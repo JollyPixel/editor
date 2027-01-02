@@ -17,7 +17,7 @@ import { asError } from "@jolly-pixel/utils";
 // Import Internal Dependencies
 import type {
   AnyAssetKindHandler,
-  ConvertedCompanion
+  ConvertedAsset
 } from "../../model/kinds/AssetKindHandler.ts";
 import type { AssetKindRegistry } from "../../model/kinds/AssetKindRegistry.ts";
 import { UnknownAssetKindError } from "../../model/kinds/errors/UnknownAssetKindError.ts";
@@ -51,6 +51,7 @@ export interface AssetCreationPlannerOptions {
 
 interface CompanionSource {
   readonly kind: string;
+  readonly extension?: string;
 
   state(
     handler: AnyAssetKindHandler,
@@ -117,22 +118,42 @@ export class AssetCreationPlanner {
       this.#kinds.resolve(writable.val) :
       this.#kinds.get(input.kind);
 
-    const content = input.converted?.content ?? input.data;
-    const companions = input.converted?.companions ?? [];
+    const { converted } = input;
     try {
-      if (content !== undefined && companions.length === 0) {
-        return this.#adopt(handler, requested, input, content);
+      if (converted === undefined) {
+        if (input.data !== undefined) {
+          return this.#adopt(handler, requested, input, {
+            data: input.data,
+            dependencies: input.dependencies,
+            parts: input.parts
+          });
+        }
+
+        const linked = this.#linked(handler, input.companions ?? {});
+
+        return linked.ok ?
+          await this.#build(
+            handler,
+            requested,
+            input,
+            scaffoldRecipe(handler, linked.val)
+          ) :
+          linked;
       }
 
-      const recipe = content === undefined ?
-        this.#linked(handler, input.companions ?? {})
-          .map((linked) => scaffoldRecipe(handler, linked)) :
-        conversionRecipe(handler, this.#kinds, content, companions);
-      if (!recipe.ok) {
-        return recipe;
+      const { content, parts, companions = [] } = converted;
+      if (companions.length === 0) {
+        return this.#adopt(handler, requested, input, {
+          data: content,
+          parts
+        });
       }
 
-      return await this.#build(handler, requested, input, recipe.val);
+      const recipe = conversionRecipe(handler, this.#kinds, converted);
+
+      return recipe.ok ?
+        await this.#build(handler, requested, input, recipe.val) :
+        recipe;
     }
     catch (error) {
       return Err(asError(error));
@@ -143,7 +164,7 @@ export class AssetCreationPlanner {
     handler: AnyAssetKindHandler,
     requested: AssetPath,
     input: CreateAssetInput,
-    data: Uint8Array
+    payload: AssetPayload
   ): Result<AssetCreationPlan, Error> {
     return this.#allocate(requested, [], input).map(({ assetId, path }) => {
       return {
@@ -151,9 +172,7 @@ export class AssetCreationPlanner {
           assetId,
           path: path.toString(),
           kind: handler.kind,
-          data,
-          dependencies: input.dependencies,
-          parts: input.parts
+          ...payload
         },
         companions: []
       };
@@ -296,7 +315,8 @@ export class AssetCreationPlanner {
       }
 
       const handler = this.#kinds.get(source.kind);
-      const [companionExtension] = Object.keys(handler.extensions);
+      const companionExtension = source.extension ??
+        Object.keys(handler.extensions)[0];
       if (
         companionExtension === undefined ||
         extensions.has(companionExtension)
@@ -354,9 +374,9 @@ function scaffoldRecipe(
 function conversionRecipe(
   handler: AnyAssetKindHandler,
   kinds: AssetKindRegistry,
-  content: Uint8Array,
-  companions: readonly ConvertedCompanion[]
+  converted: ConvertedAsset
 ): Result<CreationRecipe, Error> {
+  const { content, parts, companions = [] } = converted;
   const rebind = handler.rebind?.bind(handler);
   if (rebind === undefined) {
     const error = new TypeError(
@@ -369,13 +389,19 @@ function conversionRecipe(
 
   return Ok({
     owner: (assetId) => kinds
-      .decode(handler.kind, assetId, content)
+      .decode(handler.kind, assetId, content, parts)
       .map(({ state }) => state),
     companions: companions.map((companion) => {
       return {
         kind: companion.kind,
+        extension: companion.extension,
         state: (companionHandler, assetId) => kinds
-          .decode(companionHandler.kind, assetId, companion.content)
+          .decode(
+            companionHandler.kind,
+            assetId,
+            companion.content,
+            companion.parts
+          )
           .map(({ state }) => state),
         link: (owner, reference) => rebind(
           owner,

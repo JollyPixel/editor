@@ -71,9 +71,9 @@ export type CreateAssetFromPayload =
 
 export interface CreateConvertedAsset extends CreateAssetTarget {
   /**
-   * Content converted from another format. Each companion is created at the
-   * asset's path with its kind's extension, and its id replaces the one the
-   * content uses for it.
+   * Content converted from another format, or copied from another asset. Each
+   * companion is created at the asset's path with its own extension, and its
+   * id replaces the one the content uses for it.
    */
   converted: ConvertedAsset;
   data?: never;

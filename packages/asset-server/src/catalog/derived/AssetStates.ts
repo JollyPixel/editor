@@ -11,7 +11,7 @@ import {
 import type { AssetKindRegistry } from "../../model/kinds/AssetKindRegistry.ts";
 import type { AnyAssetKindHandler } from "../../model/kinds/AssetKindHandler.ts";
 import type { CatalogProjection } from "../CatalogProjection.ts";
-import { AssetPartFiles } from "../../storage/AssetPartFiles.ts";
+import { StoredAssets } from "../StoredAssets.ts";
 import { UnknownAssetError } from "../../storage/writer/errors/UnknownAssetError.ts";
 
 export interface LiveAssetStates {
@@ -46,7 +46,7 @@ export class AssetStates {
   #kinds: AssetKindRegistry;
   #source: AssetSource;
   #states: LiveAssetStates;
-  #partFiles: AssetPartFiles;
+  #stored: StoredAssets;
 
   constructor(
     options: AssetStatesOptions
@@ -55,7 +55,7 @@ export class AssetStates {
     this.#kinds = options.kinds;
     this.#source = options.source;
     this.#states = options.states;
-    this.#partFiles = new AssetPartFiles(options.kinds);
+    this.#stored = new StoredAssets(options);
   }
 
   find(
@@ -130,31 +130,9 @@ export class AssetStates {
       handler.kind,
       record.id.value,
       content,
-      await this.#readParts(handler, record, content)
+      await this.#stored.readParts({ record, content })
     );
 
     return decoded.ok ? Ok(decoded.val.state) : decoded;
-  }
-
-  async #readParts(
-    handler: AnyAssetKindHandler,
-    record: AssetRecord,
-    content: Uint8Array
-  ): Promise<Map<string, Uint8Array>> {
-    const parts = new Map<string, Uint8Array>();
-    const extension = this.#partFiles.extension(handler.kind);
-    if (handler.parts === undefined || extension === null) {
-      return parts;
-    }
-
-    const assetPath = record.path.toString();
-    for (const partId of handler.parts.list(content)) {
-      const path = this.#partFiles.path(assetPath, extension, partId);
-      if (await this.#source.exists(path)) {
-        parts.set(partId, await this.#source.read(path));
-      }
-    }
-
-    return parts;
   }
 }
