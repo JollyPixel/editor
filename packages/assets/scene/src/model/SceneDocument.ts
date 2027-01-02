@@ -35,6 +35,7 @@ import type {
   SceneComponentJSON,
   SceneComponentOverrideJSON,
   SceneConnectionBodyJSON,
+  SceneConnectionJSON,
   SceneEnvironmentJSON,
   SceneNodeJSON,
   SceneRenderHintsJSON,
@@ -114,6 +115,7 @@ export interface AddComponentOptions {
   type: string;
   data?: JSONObject;
   assets?: ComponentAssets;
+  connections?: SceneConnectionJSON[];
   bindings?: ComponentBindings;
   /**
    * The component to land before; last when omitted.
@@ -444,6 +446,7 @@ export class SceneDocument extends CommandDocument<
       type,
       data = {},
       assets = {},
+      connections,
       bindings,
       beforeId
     } = options;
@@ -455,6 +458,7 @@ export class SceneDocument extends CommandDocument<
         type,
         data,
         assets,
+        ...connections === undefined ? {} : { connections },
         ...bindings === undefined ? {} : { bindings }
       },
       ...withBefore(beforeId)

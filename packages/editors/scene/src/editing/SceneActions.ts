@@ -1,13 +1,12 @@
 // Import Third-party Dependencies
 import type { AssetReferenceData } from "@jolly-pixel/asset";
 import {
-  ownedCopy,
+  SceneIdRemap,
   type AddActorOptions,
   type ConnectOptions,
   type SceneActorPlacement,
   type SceneAnchorJSON,
   type SceneBindingJSON,
-  type SceneComponentJSON,
   type SceneConnectionBodyJSON,
   type SceneDocument,
   type SceneEnvironmentJSON,
@@ -455,20 +454,15 @@ export class SceneActions {
   #duplicateComponent(
     { ownerId, componentId }: ComponentFocus
   ): string[] {
-    const components = this.#document.tree.actor(ownerId)?.components ?? [];
-    const index = components.findIndex(({ id }) => id === componentId);
-    const source = components[index];
+    const { tree } = this.#document;
+    const source = tree.component(componentId);
     if (source === undefined) {
       return [];
     }
 
-    const { type, data, assets, bindings } = ownedCopy<SceneComponentJSON>(source);
     const copyId = this.#document.addComponent(ownerId, {
-      type,
-      data,
-      assets,
-      bindings,
-      beforeId: components[index + 1]?.id
+      ...new SceneIdRemap().renewComponent(componentId).component(source),
+      beforeId: tree.findNextComponent(componentId)
     });
     if (copyId === null) {
       return [];
