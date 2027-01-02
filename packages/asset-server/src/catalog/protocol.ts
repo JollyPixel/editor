@@ -30,6 +30,7 @@ export const CATALOG_TAGS_CHANGED = "catalog:tags-changed";
 export const CATALOG_PROGRESS = "catalog:progress";
 
 export const CATALOG_CREATE = "catalog:create";
+export const CATALOG_DUPLICATE = "catalog:duplicate";
 export const CATALOG_RENAME = "catalog:rename";
 export const CATALOG_DELETE = "catalog:delete";
 export const CATALOG_CREATE_FOLDER = "catalog:create-folder";
@@ -65,6 +66,7 @@ type RequestOf<TType extends CatalogCommandType> = Extract<
 >;
 
 export type CatalogCreateCommand = RequestOf<typeof CATALOG_CREATE>;
+export type CatalogDuplicateCommand = RequestOf<typeof CATALOG_DUPLICATE>;
 export type CatalogRenameCommand = RequestOf<typeof CATALOG_RENAME>;
 export type CatalogDeleteCommand = RequestOf<typeof CATALOG_DELETE>;
 export type CatalogCreateFolderCommand = RequestOf<typeof CATALOG_CREATE_FOLDER>;

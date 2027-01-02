@@ -26,6 +26,7 @@ import {
   CATALOG_CREATE_FOLDER,
   CATALOG_DELETE,
   CATALOG_DELETE_FOLDER,
+  CATALOG_DUPLICATE,
   CATALOG_EXPORT,
   CATALOG_IMPORT,
   CATALOG_MOVE_FOLDER,
@@ -47,6 +48,7 @@ import {
   type CatalogChange,
   type CatalogCommand,
   type CatalogCreateCommand,
+  type CatalogDuplicateCommand,
   type CatalogExportCommand,
   type CatalogImportCommand,
   type CatalogMessage,
@@ -66,6 +68,7 @@ import { CatalogOutbox } from "./CatalogOutbox.ts";
 import { CatalogContent } from "./CatalogContent.ts";
 import { StoredAssets } from "../StoredAssets.ts";
 import { AssetHasDependentsError } from "./errors/AssetHasDependentsError.ts";
+import { duplicateAsset } from "../duplicateAsset.ts";
 import { toActor } from "../../model/events/AssetEvents.ts";
 import type { ArchiveBackend } from "../archive/ArchiveBackend.ts";
 import { exportAssetArchive } from "../archive/exportAssetArchive.ts";
@@ -282,6 +285,8 @@ export class CatalogExtension extends Extension<CatalogCommand> {
     switch (command.type) {
       case CATALOG_CREATE:
         return this.#create(command, actor, progress);
+      case CATALOG_DUPLICATE:
+        return this.#duplicate(command, actor);
       case CATALOG_RENAME:
         return this.#applyEach(
           command.type,
@@ -486,6 +491,26 @@ export class CatalogExtension extends Extension<CatalogCommand> {
     return written.map((event) => {
       return {
         command: command.type,
+        assetId: event.assetId
+      };
+    });
+  }
+
+  async #duplicate(
+    command: CatalogDuplicateCommand,
+    actor: EventStore.Actor
+  ): Promise<Result<CatalogApplied, Error>> {
+    const { type, assetId, path, companions } = command;
+    const duplicated = await duplicateAsset(this.#backend, {
+      assetId,
+      path,
+      companions,
+      actor
+    });
+
+    return duplicated.map((event) => {
+      return {
+        command: type,
         assetId: event.assetId
       };
     });

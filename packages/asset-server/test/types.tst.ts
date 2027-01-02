@@ -28,6 +28,7 @@ describe("schema-derived catalog types", () => {
     expect<Extract<CatalogApplied, { assetId: string; }>["command"]>()
       .type.toBe<
         | "catalog:create"
+        | "catalog:duplicate"
         | "catalog:tags"
         | "catalog:untag"
         | "catalog:replace"
