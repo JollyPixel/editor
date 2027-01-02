@@ -356,11 +356,14 @@ export class SceneTree {
     if (root === undefined) {
       return [];
     }
-    const siblingNames = new Set(
-      this.#nodes.peekChildren(root.parentId).map(({ name }) => name)
-    );
 
-    return copySubtree(source, siblingNames);
+    return copySubtree(source, this.childNames(root.parentId));
+  }
+
+  childNames(
+    id: string | null
+  ): Set<string> {
+    return new Set(this.#nodes.peekChildren(id).map(({ name }) => name));
   }
 
   topmostIds(

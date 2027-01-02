@@ -8,7 +8,7 @@ Folders group actors in that tree. Only the editor sees them: the build a game l
 
 Browser code imports `@jolly-pixel/asset.scene/client`; the package root pulls in server dependencies. The golem entry (`@jolly-pixel/asset.scene/golem`, `src/golem/`) is what gives agents this kind: see [Golem](./docs/Golem.md).
 
-The contract entry (`@jolly-pixel/asset.scene/contract`) is what a package implements to add component types to the scene editor: see [SceneComponentPackage](./docs/SceneComponentPackage.md).
+The contract entry (`@jolly-pixel/asset.scene/contract`) is what a package implements to add component types to the scene editor: see [SceneComponentPackage](./docs/SceneComponentPackage.md). It also reads the text of actors or a component copied from a scene (`decodeSceneTransfer`), which checks it with zod and so stays out of the client entry.
 
 The runtime entry (`@jolly-pixel/asset.scene/runtime`) registers the built-in components: `Camera`, `Light`, `Mesh`, `Text` and `RigidBody`.
 

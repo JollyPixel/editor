@@ -23,13 +23,39 @@ import {
 // CONSTANTS
 const kCopySuffix = /^(?<base>.*) \((?<count>\d+)\)$/;
 
+export interface PrunedCopy<TCopy> {
+  readonly copy: TCopy;
+  readonly lostLinks: number;
+}
+
 export class SceneIdRemap {
+  static renewing(
+    nodes: Iterable<SceneNodeView>
+  ): SceneIdRemap {
+    const remap = new SceneIdRemap();
+    for (const node of nodes) {
+      remap.renew(node.id, nodeComponents(node));
+    }
+
+    return remap;
+  }
+
+  static keeping(
+    nodes: Iterable<SceneNodeView>
+  ): SceneIdRemap {
+    const remap = new SceneIdRemap();
+    for (const node of nodes) {
+      remap.#nodes.set(node.id, node.id);
+      for (const { id } of nodeComponents(node)) {
+        remap.#components.set(id, id);
+      }
+    }
+
+    return remap;
+  }
+
   #nodes = new Map<string, string>();
   #components = new Map<string, string>();
-  readonly #scope: Systems.BindingScope = {
-    actor: (id) => this.#nodeId(id),
-    component: (id) => this.#componentId(id)
-  };
 
   renew(
     id: string,
@@ -54,6 +80,59 @@ export class SceneIdRemap {
   node(
     node: SceneNodeView
   ): SceneNodeJSON {
+    return this.#node(node, (target) => this.#follow(target) ?? target);
+  }
+
+  component(
+    component: SceneComponentView
+  ): SceneComponentJSON {
+    return this.#component(component, (target) => this.#follow(target) ?? target);
+  }
+
+  prunedNodes(
+    nodes: readonly SceneNodeView[],
+    outside: Systems.BindingResolver
+  ): PrunedCopy<SceneNodeJSON[]> {
+    return this.#pruned(
+      outside,
+      (resolve) => nodes.map((node) => this.#node(node, resolve))
+    );
+  }
+
+  prunedComponent(
+    component: SceneComponentView,
+    outside: Systems.BindingResolver
+  ): PrunedCopy<SceneComponentJSON> {
+    return this.#pruned(
+      outside,
+      (resolve) => this.#component(component, resolve)
+    );
+  }
+
+  #pruned<TCopy>(
+    outside: Systems.BindingResolver,
+    copyWith: (resolve: Systems.BindingResolver) => TCopy
+  ): PrunedCopy<TCopy> {
+    let lostLinks = 0;
+    const copy = copyWith((target) => {
+      const found = this.#follow(target) ?? outside(target);
+      if (found === null) {
+        lostLinks++;
+      }
+
+      return found;
+    });
+
+    return {
+      copy,
+      lostLinks
+    };
+  }
+
+  #node(
+    node: SceneNodeView,
+    resolve: Systems.BindingResolver
+  ): SceneNodeJSON {
     if (isSceneFolder(node)) {
       return {
         ...node,
@@ -63,7 +142,7 @@ export class SceneIdRemap {
     }
 
     const copy = ownedCopy<SceneActorJSON>(node);
-    const components = copy.components.map((component) => this.component(component));
+    const components = copy.components.map((component) => this.#component(component, resolve));
     if (isSceneTemplate(copy)) {
       return {
         ...copy,
@@ -84,13 +163,14 @@ export class SceneIdRemap {
         }
       },
       ...copy.overrides?.components === undefined ? {} : {
-        overrides: Systems.PrefabOverrides.from(copy.overrides).within(this.#scope).toFile()
+        overrides: Systems.PrefabOverrides.from(copy.overrides).retarget(resolve).toFile()
       }
     };
   }
 
-  component(
-    component: SceneComponentView
+  #component(
+    component: SceneComponentView,
+    resolve: Systems.BindingResolver
   ): SceneComponentJSON {
     const copy = ownedCopy<SceneComponentJSON>(component);
     const { connections, bindings } = copy;
@@ -99,23 +179,32 @@ export class SceneIdRemap {
       ...copy,
       id: this.#componentId(copy.id),
       ...connections === undefined ? {} : {
-        connections: connections.map(
-          (connection) => Systems.SceneConnection.from(connection).within(this.#scope).toFile()
+        connections: connections.flatMap(
+          (connection) => Systems.SceneConnection.from(connection).retarget(resolve)?.toFile() ?? []
         )
       },
       ...bindings === undefined ? {} : {
-        bindings: Systems.mapFilled(
+        bindings: Systems.mapKept(
           bindings,
-          (binding) => Systems.BindingTarget.from(binding).within(this.#scope).toFile()
+          (binding) => resolve(Systems.BindingTarget.from(binding))?.toFile() ?? null
         )
       }
     };
   }
 
+  #follow(
+    target: Systems.BindingTarget
+  ): Systems.BindingTarget | null {
+    const ids = target.kind === "actor" ? this.#nodes : this.#components;
+    const id = ids.get(target.id) ?? this.#findInstancePath(target.id);
+
+    return id === undefined ? null : target.withId(id);
+  }
+
   #nodeId(
     id: string
   ): string {
-    return this.#nodes.get(id) ?? this.#instancePathId(id);
+    return this.#nodes.get(id) ?? this.#findInstancePath(id) ?? id;
   }
 
   #parentId(
@@ -127,12 +216,12 @@ export class SceneIdRemap {
   #componentId(
     id: string
   ): string {
-    return this.#components.get(id) ?? this.#instancePathId(id);
+    return this.#components.get(id) ?? this.#findInstancePath(id) ?? id;
   }
 
-  #instancePathId(
+  #findInstancePath(
     id: string
-  ): string {
+  ): string | undefined {
     let inner = InstancePath.parse(id);
     while (inner !== null) {
       const { ownerId } = inner;
@@ -143,7 +232,7 @@ export class SceneIdRemap {
       inner = InstancePath.parse(ownerId);
     }
 
-    return id;
+    return undefined;
   }
 }
 
@@ -151,25 +240,26 @@ export function copySubtree(
   source: readonly SceneNodeView[],
   siblingNames: ReadonlySet<string>
 ): SceneNodeJSON[] {
-  const remap = new SceneIdRemap();
-  for (const node of source) {
-    remap.renew(node.id, nodeComponents(node));
-  }
+  const remap = SceneIdRemap.renewing(source);
 
   return source.map((node, index) => {
     const copy = remap.node(node);
 
     return index === 0 ? {
       ...copy,
-      name: copyName(node.name, siblingNames)
+      name: freeName(node.name, siblingNames)
     } : copy;
   });
 }
 
-function copyName(
+export function freeName(
   name: string,
   siblingNames: ReadonlySet<string>
 ): string {
+  if (!siblingNames.has(name)) {
+    return name;
+  }
+
   const groups = kCopySuffix.exec(name)?.groups;
   const base = groups === undefined ? name : groups.base;
   let count = groups === undefined ? 1 : Number(groups.count) + 1;
