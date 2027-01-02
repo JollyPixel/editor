@@ -103,13 +103,13 @@ describe("assetMenu", () => {
     for (const [name, selection, sharing, expected] of [
       ["the empty area", selected(), false, kCreation],
       ["an asset", kHero, false, [
-        "open", "open-window", "-", "rename", "replace", kExport, "-", "delete"
+        "open", "open-window", "-", "rename", "duplicate", "replace", kExport, "-", "delete"
       ]],
       ["a shared asset", kHero, true, [
-        "open", "open-window", "-", "rename", "replace", kExport, "share", "-", "delete"
+        "open", "open-window", "-", "rename", "duplicate", "replace", kExport, "share", "-", "delete"
       ]],
       ["an asset stored in parts", kMap, false, [
-        "open", "open-window", "-", "rename", "replace", "export", "-", "delete"
+        "open", "open-window", "-", "rename", "duplicate", "replace", "export", "-", "delete"
       ]],
       ["a folder", selected(folderId("models")), false, folder],
       ["a folder of a studio that shares", selected(folderId("models")), true, folder],

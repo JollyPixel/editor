@@ -55,6 +55,7 @@ export interface TreeViewOptions {
   presence?: OccupancySource;
   acceptLargeFiles?: boolean;
   companionLinks?: CompanionLinks | null;
+  copies?: readonly string[] | null;
   browserState?: BrowserState;
 }
 
@@ -67,6 +68,7 @@ export function treeView(
     sharing = false,
     picks = [],
     companionLinks = null,
+    copies = null,
     browserState = new BrowserState(new MemoryStorageAdapter())
   } = options;
   const catalog = new FakeTreeCatalog(records, folders, options.edges);
@@ -99,6 +101,11 @@ export function treeView(
         }
 
         return companionLinks;
+      },
+      chooseCopies: async(asset, companions) => {
+        prompted.push(`copy ${asset.id} with ${companions.map(({ id }) => id).join(",")}`);
+
+        return copies;
       },
       confirmLargeFiles: async(files) => {
         prompted.push(`confirm large ${files.map((file) => file.name).join(",")}`);

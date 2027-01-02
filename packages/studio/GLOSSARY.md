@@ -83,7 +83,8 @@ The editor page posts `jolly-ready`, the shell answers `jolly-launch`.
 An asset nested under another in the tree, its **owner**: same folder, same
 name before the first dot, and referenced by the owner
 (`overworld.blockset.json` under `overworld.voxelmap.json`). Renaming or
-moving the owner takes its companions along. The pairing is derived from paths
+moving the owner takes its companions along; duplicating it asks whether to
+copy or share them. The pairing is derived from paths
 and dependency edges, never stored, and an asset several owners reference is
 nested under none.
 

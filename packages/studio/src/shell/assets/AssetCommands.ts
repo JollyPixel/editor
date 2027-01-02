@@ -34,6 +34,7 @@ export type RelocationVerb = "rename" | "move";
 export type AssetCommandCatalog = Pick<
   CatalogClient,
   | "create"
+  | "duplicate"
   | "renameMany"
   | "removeMany"
   | "createFolder"
@@ -90,6 +91,25 @@ export class AssetCommands {
     }
     catch (error) {
       this.#fail(`Could not create "${path.stem}": ${errorMessage(error)}`);
+
+      return null;
+    }
+  }
+
+  async duplicate(
+    asset: AssetLeafData,
+    path: AssetPath,
+    companions: readonly string[]
+  ): Promise<string | null> {
+    try {
+      return await this.#catalog.duplicate(
+        asset.id,
+        path.toString(),
+        { companions }
+      );
+    }
+    catch (error) {
+      this.#fail(`Could not duplicate "${asset.path.name}": ${errorMessage(error)}`);
 
       return null;
     }

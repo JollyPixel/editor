@@ -5,6 +5,7 @@ import {
   CatalogRejectedError,
   type CatalogBatchReport,
   type CatalogCreateOptions,
+  type CatalogDuplicateOptions,
   type CatalogRename,
   type CatalogReplaceOptions,
   type ImportPlan,
@@ -84,6 +85,7 @@ export function createCompanionModel(
 export class FakeTreeCatalog implements AssetTreeCatalog {
   readonly dependencies: AssetDependencies;
   readonly createOptions: CatalogCreateOptions[] = [];
+  readonly duplicated: string[][] = [];
   readonly byId: Map<string, AssetRecordData>;
   readonly folderPaths: Set<string>;
   failure: string | null = null;
@@ -184,6 +186,21 @@ export class FakeTreeCatalog implements AssetTreeCatalog {
     if (this.echoBeforeReply) {
       this.change();
     }
+
+    return id;
+  }
+
+  async duplicate(
+    assetId: string,
+    path: string,
+    options: CatalogDuplicateOptions = {}
+  ): Promise<string> {
+    this.#refuseOnFailure();
+    const id = `copy-of-${assetId}`;
+    this.duplicated.push([assetId, path, ...options.companions ?? []]);
+    this.#staged.push(
+      () => this.byId.set(id, record(id, this.byId.get(assetId)?.kind ?? "binary", path))
+    );
 
     return id;
   }

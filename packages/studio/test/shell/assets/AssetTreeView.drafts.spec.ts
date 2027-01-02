@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 // Import Internal Dependencies
 import { AssetPath } from "../../../src/catalog/AssetPath.ts";
 import { assetNodeId } from "../../../src/catalog/AssetTreeModel.ts";
+import type { AssetTreeView } from "../../../src/shell/assets/AssetTreeView.ts";
 import {
   folderId,
   record
@@ -34,12 +35,38 @@ const kSharedBlocksets = {
   }
 };
 
+const kCaveRecords = [
+  record("cave", "voxelmap", "maps/cave.voxelmap.json"),
+  record("cave-blocks", "blockset", "maps/cave.blockset.json"),
+  record("cave-2", "voxelmap", "maps/cave-2.voxelmap.json")
+];
+const kCaveEdges = { cave: ["cave-blocks"] };
+
 function draftedMap(
   options?: TreeViewOptions
 ) {
+  return drafted(
+    options,
+    (view) => view.createAsset("voxelmap", AssetPath.parse("maps"))
+  );
+}
+
+function duplicatedCave(
+  options: TreeViewOptions
+) {
+  return drafted(
+    { records: kCaveRecords, ...options },
+    (view) => view.run("duplicate", [assetNodeId("cave")])
+  );
+}
+
+function drafted(
+  options: TreeViewOptions | undefined,
+  begin: (view: AssetTreeView) => void
+) {
   const tree = treeView(options);
   tree.view.expansion.collapseAll();
-  tree.view.createAsset("voxelmap", AssetPath.parse("maps"));
+  begin(tree.view);
   const [draftId] = tree.created;
 
   return {
@@ -95,6 +122,47 @@ describe("AssetTreeView drafts", () => {
       assert.deepEqual(catalog.createOptions, []);
       assert.equal(draft(), undefined);
       assert.deepEqual(pending(), []);
+    }
+  });
+
+  test("duplicates an asset under a free name, asking which companions to copy", async() => {
+    for (const [options, prompted, copied] of [
+      [{ edges: kCaveEdges, copies: ["cave-blocks"] }, ["copy cave with cave-blocks"], ["cave-blocks"]],
+      [{ edges: kCaveEdges, copies: [] }, ["copy cave with cave-blocks"], []],
+      [{}, [], []]
+    ] as const) {
+      const { catalog, view, draft, endNaming, ...tree } = duplicatedCave(options);
+
+      assert.equal(draft(), "cave-3.voxelmap.json");
+      await endNaming("grotto");
+
+      assert.deepEqual(tree.prompted, prompted);
+      assert.deepEqual(catalog.duplicated, [["cave", "maps/grotto.voxelmap.json", ...copied]]);
+      assert.deepEqual(tree.revealed, [assetNodeId("copy-of-cave")]);
+      assert.deepEqual(view.selected, [assetNodeId("copy-of-cave")]);
+      assert.deepEqual(tree.pending(), []);
+    }
+  });
+
+  test("offers the companions the asset has once the copy is named", async() => {
+    const { catalog, applyChange, endNaming, ...tree } = duplicatedCave({ edges: kCaveEdges });
+
+    catalog.byId.delete("cave-blocks");
+    applyChange();
+    await endNaming("grotto");
+
+    assert.deepEqual(tree.prompted, []);
+    assert.deepEqual(catalog.duplicated, [["cave", "maps/grotto.voxelmap.json"]]);
+  });
+
+  test("duplicates nothing when the naming or the companion choice is cancelled", async() => {
+    for (const name of [null, "grotto"]) {
+      const { catalog, draft, endNaming } = duplicatedCave({ edges: kCaveEdges });
+
+      await endNaming(name);
+
+      assert.deepEqual(catalog.duplicated, []);
+      assert.equal(draft(), undefined);
     }
   });
 });

@@ -76,6 +76,10 @@ export interface AssetActionPrompts {
     occupancy: AssetOccupancy
   ): Promise<AssetDeleteChoice | null>;
   chooseCompanions(choice: CompanionChoice): Promise<CompanionLinks | null>;
+  chooseCopies(
+    asset: AssetLeafData,
+    companions: readonly AssetLeafData[]
+  ): Promise<readonly string[] | null>;
   confirmLargeFiles(files: readonly DroppedFile[]): Promise<boolean>;
   pickFile(accept: readonly string[]): Promise<File | null>;
 }

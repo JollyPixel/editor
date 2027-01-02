@@ -72,6 +72,11 @@ export function commandsFailingAt(
 
       return "created";
     },
+    duplicate: async(assetId, path, options) => {
+      await call("duplicate", [assetId, path, ...options?.companions ?? []].join(" "));
+
+      return "copied";
+    },
     renameMany: (renames) => callEach(
       "rename",
       Array.from(renames, (rename) => rename.assetId)

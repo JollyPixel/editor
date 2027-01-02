@@ -3,6 +3,7 @@ import {
   CATALOG_CREATE,
   CATALOG_CREATE_FOLDER,
   CATALOG_DELETE,
+  CATALOG_DUPLICATE,
   CATALOG_EXPORT,
   CATALOG_READ,
   CATALOG_RENAME,
@@ -44,6 +45,12 @@ const kActions = {
     title: "Rename (F2)",
     target: "one-row",
     commands: [CATALOG_RENAME]
+  },
+  duplicate: {
+    label: "Duplicate",
+    icon: "duplicate",
+    target: "asset",
+    commands: [CATALOG_DUPLICATE]
   },
   delete: {
     label: "Delete",

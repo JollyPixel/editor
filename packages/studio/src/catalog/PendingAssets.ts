@@ -2,10 +2,10 @@
 import type { IconName } from "@jolly-pixel/ui";
 
 // Import Internal Dependencies
-import type { AssetKindEntry } from "./AssetKindSet.ts";
 import type { AssetPath } from "./AssetPath.ts";
 import {
   folderNodeId,
+  type AssetTreeModel,
   type AssetTreeNode
 } from "./AssetTreeModel.ts";
 
@@ -17,10 +17,23 @@ interface PendingRow {
   readonly node: AssetTreeNode;
 }
 
-export interface AssetDraft {
-  readonly rowId: string;
+export type AssetDraftWrite = (
+  path: AssetPath
+) => Promise<string | null>;
+
+export interface AssetDraftInit {
   readonly path: AssetPath;
-  readonly entry: AssetKindEntry;
+  readonly kind: string;
+  readonly icon: IconName;
+  readonly status: string;
+
+  prepare(
+    model: AssetTreeModel
+  ): Promise<AssetDraftWrite | null>;
+}
+
+export interface AssetDraft extends AssetDraftInit {
+  readonly rowId: string;
 }
 
 export class PendingAssets {
@@ -48,21 +61,18 @@ export class PendingAssets {
   }
 
   draft(
-    path: AssetPath,
-    entry: AssetKindEntry,
-    icon: IconName
+    init: AssetDraftInit
   ): string {
     if (this.#draft !== null) {
       this.remove(this.#draft.rowId);
     }
-    const rowId = this.#insert(path, {
-      icon,
+    const rowId = this.#insert(init.path, {
+      icon: init.icon,
       renamable: true
     });
     this.#draft = {
-      rowId,
-      path,
-      entry
+      ...init,
+      rowId
     };
 
     return rowId;
