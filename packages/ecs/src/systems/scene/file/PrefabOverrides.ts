@@ -1,16 +1,19 @@
 // Import Internal Dependencies
 import {
   BindingTarget,
+  type BindingResolver,
   type BindingScope
 } from "./BindingTarget.ts";
-import { mapFilled } from "./filledRecord.ts";
+import {
+  mapFilled,
+  mapKept
+} from "./filledRecord.ts";
 import { InstancePath } from "./InstancePath.ts";
 import type { InstanceScope } from "./InstanceScope.ts";
 import { SceneConnection } from "./SceneConnection.ts";
 import type {
   SceneActorFile,
   SceneActorOverrideFile,
-  SceneBindingFile,
   SceneComponentFile,
   SceneComponentOverrideFile,
   SceneConnectionFile,
@@ -29,13 +32,6 @@ export class PrefabOverrides {
     file: Readonly<SceneOverridesFile> | undefined
   ): PrefabOverrides {
     return file === undefined ? PrefabOverrides.NONE : new PrefabOverrides(file);
-  }
-
-  static #scopeBindings(
-    bindings: Readonly<Record<string, SceneBindingFile | null>>,
-    scope: BindingScope
-  ): Record<string, SceneBindingFile | null> {
-    return mapFilled(bindings, (binding) => BindingTarget.from(binding).within(scope).toFile());
   }
 
   static #mergedConnections(
@@ -138,6 +134,12 @@ export class PrefabOverrides {
   within(
     scope: BindingScope
   ): PrefabOverrides {
+    return this.retarget((target) => target.within(scope));
+  }
+
+  retarget(
+    resolve: BindingResolver
+  ): PrefabOverrides {
     return new PrefabOverrides({
       actors: this.#actors,
       components: Object.fromEntries(
@@ -146,12 +148,15 @@ export class PrefabOverrides {
           {
             ...entry,
             ...entry.bindings === undefined ? {} : {
-              bindings: PrefabOverrides.#scopeBindings(entry.bindings, scope)
+              bindings: mapKept(
+                entry.bindings,
+                (binding) => resolve(BindingTarget.from(binding))?.toFile() ?? null
+              )
             },
             ...entry.connections === undefined ? {} : {
-              connections: mapFilled(
+              connections: mapKept(
                 entry.connections,
-                (connection) => SceneConnection.from(connection).within(scope).toFile()
+                (connection) => SceneConnection.from(connection).retarget(resolve)?.toFile() ?? null
               )
             }
           }
@@ -228,7 +233,10 @@ export class PrefabOverrides {
       override.connections
     );
     const bindings = {
-      ...PrefabOverrides.#scopeBindings(component.bindings ?? {}, scope),
+      ...mapFilled(
+        component.bindings ?? {},
+        (binding) => BindingTarget.from(binding).within(scope).toFile()
+      ),
       ...override.bindings
     };
 
