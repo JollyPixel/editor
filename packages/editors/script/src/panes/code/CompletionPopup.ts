@@ -11,6 +11,7 @@ import { styleMap } from "lit/directives/style-map.js";
 // Import Internal Dependencies
 import type { LanguageQuestions } from "../../language/languageProtocol.ts";
 import { LatestQuestion } from "../../language/LatestQuestion.ts";
+import type { CodePreferences } from "../../preferences.ts";
 import { CompletionList } from "./CompletionList.ts";
 import type { CodeLayout } from "./CodeViewport.ts";
 import type { ScriptField } from "./ScriptField.ts";
@@ -18,6 +19,7 @@ import type { ScriptField } from "./ScriptField.ts";
 export interface CompletionPopupSources {
   questions(): Pick<LanguageQuestions, "completions">;
   field: Pick<ScriptField, "lines" | "insertionPoint" | "apply">;
+  preferences(): Pick<CodePreferences, "completions" | "acceptOnEnter">;
 }
 
 // CONSTANTS
@@ -95,9 +97,11 @@ export class CompletionPopup {
   input(
     event: InputEvent
   ): void {
+    const opened = this.#list !== null;
     const typed = event.inputType === "insertText" &&
-      kTrigger.test(event.data ?? "");
-    const erased = event.inputType.startsWith("delete") && this.#list !== null;
+      kTrigger.test(event.data ?? "") &&
+      (opened || this.#sources.preferences().completions === "typing");
+    const erased = event.inputType.startsWith("delete") && opened;
     if (typed || erased) {
       this.suggest();
     }
@@ -123,6 +127,11 @@ export class CompletionPopup {
 
     const list = this.#list;
     if (list === null) {
+      return false;
+    }
+    if (event.key === "Enter" && !this.#sources.preferences().acceptOnEnter) {
+      this.close();
+
       return false;
     }
     switch (event.key) {

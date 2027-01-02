@@ -35,6 +35,12 @@
       "path": "../../utils"
     },
     {
+      "path": "../../controls"
+    },
+    {
+      "path": "../../preferences"
+    },
+    {
       "path": "../../ecs"
     },
     {

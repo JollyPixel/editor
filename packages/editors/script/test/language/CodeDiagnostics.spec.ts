@@ -71,14 +71,23 @@ describe("CodeDiagnostics", () => {
     ]);
     diagnostics.replace("types", [diagnostic(9, 0)]);
 
+    const problems = diagnostics.showing("all");
     assert.deepEqual(
-      [4, 9, 7].map((offset) => diagnostics.at(offset).map(({ start }) => start)),
+      [4, 9, 7].map((offset) => problems.at(offset).map(({ start }) => start)),
       [[2], [9], []]
     );
     const lines = new TextLines("ab cdef\nghi j\nklm");
     assert.deepEqual(
-      [0, 1, 2].map((line) => diagnostics.lineSeverity(lines, line)),
+      [0, 1, 2].map((line) => problems.lineSeverity(lines, line)),
       ["warning", "error", null]
     );
+
+    assert.deepEqual(
+      (["errors", "none"] as const).map((shown) => (
+        diagnostics.showing(shown).within(0, 20).map(({ start }) => start)
+      )),
+      [[9], []]
+    );
+    assert.equal(diagnostics.all.length, 3);
   });
 });

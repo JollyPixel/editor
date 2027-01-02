@@ -1,4 +1,5 @@
 // Import Internal Dependencies
+import { CODE_APPEARANCE } from "../../appearance/codeStyles.ts";
 import { CODE_TOKEN_COLORS } from "../../syntax/tokens.ts";
 import { PEER_MARK_STYLES } from "../peerMarkStyles.ts";
 import {
@@ -28,7 +29,12 @@ export class MarkdownView extends HTMLElement {
   constructor() {
     super();
     const style = document.createElement("style");
-    style.textContent = CODE_TOKEN_COLORS.cssText + MARKDOWN_STYLES + PEER_MARK_STYLES.cssText;
+    style.textContent = [
+      CODE_APPEARANCE.cssText,
+      CODE_TOKEN_COLORS.cssText,
+      MARKDOWN_STYLES,
+      PEER_MARK_STYLES.cssText
+    ].join("\n");
     this.#article.part.add("article");
     this.#root.append(style, this.#article, this.#marks.layer);
     this.addEventListener("markdown-edit", () => this.#marks.schedule());

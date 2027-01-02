@@ -3,20 +3,46 @@ import {
   LitElement,
   css,
   html,
+  nothing,
   type PropertyValues,
   type TemplateResult
 } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import type { ScriptDocument } from "@jolly-pixel/asset.script/client";
+import {
+  KeyBindings,
+  type KeyBindingSettings
+} from "@jolly-pixel/controls";
 
 // Import Internal Dependencies
 import type { ScriptAccessSource } from "../../access/ScriptAccess.ts";
+import { CodeAppearance } from "../../appearance/CodeAppearance.ts";
+import { CODE_APPEARANCE } from "../../appearance/codeStyles.ts";
 import type {
   PeerCaret,
   ScriptCollaboration
 } from "../../collaboration/ScriptCollaboration.ts";
+import type { CodeAction } from "../../keybindings/codeActions.ts";
+import { codeShortcuts } from "../../keybindings/codeShortcuts.ts";
 import type { CodeAssist } from "../../language/CodeAssist.ts";
 import { CodeDiagnostics } from "../../language/CodeDiagnostics.ts";
+import type { CodeProblems } from "../../language/CodeProblems.ts";
+import {
+  CODE_PREFERENCES,
+  type CodePreferences
+} from "../../preferences.ts";
+import { BAR_STYLES } from "./bars/barStyles.ts";
+import { CodeBars } from "./bars/CodeBars.ts";
+import {
+  DECORATION_STYLES,
+  renderAnnotations,
+  renderBackdrop,
+  type CodeView
+} from "./codeDecorations.ts";
+import {
+  GUTTER_STYLES,
+  renderGutter
+} from "./codeGutter.ts";
 import {
   DIAGNOSTIC_STYLES,
   renderSquiggles
@@ -59,6 +85,7 @@ import {
 } from "./peerCarets.ts";
 import { ScriptField } from "./ScriptField.ts";
 import { CodeTokens } from "../../syntax/CodeTokens.ts";
+import { commentPrefix } from "../../syntax/commentPrefix.ts";
 import type { ScriptLanguage } from "../../syntax/highlight.ts";
 
 export interface ScriptCodeOptions {
@@ -83,20 +110,24 @@ const kNoAssist: ScriptCodeAssist = {
 
 export class ScriptCode extends LitElement {
   static override styles = [
+    CODE_APPEARANCE,
     CODE_TOKEN_COLORS,
+    DECORATION_STYLES,
     DIAGNOSTIC_STYLES,
     HOVER_STYLES,
     COMPLETION_STYLES,
     PEER_CARET_STYLES,
+    BAR_STYLES,
+    GUTTER_STYLES,
     css`
       :host {
         display: block;
         position: relative;
         min-height: 0;
         color: var(--code-foreground);
-        background: var(--jolly-surface-sunken);
-        font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
-        font-size: 13px;
+        background: var(--code-background);
+        font-family: var(--code-font-family);
+        font-size: var(--code-font-size);
         line-height: var(--script-line-height);
         tab-size: 2;
       }
@@ -111,18 +142,7 @@ export class ScriptCode extends LitElement {
       .sizer {
         display: flex;
         min-width: 100%;
-      }
-
-      .gutter {
-        position: sticky;
-        left: 0;
-        z-index: 2;
-        flex: none;
-        width: 6ch;
-        color: var(--jolly-text-muted);
-        background: var(--jolly-surface-sunken);
-        text-align: end;
-        user-select: none;
+        min-height: 100%;
       }
 
       .content {
@@ -131,22 +151,10 @@ export class ScriptCode extends LitElement {
         margin-inline-start: 1.5ch;
       }
 
-      .number,
       .line {
         position: absolute;
-        height: var(--script-line-height);
-      }
-
-      .number {
-        right: 1ch;
-      }
-
-      .number.current {
-        color: var(--jolly-text);
-      }
-
-      .line {
         left: 0;
+        height: var(--script-line-height);
         white-space: pre;
       }
 
@@ -183,6 +191,10 @@ export class ScriptCode extends LitElement {
   ];
 
   #collaboration: ScriptCollaboration | null = null;
+  #preferences: CodePreferences = CODE_PREFERENCES.defaults;
+  #language: ScriptLanguage = "plaintext";
+  #shortcuts = new KeyBindings();
+  #tabLeaves = false;
   #tokens = new CodeTokens(() => this.requestUpdate());
   #carets: readonly PeerCaret[] = [];
   #scroll: CodeScroll = {
@@ -199,16 +211,25 @@ export class ScriptCode extends LitElement {
     scroller: () => this.renderRoot.querySelector(".scroller"),
     gutter: () => this.renderRoot.querySelector(".gutter"),
     probe: () => this.renderRoot.querySelector(".probe")
-  });
+  }, new CodeAppearance(this.#preferences).lineHeight);
   #hoverHint = new HoverHint(this, {
     questions: () => this.#assist.questions,
-    diagnostics: () => this.#assist.diagnostics,
+    problems: () => this.#problems,
     lines: () => this.#field.lines,
+    hover: () => this.#preferences.hover,
     pointAt: (x, y) => this.#viewport.pointAt(x, y)
   });
   #completions = new CompletionPopup(this, {
     questions: () => this.#assist.questions,
-    field: this.#field
+    field: this.#field,
+    preferences: () => this.#preferences
+  });
+  #bars = new CodeBars(this, {
+    field: this.#field,
+    input: () => this.renderRoot.querySelector(".bar input"),
+    revealCaret: () => this.#revealCaret(),
+    revealPosition: (position) => this.revealPosition(position),
+    focusCode: () => this.#textarea?.focus()
   });
 
   #onAssistChange = (): void => {
@@ -243,12 +264,46 @@ export class ScriptCode extends LitElement {
     this.#field.on("edited", () => this.#revealCaret());
   }
 
+  get preferences(): CodePreferences {
+    return this.#preferences;
+  }
+
+  set preferences(
+    value: CodePreferences
+  ) {
+    this.#preferences = value;
+    this.#viewport.lineHeight = new CodeAppearance(value).lineHeight;
+    if (value.hover === "off") {
+      this.#hoverHint.hide();
+    }
+    this.requestUpdate();
+  }
+
+  bindShortcuts(
+    settings: KeyBindingSettings<CodeAction>
+  ): () => void {
+    const page = this.ownerDocument;
+    page.addEventListener("keydown", this.#onPageKeyDown);
+    const unbind = settings.bind(this.#shortcuts, codeShortcuts({
+      commentPrefix: () => commentPrefix(this.#language),
+      edit: (command) => this.#editLines(command),
+      search: (run) => this.#searchCode(run),
+      bars: this.#bars
+    }), { repeat: true });
+
+    return () => {
+      unbind();
+      page.removeEventListener("keydown", this.#onPageKeyDown);
+    };
+  }
+
   attach(
     options: ScriptCodeOptions
   ): () => void {
     this.#detach();
     const { document, collaboration, language, access } = options;
     this.#collaboration = collaboration;
+    this.#language = language;
     const release = this.#field.attach({
       document,
       access
@@ -339,41 +394,46 @@ export class ScriptCode extends LitElement {
   }
 
   override render(): TemplateResult {
-    const height = this.#viewport.height(this.#field.lines);
-    const width = this.#viewport.width(this.#field.lines);
-    const visible = this.#viewport.visible(this.#field.lines.range);
-    const current = this.#textarea === null ?
-      -1 :
-      this.#field.lines.position(this.#textarea.selectionStart).line;
-    const layout = this.#layout;
-    const { diagnostics } = this.#assist;
+    const { lines, caret } = this.#field;
+    const height = this.#viewport.height(lines);
+    const width = this.#viewport.width(lines);
+    const visible = this.#viewport.visible(lines.range);
+    const layout: CodeLayout = {
+      lines,
+      top: (line) => this.#viewport.top(line)
+    };
+    const problems = this.#problems;
+    const view: CodeView = {
+      layout,
+      visible,
+      currentLine: caret === null ? null : lines.position(caret.head).line,
+      preferences: this.#preferences,
+      problems
+    };
 
     return html`
       <div class="scroller" @scroll=${() => this.#onScroll()}>
         <div class="sizer" style=${styleMap({ height })}>
-          <div class="gutter" aria-hidden="true">
-            ${visible.map((line) => html`
-              <div
-                class="number ${line === current ? "current" : ""} ${this.#severity(line)}"
-                style=${styleMap({ top: this.#viewport.top(line) })}
-              >${line + 1}</div>
-            `)}
-          </div>
+          ${this.#preferences.lineNumbers ? renderGutter(view) : nothing}
           <div class="content" style=${styleMap({ minWidth: width })}>
             <div aria-hidden="true">
-              ${this.#carets.map((caret) => renderPeerSelection(layout, visible, caret))}
-              ${visible.map((line) => renderSquiggles(layout, line, diagnostics))}
+              ${renderBackdrop(view)}
+              ${this.#bars.renderMatches(layout, visible)}
+              ${this.#carets.map((peer) => renderPeerSelection(layout, visible, peer))}
+              ${visible.map((line) => renderSquiggles(layout, line, problems))}
               ${visible.map((line) => html`
-                <div class="line" style=${styleMap({ top: this.#viewport.top(line) })}>${
+                <div class="line" style=${styleMap({ top: layout.top(line) })}>${
                   this.#renderTokens(line)
                 }</div>
               `)}
-              ${this.#carets.map((caret) => renderPeerCaret(layout, caret))}
+              ${renderAnnotations(view)}
+              ${this.#carets.map((peer) => renderPeerCaret(layout, peer))}
             </div>
             ${this.#hoverHint.render(layout)}
             ${this.#completions.render(layout)}
             <textarea
               aria-label="Script source"
+              aria-description="Press Escape then Tab to leave the code"
               spellcheck="false"
               autocapitalize="off"
               autocomplete="off"
@@ -382,8 +442,8 @@ export class ScriptCode extends LitElement {
               @input=${(event: InputEvent) => this.#onInput(event)}
               @keydown=${(event: KeyboardEvent) => this.#onKeyDown(event)}
               @beforeinput=${(event: InputEvent) => this.#onBeforeInput(event)}
-              @blur=${() => this.#completions.close()}
-              @pointerdown=${() => this.#completions.close()}
+              @blur=${() => this.#endTyping()}
+              @pointerdown=${() => this.#endTyping()}
               @pointermove=${(event: PointerEvent) => this.#trackHover(event)}
               @pointerleave=${() => this.#hoverHint.leave()}
             ></textarea>
@@ -391,6 +451,7 @@ export class ScriptCode extends LitElement {
           </div>
         </div>
       </div>
+      ${this.#bars.render()}
     `;
   }
 
@@ -398,11 +459,8 @@ export class ScriptCode extends LitElement {
     return this.renderRoot.querySelector("textarea");
   }
 
-  get #layout(): CodeLayout {
-    return {
-      lines: this.#field.lines,
-      top: (line) => this.#viewport.top(line)
-    };
+  get #problems(): CodeProblems {
+    return this.#assist.diagnostics.showing(this.#preferences.problems);
   }
 
   #renderTokens(
@@ -447,12 +505,6 @@ export class ScriptCode extends LitElement {
     this.dispatchEvent(new Event(CODE_SCROLL_EVENT));
   }
 
-  #severity(
-    line: number
-  ): string {
-    return this.#assist.diagnostics.lineSeverity(this.#field.lines, line) ?? "";
-  }
-
   #unassist(): void {
     this.#assist.diagnostics.off("change", this.#onAssistChange);
     this.#assist = kNoAssist;
@@ -472,7 +524,7 @@ export class ScriptCode extends LitElement {
       return;
     }
 
-    const command = inputCommand(event);
+    const command = this.#preferences.closePairs ? inputCommand(event) : null;
     if (command !== null && this.#field.press(command)) {
       event.preventDefault();
       this.#completions.input(event);
@@ -483,8 +535,20 @@ export class ScriptCode extends LitElement {
     event: KeyboardEvent
   ): void {
     this.#hoverHint.hide();
+    if (event.key === "Tab" && this.#tabLeaves) {
+      return;
+    }
+    this.#tabLeaves &&= event.key === "Shift";
     if (this.#completions.key(event)) {
       event.preventDefault();
+
+      return;
+    }
+    if (this.#shortcuts.dispatch(event)) {
+      return;
+    }
+    if (event.key === "Escape") {
+      this.#tabLeaves = !this.#bars.close();
 
       return;
     }
@@ -503,6 +567,43 @@ export class ScriptCode extends LitElement {
       event.preventDefault();
       this.#field.press(insertNewline);
     }
+  }
+
+  readonly #onPageKeyDown = (
+    event: KeyboardEvent
+  ): void => {
+    if (!event.defaultPrevented && this.shadowRoot?.activeElement !== this.#textarea) {
+      this.#shortcuts.dispatch(event);
+    }
+  };
+
+  #endTyping(): void {
+    this.#tabLeaves = false;
+    this.#completions.close();
+  }
+
+  #editLines(
+    command: KeyCommand
+  ): boolean {
+    if (this.#field.readOnly || this.shadowRoot?.activeElement !== this.#textarea) {
+      return false;
+    }
+    this.#completions.close();
+    this.#field.press(command);
+
+    return true;
+  }
+
+  #searchCode(
+    run: () => void
+  ): boolean {
+    if (this.hidden) {
+      return false;
+    }
+    this.#completions.close();
+    run();
+
+    return true;
   }
 
   #revealCaret(): void {

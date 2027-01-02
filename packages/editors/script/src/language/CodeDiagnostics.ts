@@ -1,15 +1,14 @@
 // Import Third-party Dependencies
 import type { ScriptChange } from "@jolly-pixel/asset.script/client";
-import type {
-  ScriptDiagnostic,
-  ScriptDiagnosticSeverity
-} from "@jolly-pixel/scripting";
+import type { ScriptDiagnostic } from "@jolly-pixel/scripting";
 import { Emitter } from "@openally/emitt";
 
 // Import Internal Dependencies
-import type { TextLines } from "../text/TextLines.ts";
+import { CodeProblems } from "./CodeProblems.ts";
 
 export type DiagnosticSource = "lint" | "types";
+
+export type ShownProblems = "all" | "errors" | "none";
 
 export type CodeDiagnosticsEvents = {
   change: () => void;
@@ -21,6 +20,19 @@ export class CodeDiagnostics extends Emitter<CodeDiagnosticsEvents> {
 
   get all(): readonly ScriptDiagnostic[] {
     return this.#all;
+  }
+
+  showing(
+    shown: ShownProblems
+  ): CodeProblems {
+    switch (shown) {
+      case "all":
+        return new CodeProblems(this.#all);
+      case "errors":
+        return new CodeProblems(this.#all.filter(({ severity }) => severity === "error"));
+      case "none":
+        return new CodeProblems([]);
+    }
   }
 
   replace(
@@ -51,41 +63,6 @@ export class CodeDiagnostics extends Emitter<CodeDiagnosticsEvents> {
       }));
     }
     this.#merge();
-  }
-
-  at(
-    offset: number
-  ): ScriptDiagnostic[] {
-    return this.#all.filter((diagnostic) => (
-      diagnostic.start <= offset &&
-      offset <= diagnostic.start + Math.max(diagnostic.length, 1)
-    ));
-  }
-
-  within(
-    from: number,
-    to: number
-  ): ScriptDiagnostic[] {
-    return this.#all.filter((diagnostic) => (
-      diagnostic.start <= to &&
-      diagnostic.start + diagnostic.length >= from
-    ));
-  }
-
-  lineSeverity(
-    lines: TextLines,
-    line: number
-  ): ScriptDiagnosticSeverity | null {
-    const from = lines.lineStart(line);
-    let severity: ScriptDiagnosticSeverity | null = null;
-    for (const diagnostic of this.within(from, from + lines.line(line).length)) {
-      if (diagnostic.severity === "error") {
-        return "error";
-      }
-      severity = diagnostic.severity;
-    }
-
-    return severity;
   }
 
   #merge(): void {

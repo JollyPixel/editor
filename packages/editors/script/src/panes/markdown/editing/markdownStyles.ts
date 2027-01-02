@@ -39,7 +39,7 @@ export const MARKDOWN_STYLES = `
 
   code,
   pre {
-    font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+    font-family: var(--code-font-family);
     font-size: 0.9em;
   }
 
@@ -54,7 +54,7 @@ export const MARKDOWN_STYLES = `
     padding: var(--jolly-space-3) var(--jolly-space-4);
     border: 1px solid var(--jolly-divider);
     border-radius: var(--jolly-radius-md);
-    background: var(--jolly-control-bg-muted);
+    background: var(--code-block-background);
     line-height: 1.5;
   }
 
@@ -190,7 +190,7 @@ export const MARKDOWN_STYLES = `
     outline: none;
     background: var(--jolly-control-bg-muted);
     color: var(--jolly-text);
-    font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+    font-family: var(--code-font-family);
     font-size: 0.9em;
     line-height: 1.5;
     resize: none;

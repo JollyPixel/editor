@@ -7,7 +7,7 @@ import {
 import { styleMap } from "lit/directives/style-map.js";
 
 // Import Internal Dependencies
-import type { CodeDiagnostics } from "../../language/CodeDiagnostics.ts";
+import type { CodeProblems } from "../../language/CodeProblems.ts";
 import type { CodeLayout } from "./CodeViewport.ts";
 
 // CONSTANTS
@@ -50,14 +50,14 @@ export const DIAGNOSTIC_STYLES = css`
 export function renderSquiggles(
   layout: CodeLayout,
   line: number,
-  diagnostics: CodeDiagnostics
+  problems: CodeProblems
 ): TemplateResult[] {
   const { lines } = layout;
   const text = lines.line(line);
   const from = lines.lineStart(line);
   const to = from + text.length;
   const squiggles: TemplateResult[] = [];
-  for (const diagnostic of diagnostics.within(from, to)) {
+  for (const diagnostic of problems.within(from, to)) {
     const start = Math.max(diagnostic.start, from) - from;
     const end = Math.min(diagnostic.start + diagnostic.length, to) - from;
     if (diagnostic.start < from && end <= start) {
